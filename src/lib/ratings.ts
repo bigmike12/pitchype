@@ -15,6 +15,44 @@ export function ratingSummaryText(summary: RatingSummary): string {
   return `★ ${summary.average.toFixed(1)} · ${count} ${noun}`;
 }
 
+/** The same summary for screen readers, where "★" and "·" read badly. */
+export function ratingSummaryLabel(summary: RatingSummary): string {
+  if (summary.average === null) return "Not enough ratings yet";
+  const count = summary.raters.toLocaleString("en-NG");
+  const noun = summary.raters === 1 ? "rating" : "ratings";
+  return `Rated ${summary.average.toFixed(1)} out of 5 from ${count} ${noun}`;
+}
+
+/**
+ * A summary from database JSON (campaign_card()'s business_rating), or null
+ * when it's missing or malformed. An average only counts with 3 raters or
+ * more, whole raters and stars between 1 and 5.
+ */
+export function parseRatingSummary(value: unknown): RatingSummary | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const { raters, average } = value as Record<string, unknown>;
+  if (typeof raters !== "number" || !Number.isInteger(raters) || raters < 0) {
+    return null;
+  }
+  if (average === null || average === undefined) {
+    return { raters, average: null };
+  }
+  if (
+    typeof average !== "number" ||
+    !Number.isFinite(average) ||
+    average < 1 ||
+    average > 5
+  ) {
+    return null;
+  }
+  return { raters, average: raters >= 3 ? average : null };
+}
+
+/** How many ratings a list shows before "Show all". */
+export const RATINGS_SHOWN_FIRST = 5;
+
 const monthYear = new Intl.DateTimeFormat("en-NG", {
   month: "short",
   year: "numeric",
@@ -70,4 +108,22 @@ export function isRatingReportReason(
   value: string,
 ): value is RatingReportReason {
   return RATING_REPORT_REASONS.some((reason) => reason.value === value);
+}
+
+/** What a rating panel keeps showing after a save or removal. */
+export type RatingFormNotice = { status: "success" | "error"; message: string };
+
+/**
+ * A rating form's answer as the panel around it shows it: the success
+ * message or a refusal (rating closed under the person, say). The panel
+ * keeps it because the page refreshes after every save and the form that
+ * answered may be gone by then. Field errors stay beside their fields, so
+ * they give no notice.
+ */
+export function ratingFormNotice(state: {
+  status: "idle" | "error" | "success";
+  message?: string;
+}): RatingFormNotice | undefined {
+  if (state.status === "idle" || !state.message) return undefined;
+  return { status: state.status, message: state.message };
 }

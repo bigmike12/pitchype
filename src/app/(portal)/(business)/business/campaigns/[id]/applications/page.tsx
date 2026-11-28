@@ -9,6 +9,7 @@ import { startConversationAction } from "@/app/(portal)/inbox/actions";
 import { Chip } from "@/components/brand/fragments";
 import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { PlatformSummary } from "@/components/creators/platform-list";
+import { RatingSummary } from "@/components/ratings/rating-summary";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,11 +31,13 @@ import {
 } from "@/lib/db/applications";
 import { getOwnCampaign } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { creatorRatingSummaries } from "@/lib/db/ratings";
 import { applicationBucket, hireEndedUnpaid } from "@/lib/applications";
 import { maxClicks, placesStatus } from "@/lib/campaign";
 import { formatNaira } from "@/lib/money";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
 import { stateLabel, type NigerianState } from "@/lib/profile";
+import type { RatingSummary as Summary } from "@/lib/ratings";
 import { cn } from "@/lib/utils";
 
 import { shortlistAction } from "./actions";
@@ -111,6 +114,10 @@ async function Applications({
     getApplicationCounts(),
   ]);
   if (!applications) notFound();
+  // One call for every applicant's rating, not one per card.
+  const ratings = await creatorRatingSummaries(
+    applications.flatMap((a) => a.creator.id || []),
+  );
   const places = placesStatus(
     campaign.places,
     counts.get(campaign.id)?.taken ?? 0,
@@ -203,6 +210,7 @@ async function Applications({
               key={a.id}
               verified={verified}
               application={a}
+              rating={ratings.get(a.creator.id) ?? null}
               campaignPriceKobo={campaign.priceKobo}
               campaignCpcKobo={campaignCpcKobo}
               nicheNames={a.creator.niches.flatMap(
@@ -283,6 +291,7 @@ function RateComparison({
 
 function ApplicationCard({
   application: a,
+  rating,
   campaignPriceKobo,
   campaignCpcKobo,
   nicheNames,
@@ -290,6 +299,7 @@ function ApplicationCard({
 }: {
   verified: boolean;
   application: CampaignApplication;
+  rating: Summary | null;
   campaignPriceKobo: number;
   campaignCpcKobo: number | null;
   nicheNames: string[];
@@ -338,6 +348,11 @@ function ApplicationCard({
             {a.creator.city}, {stateLabel(a.creator.state as NigerianState)} ·
             applied {formatDate(a.createdAt)}
           </p>
+          {rating && (
+            <p className="mt-0.5 text-sm">
+              <RatingSummary summary={rating} />
+            </p>
+          )}
           {nicheNames.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Niches">
               {nicheNames.map((name) => (

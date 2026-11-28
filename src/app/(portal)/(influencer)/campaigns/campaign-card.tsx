@@ -8,6 +8,7 @@ import Link from "next/link";
 
 import type { Tone } from "@/components/brand/stickers";
 import { PlatformIcon } from "@/components/creators/platform-icon";
+import { RatingSummary } from "@/components/ratings/rating-summary";
 import { TILE_TONES } from "@/components/ui/stat-card";
 import {
   creatorReceivesKobo,
@@ -75,6 +76,14 @@ export function CampaignCard({
             <span className="block truncate text-xs text-muted">
               {campaign.businessCity}, {stateLabel(campaign.businessState)}
             </span>
+            {/* Only with an average: "Not enough ratings yet" on most cards
+                would be noise; the campaign page says it. */}
+            {campaign.businessRating?.average != null && (
+              <RatingSummary
+                summary={campaign.businessRating}
+                className="mt-0.5 flex text-xs"
+              />
+            )}
           </p>
           {perClick && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-sky px-2 py-1 text-xs font-semibold text-ink ring-1 ring-brand-violet/40">

@@ -253,6 +253,44 @@ export async function listBusinessRatings(
   return data.map(toListed);
 }
 
+/**
+ * A creator's summary and ratings, for their profile. Businesses and admins
+ * only: call it only when the page shows this viewer the creator's details.
+ */
+export async function getCreatorRatings(
+  creatorId: string,
+): Promise<{ summary: RatingSummary; ratings: ListedRating[] }> {
+  const [summaries, ratings] = await Promise.all([
+    creatorRatingSummaries([creatorId]),
+    listCreatorRatings(creatorId),
+  ]);
+  return {
+    summary: summaries.get(creatorId) ?? { raters: 0, average: null },
+    ratings,
+  };
+}
+
+/**
+ * The ratings of the business behind a campaign, for the campaign page.
+ * Creators can't read a campaign's business id (campaigns are their
+ * owner's under row level security, and get_campaign() leaves it out), so
+ * it is looked up here with the secret key and never leaves this function;
+ * list_business_ratings() still decides whether the signed-in viewer may
+ * see the ratings (creators, admins and that business).
+ */
+export async function listCampaignBusinessRatings(
+  campaignId: string,
+): Promise<ListedRating[]> {
+  const { data, error } = await createAdminClient()
+    .from("campaigns")
+    .select("business_id")
+    .eq("id", campaignId)
+    .maybeSingle();
+  if (error) throw new Error(`campaign business lookup failed (${error.code})`);
+  if (!data) return [];
+  return listBusinessRatings(data.business_id);
+}
+
 /** A revealed rating the signed-in person received. */
 export type ReceivedRating = ListedRating & {
   engagementId: string;

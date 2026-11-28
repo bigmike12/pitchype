@@ -6,9 +6,74 @@ import {
   RATING_REPORT_REASONS,
   isRatingReportReason,
   parseRating,
+  parseRatingSummary,
   ratedMonthText,
+  ratingFormNotice,
+  ratingSummaryLabel,
   ratingSummaryText,
 } from "./ratings.ts";
+
+test("a summary reads plainly to screen readers", () => {
+  assert.equal(
+    ratingSummaryLabel({ raters: 12, average: 4.6 }),
+    "Rated 4.6 out of 5 from 12 ratings",
+  );
+  assert.equal(
+    ratingSummaryLabel({ raters: 2, average: null }),
+    "Not enough ratings yet",
+  );
+});
+
+test("a summary from database JSON is read defensively", () => {
+  assert.deepEqual(parseRatingSummary({ raters: 7, average: 4.4 }), {
+    raters: 7,
+    average: 4.4,
+  });
+  assert.deepEqual(parseRatingSummary({ raters: 2, average: null }), {
+    raters: 2,
+    average: null,
+  });
+  assert.deepEqual(parseRatingSummary({ raters: 0 }), {
+    raters: 0,
+    average: null,
+  });
+  // Under 3 raters an average never shows, whatever the JSON says.
+  assert.deepEqual(parseRatingSummary({ raters: 2, average: 5 }), {
+    raters: 2,
+    average: null,
+  });
+  for (const bad of [
+    null,
+    undefined,
+    "4.4",
+    [],
+    {},
+    { raters: "7", average: 4.4 },
+    { raters: -1, average: null },
+    { raters: 2.5, average: null },
+    { raters: 7, average: "4.4" },
+    { raters: 7, average: 0 },
+    { raters: 7, average: 5.1 },
+    { raters: 7, average: Number.NaN },
+  ]) {
+    assert.equal(parseRatingSummary(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("a rating form's answer becomes a notice only with a message", () => {
+  assert.deepEqual(
+    ratingFormNotice({ status: "success", message: "Your rating is saved." }),
+    { status: "success", message: "Your rating is saved." },
+  );
+  // A refusal (rating closed) outlives the form the refresh takes away.
+  assert.deepEqual(
+    ratingFormNotice({ status: "error", message: "Rating has closed." }),
+    { status: "error", message: "Rating has closed." },
+  );
+  // Field errors stay with their fields.
+  assert.equal(ratingFormNotice({ status: "error" }), undefined);
+  assert.equal(ratingFormNotice({ status: "idle" }), undefined);
+});
 
 test("a summary shows the average to one decimal and the number of raters", () => {
   assert.equal(

@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { TextAreaField } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import { SectionCard } from "@/components/ui/section-card";
-import { RATING_COMMENT_MAX } from "@/lib/ratings";
+import {
+  RATING_COMMENT_MAX,
+  ratingFormNotice,
+  type RatingFormNotice,
+} from "@/lib/ratings";
 import { cn } from "@/lib/utils";
 
 import type { PartyHireRatings } from "@/lib/db/ratings";
@@ -52,9 +56,10 @@ export function RateHirePanel({
   deleteAction: DeleteAction;
 }) {
   const [editing, setEditing] = useState(false);
-  // What the last save or removal said; the form that said it is gone by
-  // the time the page refreshes.
-  const [notice, setNotice] = useState<string>();
+  // What the last save or removal said, success or refusal: the page
+  // refreshes after each, and the form that said it may be gone by then
+  // (saved, or rating closed under the person).
+  const [notice, setNotice] = useState<RatingFormNotice>();
   const { mine, theirs, revealed } = ratings;
   const canChange = ratings.rateable && !revealed;
 
@@ -67,15 +72,18 @@ export function RateHirePanel({
   return (
     <SectionCard id="rating-title" anchor="rating" title={title} padded>
       <div className="space-y-4">
-        <FormMessage status="success" message={notice} />
+        <FormMessage
+          status={notice?.status ?? "idle"}
+          message={notice?.message}
+        />
         {canChange && (!mine || editing) ? (
           <RatingForm
             engagementId={engagementId}
             action={rateAction}
             initial={mine}
-            onSaved={(message) => {
-              setEditing(false);
-              setNotice(message);
+            onAnswer={(answer) => {
+              if (answer.status === "success") setEditing(false);
+              setNotice(ratingFormNotice(answer));
             }}
             onCancel={mine ? () => setEditing(false) : undefined}
           />
@@ -143,7 +151,7 @@ export function RateHirePanel({
                   <RemoveRating
                     engagementId={engagementId}
                     action={deleteAction}
-                    onRemoved={setNotice}
+                    onAnswer={(answer) => setNotice(ratingFormNotice(answer))}
                   />
                 </div>
               )}
@@ -174,7 +182,7 @@ function RatingBody({
 
 function Reply({ label, text }: { label: string; text: string }) {
   return (
-    <div className="rounded-xl bg-surface-soft p-3 text-sm">
+    <div className="rounded-card bg-surface-soft p-3 text-sm">
       <p className="font-semibold text-ink">{label}</p>
       <p className="mt-1 whitespace-pre-line text-body break-words">{text}</p>
     </div>
@@ -187,20 +195,21 @@ function RatingForm({
   engagementId,
   action,
   initial,
-  onSaved,
+  onAnswer,
   onCancel,
 }: {
   engagementId: string;
   action: RateAction;
   initial: { stars: number; comment: string | null } | null;
-  onSaved: (message: string | undefined) => void;
+  /** Every answer; the panel shows its message (ratingFormNotice). */
+  onAnswer: (answer: RateHireState) => void;
   /** Only when changing a rating already given. */
   onCancel?: () => void;
 }) {
   const [state, formAction, pending] = useActionState<RateHireState, FormData>(
     async (previous, form) => {
       const next = await action(previous, form);
-      if (next.status === "success") onSaved(next.message);
+      onAnswer(next);
       return next;
     },
     { status: "idle" },
@@ -283,7 +292,6 @@ function RatingForm({
       <p className="text-sm text-muted">
         Ratings stay hidden until you both rate or 14 days pass.
       </p>
-      <FormMessage status={state.status} message={state.message} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : onCancel ? "Save changes" : "Send rating"}
@@ -301,32 +309,30 @@ function RatingForm({
 function RemoveRating({
   engagementId,
   action,
-  onRemoved,
+  onAnswer,
 }: {
   engagementId: string;
   action: DeleteAction;
-  onRemoved: (message: string | undefined) => void;
+  /** Every answer; the panel shows its message (ratingFormNotice). */
+  onAnswer: (answer: DeleteHireRatingState) => void;
 }) {
-  const [state, formAction, pending] = useActionState<
+  const [, formAction, pending] = useActionState<
     DeleteHireRatingState,
     FormData
   >(
     async (previous, form) => {
       const next = await action(previous, form);
-      if (next.status === "success") onRemoved(next.message);
+      onAnswer(next);
       return next;
     },
     { status: "idle" },
   );
   return (
-    <form action={formAction} className="space-y-2">
+    <form action={formAction}>
       <input type="hidden" name="engagementId" value={engagementId} />
       <Button type="submit" variant="ghost" size="sm" disabled={pending}>
         {pending ? "Removing…" : "Remove"}
       </Button>
-      {state.status === "error" && (
-        <FormMessage status="error" message={state.message} />
-      )}
     </form>
   );
 }
