@@ -2409,6 +2409,7 @@ export type Database = {
           rating_id: string
           reason: Database["public"]["Enums"]["rating_report_reason"]
           reporter_id: string
+          resolution_note: string | null
           resolved_at: string | null
           resolved_by: string | null
         }
@@ -2419,6 +2420,7 @@ export type Database = {
           rating_id: string
           reason: Database["public"]["Enums"]["rating_report_reason"]
           reporter_id: string
+          resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
         }
@@ -2429,6 +2431,7 @@ export type Database = {
           rating_id?: string
           reason?: Database["public"]["Enums"]["rating_report_reason"]
           reporter_id?: string
+          resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
         }
@@ -3286,6 +3289,10 @@ export type Database = {
       }
       destination_host: { Args: { url: string }; Returns: string }
       director_verified: { Args: { person: string }; Returns: boolean }
+      dismiss_rating_report: {
+        Args: { note?: string; report: string }
+        Returns: undefined
+      }
       display_name_of: { Args: { person: string }; Returns: string }
       edit_application: {
         Args: { application: string; note: string; proposed_price_kobo: number }
@@ -3466,6 +3473,20 @@ export type Database = {
           stars: number
         }[]
       }
+      list_hidden_ratings: {
+        Args: { page_offset?: number; page_size?: number }
+        Returns: {
+          comment: string
+          engagement_id: string
+          hidden_at: string
+          hidden_reason: string
+          rated_name: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
       list_open_campaigns: {
         Args: {
           niche_slug?: string
@@ -3486,13 +3507,19 @@ export type Database = {
           comment: string
           engagement_id: string
           note: string
+          rated_id: string
           rated_name: string
+          rated_role: Database["public"]["Enums"]["user_role"]
+          rated_slug: string
+          rater_id: string
           rater_name: string
+          rater_slug: string
           rating_id: string
           reason: Database["public"]["Enums"]["rating_report_reason"]
           reply: string
           report_id: string
           reported_at: string
+          reporter_id: string
           stars: number
         }[]
       }
@@ -3592,6 +3619,13 @@ export type Database = {
           state: string
           verified_at: string
           verified_follower_count: number
+        }[]
+      }
+      own_rating_summary: {
+        Args: never
+        Returns: {
+          average: number
+          raters: number
         }[]
       }
       own_received_ratings: {

@@ -323,11 +323,12 @@ select is((select array[user_id::text, actor_id::text, reason] from public.moder
   array['00000000-0000-0000-0000-0000000cd002', '00000000-0000-0000-0000-0000000cd021', 'Checked again: it is fair'],
   'moderation_events records the unhiding too');
 
--- A reason can be as long as 500 characters.
+-- A reason can be as long as 500 characters. (Hiding a rating before the
+-- reveal is refused since 20261205100700; hire_rating_admin.test.sql.)
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "cdcdcdcd-0000-0000-0000-0000000cd021"}'; -- Efe
-select lives_ok($$ select public.hide_rating('cd000000-0000-0000-0000-00000000f004', repeat('b', 500)) $$,
-  'an admin can hide a rating before the reveal, with a 500-character reason');
+select lives_ok($$ select public.hide_rating('cd000000-0000-0000-0000-00000000f001', repeat('b', 500)) $$,
+  'an admin can hide a rating with a 500-character reason');
 reset role;
 select is((select char_length(reason) from public.moderation_events where kind = 'rating_hidden'
             and user_id = '00000000-0000-0000-0000-0000000cd001'),

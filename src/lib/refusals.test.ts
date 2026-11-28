@@ -67,6 +67,8 @@ test("only known codes count as refusals", () => {
     "reply_closed",
     "report_open",
     "no_such_rating",
+    "rating_not_revealed",
+    "no_such_report",
   ]) {
     assert.equal(isRefusal(code), true, code);
   }
@@ -104,4 +106,6 @@ test("rating refusals say what went wrong", () => {
     "You’ve already reported this rating.",
   );
   assert.equal(refusalText("no_such_rating"), "We couldn’t find that rating.");
+  assert.match(refusalText("rating_not_revealed"), /revealed/);
+  assert.equal(refusalText("no_such_report"), "That report is already closed.");
 });

@@ -1,9 +1,10 @@
-// Data access for hire ratings (migrations 20261205100000 to 20261205100500).
+// Data access for hire ratings (migrations 20261205100000 to 20261205100700).
 // Every write goes through a database function that checks the caller and the
 // hire; nobody reads the ratings tables directly.
 
 import "server-only";
 
+import { isUuid } from "@/lib/form-data";
 import type { RatingReportReason, RatingSummary } from "@/lib/ratings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -281,6 +282,7 @@ export async function getCreatorRatings(
 export async function listCampaignBusinessRatings(
   campaignId: string,
 ): Promise<ListedRating[]> {
+  if (!isUuid(campaignId)) return [];
   const { data, error } = await createAdminClient()
     .from("campaigns")
     .select("business_id")
@@ -300,6 +302,21 @@ export type ReceivedRating = ListedRating & {
   /** Removed by an admin; its comment is left out. */
   hidden: boolean;
 };
+
+/**
+ * The signed-in person's own summary, under the same rules as everyone
+ * else's view of it: one voice per rater, no average under 3 raters.
+ */
+export async function ownRatingSummary(): Promise<RatingSummary> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("own_rating_summary");
+  if (error) throw new Error(`own rating summary failed (${error.code})`);
+  const row = data[0];
+  // The generated types don't model SQL nulls in returned rows.
+  return row
+    ? summaryOf(row.raters, row.average ?? null)
+    : { raters: 0, average: null };
+}
 
 /** Every revealed rating the signed-in person received, newest first. */
 export async function ownReceivedRatings(): Promise<ReceivedRating[]> {
@@ -357,9 +374,10 @@ export async function reportRating(
 // Admins --------------------------------------------------------------------------------
 
 /**
- * An admin hides a rating (and its reply) with a reason of 3 to 500
+ * An admin hides a revealed rating (and its reply) with a reason of 3 to 500
  * characters; its open reports are resolved and both people are told.
- * Refused with no_such_rating when it is already hidden.
+ * Refused with no_such_rating when it is already hidden, and with
+ * rating_not_revealed before the reveal.
  */
 export async function hideRating(
   ratingId: string,
@@ -374,7 +392,10 @@ export async function hideRating(
   return { ok: true, value: null };
 }
 
-/** An admin shows a hidden rating again, with a reason of 3 to 500 characters. */
+/**
+ * An admin shows a hidden rating again, with a reason of 3 to 500
+ * characters. Refused with no_such_rating when it isn't hidden.
+ */
 export async function unhideRating(
   ratingId: string,
   reason: string,
@@ -398,8 +419,15 @@ export type RatingReport = {
   stars: number;
   comment: string | null;
   reply: string | null;
+  reporterId: string;
+  raterId: string;
   raterName: string | null;
+  /** The rater's profile address, when the rater is a creator. */
+  raterSlug: string | null;
+  ratedId: string;
+  ratedRole: "business" | "influencer" | "admin";
   ratedName: string | null;
+  ratedSlug: string | null;
 };
 
 /** Open rating reports, oldest first. Admins only. */
@@ -417,6 +445,67 @@ export async function listRatingReports(): Promise<RatingReport[]> {
     stars: row.stars,
     comment: row.comment ?? null,
     reply: row.reply ?? null,
+    reporterId: row.reporter_id,
+    raterId: row.rater_id,
+    raterName: row.rater_name ?? null,
+    raterSlug: row.rater_slug ?? null,
+    ratedId: row.rated_id,
+    ratedRole: row.rated_role,
+    ratedName: row.rated_name ?? null,
+    ratedSlug: row.rated_slug ?? null,
+  }));
+}
+
+/**
+ * An admin closes an open report without hiding the rating, with an optional
+ * note of up to 500 characters (kept on the report). Nobody is told.
+ * Refused with no_such_report when the report isn't open any more.
+ */
+export async function dismissRatingReport(
+  reportId: string,
+  note: string | null,
+): Promise<Result<null>> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("dismiss_rating_report", {
+    report: reportId,
+    note: note ?? undefined,
+  });
+  if (error) {
+    if (error.code === "P0002") return { ok: false, reason: "no_such_report" };
+    return refused(error, "dismissing a rating report");
+  }
+  return { ok: true, value: null };
+}
+
+export type HiddenRating = {
+  ratingId: string;
+  engagementId: string;
+  stars: number;
+  comment: string | null;
+  reply: string | null;
+  hiddenAt: string;
+  hiddenReason: string;
+  raterName: string | null;
+  ratedName: string | null;
+};
+
+/** Hidden ratings, the most recently hidden first. Admins only. */
+export async function listHiddenRatings(
+  pageSize = 50,
+): Promise<HiddenRating[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("list_hidden_ratings", {
+    page_size: pageSize,
+  });
+  if (error) throw new Error(`hidden ratings failed (${error.code})`);
+  return data.map((row) => ({
+    ratingId: row.rating_id,
+    engagementId: row.engagement_id,
+    stars: row.stars,
+    comment: row.comment ?? null,
+    reply: row.reply ?? null,
+    hiddenAt: row.hidden_at,
+    hiddenReason: row.hidden_reason,
     raterName: row.rater_name ?? null,
     ratedName: row.rated_name ?? null,
   }));
