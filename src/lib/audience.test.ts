@@ -7,8 +7,10 @@ import {
   AUDIENCE_POST_FORMAT,
   audienceSourceText,
   audienceText,
+  bpsToPercentText,
   ownAudienceReason,
   parseAudience,
+  parseFollowerCount,
   parseRecentViews,
   percentToBps,
   recheckView,
@@ -136,6 +138,13 @@ test("recent views: what isn't a list of view counts", () => {
     const result = parseRecentViews(bad);
     assert.ok(!Array.isArray(result) && result.error.length > 0, bad);
   }
+  // The error asks for one number per line, never for commas: "250,300,400"
+  // reads as one number.
+  const typo = parseRecentViews("250\nabc");
+  assert.ok(!Array.isArray(typo));
+  assert.match(typo.error, /one per line\.$/);
+  assert.doesNotMatch(typo.error, /comma/);
+  assert.deepEqual(parseRecentViews("250,300,400"), [250300400]);
   assert.deepEqual(
     parseRecentViews("1 2 3 4 5 6 7 8 9 10"),
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -157,6 +166,30 @@ test("a cut-off typed as a percent, in basis points", () => {
       typeof result === "object" && result !== null && "error" in result,
       bad,
     );
+  }
+});
+
+test("a cut-off in basis points, shown as the percent the admin typed", () => {
+  assert.equal(bpsToPercentText(300), "3");
+  assert.equal(bpsToPercentText(350), "3.5");
+  assert.equal(bpsToPercentText(1225), "12.25");
+  assert.equal(bpsToPercentText(5), "0.05");
+  assert.equal(bpsToPercentText(1), "0.01");
+  assert.equal(bpsToPercentText(10000), "100");
+  // What the form shows reads back as the same cut-off.
+  for (const bps of [1, 5, 50, 99, 100, 350, 1225, 9999, 10000]) {
+    assert.equal(percentToBps(bpsToPercentText(bps)), bps);
+  }
+});
+
+test("the follower count an admin saw", () => {
+  assert.equal(parseFollowerCount("12400"), 12400);
+  assert.equal(parseFollowerCount(" 12,400 "), 12400);
+  assert.equal(parseFollowerCount("0"), 0);
+  assert.equal(parseFollowerCount("2000000000"), 2_000_000_000);
+  for (const bad of ["", "abc", "-5", "1.5", "12K", "2000000001"]) {
+    const result = parseFollowerCount(bad);
+    assert.ok(typeof result === "object" && "error" in result, bad);
   }
 });
 

@@ -145,9 +145,10 @@ export function parseAudience(value: unknown): AudienceFigures | null {
 }
 
 /**
- * The admin's list of recent views: one per line, or separated by commas,
- * spaces or semicolons. A comma between digits is a thousands separator
- * ("1,200"), so "250,30" is refused rather than guessed. Blank is no views.
+ * The admin's list of recent views. The form asks for one per line; commas,
+ * spaces or semicolons between numbers are accepted too. A comma between
+ * digits is a thousands separator ("1,200"), so "250,30" is refused rather
+ * than guessed, and the error never suggests commas. Blank is no views.
  */
 export function parseRecentViews(text: string): number[] | { error: string } {
   const tokens = text
@@ -164,7 +165,7 @@ export function parseRecentViews(text: string): number[] | { error: string } {
   for (const token of tokens) {
     if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(token)) {
       return {
-        error: `“${token}” isn’t a view count. Use whole numbers, like 1,200, one per line or separated by commas.`,
+        error: `“${token}” isn’t a view count. Use whole numbers, like 1,200, one per line.`,
       };
     }
     const value = Number(token.replaceAll(",", ""));
@@ -195,6 +196,31 @@ export function percentToBps(text: string): number | null | { error: string } {
     };
   }
   return bps;
+}
+
+/** A cut-off in basis points as the percent an admin types: 350 is "3.5". */
+export function bpsToPercentText(bps: number): string {
+  const whole = Math.floor(bps / 100);
+  const hundredths = bps % 100;
+  if (hundredths === 0) return String(whole);
+  return `${whole}.${String(hundredths).padStart(2, "0").replace(/0$/, "")}`;
+}
+
+/**
+ * The follower count an admin saw ("12400" or "12,400"), as a whole number
+ * the database can store.
+ */
+export function parseFollowerCount(text: string): number | { error: string } {
+  const raw = text.replace(/[,\s]/g, "");
+  const value = Number(raw);
+  if (
+    !/^\d+$/.test(raw) ||
+    !Number.isSafeInteger(value) ||
+    value > 2_000_000_000
+  ) {
+    return { error: "Enter the follower count you saw, e.g. 12400." };
+  }
+  return value;
 }
 
 /** What a creator's own platform offers for a recheck. */

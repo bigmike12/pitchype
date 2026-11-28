@@ -139,8 +139,9 @@ and the views of the creator's recent posts.
   one flop can't sink a good one.
 - Checks are **append-only**, like `moderation_events`: a recheck writes a
   new check, and the latest one counts. Each check stores the handle it was
-  made on, the admin, the time, the source (`admin` now; `connected` arrives
-  with piece 2) and the recheck request it answers, if any.
+  made on, the admin, the time and the source (`admin` now; `connected`
+  arrives with piece 2). A recheck request stores the check that answered it
+  (`check_id`).
 - **Only verified handles can be checked** (my call). The figures only mean
   something if the account is proven to be the creator's, and verification
   already proves that.

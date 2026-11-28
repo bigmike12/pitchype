@@ -875,6 +875,41 @@ validated; everything below waits for switching them on.
 - [ ] Contact-form spam is held back by a honeypot and 5 sends per IP per
       hour; revisit (e.g. a CAPTCHA) only if spam gets through.
 
+## 18. Audience check (2026-11-27)
+
+Piece 1 (admin checks, the flag, the filter, recheck, the campaign switch) is
+built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
+
+- [ ] **You:** push migrations `20261204100000` to `20261204100400` to the
+      hosted project after the PR merges (dry-run first).
+- [ ] **You:** set the first cut-offs on `/admin/verification` once a
+      handful of creators per platform have been checked, from what real
+      checks show. Until then nothing is flagged.
+- [ ] **You:** start the TikTok app review now (Login Kit with
+      `user.info.stats` and `video.list`); it can take weeks and piece 2 needs
+      it.
+- [ ] Piece 2: TikTok connect (own design): the creator signs in with TikTok
+      and we read followers and recent videos' views as a check (source
+      `connected`); a recheck on a connected platform fetches at once. One
+      boundary file and an entry in `docs/PROVIDERS.md`.
+- [ ] Piece 3: YouTube connect, then Instagram connect (professional
+      accounts only), each its own design.
+- [ ] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
+      shown on profiles (own design).
+- [ ] Browser check of the creator's recheck flow, which wasn't exercised in
+      a browser: press "Request a recheck", see the open and too-soon states,
+      answer it as an admin, see the bell notice, check at 390px, and check
+      that the campaign page's "Request a recheck" link scrolls to
+      `#audience-<platform>` on the profile (the section is inside a Suspense
+      boundary, so the jump may not fire on client navigation).
+- [ ] **Owner note:** re-verifying a handle brings back its older flag
+      without a fresh notice (the creator was told when it first appeared).
+      This follows the design's "re-verifying doesn't clear a flag"; add a
+      notice if it confuses people.
+- [ ] The recheck queue shows the last figures but not whether the creator
+      is flagged (`list_audience_rechecks()` doesn't return the state); add it
+      if admins need it when answering.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project
