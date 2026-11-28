@@ -249,18 +249,22 @@ export function DirectoryFilters({
                 )}
               </div>
               {showViewsFilter && (
-                <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink lg:mt-3 lg:min-h-9">
-                  <input
-                    type="checkbox"
-                    name="views"
-                    value="fit"
-                    defaultChecked={filters.hideLowViews === true}
-                    // Reset when a chip link removes the filter.
-                    key={String(filters.hideLowViews === true)}
-                    className="size-5 shrink-0 accent-ink"
-                  />
-                  Hide creators whose views are low for their audience size
-                </label>
+                // Applies as soon as it's ticked, like Sort, so nobody has
+                // to find the Search button for a switch.
+                <SubmitOnChange>
+                  <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink lg:mt-3 lg:min-h-9">
+                    <input
+                      type="checkbox"
+                      name="views"
+                      value="fit"
+                      defaultChecked={filters.hideLowViews === true}
+                      // Reset when a chip link removes the filter.
+                      key={String(filters.hideLowViews === true)}
+                      className="size-5 shrink-0 accent-ink"
+                    />
+                    Hide creators whose views are low for their audience size
+                  </label>
+                </SubmitOnChange>
               )}
               <Button type="submit" className="mt-5 w-full lg:hidden">
                 Show creators
