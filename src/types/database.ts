@@ -2401,6 +2401,68 @@ export type Database = {
         }
         Relationships: []
       }
+      rating_reports: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          rating_id?: string
+          reason?: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rating_reports_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "hire_ratings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "rating_voices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ratings_launch: {
         Row: {
           id: boolean
@@ -3302,6 +3364,10 @@ export type Database = {
         Args: { reason: string; sample: string }
         Returns: undefined
       }
+      hide_rating: {
+        Args: { rating: string; reason: string }
+        Returns: undefined
+      }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
       hire_rateable: {
         Args: { engagement: string; person: string }
@@ -3412,6 +3478,22 @@ export type Database = {
         Returns: {
           campaign: Json
           total_count: number
+        }[]
+      }
+      list_rating_reports: {
+        Args: never
+        Returns: {
+          comment: string
+          engagement_id: string
+          note: string
+          rated_name: string
+          rater_name: string
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reply: string
+          report_id: string
+          reported_at: string
+          stars: number
         }[]
       }
       list_verified_platforms: {
@@ -3653,6 +3735,10 @@ export type Database = {
           released: number
         }[]
       }
+      reply_to_rating: {
+        Args: { body: string; rating: string }
+        Returns: undefined
+      }
       report_campaign: {
         Args: {
           campaign: string
@@ -3668,6 +3754,14 @@ export type Database = {
           reason_code: Database["public"]["Enums"]["report_reason"]
         }
         Returns: undefined
+      }
+      report_rating: {
+        Args: {
+          note?: string
+          rating: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+        }
+        Returns: string
       }
       request_audience_recheck: {
         Args: { on_platform: Database["public"]["Enums"]["social_platform"] }
@@ -3950,6 +4044,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["campaign_status"]
       }
       unblock_user: { Args: { other: string }; Returns: undefined }
+      unhide_rating: {
+        Args: { rating: string; reason: string }
+        Returns: undefined
+      }
       unmark_feedback_duplicate: {
         Args: { request_id: string }
         Returns: undefined
@@ -4062,6 +4160,8 @@ export type Database = {
         | "appeal_declined"
         | "portfolio_sample_hidden"
         | "cover_removed"
+        | "rating_hidden"
+        | "rating_unhidden"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -4114,6 +4214,7 @@ export type Database = {
         | "audience_cleared"
         | "audience_recheck_done"
       payment_model: "fixed" | "per_click"
+      rating_report_reason: "abusive" | "untrue" | "contact_details" | "other"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -4303,6 +4404,8 @@ export const Constants = {
         "appeal_declined",
         "portfolio_sample_hidden",
         "cover_removed",
+        "rating_hidden",
+        "rating_unhidden",
       ],
       notification_kind: [
         "application_received",
@@ -4357,6 +4460,7 @@ export const Constants = {
         "audience_recheck_done",
       ],
       payment_model: ["fixed", "per_click"],
+      rating_report_reason: ["abusive", "untrue", "contact_details", "other"],
       report_reason: [
         "inappropriate_photo",
         "impersonation",

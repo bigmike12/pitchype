@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(71);
+select plan(72);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada and Kemi are businesses, Bayo is a creator, Efe is an admin. Every hire
@@ -175,12 +175,13 @@ select is((select array[rated_id::text, rater_role::text] from public.hire_ratin
   array['00000000-0000-0000-0000-0000000ad001', 'influencer'], 'Bayo''s rating is of Ada, as the creator');
 select ok(public.hire_rating_revealed('ad000000-0000-0000-0000-00000000e001'), 'two ratings reveal the hire');
 
--- A rating an admin hid is not shown to the other side (hidden here as the owner).
-update public.hire_ratings
-   set hidden_at = now(), hidden_by = '00000000-0000-0000-0000-0000000ad004', hidden_reason = 'Abusive words'
+-- A rating an admin hid is not shown to the other side.
+select set_config('test.bayo_rating', id::text, true) from public.hire_ratings
  where engagement_id = 'ad000000-0000-0000-0000-00000000e001' and rater_id = '00000000-0000-0000-0000-0000000ad002';
-
 set local role authenticated;
+set local request.jwt.claims = '{"sub": "adadadad-0000-0000-0000-0000000ad004"}'; -- Efe
+select lives_ok($$ select public.hide_rating(current_setting('test.bayo_rating')::uuid, 'Abusive words') $$,
+  'an admin hides Bayo''s rating of Ada');
 set local request.jwt.claims = '{"sub": "adadadad-0000-0000-0000-0000000ad001"}'; -- Ada
 select is(public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') -> 'theirs', 'null'::jsonb,
   'a hidden rating isn''t shown to the person it rates');
