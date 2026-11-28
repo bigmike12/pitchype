@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(69);
+select plan(72);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada, Kemi and Tola are businesses, Bayo is a creator, Efe is an admin.
@@ -124,7 +124,23 @@ select throws_ok($$ select public.reply_to_rating('cd000000-0000-0000-0000-00000
 select is((select reply from public.list_creator_ratings('00000000-0000-0000-0000-0000000cd011')
             where rating_id = 'cd000000-0000-0000-0000-00000000f001'),
   'Thank you, Ada', 'other businesses see the reply under the rating');
+set local request.jwt.claims = '{"sub": "cdcdcdcd-0000-0000-0000-0000000cd001"}'; -- Ada
+select is(public.hire_rating_state('cd000000-0000-0000-0000-00000000e001') #>> '{mine,reply}',
+  'Thank you, Ada', 'Ada sees Bayo''s reply under her own rating on the hire page');
 reset role;
+
+-- A reply can't be written before the reveal; if one were stored, the rater
+-- still wouldn't see it until then (20261205100600).
+update public.hire_ratings set reply = 'Too early', replied_at = now()
+ where id = 'cd000000-0000-0000-0000-00000000f004';
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "cdcdcdcd-0000-0000-0000-0000000cd001"}'; -- Ada
+select is(public.hire_rating_state('cd000000-0000-0000-0000-00000000e004') -> 'mine',
+  '{"stars": 2, "comment": "Unrevealed", "reply": null, "hidden": false}'::jsonb,
+  'before the reveal the rater sees no reply');
+reset role;
+update public.hire_ratings set reply = null, replied_at = null
+ where id = 'cd000000-0000-0000-0000-00000000f004';
 
 select is((select count(*)::integer from public.moderation_events
             where user_id = '00000000-0000-0000-0000-0000000cd011' and kind = 'strike'),
@@ -250,6 +266,9 @@ select is((select array[raters::text, coalesce(average::text, 'none')] from publ
   array['2', 'none'], 'after hiding, Bayo has 2 raters and no average');
 select is((select count(*)::integer from public.list_creator_ratings('00000000-0000-0000-0000-0000000cd011')),
   0, 'and businesses see no list');
+select is(public.hire_rating_state('cd000000-0000-0000-0000-00000000e002') -> 'mine',
+  '{"stars": 4, "comment": "Good", "reply": null, "hidden": true}'::jsonb,
+  'Kemi sees her rating marked hidden, without the reply it took with it');
 
 set local request.jwt.claims = '{"sub": "cdcdcdcd-0000-0000-0000-0000000cd011"}'; -- Bayo
 select is((select array[hidden::text, coalesce(comment, 'none')] from public.own_received_ratings()

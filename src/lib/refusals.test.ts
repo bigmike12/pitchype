@@ -103,4 +103,5 @@ test("rating refusals say what went wrong", () => {
     refusalText("report_open"),
     "You’ve already reported this rating.",
   );
+  assert.equal(refusalText("no_such_rating"), "We couldn’t find that rating.");
 });

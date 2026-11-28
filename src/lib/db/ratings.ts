@@ -10,18 +10,7 @@ import { createSessionClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
 import { bool, isObject, num, str } from "./json";
-import { refused, type Refused, type Result } from "./refusal";
-
-// Replying to, reporting, hiding or unhiding a rating the caller can't act on
-// (none, not theirs, not revealed, already hidden) answers P0002, so the call
-// tells nobody anything about a rating they can't see.
-function ratingRefused(
-  error: { code?: string; message: string },
-  action: string,
-): Refused {
-  if (error.code === "P0002") return { ok: false, reason: "no_such_rating" };
-  return refused(error, action);
-}
+import { ratingRefused, refused, type Result } from "./refusal";
 
 // Rating a hire ------------------------------------------------------------------------
 
@@ -67,15 +56,25 @@ type HireRatingBase = {
   closesAt: string | null;
 };
 
-export type OwnHireRating = { stars: number; comment: string | null };
+/** A rating, and the rated person's reply to it. */
+export type OtherHireRating = {
+  stars: number;
+  comment: string | null;
+  reply: string | null;
+};
 
-export type OtherHireRating = OwnHireRating & { reply: string | null };
+/**
+ * The party's own rating. The reply to it shows only once revealed and while
+ * not hidden; `hidden` says Pitchype hid it (the notice carries the reason).
+ */
+export type OwnHireRating = OtherHireRating & { hidden: boolean };
 
 export type AdminHireRating = OtherHireRating & { hiddenAt: string | null };
 
 /**
- * What a party sees: their own rating and, once revealed and not hidden, the
- * other side's (with the reply they wrote to it).
+ * What a party sees: their own rating (with the other side's reply once
+ * revealed) and, once revealed and not hidden, the other side's (with the
+ * reply they wrote to it).
  */
 export type PartyHireRatings = HireRatingBase & {
   viewer: "party";
@@ -106,7 +105,14 @@ function toRating(value: Json | undefined): AdminHireRating | null {
 
 const own = (value: Json | undefined): OwnHireRating | null => {
   const rating = toRating(value);
-  return rating && { stars: rating.stars, comment: rating.comment };
+  return (
+    rating && {
+      stars: rating.stars,
+      comment: rating.comment,
+      reply: rating.reply,
+      hidden: isObject(value) && bool(value.hidden),
+    }
+  );
 };
 
 const other = (value: Json | undefined): OtherHireRating | null => {

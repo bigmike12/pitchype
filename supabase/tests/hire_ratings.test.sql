@@ -99,7 +99,7 @@ set local request.jwt.claims = '{"sub": "adadadad-0000-0000-0000-0000000ad001"}'
 select lives_ok($$ select public.rate_hire('ad000000-0000-0000-0000-00000000e001', 4, 'Great work') $$,
   'Ada rates Bayo 4 stars, blocked or not');
 select is(public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') -> 'mine',
-  '{"stars": 4, "comment": "Great work"}'::jsonb, 'Ada sees her own rating');
+  '{"stars": 4, "comment": "Great work", "reply": null, "hidden": false}'::jsonb, 'Ada sees her own rating');
 select is(public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') -> 'rateable', 'true'::jsonb,
   'Ada can still change it');
 select is(public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') ->> 'closes_at',
@@ -187,7 +187,7 @@ select is(public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') -> 't
   'a hidden rating isn''t shown to the person it rates');
 set local request.jwt.claims = '{"sub": "adadadad-0000-0000-0000-0000000ad002"}'; -- Bayo
 select is(public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') -> 'mine',
-  '{"stars": 3, "comment": null}'::jsonb, 'its author still sees it');
+  '{"stars": 3, "comment": null, "reply": null, "hidden": true}'::jsonb, 'its author still sees it, marked hidden');
 set local request.jwt.claims = '{"sub": "adadadad-0000-0000-0000-0000000ad004"}'; -- Efe
 select ok((public.hire_rating_state('ad000000-0000-0000-0000-00000000e001') #>> '{creator,hidden_at}') is not null,
   'an admin sees the hidden rating, marked hidden');

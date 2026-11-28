@@ -25,3 +25,17 @@ export function refused(
   }
   throw new Error(`${action} failed (${error.code})`);
 }
+
+/**
+ * Like refused(), for replying to, reporting, hiding or unhiding a rating:
+ * one the caller can't act on (none, not theirs, not revealed, already
+ * hidden) answers P0002, so the call tells nobody anything about a rating
+ * they can't see.
+ */
+export function ratingRefused(
+  error: { code?: string; message: string },
+  action: string,
+): Refused {
+  if (error.code === "P0002") return { ok: false, reason: "no_such_rating" };
+  return refused(error, action);
+}
