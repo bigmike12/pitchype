@@ -16,10 +16,15 @@
 --      closes it, as it does the handle's verification.
 --   5. Two checks on the same creator platform, or a check and a request,
 --      can't interleave: each takes the creator's influencer_platforms row
---      for update. Lock order: the cut-off row first (write_audience_check
---      only, for share; set_audience_cutoff takes only that row), then the
---      platform row, then the requests. review_handle_verification takes the
---      platform row before the verification request, as a handle change does.
+--      for update. One lock order for every path: the platform's
+--      audience_cutoffs row, then the creator's influencer_platforms row,
+--      then recheck requests and verification requests. Each path takes a
+--      leading part of that order or skips a step, never goes back:
+--      set_audience_cutoff takes only the cut-off row; write_audience_check
+--      and review_handle_verification take all three; request_audience_recheck
+--      and a handle change (its triggers) take the platform row, then
+--      requests. Because nobody holds a later lock while waiting for an
+--      earlier one, no wait cycle can form, whatever the lock modes.
 
 -- Requests --------------------------------------------------------------------------
 
@@ -404,15 +409,12 @@ begin
 end;
 $$;
 
--- Reviewing a verification, now locking the platform row first ---------------------
--- Same signature, checks, errors and behaviour as 20261204100000. Lock order:
--- the creator's platform row, then the verification request, then (inside
--- write_audience_check) the cut-off row for share and the platform row again,
--- already held. This is the order a handle change takes (the platform row,
--- then its release trigger updates the requests), so the two can't deadlock.
--- set_audience_cutoff locks only the cut-off row and waits for no platform
--- row, so it can't close a cycle with this either: at worst one waits for
--- the other to commit.
+-- Reviewing a verification, now in the one lock order -------------------------------
+-- Same signature, checks, errors and behaviour as 20261204100000. It takes
+-- the locks in invariant 5's order: the cut-off row (for share), the
+-- creator's platform row, then the verification request. Inside
+-- write_audience_check the cut-off and platform rows are already this
+-- transaction's, so taking them again waits for nobody.
 create or replace function public.review_handle_verification(
   request_id uuid,
   approve boolean,
@@ -435,13 +437,20 @@ begin
     raise exception 'only admins review verifications' using errcode = '42501';
   end if;
 
-  -- Which platform row to lock; read again under the lock below.
+  -- Which rows to lock. A request never changes creator or platform; its
+  -- status is read again under the locks below.
   select r.user_id, r.platform into req_user, req_platform
     from public.verification_requests r
    where r.id = request_id;
   if not found then
     raise exception 'this request is not waiting for review' using errcode = 'P0002';
   end if;
+
+  -- Invariant 5's order: the cut-off row, the platform row, the request.
+  perform 1
+     from public.audience_cutoffs c
+    where c.platform = req_platform
+      for share;
 
   perform 1
      from public.influencer_platforms pl

@@ -285,8 +285,8 @@ select throws_ok($$ select * from public.list_verified_platforms(0) $$,
   '22023', null, 'a page size of 0 is refused');
 
 create temporary table listed on commit drop as
-  select row_number() over () as n, l.*
-    from public.list_verified_platforms(200) l;
+  select l.ordinality as n, l.*
+    from public.list_verified_platforms(200) with ordinality as l;
 
 select ok(
   (select n from listed where user_id = '00000000-0000-0000-0000-0000000ae002' and platform = 'youtube')
