@@ -21,6 +21,7 @@ import { ClickProofList } from "@/components/clicks/click-proof-list";
 import { ClickSummary } from "@/components/clicks/click-summary";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
+import { RateHirePanel } from "@/components/ratings/rate-hire-form";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -44,13 +45,18 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { hireRatingState } from "@/lib/db/ratings";
 import { listSubmissions } from "@/lib/db/submissions";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
 import { formatNaira } from "@/lib/money";
 import { CONTACT_EMAIL } from "@/lib/site";
 
-import { openDisputeAction } from "./actions";
+import {
+  deleteHireRatingAction,
+  openDisputeAction,
+  rateHireAction,
+} from "./actions";
 import { CancelFundedForm } from "./cancel-form";
 import { ReviewForm } from "./review-form";
 
@@ -138,6 +144,15 @@ async function Engagement({ params }: { params: Params }) {
     clickTiming,
   );
   const showReview = status.canReview && toReview !== undefined;
+  // Ratings: nothing for a hire that never started or settled before
+  // ratings launched (the database says it isn't rateable and has none).
+  const ratingState = await hireRatingState(engagement.id);
+  const ratings =
+    ratingState?.viewer === "party" &&
+    (ratingState.rateable || ratingState.mine || ratingState.theirs)
+      ? ratingState
+      : null;
+  const offerRating = ratings !== null && ratings.rateable && !ratings.mine;
   const applicationsHref = `/business/campaigns/${engagement.campaign.id}/applications`;
 
   const timeline = [
@@ -195,6 +210,14 @@ async function Engagement({ params }: { params: Params }) {
                 >
                   Back to applications
                 </Link>
+              ) : offerRating ? (
+                // Right after accepting the work, this is what the page offers.
+                <Link
+                  href="#rating"
+                  className={buttonVariants({ variant: "secondary" })}
+                >
+                  Rate this creator
+                </Link>
               ) : undefined
             }
           >
@@ -230,6 +253,19 @@ async function Engagement({ params }: { params: Params }) {
           </dl>
         </div>
         <div className="space-y-4 xl:col-start-1">
+          {ratings && (
+            <RateHirePanel
+              engagementId={engagement.id}
+              ratings={ratings}
+              ratee="creator"
+              name={engagement.creator.name}
+              closesAtText={
+                ratings.closesAt ? formatDateTime(ratings.closesAt) : null
+              }
+              rateAction={rateHireAction}
+              deleteAction={deleteHireRatingAction}
+            />
+          )}
           {clicks && (
             <SectionCard id="clicks-title" title="Clicks" padded>
               <ClickSummary

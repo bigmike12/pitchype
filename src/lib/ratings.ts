@@ -29,6 +29,33 @@ export function ratedMonthText(date: string | Date): string {
 /** The longest comment or reply, after trimming (the database checks it too). */
 export const RATING_COMMENT_MAX = 500;
 
+export type RatingInput = { stars: number; comment: string | null };
+
+/**
+ * A rating form's stars (a whole number from 1 to 5) and optional comment
+ * (blank is none; up to 500 characters after trimming, counted as the
+ * database counts them, so an emoji is one). rate_hire() checks both again.
+ */
+export function parseRating(
+  starsRaw: string,
+  commentRaw: string,
+):
+  | { ok: true; value: RatingInput }
+  | { ok: false; errors: { stars?: string; comment?: string } } {
+  const errors: { stars?: string; comment?: string } = {};
+  const stars = /^[1-5]$/.test(starsRaw) ? Number(starsRaw) : null;
+  if (stars === null) errors.stars = "Choose from 1 to 5 stars.";
+  const comment = commentRaw.trim();
+  if ([...comment].length > RATING_COMMENT_MAX) {
+    errors.comment = `Keep the comment to ${RATING_COMMENT_MAX} characters or fewer.`;
+  }
+  if (stars === null || errors.comment) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { stars, comment: comment === "" ? null : comment },
+  };
+}
+
 /** The rating_report_reason enum, with the words people pick from. */
 export const RATING_REPORT_REASONS = [
   { value: "abusive", label: "Abusive" },

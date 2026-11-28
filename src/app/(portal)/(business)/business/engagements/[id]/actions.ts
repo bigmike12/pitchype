@@ -9,6 +9,12 @@ import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, type FormState } from "@/lib/form-data";
 import { openDisputeFromForm, type DisputeState } from "@/lib/open-dispute";
 import { parseDenialReasons } from "@/lib/proof";
+import {
+  deleteHireRatingFromForm,
+  rateHireFromForm,
+  type DeleteHireRatingState,
+  type RateHireState,
+} from "@/lib/rate-hire";
 import { refusalText } from "@/lib/refusals";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -122,4 +128,26 @@ export async function openDisputeAction(
   const state = await openDisputeFromForm(user.id, form);
   if (state.status === "success") sendEmailsAfterResponse();
   return state;
+}
+
+/**
+ * The business rates the creator on a finished hire, or changes its rating
+ * while it is still hidden. The database checks it's this business's hire and
+ * that rating is open.
+ */
+export async function rateHireAction(
+  _previous: RateHireState,
+  form: FormData,
+): Promise<RateHireState> {
+  await requireRole("business");
+  return rateHireFromForm(form);
+}
+
+/** The business removes its rating while it is still hidden. */
+export async function deleteHireRatingAction(
+  _previous: DeleteHireRatingState,
+  form: FormData,
+): Promise<DeleteHireRatingState> {
+  await requireRole("business");
+  return deleteHireRatingFromForm(form);
 }
