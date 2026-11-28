@@ -537,6 +537,7 @@ export type Database = {
           updated_at: string
           utm_tags: boolean
           verified_only: boolean
+          views_fit_only: boolean
         }
         Insert: {
           applications_close_on: string
@@ -572,6 +573,7 @@ export type Database = {
           updated_at?: string
           utm_tags?: boolean
           verified_only?: boolean
+          views_fit_only?: boolean
         }
         Update: {
           applications_close_on?: string
@@ -607,6 +609,7 @@ export type Database = {
           updated_at?: string
           utm_tags?: boolean
           verified_only?: boolean
+          views_fit_only?: boolean
         }
         Relationships: [
           {
@@ -3555,6 +3558,7 @@ export type Database = {
           title: string
           utm_tags?: boolean
           verified_only: boolean
+          views_fit_only?: boolean
         }
         Returns: string
       }
