@@ -23,18 +23,16 @@ const fits: AudienceFigures = {
   checkedAt: "2026-11-14T10:00:00Z",
 };
 
-test("views as a share of followers: whole percent, one decimal under 1%", () => {
+test("views as a share of followers: rounded down, one decimal under 1%", () => {
   assert.equal(viewsShareText(250, 7394), "3%");
   assert.equal(viewsShareText(30, 7394), "0.4%");
   assert.equal(viewsShareText(74, 7394), "1%");
   assert.equal(viewsShareText(0, 7394), "0%");
-  assert.equal(viewsShareText(9000, 7394), "122%");
+  assert.equal(viewsShareText(9000, 7394), "121%");
+  // 3.50% must not show as 4%: the share never overstates.
+  assert.equal(viewsShareText(259, 7394), "3%");
+  assert.equal(viewsShareText(73, 7394), "0.9%");
   assert.equal(viewsShareText(250, 0), null);
-  // Just under 1% rounds up to a whole percent, not "1.0%".
-  assert.equal(viewsShareText(9_970, 1_000_000), "1%");
-  // Halves round up, in integer maths.
-  assert.equal(viewsShareText(25, 1000), "3%");
-  assert.equal(viewsShareText(5, 1000), "0.5%");
 });
 
 test("the figures line", () => {

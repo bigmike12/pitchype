@@ -56,22 +56,20 @@ const count = (value: number, one: string, many: string) =>
 
 /**
  * Median views as a share of followers: "3%", or one decimal under 1%
- * ("0.4%"). Integer maths, halves rounded up. Null for no followers.
+ * ("0.4%"). Rounded down, in integer maths, so the share never overstates
+ * (3.5% reads "3%", never "4%" beside a 4% cut-off). Null for no followers.
  */
 export function viewsShareText(
   medianViews: number,
   followerCount: number,
 ): string | null {
   if (followerCount <= 0) return null;
-  // round(a / b) for whole numbers a, b > 0, without floating point.
-  const rounded = (a: number, b: number) => Math.floor((2 * a + b) / (2 * b));
   if (medianViews * 100 >= followerCount) {
-    return `${rounded(medianViews * 100, followerCount)}%`;
+    return `${Math.floor((medianViews * 100) / followerCount)}%`;
   }
-  // Under 1%: tenths, which can still round up to a whole 1%.
-  const tenths = rounded(medianViews * 1000, followerCount);
+  // Under 1%: tenths, rounded down, so never "1.0%".
+  const tenths = Math.floor((medianViews * 1000) / followerCount);
   if (tenths === 0) return "0%";
-  if (tenths >= 10) return "1%";
   return `0.${tenths}%`;
 }
 

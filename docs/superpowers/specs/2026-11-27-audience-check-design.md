@@ -277,8 +277,8 @@ Into the one `notifications` table (§8), never to the admin who acted:
 - §4a: design-system tokens and components only; the flag is a neutral
   callout, not red alarm styling; check at 390px; skeletons for any new page
   section that loads.
-- Figures are whole numbers; the share of followers is shown rounded to a
-  whole percent (one decimal under 1%).
+- Figures are whole numbers; the share of followers is shown rounded down to a
+  whole percent (one decimal under 1%), so it never overstates.
 - Migrations are new files; `supabase db reset` clean; generated types
   regenerated.
 
