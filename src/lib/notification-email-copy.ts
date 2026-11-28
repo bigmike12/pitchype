@@ -13,12 +13,14 @@ import { formatDay } from "./campaign.ts";
 import { formatDateTime } from "./creator-profile.ts";
 import { formatNaira } from "./money.ts";
 import {
+  audienceFigures,
   describeNotification,
   identityFailureLine,
   kobo,
   payoutAmount,
   payoutSentBody,
   platformLabel,
+  recheckResult,
   reviewBody,
   settlementBody,
   type NotificationRow,
@@ -893,6 +895,65 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         ],
         button: "Read our answer",
       };
+
+    // Audience checks: a gap between views and followers, never why ----------
+    case "audience_flagged": {
+      const platform = platformLabel(d.platform);
+      const figures = audienceFigures(d);
+      return {
+        subject: `Views on your ${platform} posts look low for your audience size`,
+        blocks: [
+          p(
+            `We looked at your recent ${platform} posts, and their views are low for the number of followers you have.`,
+          ),
+          ...(figures ? [p(figures)] : []),
+          p(
+            "Businesses see this next to your figures, and some campaigns are open only to creators whose views fit their audience.",
+          ),
+          p(
+            "If your views have picked up since, ask for a recheck from your profile and we’ll look again.",
+          ),
+        ],
+        button: "Ask for a recheck",
+      };
+    }
+    case "audience_cleared": {
+      const platform = platformLabel(d.platform);
+      return {
+        subject: `Your ${platform} views now fit your audience size`,
+        blocks: [
+          p(
+            `Good news: the views on your recent ${platform} posts are in line with your number of followers, so the note about low views is gone from your profile.`,
+          ),
+          p(
+            "The views requirement on some campaigns no longer stops you applying.",
+          ),
+        ],
+        button: "See your profile",
+      };
+    }
+    case "audience_recheck_done": {
+      const platform = platformLabel(d.platform);
+      const next: Record<string, string> = {
+        low_views:
+          "Businesses still see the note on your profile. You can ask for another recheck a week after your last request.",
+        fits: "There’s nothing more you need to do.",
+        not_enough_posts:
+          "Once you’ve posted more, you can ask for another recheck from your profile.",
+      };
+      const state = text(d.state);
+      return {
+        subject: `We’ve rechecked your ${platform} views`,
+        blocks: [
+          p(
+            `We’ve looked at your recent ${platform} posts again, as you asked.`,
+          ),
+          p(recheckResult(d.state) ?? "Your profile shows what we found."),
+          ...(state && Object.hasOwn(next, state) ? [p(next[state])] : []),
+        ],
+        button: "See your profile",
+      };
+    }
     default:
       return null;
   }

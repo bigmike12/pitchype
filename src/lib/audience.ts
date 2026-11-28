@@ -1,0 +1,200 @@
+// Audience checks: the words for a platform's view figures and its flag, and
+// the parsers for the admin's check and cut-off forms. The flag itself is
+// decided in the database (creator_platform_status, migration
+// 20261204100000); this file only words it. No framework imports, so it can
+// be unit-tested. Design: docs/superpowers/specs/2026-11-27-audience-check-design.md.
+//
+// Wording never says "fake", "bought" or "fraud": we can show a gap between
+// views and followers, not prove why.
+
+import { formatDate, type Platform } from "./creator-profile.ts";
+
+export const AUDIENCE_STATES = [
+  "none",
+  "not_enough_posts",
+  "fits",
+  "low_views",
+] as const;
+export type AudienceState = (typeof AUDIENCE_STATES)[number];
+
+export function isAudienceState(value: unknown): value is AudienceState {
+  return (
+    typeof value === "string" &&
+    (AUDIENCE_STATES as readonly string[]).includes(value)
+  );
+}
+
+/** One platform's latest check; every figure is null when there is none. */
+export type AudienceFigures = {
+  state: AudienceState;
+  medianViews: number | null;
+  postCount: number | null;
+  followerCount: number | null;
+  checkedAt: string | null;
+};
+
+export const AUDIENCE_LOW_TEXT = "Views are low for this audience size";
+export const AUDIENCE_NOT_ENOUGH_TEXT =
+  "Not enough recent posts to check views";
+export const AUDIENCE_NONE_TEXT = "No view figures yet";
+
+/** The one kind of post whose views count on each platform. */
+export const AUDIENCE_POST_FORMAT: Record<Platform, string> = {
+  tiktok: "videos",
+  instagram: "Reels",
+  youtube: "long videos (not Shorts)",
+  x: "posts",
+};
+
+/** The most view counts a check takes (the database's limit too). */
+export const MAX_RECENT_VIEWS = 10;
+// Views are stored as Postgres integers.
+const MAX_VIEW_COUNT = 2_147_483_647;
+
+const count = (value: number, one: string, many: string) =>
+  `${value.toLocaleString("en-NG")} ${value === 1 ? one : many}`;
+
+/**
+ * Median views as a share of followers: "3%", or one decimal under 1%
+ * ("0.4%"). Integer maths, halves rounded up. Null for no followers.
+ */
+export function viewsShareText(
+  medianViews: number,
+  followerCount: number,
+): string | null {
+  if (followerCount <= 0) return null;
+  // round(a / b) for whole numbers a, b > 0, without floating point.
+  const rounded = (a: number, b: number) => Math.floor((2 * a + b) / (2 * b));
+  if (medianViews * 100 >= followerCount) {
+    return `${rounded(medianViews * 100, followerCount)}%`;
+  }
+  // Under 1%: tenths, which can still round up to a whole 1%.
+  const tenths = rounded(medianViews * 1000, followerCount);
+  if (tenths === 0) return "0%";
+  if (tenths >= 10) return "1%";
+  return `0.${tenths}%`;
+}
+
+/**
+ * "≈250 views per post · 3% of 7,394 followers"; the reason instead when
+ * there were too few posts to go on; null when there is no check.
+ */
+export function audienceText(a: AudienceFigures): string | null {
+  if (a.state === "none") return null;
+  if (a.state === "not_enough_posts") return AUDIENCE_NOT_ENOUGH_TEXT;
+  if (a.medianViews === null) return null;
+  const views = `≈${count(a.medianViews, "view", "views")} per post`;
+  if (a.followerCount === null) return views;
+  const share = viewsShareText(a.medianViews, a.followerCount);
+  if (share === null) return views;
+  return `${views} · ${share} of ${count(a.followerCount, "follower", "followers")}`;
+}
+
+/** "Checked by Pitchype on 14 Nov 2026" (the day in Lagos). */
+export function audienceSourceText(a: AudienceFigures): string | null {
+  if (a.state === "none" || a.checkedAt === null) return null;
+  return `Checked by Pitchype on ${formatDate(a.checkedAt)}`;
+}
+
+/** Why a creator's own platform is flagged, in plain words; null otherwise. */
+export function ownAudienceReason(a: AudienceFigures): string | null {
+  if (
+    a.state !== "low_views" ||
+    a.medianViews === null ||
+    a.followerCount === null
+  ) {
+    return null;
+  }
+  return `Your recent posts got a median of ${count(a.medianViews, "view", "views")}, which is low for ${count(a.followerCount, "follower", "followers")}.`;
+}
+
+/**
+ * The `audience` key of creator_platforms_json(): JSON null for viewers who
+ * don't see details, {"state":"none"}, or the state with its figures.
+ * Checked, not trusted: anything malformed is null.
+ */
+export function parseAudience(value: unknown): AudienceFigures | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const a = value as Record<string, unknown>;
+  if (!isAudienceState(a.state)) return null;
+
+  const whole = (field: unknown): number | null | undefined =>
+    field === undefined || field === null
+      ? null
+      : typeof field === "number" && Number.isInteger(field)
+        ? field
+        : undefined;
+  const medianViews = whole(a.median_views);
+  const postCount = whole(a.post_count);
+  const followerCount = whole(a.follower_count);
+  const checkedAt =
+    a.checked_at === undefined || a.checked_at === null
+      ? null
+      : typeof a.checked_at === "string"
+        ? a.checked_at
+        : undefined;
+  if (
+    medianViews === undefined ||
+    postCount === undefined ||
+    followerCount === undefined ||
+    checkedAt === undefined
+  ) {
+    return null;
+  }
+  return { state: a.state, medianViews, postCount, followerCount, checkedAt };
+}
+
+/**
+ * The admin's list of recent views: one per line, or separated by commas,
+ * spaces or semicolons. A comma between digits is a thousands separator
+ * ("1,200"), so "250,30" is refused rather than guessed. Blank is no views.
+ */
+export function parseRecentViews(text: string): number[] | { error: string } {
+  const tokens = text
+    // A comma with a digit on both sides belongs to a number; any other
+    // comma separates.
+    .split(/[\s;]+|,(?!\d)|(?<!\d),/)
+    .filter((token) => token !== "");
+  if (tokens.length > MAX_RECENT_VIEWS) {
+    return {
+      error: `Enter up to ${MAX_RECENT_VIEWS} view counts (you have ${tokens.length}).`,
+    };
+  }
+  const views: number[] = [];
+  for (const token of tokens) {
+    if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(token)) {
+      return {
+        error: `“${token}” isn’t a view count. Use whole numbers, like 1,200, one per line or separated by commas.`,
+      };
+    }
+    const value = Number(token.replaceAll(",", ""));
+    if (value > MAX_VIEW_COUNT) {
+      return { error: `“${token}” is more views than we can record.` };
+    }
+    views.push(value);
+  }
+  return views;
+}
+
+/**
+ * A cut-off typed as a percent of followers ("3", "0.5", "3%"), in basis
+ * points: 0.01% to 100%, up to 2 decimal places. Blank is null (no cut-off,
+ * so nothing on the platform is flagged).
+ */
+export function percentToBps(text: string): number | null | { error: string } {
+  const value = text.trim().replace(/\s*%$/, "");
+  if (value === "") return null;
+  const match = value.match(/^(\d{1,3})(?:\.(\d{1,2}))?$/);
+  const bps = match
+    ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"))
+    : null;
+  if (bps === null || bps < 1 || bps > 10_000) {
+    return {
+      error:
+        "Enter a percentage from 0.01 to 100, with up to 2 decimal places.",
+    };
+  }
+  return bps;
+}

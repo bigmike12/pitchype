@@ -497,6 +497,27 @@ export function describeNotification(
         body: null,
         href: "/account/standing",
       };
+    // Views flags: neutral words, never why (we can show a gap, not prove it).
+    case "audience_flagged": {
+      const figures = audienceFigures(d);
+      return {
+        title: `Views on your ${platformLabel(d.platform)} posts look low for your audience size`,
+        body: `${figures ? `${figures} ` : ""}If that’s changed, ask for a recheck on your profile.`,
+        href: "/profile",
+      };
+    }
+    case "audience_cleared":
+      return {
+        title: `Your ${platformLabel(d.platform)} views now fit your audience size`,
+        body: null,
+        href: "/profile",
+      };
+    case "audience_recheck_done":
+      return {
+        title: `We’ve rechecked your ${platformLabel(d.platform)} views`,
+        body: recheckResult(d.state),
+        href: "/profile",
+      };
     default:
       return null;
   }
@@ -533,6 +554,36 @@ export function platformLabel(value: unknown): string {
 }
 
 /** "₦47,500 " ready to sit before "payout", or "" if the amount is missing. */
+/**
+ * "Your recent posts got a median of 260 views for 7,394 followers.", or null
+ * when the facts are missing.
+ */
+export function audienceFigures(d: Record<string, unknown>): string | null {
+  const whole = (value: unknown) =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0
+      ? value.toLocaleString("en-NG")
+      : null;
+  const views = whole(d.median_views);
+  const followers = whole(d.follower_count);
+  if (views === null || followers === null) return null;
+  return `Your recent posts got a median of ${views} views for ${followers} followers.`;
+}
+
+// A lookup, not a switch: notification-email.test.ts reads every `case "…":`
+// in this file as a notification kind.
+const RECHECK_RESULTS: Record<string, string> = {
+  low_views: "They’re still low for your audience size.",
+  fits: "They fit your audience size.",
+  not_enough_posts: "There weren’t enough recent posts to check.",
+};
+
+/** What a finished recheck found, or null for a state this app doesn't know. */
+export function recheckResult(state: unknown): string | null {
+  return typeof state === "string" && Object.hasOwn(RECHECK_RESULTS, state)
+    ? RECHECK_RESULTS[state]
+    : null;
+}
+
 export function payoutAmount(d: Record<string, unknown>): string {
   const amount = kobo(d.amount_kobo);
   return amount === null ? "" : `${formatNaira(amount)} `;

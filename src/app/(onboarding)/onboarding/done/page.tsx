@@ -200,6 +200,7 @@ function listings(
       verified: Boolean(verified),
       verifiedFollowerCount: verified?.followerCount ?? null,
       verifiedAt: verified?.verifiedAt ?? null,
+      audience: null,
     };
   });
 }

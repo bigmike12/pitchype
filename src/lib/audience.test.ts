@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  AUDIENCE_LOW_TEXT,
+  AUDIENCE_NOT_ENOUGH_TEXT,
+  AUDIENCE_POST_FORMAT,
+  audienceSourceText,
+  audienceText,
+  ownAudienceReason,
+  parseAudience,
+  parseRecentViews,
+  percentToBps,
+  viewsShareText,
+  type AudienceFigures,
+} from "./audience.ts";
+
+const fits: AudienceFigures = {
+  state: "fits",
+  medianViews: 250,
+  postCount: 10,
+  followerCount: 7394,
+  checkedAt: "2026-11-14T10:00:00Z",
+};
+
+test("views as a share of followers: whole percent, one decimal under 1%", () => {
+  assert.equal(viewsShareText(250, 7394), "3%");
+  assert.equal(viewsShareText(30, 7394), "0.4%");
+  assert.equal(viewsShareText(74, 7394), "1%");
+  assert.equal(viewsShareText(0, 7394), "0%");
+  assert.equal(viewsShareText(9000, 7394), "122%");
+  assert.equal(viewsShareText(250, 0), null);
+  // Just under 1% rounds up to a whole percent, not "1.0%".
+  assert.equal(viewsShareText(9_970, 1_000_000), "1%");
+  // Halves round up, in integer maths.
+  assert.equal(viewsShareText(25, 1000), "3%");
+  assert.equal(viewsShareText(5, 1000), "0.5%");
+});
+
+test("the figures line", () => {
+  assert.equal(
+    audienceText(fits),
+    "≈250 views per post · 3% of 7,394 followers",
+  );
+  assert.equal(
+    audienceText({ ...fits, followerCount: 0 }),
+    "≈250 views per post",
+  );
+  assert.equal(
+    audienceText({ ...fits, state: "low_views", medianViews: 30 }),
+    "≈30 views per post · 0.4% of 7,394 followers",
+  );
+  assert.equal(
+    audienceText({ ...fits, medianViews: 1, followerCount: 1 }),
+    "≈1 view per post · 100% of 1 follower",
+  );
+  assert.equal(
+    audienceText({
+      state: "none",
+      medianViews: null,
+      postCount: null,
+      followerCount: null,
+      checkedAt: null,
+    }),
+    null,
+  );
+  // Too few posts: no figures from them, just the reason.
+  assert.equal(
+    audienceText({ ...fits, state: "not_enough_posts", postCount: 3 }),
+    AUDIENCE_NOT_ENOUGH_TEXT,
+  );
+});
+
+test("the source line names Pitchype and the Lagos day", () => {
+  assert.equal(audienceSourceText(fits), "Checked by Pitchype on 14 Nov 2026");
+  assert.equal(
+    audienceSourceText({ ...fits, checkedAt: "2026-11-14T23:30:00Z" }),
+    "Checked by Pitchype on 15 Nov 2026",
+  );
+  assert.equal(
+    audienceSourceText({ ...fits, state: "none", checkedAt: null }),
+    null,
+  );
+});
+
+test("the creator's own reason, only when the views are low", () => {
+  assert.equal(
+    ownAudienceReason({ ...fits, state: "low_views" }),
+    "Your recent posts got a median of 250 views, which is low for 7,394 followers.",
+  );
+  assert.equal(ownAudienceReason(fits), null);
+  assert.equal(ownAudienceReason({ ...fits, state: "not_enough_posts" }), null);
+});
+
+test("the flag line never says fake, bought or fraud", () => {
+  assert.equal(AUDIENCE_LOW_TEXT, "Views are low for this audience size");
+  for (const words of [
+    AUDIENCE_LOW_TEXT,
+    ownAudienceReason({ ...fits, state: "low_views" }) ?? "",
+  ]) {
+    assert.doesNotMatch(words, /fake|bought|fraud/i);
+  }
+});
+
+test("the counted format per platform", () => {
+  assert.deepEqual(AUDIENCE_POST_FORMAT, {
+    tiktok: "videos",
+    instagram: "Reels",
+    youtube: "long videos (not Shorts)",
+    x: "posts",
+  });
+});
+
+test("recent views: lines, commas, spaces and semicolons", () => {
+  assert.deepEqual(parseRecentViews("250\n1,200\n300"), [250, 1200, 300]);
+  assert.deepEqual(parseRecentViews("250, 300, 1,200"), [250, 300, 1200]);
+  assert.deepEqual(parseRecentViews("250 300;400"), [250, 300, 400]);
+  assert.deepEqual(parseRecentViews("  250,\r\n 300 ,400  "), [250, 300, 400]);
+  assert.deepEqual(parseRecentViews(""), []);
+  assert.deepEqual(parseRecentViews("   \n "), []);
+  assert.deepEqual(parseRecentViews("0"), [0]);
+  assert.deepEqual(parseRecentViews("1,234,567"), [1234567]);
+});
+
+test("recent views: what isn't a list of view counts", () => {
+  // A comma between digits is a thousands separator, so "250,30" is a typo.
+  for (const bad of [
+    "250,30",
+    "1,2000",
+    "-5",
+    "abc",
+    "2.5",
+    "250 abc",
+    "9999999999",
+    "1 2 3 4 5 6 7 8 9 10 11",
+  ]) {
+    const result = parseRecentViews(bad);
+    assert.ok(!Array.isArray(result) && result.error.length > 0, bad);
+  }
+  assert.deepEqual(
+    parseRecentViews("1 2 3 4 5 6 7 8 9 10"),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  );
+});
+
+test("a cut-off typed as a percent, in basis points", () => {
+  assert.equal(percentToBps("3"), 300);
+  assert.equal(percentToBps("0.5"), 50);
+  assert.equal(percentToBps("0.01"), 1);
+  assert.equal(percentToBps("12.25"), 1225);
+  assert.equal(percentToBps(" 3% "), 300);
+  assert.equal(percentToBps("100"), 10000);
+  assert.equal(percentToBps(""), null);
+  assert.equal(percentToBps("  "), null);
+  for (const bad of ["101", "0", "0.00", "1.234", "-1", "abc", ".5", "3."]) {
+    const result = percentToBps(bad);
+    assert.ok(
+      typeof result === "object" && result !== null && "error" in result,
+      bad,
+    );
+  }
+});
+
+test("the audience JSON from the directory, checked not trusted", () => {
+  assert.equal(parseAudience(null), null);
+  assert.equal(parseAudience(undefined), null);
+  assert.deepEqual(parseAudience({ state: "none" }), {
+    state: "none",
+    medianViews: null,
+    postCount: null,
+    followerCount: null,
+    checkedAt: null,
+  });
+  assert.deepEqual(
+    parseAudience({
+      state: "low_views",
+      median_views: 250,
+      post_count: 10,
+      follower_count: 7394,
+      checked_at: "2026-11-14T10:00:00Z",
+    }),
+    { ...fits, state: "low_views" },
+  );
+  assert.equal(parseAudience({ state: "great" }), null);
+  assert.equal(parseAudience({ state: "fits", median_views: "250" }), null);
+  assert.equal(parseAudience({ state: "fits", median_views: 2.5 }), null);
+  assert.equal(parseAudience([]), null);
+  assert.equal(parseAudience("fits"), null);
+});

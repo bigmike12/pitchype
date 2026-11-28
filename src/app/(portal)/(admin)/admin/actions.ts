@@ -13,7 +13,7 @@ import {
   resolveReport,
   setCreatorHidden,
 } from "@/lib/db/reports";
-import { reviewVerification } from "@/lib/db/verification";
+import { reviewVerification, type ReviewOutcome } from "@/lib/db/verification";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, type FormState } from "@/lib/form-data";
 import { answerAppeal, liftSuspension, voidStrike } from "@/lib/db/moderation";
@@ -41,7 +41,7 @@ export async function reviewVerificationAction(
   if (!UUID.test(requestId))
     return { status: "error", message: "Unknown request." };
 
-  let outcome: "done" | "not_waiting";
+  let outcome: ReviewOutcome;
   if (decision === "verify") {
     const raw = text(form, "followerCount").replace(/[,\s]/g, "");
     const followerCount = Number(raw);
@@ -72,6 +72,10 @@ export async function reviewVerificationAction(
       message:
         "This request isn’t waiting any more (already reviewed, or the creator changed the handle).",
     };
+  }
+  // Only possible with recent views, which this form doesn't send yet.
+  if (outcome !== "done") {
+    return { status: "error", message: "Nothing was saved. Try again." };
   }
   sendEmailsAfterResponse();
   refresh();

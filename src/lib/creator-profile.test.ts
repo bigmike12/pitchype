@@ -279,6 +279,7 @@ test("followers: verified counts beat self-reported ranges", () => {
     verified: false,
     verifiedFollowerCount: null,
     verifiedAt: null,
+    audience: null,
   };
   assert.equal(followersText(selfReported), "10K–50K followers");
   assert.equal(

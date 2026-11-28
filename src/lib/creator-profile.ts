@@ -3,6 +3,7 @@
 // unit-tested. The lists mirror the enums in
 // supabase/migrations/20261109133549_create_creator_directory.sql.
 
+import type { AudienceFigures } from "./audience.ts";
 import { findContactDetails } from "./contact-details.ts";
 import { text, type FieldErrors, type Parsed } from "./form-data.ts";
 import { formatNaira, KOBO_PER_NAIRA } from "./money.ts";
@@ -152,6 +153,8 @@ export type PlatformListing = {
   verified: boolean;
   verifiedFollowerCount: number | null;
   verifiedAt: string | null;
+  /** Views against followers. Only for businesses and admins; null for everyone else. */
+  audience: AudienceFigures | null;
 };
 
 // Dates in Nigeria's time zone, the same on server and client.

@@ -143,6 +143,9 @@ test("missing facts never show 'undefined'", () => {
     "checkpoint_warning",
     "checkpoint_dispute_available",
     "feedback_shipped",
+    "audience_flagged",
+    "audience_cleared",
+    "audience_recheck_done",
   ]) {
     const d = describeNotification(row(kind));
     assert.ok(d, kind);
@@ -796,4 +799,60 @@ test("a shipped request without a note ends at its title", () => {
     row("feedback_shipped", { number: 42, title: "Dark mode", note: null }),
   );
   assert.equal(d?.body, "#42 Dark mode");
+});
+
+test("a views flag gives the figures and the way out, in neutral words", () => {
+  const d = describeNotification(
+    row("audience_flagged", {
+      platform: "tiktok",
+      median_views: 260,
+      follower_count: 7394,
+    }),
+    "influencer",
+  );
+  assert.equal(
+    d?.title,
+    "Views on your TikTok posts look low for your audience size",
+  );
+  assert.equal(
+    d?.body,
+    "Your recent posts got a median of 260 views for 7,394 followers. If that’s changed, ask for a recheck on your profile.",
+  );
+  assert.equal(d?.href, "/profile");
+  assert.doesNotMatch(`${d?.title} ${d?.body}`, /fake|bought|fraud/i);
+
+  const noFigures = describeNotification(
+    row("audience_flagged", { platform: "tiktok" }),
+  );
+  assert.equal(
+    noFigures?.body,
+    "If that’s changed, ask for a recheck on your profile.",
+  );
+});
+
+test("a cleared flag and a finished recheck name the platform", () => {
+  const cleared = describeNotification(
+    row("audience_cleared", { platform: "tiktok" }),
+    "influencer",
+  );
+  assert.equal(cleared?.title, "Your TikTok views now fit your audience size");
+  assert.equal(cleared?.href, "/profile");
+
+  const done = (state: string) =>
+    describeNotification(
+      row("audience_recheck_done", { platform: "tiktok", state }),
+      "influencer",
+    );
+  assert.equal(done("fits")?.title, "We’ve rechecked your TikTok views");
+  assert.equal(done("fits")?.href, "/profile");
+  assert.equal(
+    done("low_views")?.body,
+    "They’re still low for your audience size.",
+  );
+  assert.equal(done("fits")?.body, "They fit your audience size.");
+  assert.equal(
+    done("not_enough_posts")?.body,
+    "There weren’t enough recent posts to check.",
+  );
+  assert.equal(done("something_new")?.body, null);
 });

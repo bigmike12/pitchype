@@ -56,6 +56,10 @@ test("only known codes count as refusals", () => {
     "hire_not_running",
     "checkpoints_outstanding",
     "final_requirements_missing",
+    "not_verified",
+    "not_checked",
+    "recheck_open",
+    "recheck_too_soon",
   ]) {
     assert.equal(isRefusal(code), true, code);
   }

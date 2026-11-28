@@ -10,6 +10,7 @@
 import { cacheLife } from "next/cache";
 import { cache } from "react";
 
+import { parseAudience } from "@/lib/audience";
 import {
   DIRECTORY_PAGE_SIZE,
   isFollowerRange,
@@ -235,6 +236,7 @@ export function toPlatformListings(value: Json): PlatformListing[] {
             ? p.verified_follower_count
             : null,
         verifiedAt: typeof p.verified_at === "string" ? p.verified_at : null,
+        audience: parseAudience(p.audience),
       },
     ];
   });

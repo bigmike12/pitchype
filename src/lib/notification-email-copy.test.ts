@@ -58,6 +58,9 @@ const TYPICAL = {
   number: 12,
   kind: "creator_nin",
   reason: "selfie_mismatch",
+  median_views: 260,
+  follower_count: 7394,
+  state: "low_views",
 };
 
 const all = (copy: EmailCopy) => emailText(copy);
@@ -218,4 +221,26 @@ test("no emoji anywhere in the copy", () => {
 test("a subject that starts with the fallback title is capitalised", () => {
   const copy = describeEmail(row("campaign_approved", {}), "business")!;
   assert.match(copy.subject, /^Your campaign/);
+});
+
+test("audience emails stay neutral and point to a recheck", () => {
+  for (const kind of [
+    "audience_flagged",
+    "audience_cleared",
+    "audience_recheck_done",
+  ]) {
+    const copy = describeEmail(row(kind, TYPICAL), "influencer")!;
+    assert.doesNotMatch(all(copy), /fake|bought|fraud/i, kind);
+    assert.equal(copy.href, "/profile");
+  }
+  const flagged = all(
+    describeEmail(row("audience_flagged", TYPICAL), "influencer")!,
+  );
+  assert.match(flagged, /median of 260 views/);
+  assert.match(flagged, /7,394 followers/);
+  assert.match(flagged, /recheck/);
+  const stillLow = all(
+    describeEmail(row("audience_recheck_done", TYPICAL), "influencer")!,
+  );
+  assert.match(stillLow, /still low/);
 });
