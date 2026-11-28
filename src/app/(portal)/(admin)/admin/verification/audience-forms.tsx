@@ -45,7 +45,8 @@ export function RecentViewsField({
       label={`Views on recent ${format}`}
       optional={optional}
       rows={4}
-      inputMode="numeric"
+      // No inputMode: iOS's numeric pad has no return key, so only one
+      // number could be typed. The parser checks the text anyway.
       hint={`Up to ${MAX_RECENT_VIEWS} most recent ${format} from the last 90 days, newest first. One number per line.`}
       defaultValue={defaultValue}
       error={error}
