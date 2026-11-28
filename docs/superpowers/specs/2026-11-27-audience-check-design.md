@@ -123,8 +123,9 @@ and the views of the creator's recent posts.
   meaningless.
 - **The check's follower count becomes the platform's verified count
   (owner).** The newest count is the truest, so `creator_platform_status`
-  takes the verified count and range from the latest check when there is one,
-  otherwise from the verification as today. This flows into the follower
+  takes the verified count and range from whichever is newer: the latest
+  check, or the verification (so re-verifying later with a fresh count, and
+  no views, still updates the count). This flows into the follower
   range, the min-followers requirement, the followers filter and sort, the
   badge and the public JSON-LD. A recheck that sees fewer followers can lower
   a creator's range and change which campaigns they qualify for; that is
