@@ -60,12 +60,13 @@ const SharedCheck = createContext<
 >(null);
 
 /**
- * The recheck queue's check forms share one action state, held here. A saved
- * check answers its request, which leaves the queue and takes its form (and
- * that form's own state) with it, so the "Saved …" message shows above the
- * list instead.
+ * A list's check forms share one action state, held here. A saved check moves
+ * its row (a recheck request leaves the queue; a verified platform goes to the
+ * end of its list, often onto a later page), taking its form and that form's
+ * own state with it, so the "Saved …" message, there to catch a typo, shows
+ * above the list instead.
  */
-export function RecheckQueueForms({ children }: { children: ReactNode }) {
+export function SharedCheckForms({ children }: { children: ReactNode }) {
   const action = useActionState<AudienceCheckState, FormData>(
     recordAudienceCheckAction,
     { status: "idle" },
@@ -106,11 +107,11 @@ export function AudienceCheckForm({
     { status: "idle" },
   );
   const shared = use(SharedCheck);
-  // In the queue every form shares one state, so a save disables them all.
+  // In a shared list every form shares one state, so a save disables them all.
   const [sent, formAction, pending] = shared ?? own;
   const id = `${idPrefix}-${creatorId}-${platform}`;
-  // Only this form's own result shows here; in the queue a success shows
-  // above the list, since the answered request leaves it.
+  // Only this form's own result shows here; in a shared list a success shows
+  // above the list, since the saved row moves.
   const state: AudienceCheckState =
     (sent.form === undefined || sent.form === id) &&
     !(shared && sent.status === "success")

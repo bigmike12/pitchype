@@ -33,7 +33,7 @@ import { pageCount } from "@/lib/paging";
 import {
   AudienceCheckForm,
   AudienceCutoffForm,
-  RecheckQueueForms,
+  SharedCheckForms,
 } from "./audience-forms";
 
 /** The section the verified-platforms pager jumps back to. */
@@ -87,7 +87,7 @@ function RecheckRequests({ rechecks }: { rechecks: AudienceRecheck[] }) {
         Creators asking for their views to be looked at again. Oldest first.
         Saving a new check answers the request and tells the creator.
       </p>
-      <RecheckQueueForms>
+      <SharedCheckForms>
         {rechecks.length === 0 ? (
           <p className="px-4 py-4 text-sm text-muted sm:px-5">
             Nothing waiting.
@@ -113,7 +113,7 @@ function RecheckRequests({ rechecks }: { rechecks: AudienceRecheck[] }) {
             ))}
           </ul>
         )}
-      </RecheckQueueForms>
+      </SharedCheckForms>
     </SectionCard>
   );
 }
@@ -202,52 +202,54 @@ function VerifiedPlatforms({
         Never checked first, then the oldest check. Open the profile and add a
         check with what you see now.
       </p>
-      {total === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted sm:px-5">
-          No verified platforms yet.
-        </p>
-      ) : (
-        <ul className="divide-y divide-hairline">
-          {platforms.map((p) => (
-            <li
-              key={`${p.creator.userId}-${p.platform}`}
-              className="p-4 sm:p-5"
-            >
-              <PlatformHeading
-                platform={p.platform}
-                handle={p.handle}
-                creator={p.creator}
-                detail={
-                  p.verifiedFollowerCount === null
-                    ? undefined
-                    : `${p.verifiedFollowerCount.toLocaleString("en-NG")} followers`
-                }
-              />
-              <LastFigures
-                figures={{
-                  state: p.state,
-                  medianViews: p.medianViews,
-                  postCount: null,
-                  // The check's own count: its median goes with it, not
-                  // with a later verification's.
-                  followerCount: p.audienceFollowerCount,
-                  checkedAt: p.checkedAt,
-                }}
-              />
-              <details className="mt-3">
-                <summary className="link w-fit cursor-pointer text-sm font-medium">
-                  Add a check
-                </summary>
-                <AudienceCheckForm
-                  creatorId={p.creator.userId}
+      <SharedCheckForms>
+        {total === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted sm:px-5">
+            No verified platforms yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-hairline">
+            {platforms.map((p) => (
+              <li
+                key={`${p.creator.userId}-${p.platform}`}
+                className="p-4 sm:p-5"
+              >
+                <PlatformHeading
                   platform={p.platform}
-                  idPrefix="verified"
+                  handle={p.handle}
+                  creator={p.creator}
+                  detail={
+                    p.verifiedFollowerCount === null
+                      ? undefined
+                      : `${p.verifiedFollowerCount.toLocaleString("en-NG")} followers`
+                  }
                 />
-              </details>
-            </li>
-          ))}
-        </ul>
-      )}
+                <LastFigures
+                  figures={{
+                    state: p.state,
+                    medianViews: p.medianViews,
+                    postCount: null,
+                    // The check's own count: its median goes with it, not
+                    // with a later verification's.
+                    followerCount: p.audienceFollowerCount,
+                    checkedAt: p.checkedAt,
+                  }}
+                />
+                <details className="mt-3">
+                  <summary className="link w-fit cursor-pointer text-sm font-medium">
+                    Add a check
+                  </summary>
+                  <AudienceCheckForm
+                    creatorId={p.creator.userId}
+                    platform={p.platform}
+                    idPrefix="verified"
+                  />
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SharedCheckForms>
       <Pagination
         framed
         page={page}
