@@ -196,3 +196,35 @@ export function percentToBps(text: string): number | null | { error: string } {
   }
   return bps;
 }
+
+/** What a creator's own platform offers for a recheck. */
+export type RecheckView =
+  // Nothing has been checked yet, so there is nothing to recheck.
+  | { kind: "unavailable" }
+  | { kind: "open" }
+  | { kind: "too_soon"; availableAt: string }
+  | { kind: "available" };
+
+/**
+ * Mirrors request_audience_recheck()'s rules so the button matches what the
+ * database would say: no check, one open request, one request per 7 days.
+ * `recheckAvailableAt` is the last request plus 7 days, and may have passed.
+ */
+export function recheckView(
+  a: {
+    state: AudienceState;
+    recheckOpen: boolean;
+    recheckAvailableAt: string | null;
+  },
+  now: Date,
+): RecheckView {
+  if (a.state === "none") return { kind: "unavailable" };
+  if (a.recheckOpen) return { kind: "open" };
+  if (
+    a.recheckAvailableAt !== null &&
+    new Date(a.recheckAvailableAt).getTime() > now.getTime()
+  ) {
+    return { kind: "too_soon", availableAt: a.recheckAvailableAt };
+  }
+  return { kind: "available" };
+}

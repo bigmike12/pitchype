@@ -11,6 +11,7 @@ import {
   parseAudience,
   parseRecentViews,
   percentToBps,
+  recheckView,
   viewsShareText,
   type AudienceFigures,
 } from "./audience.ts";
@@ -184,4 +185,51 @@ test("the audience JSON from the directory, checked not trusted", () => {
   assert.equal(parseAudience({ state: "fits", median_views: 2.5 }), null);
   assert.equal(parseAudience([]), null);
   assert.equal(parseAudience("fits"), null);
+});
+
+test("recheck: nothing to recheck without a check, one open, one a week", () => {
+  const now = new Date("2026-11-28T12:00:00Z");
+  const never = { recheckOpen: false, recheckAvailableAt: null };
+  assert.deepEqual(recheckView({ ...never, state: "none" }, now), {
+    kind: "unavailable",
+  });
+  assert.deepEqual(recheckView({ ...never, state: "low_views" }, now), {
+    kind: "available",
+  });
+  assert.deepEqual(recheckView({ ...never, state: "not_enough_posts" }, now), {
+    kind: "available",
+  });
+  // An open request wins over the week's wait.
+  assert.deepEqual(
+    recheckView(
+      {
+        state: "low_views",
+        recheckOpen: true,
+        recheckAvailableAt: "2026-12-01T09:00:00Z",
+      },
+      now,
+    ),
+    { kind: "open" },
+  );
+  assert.deepEqual(
+    recheckView(
+      {
+        state: "fits",
+        recheckOpen: false,
+        recheckAvailableAt: "2026-12-01T09:00:00Z",
+      },
+      now,
+    ),
+    { kind: "too_soon", availableAt: "2026-12-01T09:00:00Z" },
+  );
+  // A week that has passed, or ends right now, is available again.
+  for (const at of ["2026-11-20T09:00:00Z", "2026-11-28T12:00:00Z"]) {
+    assert.deepEqual(
+      recheckView(
+        { state: "fits", recheckOpen: false, recheckAvailableAt: at },
+        now,
+      ),
+      { kind: "available" },
+    );
+  }
 });

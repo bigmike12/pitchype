@@ -231,7 +231,10 @@ async function Campaign({ params }: { params: Params }) {
                       {p.code === "low_views" && (
                         <>
                           {" "}
-                          <Link href="/profile" className="link">
+                          <Link
+                            href={`/profile#audience-${p.platform}`}
+                            className="link"
+                          >
                             Request a recheck
                           </Link>
                         </>

@@ -491,7 +491,8 @@ test("the views-fit switch is off unless ticked", () => {
     NICHES,
     TODAY,
   );
-  assert.equal(parsed.ok && parsed.value.viewsFitOnly, false);
+  assert.ok(parsed.ok);
+  assert.equal(parsed.value.viewsFitOnly, false);
 });
 
 test("dates in Lagos", () => {

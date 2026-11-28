@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { recheckView } from "@/lib/audience";
 import { requireRole } from "@/lib/auth";
 import {
   PLATFORMS,
@@ -21,6 +22,7 @@ import {
   listOwnSamples,
   type OwnCreatorProfile,
 } from "@/lib/db/creators";
+import { listOwnAudience } from "@/lib/db/audience";
 import { listOwnVerificationRequests } from "@/lib/db/verification";
 import { KOBO_PER_NAIRA } from "@/lib/money";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
@@ -62,10 +64,11 @@ export default function ProfilePage() {
 
 async function ProfileEditor() {
   const user = await requireRole("influencer");
-  const [profile, requests, niches] = await Promise.all([
+  const [profile, requests, niches, audiences] = await Promise.all([
     getOwnCreatorProfile(user.id),
     listOwnVerificationRequests(user.id),
     listNiches(),
+    listOwnAudience(),
   ]);
   if (!profile) redirect("/onboarding");
   const samples = await listOwnSamples(user.id, profile.mediaKey);
@@ -128,6 +131,8 @@ async function ProfileEditor() {
             {PLATFORMS.map((platform) => {
               const saved =
                 profile.platforms.find((p) => p.platform === platform) ?? null;
+              const figures =
+                audiences.find((a) => a.platform === platform) ?? null;
               return (
                 <PlatformCard
                   key={platform}
@@ -136,6 +141,11 @@ async function ProfileEditor() {
                   verification={
                     saved
                       ? verificationView(requests, platform, saved.handle, now)
+                      : null
+                  }
+                  audience={
+                    figures
+                      ? { figures, recheck: recheckView(figures, now) }
                       : null
                   }
                 />
