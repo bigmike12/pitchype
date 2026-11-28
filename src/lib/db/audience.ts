@@ -2,7 +2,7 @@
 // follower count and recent views, sets each platform's cut-off, and answers
 // creators' recheck requests. Everything is written by database functions,
 // which check who may do what and decide the flag (migrations
-// 20261204100000 to 20261204100200).
+// 20261204100000 to 20261204100500).
 
 import {
   isAudienceState,
@@ -29,6 +29,12 @@ export type OwnAudience = AudienceFigures & {
   recheckOpen: boolean;
   /** When the creator may ask again; null if they never have. */
   recheckAvailableAt: string | null;
+  /**
+   * The verified count and its date as everyone else sees them (the newer of
+   * the latest check and the verification); null when not verified.
+   */
+  verifiedFollowerCount: number | null;
+  verifiedAt: string | null;
 };
 
 /** The signed-in creator's figures on each of their platforms. */
@@ -46,6 +52,8 @@ export async function listOwnAudience(): Promise<OwnAudience[]> {
     checkedAt: row.checked_at ?? null,
     recheckOpen: row.recheck_open,
     recheckAvailableAt: row.recheck_available_at ?? null,
+    verifiedFollowerCount: row.verified_follower_count ?? null,
+    verifiedAt: row.verified_at ?? null,
   }));
 }
 
@@ -168,9 +176,12 @@ export type VerifiedPlatform = {
   creator: { userId: string; displayName: string; slug: string | null };
   platform: Platform;
   handle: string;
+  /** The effective count: the newer of the latest check and the verification. */
   verifiedFollowerCount: number | null;
   state: AudienceState;
   medianViews: number | null;
+  /** The latest check's own follower count, which its median goes with. */
+  audienceFollowerCount: number | null;
   checkedAt: string | null;
 };
 
@@ -201,6 +212,7 @@ export async function listVerifiedPlatforms(
       verifiedFollowerCount: row.verified_follower_count ?? null,
       state: stateOf(row.state),
       medianViews: row.median_views ?? null,
+      audienceFollowerCount: row.audience_follower_count ?? null,
       checkedAt: row.checked_at ?? null,
     })),
     total: data[0]?.total_count ?? 0,

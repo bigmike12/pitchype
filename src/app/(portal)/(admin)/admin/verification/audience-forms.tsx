@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { createContext, use, useActionState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextAreaField, TextField } from "@/components/ui/field";
@@ -55,6 +55,36 @@ export function RecentViewsField({
   );
 }
 
+const SharedCheck = createContext<
+  [AudienceCheckState, (form: FormData) => void, boolean] | null
+>(null);
+
+/**
+ * The recheck queue's check forms share one action state, held here. A saved
+ * check answers its request, which leaves the queue and takes its form (and
+ * that form's own state) with it, so the "Saved …" message shows above the
+ * list instead.
+ */
+export function RecheckQueueForms({ children }: { children: ReactNode }) {
+  const action = useActionState<AudienceCheckState, FormData>(
+    recordAudienceCheckAction,
+    { status: "idle" },
+  );
+  const [state] = action;
+  const saved = state.status === "success";
+  return (
+    <SharedCheck value={action}>
+      <div className={saved ? "px-4 pt-3 sm:px-5" : undefined}>
+        <FormMessage
+          status={saved ? "success" : "idle"}
+          message={state.message}
+        />
+      </div>
+      {children}
+    </SharedCheck>
+  );
+}
+
 /**
  * Records a new check on one verified platform: the follower count seen now
  * and the recent views. Answers the platform's open recheck, if any.
@@ -71,14 +101,25 @@ export function AudienceCheckForm({
   idPrefix: string;
   submitLabel?: string;
 }) {
-  const [state, formAction, pending] = useActionState<
-    AudienceCheckState,
-    FormData
-  >(recordAudienceCheckAction, { status: "idle" });
+  const own = useActionState<AudienceCheckState, FormData>(
+    recordAudienceCheckAction,
+    { status: "idle" },
+  );
+  const shared = use(SharedCheck);
+  // In the queue every form shares one state, so a save disables them all.
+  const [sent, formAction, pending] = shared ?? own;
   const id = `${idPrefix}-${creatorId}-${platform}`;
+  // Only this form's own result shows here; in the queue a success shows
+  // above the list, since the answered request leaves it.
+  const state: AudienceCheckState =
+    (sent.form === undefined || sent.form === id) &&
+    !(shared && sent.status === "success")
+      ? sent
+      : { status: "idle" };
 
   return (
     <form action={formAction} className="mt-3 space-y-3">
+      <input type="hidden" name="formId" value={id} />
       <input type="hidden" name="creatorId" value={creatorId} />
       <input type="hidden" name="platform" value={platform} />
       <TextField

@@ -30,7 +30,11 @@ import {
 } from "@/lib/creator-profile";
 import { pageCount } from "@/lib/paging";
 
-import { AudienceCheckForm, AudienceCutoffForm } from "./audience-forms";
+import {
+  AudienceCheckForm,
+  AudienceCutoffForm,
+  RecheckQueueForms,
+} from "./audience-forms";
 
 /** The section the verified-platforms pager jumps back to. */
 export const VERIFIED_PLATFORMS_ANCHOR = "verified-platforms";
@@ -83,29 +87,33 @@ function RecheckRequests({ rechecks }: { rechecks: AudienceRecheck[] }) {
         Creators asking for their views to be looked at again. Oldest first.
         Saving a new check answers the request and tells the creator.
       </p>
-      {rechecks.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted sm:px-5">Nothing waiting.</p>
-      ) : (
-        <ul className="divide-y divide-hairline">
-          {rechecks.map((r) => (
-            <li key={r.requestId} className="p-4 sm:p-5">
-              <PlatformHeading
-                platform={r.platform}
-                handle={r.handle}
-                creator={r.creator}
-                detail={`asked ${formatDateTime(r.requestedAt)}`}
-              />
-              <LastFigures figures={recheckFigures(r)} />
-              <AudienceCheckForm
-                creatorId={r.creator.userId}
-                platform={r.platform}
-                idPrefix="recheck"
-                submitLabel="Save the check and answer"
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      <RecheckQueueForms>
+        {rechecks.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted sm:px-5">
+            Nothing waiting.
+          </p>
+        ) : (
+          <ul className="divide-y divide-hairline">
+            {rechecks.map((r) => (
+              <li key={r.requestId} className="p-4 sm:p-5">
+                <PlatformHeading
+                  platform={r.platform}
+                  handle={r.handle}
+                  creator={r.creator}
+                  detail={`asked ${formatDateTime(r.requestedAt)}`}
+                />
+                <LastFigures figures={recheckFigures(r)} />
+                <AudienceCheckForm
+                  creatorId={r.creator.userId}
+                  platform={r.platform}
+                  idPrefix="recheck"
+                  submitLabel="Save the check and answer"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </RecheckQueueForms>
     </SectionCard>
   );
 }
@@ -220,7 +228,9 @@ function VerifiedPlatforms({
                   state: p.state,
                   medianViews: p.medianViews,
                   postCount: null,
-                  followerCount: p.verifiedFollowerCount,
+                  // The check's own count: its median goes with it, not
+                  // with a later verification's.
+                  followerCount: p.audienceFollowerCount,
                   checkedAt: p.checkedAt,
                 }}
               />

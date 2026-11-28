@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   audienceFigures,
+  audienceHref,
   describeNotification,
   type NotificationRow,
 } from "./notifications.ts";
@@ -822,7 +823,7 @@ test("a views flag gives the figures and the way out, in neutral words", () => {
     d?.body,
     "Your recent posts got a median of 260 views for 7,394 followers. If that’s changed, ask for a recheck on your profile.",
   );
-  assert.equal(d?.href, "/profile");
+  assert.equal(d?.href, "/profile#audience-tiktok");
   assert.doesNotMatch(`${d?.title} ${d?.body}`, /fake|bought|fraud/i);
 
   const noFigures = describeNotification(
@@ -851,7 +852,7 @@ test("a cleared flag and a finished recheck name the platform", () => {
     "influencer",
   );
   assert.equal(cleared?.title, "Your TikTok views now fit your audience size");
-  assert.equal(cleared?.href, "/profile");
+  assert.equal(cleared?.href, "/profile#audience-tiktok");
 
   const done = (state: string) =>
     describeNotification(
@@ -859,7 +860,7 @@ test("a cleared flag and a finished recheck name the platform", () => {
       "influencer",
     );
   assert.equal(done("fits")?.title, "We’ve rechecked your TikTok views");
-  assert.equal(done("fits")?.href, "/profile");
+  assert.equal(done("fits")?.href, "/profile#audience-tiktok");
   assert.equal(
     done("low_views")?.body,
     "They’re still low for your audience size.",
@@ -870,4 +871,47 @@ test("a cleared flag and a finished recheck name the platform", () => {
     "There weren’t enough recent posts to check.",
   );
   assert.equal(done("something_new")?.body, null);
+});
+
+test("a cleared note says why it went, and never claims we looked again", () => {
+  const cleared = (data: Record<string, unknown>) =>
+    describeNotification(row("audience_cleared", data), "influencer");
+  assert.equal(
+    cleared({ platform: "tiktok", state: "fits" })?.title,
+    "Your TikTok views now fit your audience size",
+  );
+  const few = cleared({ platform: "tiktok", state: "not_enough_posts" });
+  assert.equal(
+    few?.title,
+    "We couldn’t find enough recent TikTok posts to check your views",
+  );
+  assert.equal(
+    few?.body,
+    "The note about low views is off your profile for now.",
+  );
+  const cutoff = cleared({
+    platform: "tiktok",
+    state: "fits",
+    reason: "cutoff",
+  });
+  assert.equal(
+    cutoff?.title,
+    "The note about low views on your TikTok posts no longer applies",
+  );
+  assert.doesNotMatch(`${cutoff?.title} ${cutoff?.body}`, /fit|look|check/i);
+  // A notice from before the state was recorded keeps its words.
+  assert.equal(
+    cleared({ platform: "tiktok" })?.title,
+    "Your TikTok views now fit your audience size",
+  );
+});
+
+test("audience notices link to the platform's figures", () => {
+  assert.equal(audienceHref("instagram"), "/profile#audience-instagram");
+  assert.equal(audienceHref("toString"), "/profile");
+  assert.equal(audienceHref(undefined), "/profile");
+  assert.equal(
+    describeNotification(row("audience_flagged", {}), "influencer")?.href,
+    "/profile",
+  );
 });

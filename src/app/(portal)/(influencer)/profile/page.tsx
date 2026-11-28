@@ -8,7 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
-import { recheckView } from "@/lib/audience";
+import { effectiveVerification, recheckView } from "@/lib/audience";
 import { requireRole } from "@/lib/auth";
 import {
   PLATFORMS,
@@ -140,7 +140,15 @@ async function ProfileEditor() {
                   saved={saved}
                   verification={
                     saved
-                      ? verificationView(requests, platform, saved.handle, now)
+                      ? effectiveVerification(
+                          verificationView(
+                            requests,
+                            platform,
+                            saved.handle,
+                            now,
+                          ),
+                          figures,
+                        )
                       : null
                   }
                   audience={

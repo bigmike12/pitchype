@@ -162,7 +162,8 @@ select is(
 select is(
   (select count(*)::int from bayo_notices
     where kind = 'audience_flagged'
-      and data = '{"platform": "tiktok", "median_views": 260, "follower_count": 7394}'::jsonb),
+      -- A cut-off change also says so ('reason': 'cutoff', 20261204100500).
+      and data - 'reason' = '{"platform": "tiktok", "median_views": 260, "follower_count": 7394}'::jsonb),
   3, 'every flag notice carries the platform, the median and the follower count');
 
 set local role authenticated;

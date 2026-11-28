@@ -503,20 +503,19 @@ export function describeNotification(
       return {
         title: `Views on your ${platformLabel(d.platform)} posts look low for your audience size`,
         body: `${figures ? `${figures} ` : ""}If that’s changed, ask for a recheck on your profile.`,
-        href: "/profile",
+        href: audienceHref(d.platform),
       };
     }
     case "audience_cleared":
       return {
-        title: `Your ${platformLabel(d.platform)} views now fit your audience size`,
-        body: null,
-        href: "/profile",
+        ...clearedWords(d),
+        href: audienceHref(d.platform),
       };
     case "audience_recheck_done":
       return {
         title: `We’ve rechecked your ${platformLabel(d.platform)} views`,
         body: recheckResult(d.state),
-        href: "/profile",
+        href: audienceHref(d.platform),
       };
     default:
       return null;
@@ -566,6 +565,50 @@ export function audienceFigures(d: Record<string, unknown>): string | null {
   const followers = whole(d.follower_count, "follower", "followers");
   if (views === null || followers === null) return null;
   return `Your recent posts got a median of ${views} for ${followers}.`;
+}
+
+/** The platform's view figures on the creator's profile, or the profile. */
+export function audienceHref(platform: unknown): string {
+  return typeof platform === "string" && Object.hasOwn(PLATFORM_RULES, platform)
+    ? `/profile#audience-${platform}`
+    : "/profile";
+}
+
+/**
+ * Why a views note went: the views fit (a check), there weren’t enough recent
+ * posts to check (a check with fewer than 5), or a cut-off change means it no
+ * longer applies, which never claims we looked again. A notice from before
+ * the state was recorded reads as fitting, as it did then.
+ */
+export type ClearedReason = "fits" | "not_enough_posts" | "cutoff";
+
+export function clearedReason(d: Record<string, unknown>): ClearedReason {
+  if (d.state === "not_enough_posts") return "not_enough_posts";
+  if (d.reason === "cutoff") return "cutoff";
+  return "fits";
+}
+
+// A lookup, not a switch, for the same reason as RECHECK_RESULTS below.
+const CLEARED_TITLES: Record<ClearedReason, (platform: string) => string> = {
+  fits: (platform) => `Your ${platform} views now fit your audience size`,
+  not_enough_posts: (platform) =>
+    `We couldn’t find enough recent ${platform} posts to check your views`,
+  cutoff: (platform) =>
+    `The note about low views on your ${platform} posts no longer applies`,
+};
+
+function clearedWords(d: Record<string, unknown>): {
+  title: string;
+  body: string | null;
+} {
+  const reason = clearedReason(d);
+  return {
+    title: CLEARED_TITLES[reason](platformLabel(d.platform)),
+    body:
+      reason === "not_enough_posts"
+        ? "The note about low views is off your profile for now."
+        : null,
+  };
 }
 
 // A lookup, not a switch: notification-email.test.ts reads every `case "…":`

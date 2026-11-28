@@ -2904,6 +2904,15 @@ export type Database = {
         Returns: string
       }
       approve_payout: { Args: { payout: string }; Returns: Json }
+      audience_recheck_live: {
+        Args: {
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          request_handle: string
+          requested_at: string
+        }
+        Returns: boolean
+      }
       audience_state: {
         Args: { cutoff_bps: number; follower_count: number; views: number[] }
         Returns: string
@@ -3236,6 +3245,7 @@ export type Database = {
       list_verified_platforms: {
         Args: { page_offset?: number; page_size?: number }
         Returns: {
+          audience_follower_count: number
           checked_at: string
           display_name: string
           handle: string
@@ -3326,6 +3336,8 @@ export type Database = {
           recheck_available_at: string
           recheck_open: boolean
           state: string
+          verified_at: string
+          verified_follower_count: number
         }[]
       }
       pay_from_wallet: {

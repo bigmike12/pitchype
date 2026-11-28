@@ -8,12 +8,14 @@ import {
   audienceSourceText,
   audienceText,
   bpsToPercentText,
+  effectiveVerification,
   ownAudienceReason,
   parseAudience,
   parseFollowerCount,
   parseRecentViews,
   percentToBps,
   recheckView,
+  savedViewsText,
   viewsShareText,
   type AudienceFigures,
 } from "./audience.ts";
@@ -265,4 +267,45 @@ test("recheck: nothing to recheck without a check, one open, one a week", () => 
       { kind: "available" },
     );
   }
+});
+
+test("a saved check echoes the numbers as read", () => {
+  assert.equal(
+    savedViewsText([250300, 280, 260, 240, 230]),
+    "Saved 5 posts: 250,300 · 280 · 260 · 240 · 230",
+  );
+  assert.equal(savedViewsText([1200]), "Saved 1 post: 1,200");
+});
+
+test("the creator's badge shows the count everyone else sees", () => {
+  const view = {
+    verified: { followerCount: 7394, verifiedAt: "2026-11-03T10:00:00Z" },
+    step: { kind: "none" as const },
+  };
+  // A check newer than the verification updated the count.
+  assert.deepEqual(
+    effectiveVerification(view, {
+      verifiedFollowerCount: 5200,
+      verifiedAt: "2026-11-20T10:00:00Z",
+    }).verified,
+    { followerCount: 5200, verifiedAt: "2026-11-20T10:00:00Z" },
+  );
+  // No figures, or none verified: the verification's own.
+  assert.equal(effectiveVerification(view, null), view);
+  assert.equal(
+    effectiveVerification(view, {
+      verifiedFollowerCount: null,
+      verifiedAt: null,
+    }),
+    view,
+  );
+  // Never a badge the requests don't give.
+  const unverified = { verified: null, step: { kind: "none" as const } };
+  assert.equal(
+    effectiveVerification(unverified, {
+      verifiedFollowerCount: 5200,
+      verifiedAt: "2026-11-20T10:00:00Z",
+    }).verified,
+    null,
+  );
 });

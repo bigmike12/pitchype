@@ -7,7 +7,11 @@
 // Wording never says "fake", "bought" or "fraud": we can show a gap between
 // views and followers, not prove why.
 
-import { formatDate, type Platform } from "./creator-profile.ts";
+import {
+  formatDate,
+  type Platform,
+  type VerificationView,
+} from "./creator-profile.ts";
 
 export const AUDIENCE_STATES = [
   "none",
@@ -56,8 +60,11 @@ const count = (value: number, one: string, many: string) =>
 
 /**
  * Median views as a share of followers: "3%", or one decimal under 1%
- * ("0.4%"). Rounded down, in integer maths, so the share never overstates
- * (3.5% reads "3%", never "4%" beside a 4% cut-off). Null for no followers.
+ * ("0.4%"). Rounded down (Math.floor of the quotient), so the share never
+ * overstates (3.5% reads "3%", never "4%" beside a 4% cut-off). The division
+ * is floating point, which is safe here: the products stay far below 2^53,
+ * and a quotient that isn't whole is never within rounding of the next whole
+ * number. Null for no followers.
  */
 export function viewsShareText(
   medianViews: number,
@@ -178,6 +185,15 @@ export function parseRecentViews(text: string): number[] | { error: string } {
 }
 
 /**
+ * What a saved check recorded, so a mistyped number shows: "Saved 5 posts:
+ * 250,300 · 280 · 260 · 240 · 230".
+ */
+export function savedViewsText(views: readonly number[]): string {
+  const posts = count(views.length, "post", "posts");
+  return `Saved ${posts}: ${views.map((v) => v.toLocaleString("en-NG")).join(" · ")}`;
+}
+
+/**
  * A cut-off typed as a percent of followers ("3", "0.5", "3%"), in basis
  * points: 0.01% to 100%, up to 2 decimal places. Blank is null (no cut-off,
  * so nothing on the platform is flagged).
@@ -253,4 +269,34 @@ export function recheckView(
     return { kind: "too_soon", availableAt: a.recheckAvailableAt };
   }
   return { kind: "available" };
+}
+
+/**
+ * The verified badge with the count and date everyone else sees: the newer of
+ * the latest check and the verification, as own_audience() gives them from
+ * creator_platform_status. The creator's requests alone know only the
+ * verification's count. Unchanged when there is no badge or no figures.
+ */
+export function effectiveVerification(
+  view: VerificationView,
+  own: {
+    verifiedFollowerCount: number | null;
+    verifiedAt: string | null;
+  } | null,
+): VerificationView {
+  if (
+    !view.verified ||
+    !own ||
+    own.verifiedFollowerCount === null ||
+    own.verifiedAt === null
+  ) {
+    return view;
+  }
+  return {
+    ...view,
+    verified: {
+      followerCount: own.verifiedFollowerCount,
+      verifiedAt: own.verifiedAt,
+    },
+  };
 }

@@ -14,6 +14,7 @@ import { formatDateTime } from "./creator-profile.ts";
 import { formatNaira } from "./money.ts";
 import {
   audienceFigures,
+  clearedReason,
   describeNotification,
   identityFailureLine,
   kobo,
@@ -903,22 +904,55 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
       return {
         subject: `Views on your ${platform} posts look low for your audience size`,
         blocks: [
+          // A cut-off change looked at nobody's posts: it compared the
+          // figures from the last check with the new share.
           p(
-            `We looked at your recent ${platform} posts, and their views are low for the number of followers you have.`,
+            d.reason === "cutoff"
+              ? `We’ve changed the share of followers we expect recent ${platform} posts to reach, and the views from your latest check are now below it.`
+              : `We looked at your recent ${platform} posts, and their views are low for the number of followers you have.`,
           ),
           ...(figures ? [p(figures)] : []),
           p(
             "Businesses see this next to your figures, and some campaigns are open only to creators whose views fit their audience.",
           ),
           p(
-            "If your views have picked up since, ask for a recheck from your profile and we’ll look again.",
+            "If your views have picked up since, you can ask for a recheck from your profile.",
           ),
         ],
-        button: "Ask for a recheck",
+        // Not "Ask for a recheck": one may already be open, or too soon.
+        button: "See your figures",
       };
     }
     case "audience_cleared": {
       const platform = platformLabel(d.platform);
+      const why = clearedReason(d);
+      if (why === "not_enough_posts") {
+        return {
+          subject: `We couldn’t find enough recent ${platform} posts to check your views`,
+          blocks: [
+            p(
+              `We looked at your recent ${platform} posts, but there weren’t enough from the last 90 days to check your views, so the note about low views is off your profile for now.`,
+            ),
+            p("Once you’ve posted more, we can check them again."),
+          ],
+          button: "See your figures",
+        };
+      }
+      if (why === "cutoff") {
+        // Nobody looked again: the share changed.
+        return {
+          subject: `The note about low views on your ${platform} posts no longer applies`,
+          blocks: [
+            p(
+              `We’ve changed the share of followers we expect recent ${platform} posts to reach, so the note about low views is gone from your profile.`,
+            ),
+            p(
+              "The views requirement on some campaigns no longer stops you applying.",
+            ),
+          ],
+          button: "See your profile",
+        };
+      }
       return {
         subject: `Your ${platform} views now fit your audience size`,
         blocks: [

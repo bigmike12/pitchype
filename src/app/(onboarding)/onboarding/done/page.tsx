@@ -8,12 +8,14 @@ import { CreatorCard } from "@/components/creators/creator-card";
 import { ActionCard } from "@/components/ui/action-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { effectiveVerification } from "@/lib/audience";
 import { requireUser } from "@/lib/auth";
 import {
   publishProblems,
   verificationView,
   type PlatformListing,
 } from "@/lib/creator-profile";
+import { listOwnAudience, type OwnAudience } from "@/lib/db/audience";
 import {
   getOwnCreatorProfile,
   listNiches,
@@ -93,10 +95,11 @@ async function CreatorDone({
   userId: string;
   withIdentity: boolean;
 }) {
-  const [profile, niches, requests] = await Promise.all([
+  const [profile, niches, requests, audiences] = await Promise.all([
     getOwnCreatorProfile(userId),
     listNiches(),
     listOwnVerificationRequests(userId),
+    listOwnAudience(),
   ]);
   if (!profile) redirect("/onboarding");
 
@@ -121,7 +124,7 @@ async function CreatorDone({
             city={profile.city}
             state={profile.state}
             nicheNames={profile.niches.flatMap((s) => nicheName.get(s) ?? [])}
-            platforms={listings(profile, requests)}
+            platforms={listings(profile, requests, audiences)}
           />
         </div>
       }
@@ -183,14 +186,14 @@ async function CreatorDone({
 function listings(
   profile: OwnCreatorProfile,
   requests: Awaited<ReturnType<typeof listOwnVerificationRequests>>,
+  audiences: OwnAudience[],
 ): PlatformListing[] {
   const now = new Date();
   return profile.platforms.map((p) => {
-    const verified = verificationView(
-      requests,
-      p.platform,
-      p.handle,
-      now,
+    // The count businesses see, which a newer check may have updated.
+    const verified = effectiveVerification(
+      verificationView(requests, p.platform, p.handle, now),
+      audiences.find((a) => a.platform === p.platform) ?? null,
     ).verified;
     return {
       platform: p.platform,

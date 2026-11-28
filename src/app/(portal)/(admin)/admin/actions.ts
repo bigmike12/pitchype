@@ -17,6 +17,7 @@ import {
   parseFollowerCount,
   parseRecentViews,
   percentToBps,
+  savedViewsText,
 } from "@/lib/audience";
 import { isPlatform } from "@/lib/creator-profile";
 import { recordAudienceCheck, setAudienceCutoff } from "@/lib/db/audience";
@@ -128,7 +129,10 @@ export async function reviewVerificationAction(
 
 // Audience checks ------------------------------------------------------------------------
 
-export type AudienceCheckState = FormState<FiguresField>;
+export type AudienceCheckState = FormState<FiguresField> & {
+  /** Which form sent it, when several forms share one state (the queue). */
+  form?: string;
+};
 
 /** Records a check on a verified platform (and answers any open recheck on it). */
 export async function recordAudienceCheckAction(
@@ -136,13 +140,29 @@ export async function recordAudienceCheckAction(
   form: FormData,
 ): Promise<AudienceCheckState> {
   await requireRole("admin");
+  const formId = text(form, "formId");
   const creatorId = text(form, "creatorId");
   const platform = text(form, "platform");
   if (!UUID.test(creatorId) || !isPlatform(platform)) {
-    return { status: "error", message: "Unknown platform." };
+    return { status: "error", message: "Unknown platform.", form: formId };
   }
   const figures = parseFigures(form);
-  if (!figures.ok) return figures.state;
+  if (!figures.ok) return { ...figures.state, form: formId };
+  // Blank here would record a check with no posts. (On the verify form blank
+  // means no check, so verifying isn't slowed down.)
+  if (figures.views.length === 0) {
+    return {
+      status: "error",
+      errors: {
+        recentViews: "Enter the views you see. Fewer than 5 is fine.",
+      },
+      values: {
+        followerCount: text(form, "followerCount"),
+        recentViews: text(form, "recentViews"),
+      },
+      form: formId,
+    };
+  }
 
   const result = await recordAudienceCheck(
     creatorId,
@@ -161,11 +181,17 @@ export async function recordAudienceCheckAction(
         followerCount: text(form, "followerCount"),
         recentViews: text(form, "recentViews"),
       },
+      form: formId,
     };
   }
   sendEmailsAfterResponse();
   refresh();
-  return { status: "success", message: "Check saved." };
+  // The numbers as read, so a mistyped "250,300" shows as one post.
+  return {
+    status: "success",
+    message: savedViewsText(figures.views),
+    form: formId,
+  };
 }
 
 export type AudienceCutoffState = FormState<"percent">;
