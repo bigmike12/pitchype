@@ -1256,6 +1256,89 @@ export type Database = {
           },
         ]
       }
+      hire_ratings: {
+        Row: {
+          comment: string | null
+          created_at: string
+          engagement_id: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
+          id: string
+          rated_id: string
+          rater_id: string
+          rater_role: Database["public"]["Enums"]["user_role"]
+          replied_at: string | null
+          reply: string | null
+          reveal_notified_at: string | null
+          stars: number
+          updated_at: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          engagement_id: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          rated_id: string
+          rater_id: string
+          rater_role: Database["public"]["Enums"]["user_role"]
+          replied_at?: string | null
+          reply?: string | null
+          reveal_notified_at?: string | null
+          stars: number
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          engagement_id?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          rated_id?: string
+          rater_id?: string
+          rater_role?: Database["public"]["Enums"]["user_role"]
+          replied_at?: string | null
+          reply?: string | null
+          reveal_notified_at?: string | null
+          stars?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hire_ratings_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rated_id_fkey"
+            columns: ["rated_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       identity_checks: {
         Row: {
           cac_cache: Json | null
@@ -2318,6 +2401,21 @@ export type Database = {
         }
         Relationships: []
       }
+      ratings_launch: {
+        Row: {
+          id: boolean
+          launched_at: string
+        }
+        Insert: {
+          id?: boolean
+          launched_at?: string
+        }
+        Update: {
+          id?: boolean
+          launched_at?: string
+        }
+        Relationships: []
+      }
       reconciliation_runs: {
         Row: {
           difference_kobo: number
@@ -2831,6 +2929,42 @@ export type Database = {
           },
         ]
       }
+      rating_voices: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          engagement_id: string | null
+          id: string | null
+          rated_id: string | null
+          rater_id: string | null
+          rater_role: Database["public"]["Enums"]["user_role"] | null
+          reply: string | null
+          stars: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hire_ratings_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rated_id_fkey"
+            columns: ["rated_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       abandon_stale_identity_checks: { Args: never; Returns: number }
@@ -3019,6 +3153,14 @@ export type Database = {
           post_url: string
         }[]
       }
+      creator_rating_summaries: {
+        Args: { creators: string[] }
+        Returns: {
+          average: number
+          raters: number
+          user_id: string
+        }[]
+      }
       creator_wallet_summary: {
         Args: { person: string }
         Returns: {
@@ -3067,6 +3209,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       deliverable_kind_allowed: {
         Args: {
@@ -3160,6 +3303,13 @@ export type Database = {
         Returns: undefined
       }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_rateable: {
+        Args: { engagement: string; person: string }
+        Returns: string
+      }
+      hire_rating_closes_at: { Args: { engagement: string }; Returns: string }
+      hire_rating_revealed: { Args: { engagement: string }; Returns: boolean }
+      hire_rating_state: { Args: { engagement: string }; Returns: Json }
       identity_attempt_state: {
         Args: { check_kind: string; person: string }
         Returns: Json
@@ -3226,6 +3376,28 @@ export type Database = {
           requested_at: string
           slug: string
           user_id: string
+        }[]
+      }
+      list_business_ratings: {
+        Args: { business: string }
+        Returns: {
+          comment: string
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
+      list_creator_ratings: {
+        Args: { creator: string }
+        Returns: {
+          comment: string
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
         }[]
       }
       list_open_campaigns: {
@@ -3340,6 +3512,21 @@ export type Database = {
           verified_follower_count: number
         }[]
       }
+      own_received_ratings: {
+        Args: never
+        Returns: {
+          comment: string
+          engagement_id: string
+          hidden: boolean
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          replied_at: string
+          reply: string
+          reply_editable: boolean
+          stars: number
+        }[]
+      }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
@@ -3366,6 +3553,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      rate_hire: {
+        Args: { comment?: string; engagement: string; stars: number }
+        Returns: string
+      }
+      rating_summary: { Args: { rated: string }; Returns: Json }
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
