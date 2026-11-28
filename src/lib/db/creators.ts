@@ -96,6 +96,9 @@ export async function searchCreators(
     max_rate_kobo: filters.maxRateNaira
       ? filters.maxRateNaira * KOBO_PER_NAIRA
       : undefined,
+    // Only ever set for businesses and admins (parseDirectoryFilters); the
+    // database refuses it for anyone else.
+    hide_low_views: filters.hideLowViews,
     page_size: DIRECTORY_PAGE_SIZE,
     page_offset: (filters.page - 1) * DIRECTORY_PAGE_SIZE,
     search: filters.search,

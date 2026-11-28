@@ -26,7 +26,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * The creator directory's search, results and paging, for the public page
  * and the one inside the business portal. Every link stays under
  * `basePath`. The database decides what each viewer may see; this only
- * decides what to offer (the price filter, @handle search and the rate line).
+ * decides what to offer (the price and low-views filters, @handle search and
+ * the rate line).
  *
  * The grid is equal-width on purpose: making some creators bigger by their
  * place in the list would read as paid prominence (CLAUDE.md §10). Cards
@@ -46,7 +47,7 @@ export async function Directory({
   const filters = parseDirectoryFilters(
     params,
     niches.map((n) => n.slug),
-    { canFilterByRate: seesDetails },
+    { canFilterByRate: seesDetails, canFilterByViews: seesDetails },
   );
   const { creators, total } = await searchCreators(filters);
   const nicheName = new Map(niches.map((n) => [n.slug, n.name]));
@@ -69,6 +70,7 @@ export async function Directory({
         niches={niches}
         filters={filters}
         showRateFilter={seesDetails}
+        showViewsFilter={seesDetails}
         basePath={basePath}
         status={status}
         afterSearch={

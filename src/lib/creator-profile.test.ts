@@ -5,6 +5,7 @@ import {
   directoryQuery,
   followersSourceText,
   followersText,
+  hasActiveFilters,
   normalizeHandle,
   parseAboutForm,
   parseDirectoryFilters,
@@ -223,7 +224,7 @@ test("directory filters: known values kept, the rest ignored", () => {
       page: "2",
     },
     NICHES,
-    { canFilterByRate: true },
+    { canFilterByRate: true, canFilterByViews: true },
   );
   assert.deepEqual(filters, {
     search: "lagos food",
@@ -232,6 +233,7 @@ test("directory filters: known values kept, the rest ignored", () => {
     minFollowers: "10k_50k",
     state: "Lagos",
     maxRateNaira: 50_000,
+    hideLowViews: undefined,
     sort: "newest",
     page: 2,
   });
@@ -243,7 +245,7 @@ test("directory filters: known values kept, the rest ignored", () => {
   const junk = parseDirectoryFilters(
     { niche: "astrology", platform: "myspace", state: "Atlantis", page: "-3" },
     NICHES,
-    { canFilterByRate: true },
+    { canFilterByRate: true, canFilterByViews: true },
   );
   assert.deepEqual(junk, {
     search: undefined,
@@ -252,6 +254,7 @@ test("directory filters: known values kept, the rest ignored", () => {
     minFollowers: undefined,
     state: undefined,
     maxRateNaira: undefined,
+    hideLowViews: undefined,
     sort: "newest",
     page: 1,
   });
@@ -261,13 +264,43 @@ test("directory filters: known values kept, the rest ignored", () => {
 test("directory filters: only businesses can filter by rate", () => {
   const filters = parseDirectoryFilters({ maxRate: "50000" }, NICHES, {
     canFilterByRate: false,
+    canFilterByViews: false,
   });
   assert.equal(filters.maxRateNaira, undefined);
   // Only the listed options, so the filter can't be used to probe exact rates.
   const odd = parseDirectoryFilters({ maxRate: "51234" }, NICHES, {
     canFilterByRate: true,
+    canFilterByViews: true,
   });
   assert.equal(odd.maxRateNaira, undefined);
+});
+
+test("directory filters: only businesses can hide low views", () => {
+  const both = { canFilterByRate: true, canFilterByViews: true };
+  assert.equal(
+    parseDirectoryFilters({ views: "fit" }, [], both).hideLowViews,
+    true,
+  );
+  // The database refuses the filter for anyone else, so it is never sent.
+  assert.equal(
+    parseDirectoryFilters({ views: "fit" }, [], {
+      canFilterByRate: true,
+      canFilterByViews: false,
+    }).hideLowViews,
+    undefined,
+  );
+  assert.equal(
+    parseDirectoryFilters({ views: "yes" }, [], both).hideLowViews,
+    undefined,
+  );
+  assert.equal(
+    directoryQuery({ sort: "newest", page: 1, hideLowViews: true }),
+    "?views=fit",
+  );
+  assert.equal(
+    hasActiveFilters({ sort: "newest", page: 1, hideLowViews: true }),
+    true,
+  );
 });
 
 test("followers: verified counts beat self-reported ranges", () => {
@@ -408,7 +441,11 @@ test("niches: known, deduplicated, one to three", () => {
 test("a post link is https on the chosen platform's site", () => {
   assert.deepEqual(
     parsePostUrl("instagram", " https://www.instagram.com/p/AbC123/ "),
-    { ok: true, url: "https://www.instagram.com/p/AbC123/", platform: "instagram" },
+    {
+      ok: true,
+      url: "https://www.instagram.com/p/AbC123/",
+      platform: "instagram",
+    },
   );
   assert.deepEqual(parsePostUrl("youtube", "https://youtu.be/abc"), {
     ok: true,
@@ -425,9 +462,18 @@ test("a post link is https on the chosen platform's site", () => {
     url: "https://vm.tiktok.com/ZM123/",
     platform: "tiktok",
   });
-  assert.equal(parsePostUrl("instagram", "https://www.tiktok.com/@a/video/1").ok, false);
-  assert.equal(parsePostUrl("instagram", "http://www.instagram.com/p/x/").ok, false);
-  assert.equal(parsePostUrl("instagram", "https://evilinstagram.com/p/x").ok, false);
+  assert.equal(
+    parsePostUrl("instagram", "https://www.tiktok.com/@a/video/1").ok,
+    false,
+  );
+  assert.equal(
+    parsePostUrl("instagram", "http://www.instagram.com/p/x/").ok,
+    false,
+  );
+  assert.equal(
+    parsePostUrl("instagram", "https://evilinstagram.com/p/x").ok,
+    false,
+  );
   assert.equal(parsePostUrl("instagram", "instagram.com/p/x").ok, false);
 });
 
@@ -492,12 +538,14 @@ test("sample form refuses long captions and contact details", () => {
 test("directory sort is read from the URL and kept in links", () => {
   const filters = parseDirectoryFilters({ sort: "followers" }, NICHES, {
     canFilterByRate: false,
+    canFilterByViews: false,
   });
   assert.equal(filters.sort, "followers");
   assert.equal(directoryQuery(filters), "?sort=followers");
 
   const fallback = parseDirectoryFilters({ sort: "cheapest" }, NICHES, {
     canFilterByRate: false,
+    canFilterByViews: false,
   });
   assert.equal(fallback.sort, "newest");
   assert.equal(directoryQuery(fallback), "");

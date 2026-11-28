@@ -588,6 +588,8 @@ export type DirectoryFilters = {
   state?: NigerianState;
   /** Businesses only. */
   maxRateNaira?: number;
+  /** Businesses and admins only: hide creators flagged `low_views`. */
+  hideLowViews?: boolean;
   sort: DirectorySort;
   page: number;
 };
@@ -604,7 +606,10 @@ const first = (value: string | string[] | undefined) =>
 export function parseDirectoryFilters(
   params: SearchParams,
   nicheSlugs: readonly string[],
-  { canFilterByRate }: { canFilterByRate: boolean },
+  {
+    canFilterByRate,
+    canFilterByViews,
+  }: { canFilterByRate: boolean; canFilterByViews: boolean },
 ): DirectoryFilters {
   const niche = first(params.niche);
   const platform = first(params.platform);
@@ -625,6 +630,9 @@ export function parseDirectoryFilters(
       (MAX_RATE_OPTIONS_NAIRA as readonly number[]).includes(maxRate)
         ? maxRate
         : undefined,
+    // Never sent for anyone else: the database refuses it for them.
+    hideLowViews:
+      canFilterByViews && first(params.views) === "fit" ? true : undefined,
     sort: isDirectorySort(sort) ? sort : "newest",
     page: Number.isInteger(page) && page >= 1 && page <= 1000 ? page : 1,
   };
@@ -639,6 +647,7 @@ export function directoryQuery(filters: DirectoryFilters): string {
   if (filters.minFollowers) query.set("followers", filters.minFollowers);
   if (filters.state) query.set("state", filters.state);
   if (filters.maxRateNaira) query.set("maxRate", String(filters.maxRateNaira));
+  if (filters.hideLowViews) query.set("views", "fit");
   if (filters.sort !== "newest") query.set("sort", filters.sort);
   if (filters.page > 1) query.set("page", String(filters.page));
   const result = query.toString();
@@ -652,7 +661,8 @@ export function hasActiveFilters(filters: DirectoryFilters): boolean {
     filters.platform ||
     filters.minFollowers ||
     filters.state ||
-    filters.maxRateNaira,
+    filters.maxRateNaira ||
+    filters.hideLowViews,
   );
 }
 

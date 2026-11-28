@@ -553,20 +553,19 @@ export function platformLabel(value: unknown): string {
     : "social";
 }
 
-/** "₦47,500 " ready to sit before "payout", or "" if the amount is missing. */
 /**
  * "Your recent posts got a median of 260 views for 7,394 followers.", or null
  * when the facts are missing.
  */
 export function audienceFigures(d: Record<string, unknown>): string | null {
-  const whole = (value: unknown) =>
+  const whole = (value: unknown, one: string, many: string) =>
     typeof value === "number" && Number.isInteger(value) && value >= 0
-      ? value.toLocaleString("en-NG")
+      ? `${value.toLocaleString("en-NG")} ${value === 1 ? one : many}`
       : null;
-  const views = whole(d.median_views);
-  const followers = whole(d.follower_count);
+  const views = whole(d.median_views, "view", "views");
+  const followers = whole(d.follower_count, "follower", "followers");
   if (views === null || followers === null) return null;
-  return `Your recent posts got a median of ${views} views for ${followers} followers.`;
+  return `Your recent posts got a median of ${views} for ${followers}.`;
 }
 
 // A lookup, not a switch: notification-email.test.ts reads every `case "…":`
@@ -584,6 +583,7 @@ export function recheckResult(state: unknown): string | null {
     : null;
 }
 
+/** "₦47,500 " ready to sit before "payout", or "" if the amount is missing. */
 export function payoutAmount(d: Record<string, unknown>): string {
   const amount = kobo(d.amount_kobo);
   return amount === null ? "" : `${formatNaira(amount)} `;

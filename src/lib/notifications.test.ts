@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describeNotification, type NotificationRow } from "./notifications.ts";
+import {
+  audienceFigures,
+  describeNotification,
+  type NotificationRow,
+} from "./notifications.ts";
 
 const row = (
   kind: string,
@@ -827,6 +831,17 @@ test("a views flag gives the figures and the way out, in neutral words", () => {
   assert.equal(
     noFigures?.body,
     "If that’s changed, ask for a recheck on your profile.",
+  );
+});
+
+test("a views flag says 1 view and 1 follower in the singular", () => {
+  assert.equal(
+    audienceFigures({ median_views: 1, follower_count: 1 }),
+    "Your recent posts got a median of 1 view for 1 follower.",
+  );
+  assert.equal(
+    audienceFigures({ median_views: 0, follower_count: 1200 }),
+    "Your recent posts got a median of 0 views for 1,200 followers.",
   );
 });
 
