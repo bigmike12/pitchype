@@ -37,6 +37,7 @@ import { getStandingReview } from "@/lib/db/moderation";
 import { countEscrowEngagements } from "@/lib/db/money";
 import { countPayoutsAwaitingApproval } from "@/lib/db/payouts";
 import { countNewFeedback } from "@/lib/db/feedback";
+import { listRatingReports } from "@/lib/db/ratings";
 import { listHiddenCreators, listOpenReports } from "@/lib/db/reports";
 import { listVerificationQueue } from "@/lib/db/verification";
 import { formatNaira } from "@/lib/money";
@@ -76,6 +77,7 @@ async function Overview() {
     queue,
     reports,
     campaignReports,
+    ratingReports,
     hidden,
     payouts,
     escrow,
@@ -89,6 +91,7 @@ async function Overview() {
     listVerificationQueue(),
     listOpenReports(),
     listOpenCampaignReports(),
+    listRatingReports(),
     listHiddenCreators(),
     countPayoutsAwaitingApproval(),
     countEscrowEngagements(),
@@ -198,8 +201,10 @@ async function Overview() {
         />
         <StatCard
           label="Open reports"
-          value={String(reports.length + campaignReports.length)}
-          detail={`${reports.length} on creators, ${campaignReports.length} on campaigns`}
+          value={String(
+            reports.length + campaignReports.length + ratingReports.length,
+          )}
+          detail={`${reports.length} on creators, ${campaignReports.length} on campaigns, ${ratingReports.length} on ratings`}
           icon={Flag}
           tone="peach"
           href="/admin/reports"

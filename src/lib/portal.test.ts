@@ -21,6 +21,7 @@ test("each role gets its own links", () => {
       ["/business/creators", "Find creators"],
       ["/inbox", "Inbox"],
       ["/business/wallet", "Wallet"],
+      ["/ratings", "Ratings"],
       ["/feedback", "Feedback"],
     ],
   );
@@ -33,6 +34,7 @@ test("each role gets its own links", () => {
       ["/inbox", "Inbox"],
       ["/wallet", "Wallet"],
       ["/profile", "Your profile"],
+      ["/ratings", "Ratings"],
       ["/feedback", "Feedback"],
     ],
   );
@@ -161,7 +163,7 @@ test("the sidebar groups links under captions, keeping their order", () => {
     [
       ["Work", ["Home", "Campaigns", "Your work", "Inbox"]],
       ["Money", ["Wallet"]],
-      ["You", ["Your profile"]],
+      ["You", ["Your profile", "Ratings"]],
       ["Help", ["Feedback"]],
     ],
   );
@@ -170,6 +172,7 @@ test("the sidebar groups links under captions, keeping their order", () => {
     [
       ["Hiring", 5],
       ["Money", 1],
+      ["You", 1],
       ["Help", 1],
     ],
   );

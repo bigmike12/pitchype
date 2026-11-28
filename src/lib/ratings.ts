@@ -127,3 +127,52 @@ export function ratingFormNotice(state: {
   if (state.status === "idle" || !state.message) return undefined;
   return { status: state.status, message: state.message };
 }
+
+/** How long a reply can be changed, from the first reply (reply_to_rating()). */
+export const REPLY_EDIT_DAYS = 7;
+
+/** When a reply first written at `repliedAt` stops being editable. */
+export function replyEditableUntil(repliedAt: string): Date {
+  return new Date(
+    new Date(repliedAt).getTime() + REPLY_EDIT_DAYS * 24 * 60 * 60 * 1000,
+  );
+}
+
+/**
+ * A reply as typed: 1 to 500 characters after trimming, counted as the
+ * database counts them. reply_to_rating() checks it again.
+ */
+export function parseRatingReply(
+  raw: string,
+): { ok: true; value: string } | { ok: false; error: string } {
+  const body = raw.trim();
+  if (body === "") return { ok: false, error: "Write a reply first." };
+  if ([...body].length > RATING_COMMENT_MAX) {
+    return {
+      ok: false,
+      error: `Keep the reply to ${RATING_COMMENT_MAX} characters or fewer.`,
+    };
+  }
+  return { ok: true, value: body };
+}
+
+/**
+ * A report as picked and typed: one of the reasons, and an optional note of
+ * up to 500 characters (blank is none). report_rating() checks both again.
+ */
+export function parseRatingReport(
+  reasonRaw: string,
+  noteRaw: string,
+):
+  | { ok: true; value: { reason: RatingReportReason; note: string | null } }
+  | { ok: false; errors: { reason?: string; note?: string } } {
+  const errors: { reason?: string; note?: string } = {};
+  const reason = isRatingReportReason(reasonRaw) ? reasonRaw : null;
+  if (reason === null) errors.reason = "Choose a reason.";
+  const note = noteRaw.trim();
+  if ([...note].length > RATING_COMMENT_MAX) {
+    errors.note = `Keep the note to ${RATING_COMMENT_MAX} characters or fewer.`;
+  }
+  if (reason === null || errors.note) return { ok: false, errors };
+  return { ok: true, value: { reason, note: note === "" ? null : note } };
+}

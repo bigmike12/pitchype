@@ -114,10 +114,6 @@ async function Applications({
     getApplicationCounts(),
   ]);
   if (!applications) notFound();
-  // One call for every applicant's rating, not one per card.
-  const ratings = await creatorRatingSummaries(
-    applications.flatMap((a) => a.creator.id || []),
-  );
   const places = placesStatus(
     campaign.places,
     counts.get(campaign.id)?.taken ?? 0,
@@ -147,6 +143,10 @@ async function Applications({
       : inThisTab,
     parsePage(query.page),
     PAGE_SIZE,
+  );
+  // One call for the ratings of the applicants on this page, not one per card.
+  const ratings = await creatorRatingSummaries(
+    shown.items.flatMap((a) => a.creator.id || []),
   );
   const sortParam = sort === "rate" ? "rate" : undefined;
   const base = `/business/campaigns/${campaign.id}/applications`;

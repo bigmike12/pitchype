@@ -17,6 +17,7 @@ import {
   ScanFace,
   ShieldAlert,
   SquareKanban,
+  Star,
   LogOut,
   Megaphone,
   MessageSquarePlus,
@@ -79,6 +80,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   ledger: ReceiptText,
   reconciliation: Scale,
   feedback: MessageSquarePlus,
+  ratings: Star,
 };
 
 type MainAction = { href: string; label: string } | null;

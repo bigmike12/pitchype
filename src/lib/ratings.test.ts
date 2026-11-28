@@ -6,12 +6,56 @@ import {
   RATING_REPORT_REASONS,
   isRatingReportReason,
   parseRating,
+  parseRatingReply,
+  parseRatingReport,
   parseRatingSummary,
   ratedMonthText,
   ratingFormNotice,
   ratingSummaryLabel,
   ratingSummaryText,
+  replyEditableUntil,
 } from "./ratings.ts";
+
+test("a reply can be changed for 7 days from the first one", () => {
+  assert.equal(
+    replyEditableUntil("2026-11-28T10:00:00.000Z").toISOString(),
+    "2026-12-05T10:00:00.000Z",
+  );
+});
+
+test("a reply is trimmed, never blank, and 500 characters at most", () => {
+  assert.deepEqual(parseRatingReply("  Thank you \n"), {
+    ok: true,
+    value: "Thank you",
+  });
+  assert.deepEqual(parseRatingReply(" \t "), {
+    ok: false,
+    error: "Write a reply first.",
+  });
+  assert.equal(parseRatingReply("a".repeat(500)).ok, true);
+  assert.equal(parseRatingReply("a".repeat(501)).ok, false);
+  // Counted as the database counts: an emoji is one character.
+  assert.equal(parseRatingReply("😀".repeat(500)).ok, true);
+});
+
+test("a report needs a known reason; the note is optional", () => {
+  assert.deepEqual(parseRatingReport("untrue", "  Never happened "), {
+    ok: true,
+    value: { reason: "untrue", note: "Never happened" },
+  });
+  assert.deepEqual(parseRatingReport("abusive", "   "), {
+    ok: true,
+    value: { reason: "abusive", note: null },
+  });
+  assert.deepEqual(parseRatingReport("", ""), {
+    ok: false,
+    errors: { reason: "Choose a reason." },
+  });
+  assert.deepEqual(parseRatingReport("other", "a".repeat(501)), {
+    ok: false,
+    errors: { note: "Keep the note to 500 characters or fewer." },
+  });
+});
 
 test("a summary reads plainly to screen readers", () => {
   assert.equal(

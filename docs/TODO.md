@@ -925,6 +925,38 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       request", but a later check can also answer one; correct the wording
       when the item above about `write_audience_check` is fixed.
 
+## 19. Hire ratings (2026-11-28)
+
+Design `docs/superpowers/specs/2026-11-28-hire-ratings-design.md`; how it
+works in CLAUDE.md §5 "Ratings".
+
+- [ ] A rating hidden before the reveal (possible until migration
+      `20261205100700`, which refuses it) and unhidden after the reveal is
+      never announced: the reveal marked it as told without a notice. Send a
+      `rating_revealed` on unhide if that ever matters.
+- [ ] Manual browser checks still owed (see the task-8 report for what was
+      seen): replies under "From you" on both hire pages and Remove before the
+      reveal (Task 6), the rating sections on the creator profile, the creator
+      campaign page and the board card, and the panel's removal message at
+      390px (Task 7), on a real phone.
+- [ ] Star-only ratings (no comment) are listed with the others so the list
+      matches the count; if lists of bare stars read as noise, collapse them
+      into a line ("and 4 more without a comment").
+- [ ] The rate offer has no "dismiss": it is an optional panel and the
+      reminder is sent once. Add a client-side dismiss if people ask.
+- [ ] `rating_revealed` links to the hire page, where the rated person can
+      read the rating but not reply or report (that's on `/ratings`); point it
+      at `/ratings` if people look for the reply box there.
+- [ ] Rating hides and unhides write `moderation_events` against the author
+      without naming the rating; add a reference (or a `rating_id` column) if
+      an admin needs to trace one back.
+- [ ] A dismissed report's note is stored (`rating_reports.resolution_note`)
+      but no page shows it yet.
+- [ ] Businesses have no profile page, so on the admin rating reports a
+      business's name links to its money trail (`/admin/money/ledger?person=`).
+- [ ] The business doesn't see its own rating on its campaign pages; it sees
+      it on `/ratings`.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project
