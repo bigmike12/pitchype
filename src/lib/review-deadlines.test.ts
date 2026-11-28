@@ -33,6 +33,7 @@ type Script = {
   released?: { released: number; failed: number } | Error;
   reminded?: number | Error;
   notices?: typeof NO_NOTICES | Error;
+  reveals?: number | Error;
   orphans?: string[] | Error;
   deleted?: Error;
 };
@@ -54,6 +55,7 @@ function fakes(script: Script = {}) {
     ),
     sendReviewReminders: step("remind", script.reminded ?? 0),
     runCheckpointNotices: step("checkpoints", script.notices ?? NO_NOTICES),
+    runRatingReveals: step("reveals", script.reveals ?? 0),
     deleteOrphanProofFiles: step("orphans", script.orphans ?? []),
     deleteProofObjects: async (paths) => {
       calls.push("delete:" + paths.join(","));
@@ -75,6 +77,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     "release",
     "remind",
     "checkpoints",
+    "reveals",
     "orphans",
     "delete:u1/a.webp,u2/b.webp",
   ]);
@@ -83,6 +86,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     releaseFailed: 0,
     reminded: 3,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 2,
     proofObjectsFailed: 0,
   });
@@ -98,6 +102,7 @@ test("nothing due is a 200 with zeros", async () => {
     releaseFailed: 0,
     reminded: 0,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 0,
     proofObjectsFailed: 0,
   });
@@ -115,6 +120,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     "release",
     "remind",
     "checkpoints",
+    "reveals",
     "orphans",
     "delete:u1/a.webp",
   ]);
@@ -123,6 +129,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     releaseFailed: null,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 1,
     proofObjectsFailed: 0,
   });
@@ -137,12 +144,13 @@ test("a failing reminder step does not stop the orphan step", async () => {
     orphans: [],
   });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
   assert.deepEqual(result, {
     released: 1,
     releaseFailed: 0,
     reminded: null,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 0,
     proofObjectsFailed: 0,
   });
@@ -161,6 +169,7 @@ test("a failing orphan step answers 500 after the money steps ran", async () => 
     releaseFailed: 0,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: null,
     proofObjectsFailed: 0,
   });
@@ -174,12 +183,13 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     orphans: [],
   });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
   assert.deepEqual(result, {
     released: 3,
     releaseFailed: 2,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 0,
     proofObjectsFailed: 0,
   });
@@ -193,6 +203,7 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
     releaseFailed: 0,
     reminded: 0,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 0,
     proofObjectsFailed: 0,
   };
@@ -202,6 +213,8 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
   assert.equal(cronStatus({ ...ok, reminded: null }), 500);
   assert.equal(cronStatus({ ...ok, orphans: null }), 500);
   assert.equal(cronStatus({ ...ok, checkpointNotices: null }), 500);
+  assert.equal(cronStatus({ ...ok, ratingReveals: null }), 500);
+  assert.equal(cronStatus({ ...ok, ratingReveals: 5 }), 200);
   assert.equal(
     cronStatus({ ...ok, checkpointNotices: { ...NO_NOTICES, failed: 1 } }),
     500,
@@ -232,7 +245,7 @@ test("files are deleted from storage only after their rows were removed, and onl
   assert.ok(calls.indexOf("orphans") < calls.indexOf("delete:u1/a.webp"));
   const none = fakes();
   await runReviewDeadlines(none.deps);
-  assert.deepEqual(none.calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(none.calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
 });
 
 test("a storage delete failure answers 500 with the count only, and the other steps still ran", async () => {
@@ -247,6 +260,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     "release",
     "remind",
     "checkpoints",
+    "reveals",
     "orphans",
     "delete:u1/secret-name.webp,u2/other.webp",
   ]);
@@ -255,6 +269,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     releaseFailed: 0,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    ratingReveals: 0,
     orphans: 2,
     proofObjectsFailed: 2,
   });
@@ -266,7 +281,7 @@ test("the checkpoint step runs after the reminders, and its counts are reported"
   const notices = { ...NO_NOTICES, reminded: 2, overdue: 1 };
   const { deps, calls } = fakes({ notices });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
   assert.deepEqual(result.checkpointNotices, notices);
   assert.equal(cronStatus(result), 200);
 });
@@ -281,6 +296,7 @@ test("a failing checkpoint step does not stop the others, and answers 500", asyn
     "release",
     "remind",
     "checkpoints",
+    "reveals",
     "orphans",
     "delete:u1/a.webp",
   ]);
@@ -294,4 +310,40 @@ test("hires whose notices failed answer 500", async () => {
   const result = await runReviewDeadlines(deps);
   assert.equal(cronStatus(result), 500);
   assert.deepEqual(logged, ["checkpoint notices failed for hires 2"]);
+});
+
+test("the rating reveal step runs after the checkpoints, and its count is reported", async () => {
+  const { deps, calls } = fakes({ reveals: 3 });
+  const result = await runReviewDeadlines(deps);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "reveals",
+    "orphans",
+  ]);
+  assert.equal(result.ratingReveals, 3);
+  assert.equal(cronStatus(result), 200);
+});
+
+test("a failing rating reveal step does not stop the others, and answers 500", async () => {
+  const { deps, calls } = fakes({
+    released: { released: 1, failed: 0 },
+    reveals: new Error("rating reveals failed (XX000)"),
+    orphans: ["u1/a.webp"],
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "reveals",
+    "orphans",
+    "delete:u1/a.webp",
+  ]);
+  assert.equal(result.ratingReveals, null);
+  assert.equal(result.released, 1);
+  assert.equal(result.orphans, 1);
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["rating reveals failed Error"]);
 });

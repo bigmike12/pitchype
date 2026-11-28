@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(68);
+select plan(69);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada, Kemi and Tola are businesses, Bayo is a creator, Efe is an admin.
@@ -176,6 +176,8 @@ select throws_ok($$ select public.report_rating('cd000000-0000-0000-0000-0000000
   'P0002', null, 'he can''t report a rating that isn''t revealed');
 select throws_ok($$ select public.report_rating('cd000000-0000-0000-0000-00000000f005', 'untrue') $$,
   'P0002', null, 'nor his own rating');
+select throws_ok($$ select public.report_rating('cd000000-0000-0000-0000-00000000f009', 'untrue') $$,
+  'P0002', null, 'nor one that doesn''t exist');
 select throws_ok($$ select public.list_rating_reports() $$,
   '42501', null, 'only admins read the report queue');
 

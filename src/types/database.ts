@@ -3809,6 +3809,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: Json
       }
+      run_rating_reveals: { Args: never; Returns: number }
       save_bank_account: {
         Args: {
           account_name: string
@@ -4213,6 +4214,10 @@ export type Database = {
         | "audience_flagged"
         | "audience_cleared"
         | "audience_recheck_done"
+        | "rating_requested"
+        | "rating_revealed"
+        | "rating_reply"
+        | "rating_hidden"
       payment_model: "fixed" | "per_click"
       rating_report_reason: "abusive" | "untrue" | "contact_details" | "other"
       report_reason:
@@ -4458,6 +4463,10 @@ export const Constants = {
         "audience_flagged",
         "audience_cleared",
         "audience_recheck_done",
+        "rating_requested",
+        "rating_revealed",
+        "rating_reply",
+        "rating_hidden",
       ],
       payment_model: ["fixed", "per_click"],
       rating_report_reason: ["abusive", "untrue", "contact_details", "other"],
