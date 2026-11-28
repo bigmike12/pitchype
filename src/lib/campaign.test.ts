@@ -57,6 +57,7 @@ const COMPLETE: [string, string][] = [
   ["minFollowers.instagram", "10k_50k"],
   ["minFollowers.tiktok", ""],
   ["verifiedOnly", "on"],
+  ["viewsFitOnly", "on"],
   ["price", "₦50,000"],
   ["places", "3"],
   ["applicationsCloseOn", "2026-11-20"],
@@ -80,6 +81,7 @@ test("a complete campaign form", () => {
       niches: ["food-and-drinks", "lifestyle"],
       states: ["Lagos", "FCT"],
       verifiedOnly: true,
+      viewsFitOnly: true,
       priceKobo: 5_000_000,
       places: 3,
       applicationsCloseOn: "2026-11-20",
@@ -474,6 +476,22 @@ test("deliverables and problems read as plain sentences", () => {
     ),
     "For creators in Lagos or FCT (Abuja).",
   );
+  assert.equal(
+    problemText(
+      { code: "low_views", platform: "tiktok" },
+      { ...campaign, states: [...campaign.states] },
+    ),
+    "Your recent TikTok views are low for your audience size.",
+  );
+});
+
+test("the views-fit switch is off unless ticked", () => {
+  const parsed = parseCampaignForm(
+    form(without("viewsFitOnly")),
+    NICHES,
+    TODAY,
+  );
+  assert.equal(parsed.ok && parsed.value.viewsFitOnly, false);
 });
 
 test("dates in Lagos", () => {

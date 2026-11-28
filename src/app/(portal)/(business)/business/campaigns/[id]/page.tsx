@@ -309,6 +309,7 @@ async function Campaign({ params }: { params: Params }) {
               <RequirementList
                 platforms={campaign.platforms}
                 verifiedOnly={campaign.verifiedOnly}
+                viewsFitOnly={campaign.viewsFitOnly}
                 nicheNames={campaign.niches.flatMap(
                   (s) => nicheName.get(s) ?? [],
                 )}
