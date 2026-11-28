@@ -151,6 +151,10 @@ test("missing facts never show 'undefined'", () => {
     "audience_flagged",
     "audience_cleared",
     "audience_recheck_done",
+    "rating_requested",
+    "rating_revealed",
+    "rating_reply",
+    "rating_hidden",
   ]) {
     const d = describeNotification(row(kind));
     assert.ok(d, kind);
@@ -914,4 +918,70 @@ test("audience notices link to the platform's figures", () => {
     describeNotification(row("audience_flagged", {}), "influencer")?.href,
     "/profile",
   );
+});
+
+test("asked to rate: each side reads the other's name and goes to its own hire page", () => {
+  const business = describeNotification(
+    row("rating_requested", {
+      engagement_id: "e1",
+      role: "business",
+      name: "Tolu Eats",
+    }),
+    "business",
+  );
+  assert.equal(business?.title, "Rate your work with Tolu Eats");
+  assert.equal(business?.href, "/business/engagements/e1");
+
+  const creator = describeNotification(
+    row("rating_requested", {
+      engagement_id: "e1",
+      role: "influencer",
+      name: "Ada Kitchen",
+    }),
+    "influencer",
+  );
+  assert.equal(creator?.title, "Rate Ada Kitchen");
+  assert.equal(creator?.href, "/jobs/e1");
+});
+
+test("a revealed rating and a reply lead to the reader's hire page", () => {
+  const revealed = describeNotification(
+    row("rating_revealed", { engagement_id: "e1" }),
+    "influencer",
+  );
+  assert.equal(revealed?.title, "You have a new rating");
+  assert.equal(revealed?.href, "/jobs/e1");
+  assert.equal(
+    describeNotification(
+      row("rating_revealed", { engagement_id: "e1" }),
+      "business",
+    )?.href,
+    "/business/engagements/e1",
+  );
+
+  const reply = describeNotification(
+    row("rating_reply", { engagement_id: "e1", name: "Tolu Eats" }),
+    "business",
+  );
+  assert.equal(reply?.title, "Tolu Eats replied to your rating");
+  assert.equal(reply?.href, "/business/engagements/e1");
+});
+
+test("a removed rating gives the reason and never says whose it was", () => {
+  for (const role of ["business", "influencer"] as const) {
+    const d = describeNotification(
+      row("rating_hidden", {
+        engagement_id: "e1",
+        reason: "It named a private person.",
+      }),
+      role,
+    );
+    assert.equal(d?.title, "A rating on one of your hires was removed");
+    assert.equal(d?.body, "It named a private person.");
+    assert.equal(
+      d?.href,
+      role === "business" ? "/business/engagements/e1" : "/jobs/e1",
+    );
+    assert.doesNotMatch(`${d?.title} ${d?.body}`, /your rating|their rating/i);
+  }
 });

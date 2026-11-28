@@ -305,3 +305,50 @@ test("a cleared email says why the note went", () => {
     "Your Instagram views now fit your audience size",
   );
 });
+
+test("rating emails name the other side and lead to the hire", () => {
+  const business = describeEmail(
+    row("rating_requested", {
+      engagement_id: "e1",
+      role: "business",
+      name: "Tolu Eats",
+    }),
+    "business",
+  )!;
+  assert.match(business.subject, /Tolu Eats/);
+  assert.match(all(business), /14 days/);
+  assert.equal(business.href, "/business/engagements/e1");
+
+  const creator = describeEmail(
+    row("rating_requested", {
+      engagement_id: "e1",
+      role: "influencer",
+      name: "Ada Kitchen",
+    }),
+    "influencer",
+  )!;
+  assert.match(creator.subject, /Ada Kitchen/);
+  assert.equal(creator.href, "/jobs/e1");
+
+  const reply = describeEmail(
+    row("rating_reply", { engagement_id: "e1", name: "Tolu Eats" }),
+    "influencer",
+  )!;
+  assert.match(reply.subject, /Tolu Eats replied/);
+});
+
+test("a removed rating email quotes the reason and never says whose it was", () => {
+  for (const role of ROLES) {
+    const text = all(
+      describeEmail(
+        row("rating_hidden", {
+          engagement_id: "e1",
+          reason: "It named a private person.",
+        }),
+        role,
+      )!,
+    );
+    assert.match(text, /Why: It named a private person\./);
+    assert.doesNotMatch(text, /your rating|their rating|you wrote|about you/i);
+  }
+});

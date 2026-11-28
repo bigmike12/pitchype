@@ -144,7 +144,13 @@ test("a failing reminder step does not stop the orphan step", async () => {
     orphans: [],
   });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "reveals",
+    "orphans",
+  ]);
   assert.deepEqual(result, {
     released: 1,
     releaseFailed: 0,
@@ -183,7 +189,13 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     orphans: [],
   });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "reveals",
+    "orphans",
+  ]);
   assert.deepEqual(result, {
     released: 3,
     releaseFailed: 2,
@@ -245,7 +257,13 @@ test("files are deleted from storage only after their rows were removed, and onl
   assert.ok(calls.indexOf("orphans") < calls.indexOf("delete:u1/a.webp"));
   const none = fakes();
   await runReviewDeadlines(none.deps);
-  assert.deepEqual(none.calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
+  assert.deepEqual(none.calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "reveals",
+    "orphans",
+  ]);
 });
 
 test("a storage delete failure answers 500 with the count only, and the other steps still ran", async () => {
@@ -281,7 +299,13 @@ test("the checkpoint step runs after the reminders, and its counts are reported"
   const notices = { ...NO_NOTICES, reminded: 2, overdue: 1 };
   const { deps, calls } = fakes({ notices });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "reveals", "orphans"]);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "reveals",
+    "orphans",
+  ]);
   assert.deepEqual(result.checkpointNotices, notices);
   assert.equal(cronStatus(result), 200);
 });

@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  RATING_COMMENT_MAX,
+  RATING_REPORT_REASONS,
+  isRatingReportReason,
+  ratedMonthText,
+  ratingSummaryText,
+} from "./ratings.ts";
+
+test("a summary shows the average to one decimal and the number of raters", () => {
+  assert.equal(
+    ratingSummaryText({ raters: 12, average: 4.6 }),
+    "★ 4.6 · 12 ratings",
+  );
+  assert.equal(
+    ratingSummaryText({ raters: 3, average: 5 }),
+    "★ 5.0 · 3 ratings",
+  );
+  assert.equal(
+    ratingSummaryText({ raters: 1250, average: 4.25 }),
+    "★ 4.3 · 1,250 ratings",
+  );
+});
+
+test("without an average there are no stars, however many raters", () => {
+  assert.equal(
+    ratingSummaryText({ raters: 1, average: null }),
+    "Not enough ratings yet",
+  );
+  assert.equal(
+    ratingSummaryText({ raters: 0, average: null }),
+    "Not enough ratings yet",
+  );
+  assert.equal(
+    ratingSummaryText({ raters: 2, average: null }),
+    "Not enough ratings yet",
+  );
+});
+
+test("the month a rating was given reads as Lagos time", () => {
+  assert.equal(ratedMonthText("2026-11-01"), "Nov 2026");
+  assert.equal(ratedMonthText("2026-11-15T10:00:00Z"), "Nov 2026");
+  // 23:30 UTC on 30 November is already 1 December in Lagos.
+  assert.equal(ratedMonthText("2026-11-30T23:30:00Z"), "Dec 2026");
+  assert.equal(ratedMonthText(new Date("2027-01-10T12:00:00Z")), "Jan 2027");
+});
+
+test("comments are capped at 500 characters", () => {
+  assert.equal(RATING_COMMENT_MAX, 500);
+});
+
+test("report reasons match the database's and have plain labels", () => {
+  assert.deepEqual(
+    RATING_REPORT_REASONS.map((r) => [r.value, r.label]),
+    [
+      ["abusive", "Abusive"],
+      ["untrue", "Not true"],
+      ["contact_details", "Contact details"],
+      ["other", "Something else"],
+    ],
+  );
+  assert.equal(isRatingReportReason("untrue"), true);
+  assert.equal(isRatingReportReason("spam"), false);
+  assert.equal(isRatingReportReason("constructor"), false);
+});

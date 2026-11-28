@@ -988,6 +988,57 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See your profile",
       };
     }
+
+    // Hire ratings ----------------------------------------------------------
+    case "rating_requested":
+      return {
+        subject: `How did it go with ${them}?`,
+        blocks: [
+          p(
+            `Your ${business ? "hire" : "job"} with ${them} is settled. If you have a minute, rate how it went: 1 to 5 stars, and a comment if you like.`,
+          ),
+          p(
+            "Ratings stay hidden until you both rate or 14 days pass, so neither of you sees the other’s first. You can change yours until then.",
+          ),
+          p(
+            `It’s optional, and it helps other ${business ? "businesses" : "creators"} choose who to work with.`,
+          ),
+        ],
+        button: business ? "Rate this creator" : "Rate this business",
+      };
+    case "rating_revealed":
+      return {
+        subject: "You have a new rating",
+        blocks: [
+          p("A rating from one of your hires is now visible to you."),
+          p(
+            "You can reply to it once, or report it if something isn’t right. Others see your ratings once at least 3 different people have rated you.",
+          ),
+        ],
+        button: "See the rating",
+      };
+    case "rating_reply":
+      return {
+        subject: `${name} replied to your rating`,
+        blocks: [
+          p(`${name} has replied to the rating you gave them.`),
+          p("Their reply shows under your rating wherever it appears."),
+        ],
+        button: "Read the reply",
+      };
+    // Both people on the hire get this: never say whose rating it was.
+    case "rating_hidden":
+      return {
+        subject: "A rating on one of your hires was removed",
+        blocks: [
+          p(
+            "We’ve removed a rating on one of your hires, with any reply to it. It no longer shows to others or counts towards an average.",
+          ),
+          ...quote("Why", text(d.reason)),
+          p(`If you think we got this wrong, write to us at ${CONTACT_EMAIL}.`),
+        ],
+        button: "See the hire",
+      };
     default:
       return null;
   }
