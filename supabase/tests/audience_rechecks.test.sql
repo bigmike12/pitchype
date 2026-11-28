@@ -3,12 +3,14 @@
 -- one request per platform per 7 days; the admin's next check answers it and
 -- tells the creator exactly once; changing or removing the handle closes it;
 -- and the creator's and admins' reads show the right rows to the right people.
+-- Also that verification review, which now locks the platform row first,
+-- works and fails as before.
 -- Run with: supabase test db
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(51);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada is a business, Bayo and Chidi are creators, Dayo is an admin. Bayo's
@@ -309,6 +311,67 @@ select ok(
   (select bool_and(total_count = (select count(*) from listed)) from listed),
   'total_count is the number of verified platforms');
 reset role;
+
+-- Verification review still works, with the same errors ---------------------------
+-- It now locks the platform row before the request (20261204100200). Efe has
+-- three submitted requests: TikTok to approve with views, Instagram to
+-- reject, and YouTube whose platform he removes first.
+
+insert into public.users (id, auth_user_id, email, role) values
+  ('00000000-0000-0000-0000-0000000ae005', 'aaaaaaaa-0000-0000-0000-0000000ae005', 'efe@example.com', 'influencer');
+insert into public.influencer_profiles (user_id, display_name, state, city) values
+  ('00000000-0000-0000-0000-0000000ae005', 'Efe Bakes', 'Edo', 'Benin City');
+insert into public.influencer_platforms (user_id, platform, handle, follower_range) values
+  ('00000000-0000-0000-0000-0000000ae005', 'tiktok', 'efebakes', '5k_10k'),
+  ('00000000-0000-0000-0000-0000000ae005', 'instagram', 'efe.bakes', '5k_10k'),
+  ('00000000-0000-0000-0000-0000000ae005', 'youtube', 'efebakestv', '1k_5k');
+insert into public.verification_requests (id, user_id, platform, handle, code, status, submitted_at, expires_at) values
+  ('00000000-0000-0000-0000-0000000ae0f1', '00000000-0000-0000-0000-0000000ae005', 'tiktok', 'efebakes',
+   'pitchype-AE0011', 'pending', now() - interval '1 hour', now() + interval '1 day'),
+  ('00000000-0000-0000-0000-0000000ae0f2', '00000000-0000-0000-0000-0000000ae005', 'instagram', 'efe.bakes',
+   'pitchype-AE0012', 'pending', now() - interval '1 hour', now() + interval '1 day'),
+  ('00000000-0000-0000-0000-0000000ae0f3', '00000000-0000-0000-0000-0000000ae005', 'youtube', 'efebakestv',
+   'pitchype-AE0013', 'pending', now() - interval '1 hour', now() + interval '1 day');
+
+delete from public.influencer_platforms
+ where user_id = '00000000-0000-0000-0000-0000000ae005' and platform = 'youtube';
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-0000000ae001"}';
+select throws_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f1', true, 6000, '{300,300,300,300,300}') $$,
+  '42501', null, 'a business still cannot review a verification');
+
+set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-0000000ae004"}';
+select throws_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f1', true) $$,
+  '22023', 'record the follower count you saw', 'approving still needs the follower count');
+select throws_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-00000000ffff', true, 6000) $$,
+  'P0002', 'this request is not waiting for review', 'an unknown request is not waiting for review');
+select throws_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f3', true, 6000) $$,
+  'P0002', 'this request is not waiting for review', 'nor is one whose platform was removed');
+select lives_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f1', true, 6000, '{300,300,300,300,300}') $$,
+  'an admin approves Efe''s TikTok with recent views');
+select lives_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f2', false) $$,
+  'and rejects his Instagram');
+select throws_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f1', true, 6000) $$,
+  'P0002', 'this request is not waiting for review', 'a reviewed request is not waiting for review');
+reset role;
+
+select is(
+  (select array_agg(platform::text || ':' || status::text || ':' || coalesce(follower_count_seen::text, '-') order by platform::text)
+     from public.verification_requests where user_id = '00000000-0000-0000-0000-0000000ae005'),
+  array['instagram:rejected:-', 'tiktok:verified:6000', 'youtube:expired:-'],
+  'the approval, the rejection and the removed platform are recorded as before');
+select is(
+  (select array[handle, follower_count::text, median_views::text, state] from public.creator_audience
+    where user_id = '00000000-0000-0000-0000-0000000ae005' and platform = 'tiktok'),
+  array['efebakes', '6000', '300', 'fits'], 'and the approval wrote the audience check');
 
 -- Grants --------------------------------------------------------------------------
 

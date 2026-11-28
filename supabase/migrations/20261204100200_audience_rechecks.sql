@@ -18,7 +18,8 @@
 --      can't interleave: each takes the creator's influencer_platforms row
 --      for update. Lock order: the cut-off row first (write_audience_check
 --      only, for share; set_audience_cutoff takes only that row), then the
---      platform row, then the requests.
+--      platform row, then the requests. review_handle_verification takes the
+--      platform row before the verification request, as a handle change does.
 
 -- Requests --------------------------------------------------------------------------
 
@@ -403,6 +404,92 @@ begin
 end;
 $$;
 
+-- Reviewing a verification, now locking the platform row first ---------------------
+-- Same signature, checks, errors and behaviour as 20261204100000. Lock order:
+-- the creator's platform row, then the verification request, then (inside
+-- write_audience_check) the cut-off row for share and the platform row again,
+-- already held. This is the order a handle change takes (the platform row,
+-- then its release trigger updates the requests), so the two can't deadlock.
+-- set_audience_cutoff locks only the cut-off row and waits for no platform
+-- row, so it can't close a cycle with this either: at worst one waits for
+-- the other to commit.
+create or replace function public.review_handle_verification(
+  request_id uuid,
+  approve boolean,
+  follower_count integer default null,
+  recent_views integer[] default null
+)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  admin_id uuid := public.current_user_id();
+  req_user uuid;
+  req_platform public.social_platform;
+  req public.verification_requests;
+begin
+  if admin_id is null or public.current_user_role() is distinct from 'admin' then
+    raise exception 'only admins review verifications' using errcode = '42501';
+  end if;
+
+  -- Which platform row to lock; read again under the lock below.
+  select r.user_id, r.platform into req_user, req_platform
+    from public.verification_requests r
+   where r.id = request_id;
+  if not found then
+    raise exception 'this request is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  perform 1
+     from public.influencer_platforms pl
+    where pl.user_id = req_user and pl.platform = req_platform
+      for update;
+  if not found then
+    -- The creator removed the platform; its release trigger ended the request.
+    raise exception 'this request is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  select * into req
+    from public.verification_requests r
+   where r.id = request_id
+     for update;
+  if req.id is null or req.status <> 'pending' or req.submitted_at is null then
+    raise exception 'this request is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  if not approve then
+    update public.verification_requests r
+       set status = 'rejected', reviewed_by = admin_id, reviewed_at = now()
+     where r.id = request_id;
+    return;
+  end if;
+
+  if follower_count is null or follower_count < 0 then
+    raise exception 'record the follower count you saw' using errcode = '22023';
+  end if;
+
+  update public.verification_requests r
+     set status = 'revoked'
+   where r.platform = req.platform
+     and r.handle = req.handle
+     and r.status = 'verified';
+
+  update public.verification_requests r
+     set status = 'verified',
+         follower_count_seen = follower_count,
+         reviewed_by = admin_id,
+         reviewed_at = now()
+   where r.id = request_id;
+
+  if recent_views is not null then
+    perform public.write_audience_check(req.user_id, req.platform, follower_count, recent_views, admin_id);
+  end if;
+end;
+$$;
+
 -- Function grants -------------------------------------------------------------------
 
 -- write_audience_check keeps no grant to any role (20261204100000); restate it.
@@ -414,6 +501,9 @@ revoke all on function public.request_audience_recheck(public.social_platform) f
 revoke all on function public.own_audience() from public, anon;
 revoke all on function public.list_audience_rechecks() from public, anon;
 revoke all on function public.list_verified_platforms(integer, integer) from public, anon;
+-- create or replace keeps review_handle_verification's grants; restate them.
+revoke all on function public.review_handle_verification(uuid, boolean, integer, integer[]) from public, anon;
+grant execute on function public.review_handle_verification(uuid, boolean, integer, integer[]) to authenticated;
 grant execute on function public.request_audience_recheck(public.social_platform) to authenticated;
 grant execute on function public.own_audience() to authenticated;
 grant execute on function public.list_audience_rechecks() to authenticated;
