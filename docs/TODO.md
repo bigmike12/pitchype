@@ -909,6 +909,21 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
 - [ ] The recheck queue shows the last figures but not whether the creator
       is flagged (`list_audience_rechecks()` doesn't return the state); add it
       if admins need it when answering.
+- [ ] Phone check of the admin "Views on recent …" box on an iPhone: the
+      keyboard must have a return key so several numbers can be typed, one per
+      line (the box has no `inputMode` for that reason).
+- [ ] A recheck request can be counted stale the moment it's made, in a
+      microsecond race with a check saved at the same time; compare with
+      `clock_timestamp()` or the request's own snapshot instead.
+- [ ] A later routine check (not from the queue) can answer a hidden stale
+      request and send "we've rechecked your views"; close stale requests in
+      `write_audience_check` instead, which already holds the platform row.
+- [ ] The recheck queue's "Saved …" message sits above the list, so it can be
+      off-screen after saving a lower row (the verified-platforms list now
+      works the same way); bring it into view or repeat it near the form.
+- [ ] CLAUDE.md says stale recheck requests are "closed by the creator's next
+      request", but a later check can also answer one; correct the wording
+      when the item above about `write_audience_check` is fixed.
 
 ## Done
 
