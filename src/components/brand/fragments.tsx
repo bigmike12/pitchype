@@ -6,19 +6,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export function SampleTag({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex rounded-full bg-surface-card px-2 py-0.5 text-xs font-semibold text-muted",
-        className,
-      )}
-    >
-      Sample
-    </span>
-  );
-}
-
 export function ProductFragment({
   label,
   className,
@@ -38,7 +25,6 @@ export function ProductFragment({
         className,
       )}
     >
-      <SampleTag className="absolute top-3 right-3" />
       {children}
     </div>
   );

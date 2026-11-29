@@ -175,7 +175,7 @@ the need before adding it (CLAUDE.md §2).
 | `Notice` | `ui/notice.tsx` | Replaces a form when it's done ("Check your email"). Takes focus. |
 | `link` utility | `globals.css` | Inline text links. |
 | `Wordmark`, `PitchypeMark` | `brand/wordmark.tsx` | Also used by the social image and app icon. |
-| Product fragments | `brand/fragments.tsx` | `ProductFragment` (labelled as an image, "Sample" tag), `Avatar` (initials, never photos), `Chip`. Fictional data only. |
+| Product fragments | `brand/fragments.tsx` | `ProductFragment` (labelled as a sample image for screen readers; no visible tag), `Avatar` (initials, never photos), `Chip`. Fictional data only. |
 | Stickers | `brand/stickers.tsx` | `EscrowSticker` (`tone="light"` on dark backgrounds), `ApprovedBadge`, `clay()` shading for shapes. |
 | `ClayTile` | `brand/stickers.tsx` | A glossy rounded square in a pastel (`Tone`: sun, lilac, mint, peach, coral, sky, rose): `clay()` gradient, lit top edge, soft drop, an ink Lucide icon; `md` 36px, `lg` 48px. Our stand-in for 3D icons: onboarding's why-card, action cards, empty states, the creators band. Decorative. |
 | `PageHeader` | `ui/page-header.tsx` | The top of every portal page: optional breadcrumbs (ancestors only, each truncated), the `text-display-page` title with an optional `badge`, a 15px muted lead, and `actions` (right from 640px, below on phones). |

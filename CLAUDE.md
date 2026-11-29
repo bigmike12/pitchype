@@ -175,7 +175,7 @@ The look is **"porcelain and aurora"** (since 2026-11-10): futuristic but calm, 
 - **Loading states are skeletons.** A page's Suspense fallback is a skeleton shaped like that page, built from `src/components/ui/skeleton.tsx` and wrapped in `PageLoading`; never a bare spinner or "Loading…" text. New pages get one in the same change.
 - **Cursor:** marketing pages use the triangle pointer on clickable things (`triangle-cursor`, set by the marketing layout). Keep the system cursors in the portal and in text fields.
 - **Mobile and slow networks first** still wins over effects: no video or heavy image backgrounds, no JavaScript just for decoration, and check every page at 390px.
-- **Illustrations use fictional sample data** marked "Sample" and labelled as one image for screen readers. Never fake brand logos, testimonials, counts or statistics (§3).
+- **Illustrations use fictional sample data**, labelled as one sample image for screen readers. No visible "Sample" tag (owner's decision 2026-11-29). Never fake brand logos, testimonials, counts or statistics (§3).
 
 Co-locate code with the feature that uses it. Don't create `utils/` dumping grounds; a helper used in one place lives next to that place.
 
