@@ -36,9 +36,12 @@ import {
 export function ReceivedRatingItem({
   rating,
   hireHref,
+  hireWord,
 }: {
   rating: ReceivedRating;
   hireHref: string;
+  /** What the person calls the work: "hire" for a business, "job" for a creator. */
+  hireWord: "hire" | "job";
 }) {
   const rater = rating.raterName ?? "A Pitchype member";
   return (
@@ -63,7 +66,7 @@ export function ReceivedRatingItem({
       <p className="text-sm text-muted">
         {rater} · {ratedMonthText(rating.ratedMonth)} ·{" "}
         <Link href={hireHref} className="link">
-          View the hire
+          View the {hireWord}
         </Link>
       </p>
       {!rating.hidden && (

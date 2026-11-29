@@ -103,6 +103,7 @@ async function Ratings({ searchParams }: { searchParams: SearchParams }) {
                   key={rating.ratingId}
                   rating={rating}
                   hireHref={hireHref(rating.engagementId)}
+                  hireWord={business ? "hire" : "job"}
                 />
               ))}
             </ul>
