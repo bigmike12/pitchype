@@ -542,7 +542,7 @@ export function describeNotification(
     // Both people on the hire get this; it never says whose rating it was.
     case "rating_hidden":
       return {
-        title: "A rating on one of your hires was removed",
+        title: `A rating on one of your ${role === "business" ? "hires" : "jobs"} was removed`,
         body: text(d.reason),
         href: role === "business" ? businessHire : creatorJob,
       };

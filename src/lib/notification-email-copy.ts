@@ -1010,7 +1010,9 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
       return {
         subject: "You have a new rating",
         blocks: [
-          p("A rating from one of your hires is now visible to you."),
+          p(
+            `A rating from one of your ${business ? "hires" : "jobs"} is now visible to you.`,
+          ),
           p(
             "You can reply to it once, or report it if something isn’t right. Others see your ratings once at least 3 different people have rated you.",
           ),
@@ -1029,15 +1031,15 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
     // Both people on the hire get this: never say whose rating it was.
     case "rating_hidden":
       return {
-        subject: "A rating on one of your hires was removed",
+        subject: `A rating on one of your ${business ? "hires" : "jobs"} was removed`,
         blocks: [
           p(
-            "We’ve removed a rating on one of your hires, with any reply to it. It no longer shows to others or counts towards an average.",
+            `We’ve removed a rating on one of your ${business ? "hires" : "jobs"}, with any reply to it. It no longer shows to others or counts towards an average.`,
           ),
           ...quote("Why", text(d.reason)),
           p(`If you think we got this wrong, write to us at ${CONTACT_EMAIL}.`),
         ],
-        button: "See the hire",
+        button: business ? "See the hire" : "See the job",
       };
     default:
       return null;

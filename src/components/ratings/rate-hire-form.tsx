@@ -1,6 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 
 import { Stars } from "@/components/ratings/stars";
@@ -32,8 +33,9 @@ type DeleteAction = (
  * page passes its own Server Actions. While rating is open the person can
  * rate, change or remove their rating; it stays hidden from the other side
  * until both have rated or 14 days have passed (the database decides). Once
- * revealed, both ratings show here, read-only. The page shows this only when
- * there is something to rate or read.
+ * revealed, both ratings show here, read-only; replying to or reporting the
+ * rating received happens on the Ratings page, linked under it. The page
+ * shows this only when there is something to rate or read.
  */
 export function RateHirePanel({
   engagementId,
@@ -118,6 +120,14 @@ export function RateHirePanel({
                     {theirs.reply && (
                       <Reply label="Your reply" text={theirs.reply} />
                     )}
+                    <p>
+                      <Link
+                        href="/ratings"
+                        className="link inline-flex min-h-11 items-center text-sm lg:min-h-9"
+                      >
+                        Reply or report on your Ratings page
+                      </Link>
+                    </p>
                   </>
                 ) : (
                   <p className="text-muted">No rating from {name}.</p>

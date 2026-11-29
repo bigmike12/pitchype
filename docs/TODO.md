@@ -946,9 +946,11 @@ works in CLAUDE.md §5 "Ratings".
       into a line ("and 4 more without a comment").
 - [ ] The rate offer has no "dismiss": it is an optional panel and the
       reminder is sent once. Add a client-side dismiss if people ask.
-- [ ] `rating_revealed` links to the hire page, where the rated person can
-      read the rating but not reply or report (that's on `/ratings`); point it
-      at `/ratings` if people look for the reply box there.
+- [x] `rating_revealed` links to the hire page, where the rated person reads
+      the rating; replying and reporting are on `/ratings`, so the revealed
+      view links there under the rating received ("Reply or report on your
+      Ratings page", 2026-11-29). Point the notice itself at `/ratings` if
+      people still look for the reply box on the hire page.
 - [ ] Rating hides and unhides write `moderation_events` against the author
       without naming the rating; add a reference (or a `rating_id` column) if
       an admin needs to trace one back.
@@ -958,6 +960,23 @@ works in CLAUDE.md §5 "Ratings".
       business's name links to its money trail (`/admin/money/ledger?person=`).
 - [ ] The business doesn't see its own rating on its campaign pages; it sees
       it on `/ratings`.
+- [ ] `countAdminAttention` reads the whole open rating-report list to count
+      it; add a count-only function when the queues grow.
+- [ ] On the admin rating reports a creator's name links to the public
+      `/creators/{slug}`, which may 404 for a hidden or unpublished creator.
+- [ ] "Recently hidden" on the admin reports shows the latest 50 with no
+      paging (`list_hidden_ratings` already takes `page_offset`).
+- [ ] The admin branch of `hire_rating_state` (`AdminHireRatings`, both sides,
+      hidden or not) has no screen yet; a candidate is
+      `/admin/money/engagements/[id]`.
+- [ ] `report_rating` has no limit after a dismissal: a person can report the
+      same rating again straight away. Consider one report per rating per
+      reporter, or a cooldown.
+- [ ] `rating_summary` gives `raters` below 3 (the count only, no stars or
+      comments) to the browser through `campaign_card`; it could give it only
+      from 3.
+- [ ] Deploy order: push migrations `20261204100000`–`20261205100800` before
+      the app deploy (the hire pages throw if `hire_rating_state` is missing).
 
 ## Done
 

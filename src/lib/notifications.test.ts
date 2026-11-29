@@ -976,7 +976,12 @@ test("a removed rating gives the reason and never says whose it was", () => {
       }),
       role,
     );
-    assert.equal(d?.title, "A rating on one of your hires was removed");
+    assert.equal(
+      d?.title,
+      role === "business"
+        ? "A rating on one of your hires was removed"
+        : "A rating on one of your jobs was removed",
+    );
     assert.equal(d?.body, "It named a private person.");
     assert.equal(
       d?.href,

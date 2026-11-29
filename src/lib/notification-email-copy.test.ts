@@ -352,3 +352,25 @@ test("a removed rating email quotes the reason and never says whose it was", () 
     assert.doesNotMatch(text, /your rating|their rating|you wrote|about you/i);
   }
 });
+
+test("rating emails call it a hire for businesses and a job for creators", () => {
+  for (const kind of ["rating_revealed", "rating_hidden"]) {
+    const business = all(
+      describeEmail(
+        row(kind, { engagement_id: "e1", reason: "x" }),
+        "business",
+      )!,
+    );
+    assert.match(business, /one of your hires/, `${kind} business`);
+    assert.doesNotMatch(business, /\bjobs?\b/, `${kind} business`);
+
+    const creator = all(
+      describeEmail(
+        row(kind, { engagement_id: "e1", reason: "x" }),
+        "influencer",
+      )!,
+    );
+    assert.match(creator, /one of your jobs/, `${kind} creator`);
+    assert.doesNotMatch(creator, /\bhires?\b/, `${kind} creator`);
+  }
+});
