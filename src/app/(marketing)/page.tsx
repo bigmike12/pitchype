@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 
 import { AudienceSplit } from "@/components/landing/audience-split";
-import { CreatorsBand } from "@/components/landing/creators-band";
 import { Faq } from "@/components/landing/faq";
-import { Features } from "@/components/landing/features";
+import { FeeLine } from "@/components/landing/fee-line";
+import { FindCreators } from "@/components/landing/find-creators";
 import { GetStarted } from "@/components/landing/get-started";
 import { Hero } from "@/components/landing/hero";
-import { HowItWorks } from "@/components/landing/how-it-works";
-import { Pricing } from "@/components/landing/pricing";
-import { WhyPitchype } from "@/components/landing/why-pitchype";
 import { HOME_FAQ } from "@/lib/faq";
 import {
   SITE_DESCRIPTION,
@@ -56,16 +53,16 @@ const structuredData = {
   ],
 };
 
+// A front door, not a manual (2026-11-29): one headline, one picture of the
+// money moving, then a path to each side. The detail lives on the audience
+// pages, /pricing and /how-escrow-works.
 export default function HomePage() {
   return (
     <main id="main">
       <Hero />
-      <CreatorsBand />
-      <WhyPitchype />
+      <FindCreators />
       <AudienceSplit />
-      <HowItWorks />
-      <Features />
-      <Pricing />
+      <FeeLine />
       <Faq />
       <GetStarted />
       <script

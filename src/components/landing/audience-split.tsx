@@ -77,8 +77,7 @@ export function AudienceSplit() {
         Start on your side
       </h2>
       <p className="mt-4 max-w-[36rem] text-lg">
-        Pitchype works differently for creators and for businesses. Pick yours
-        to see how.
+        Pick yours to see how it works.
       </p>
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         <SideCard
@@ -92,7 +91,7 @@ export function AudienceSplit() {
               </span>
             </>
           }
-          lead="No follower minimum. Apply to paid campaigns, start once the money is in escrow, and get paid once your work is approved or 7 days pass without a reply."
+          lead="No follower minimum. Apply to paid campaigns and get paid for approved work."
           page={{ href: CREATOR_PAGE, label: "See how it works for creators" }}
           signUp={{
             href: "/signup?role=influencer",
@@ -109,7 +108,7 @@ export function AudienceSplit() {
               <span className="text-gradient">not one big bet.</span>
             </>
           }
-          lead="Find creators by niche, platform, state and followers, agree the price up front and pay through escrow. Your money stays held until you accept the work or 7 days pass."
+          lead="Find creators, agree the price up front, and pay through escrow."
           page={{
             href: BUSINESS_PAGE,
             label: "See how it works for businesses",

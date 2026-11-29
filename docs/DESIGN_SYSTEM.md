@@ -235,18 +235,32 @@ the need before adding it (CLAUDE.md §2).
   divider and the actions at the far right; 56px tall, 64px from 640px, which
   is the offset the heroes pull up by), sections using `container-page` + `section-y`, headings in
   `text-display-lg`, cards as `panel`s. Nothing on the marketing pages moves
-  with the scroll. The landing page runs:
-  hero (centred copy on a drifting aurora with a dot grid, sign-up buttons
-  that preselect the account type, then the product window), the niches
-  marquee and "Built for micro and nano creators", "Why Pitchype" (a
-  usual-way-against-Pitchype table: rows on phones, three columns from
-  768px), a two-card split (`AudienceSplit`: one `aurora-warm` and one
-  `aurora` card, each linking to its audience page; the calculators and
-  sourced figures live there, see "Audience pages"), How it works (segmented tabs), a
-  bento of features, pricing receipts, FAQ (one `panel` per question), the
-  closing aurora band (join as a business or a creator, or log in), and the
-  footer signing off with the name in giant faded type. The header holds
+  with the scroll. **The landing page is a front door, not a manual**
+  (since 2026-11-29: a visitor should get Pitchype in 10 seconds, about 250
+  words in all; design `docs/superpowers/specs/2026-11-29-simpler-landing-page-design.md`).
+  It runs: hero (centred "Brand deals that pay. Every time.", one sentence,
+  "Hire creators" and "Get paid for content" buttons that preselect the
+  account type, then `MoneyPicture`: three `panel` cards with `ClayTile`s,
+  the agreed price is held → creator posts → payment released to the
+  creator's wallet; only the agreed price (`EXAMPLE_PRICE_KOBO`) is shown,
+  never the gross and the net side by side, in a row from 640px and
+  stacked with down arrows below), "Find creators" (`FindCreators`: the
+  search on its ring of sample photos, `HeroOrbit`), a two-card split
+  (`AudienceSplit`: one `aurora-warm` and one `aurora` card, one line each,
+  each linking to its audience page), one fee line (`FeeLine`, linking to
+  `/pricing`), four FAQs (one `panel` per question), the closing aurora band
+  (join as a business or a creator, or log in), and the footer signing off
+  with the name in giant faded type. New detail goes on an audience page,
+  `/pricing` or `/how-escrow-works`, not on the home page. The header holds
+  For creators, For businesses, How it works (`/how-escrow-works`), Pricing,
   Log in and Get started; its links collapse into the menu below 1024px.
+- **Pricing** (`/pricing`): `AudienceHero`, both `FeeReceipt`s for the
+  example job with the fee notes (`Pricing` in `landing/pricing.tsx`), the
+  cost questions taken word for word from the audience pages' FAQs, and
+  `AudienceCta`.
+- **How escrow works** (`/how-escrow-works`): the four steps, the bento of
+  features (`landing/features.tsx`, moved from the home page), the fees, the
+  outcomes table, pay per click and its FAQ.
 - **Audience pages** (`/for-business`, `/for-creators`; `app/(marketing)/`):
   one in-depth page per side, so each side learns what Pitchype does for it
   and the home page stays a front door. Built from `AudienceHero` (the home

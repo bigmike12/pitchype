@@ -21,9 +21,7 @@ export function GetStarted() {
           <span className="text-gradient">get paid for yours.</span>
         </h2>
         <p className="mx-auto mt-4 max-w-[34rem] text-lg text-ink">
-          Businesses: find creators, agree the price and pay through escrow.
-          Creators: find paid campaigns, agree your price and get paid for
-          approved work.
+          Free to join, for businesses and creators.
         </p>
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
