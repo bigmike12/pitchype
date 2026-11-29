@@ -7,7 +7,7 @@ import { EXAMPLE_PRICE_KOBO, feeExample } from "@/lib/fees";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-import { Avatar, SampleTag } from "./fragments";
+import { Avatar } from "./fragments";
 import { ApprovedBadge, EscrowSticker } from "./stickers";
 
 const job = feeExample(EXAMPLE_PRICE_KOBO);
@@ -56,9 +56,7 @@ export function AuthScene() {
             <p className="mt-3 font-display text-xl leading-tight">
               Launch our new zobo flavour
             </p>
-            <p className="mt-1 flex items-center gap-2 text-sm text-muted">
-              Applications <SampleTag />
-            </p>
+            <p className="mt-1 text-sm text-muted">Applications</p>
             <ul className="mt-4 divide-y divide-hairline">
               {APPLICANTS.map((applicant) => (
                 <li

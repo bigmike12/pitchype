@@ -10,7 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { Avatar, SampleTag } from "@/components/brand/fragments";
+import { Avatar } from "@/components/brand/fragments";
 import { ApprovedBadge, EscrowSticker } from "@/components/brand/stickers";
 import { PitchypeMark } from "@/components/brand/wordmark";
 import { EXAMPLE_PRICE_KOBO, feeExample } from "@/lib/fees";
@@ -142,7 +142,6 @@ export function HeroIllustration() {
               <span className="size-2.5 rounded-full bg-[#febc2e]" />
               <span className="size-2.5 rounded-full bg-[#28c840]" />
             </span>
-            <SampleTag />
             <span className="mx-auto hidden -translate-x-6 rounded-md bg-surface-soft px-12 py-1 text-[0.7rem] text-muted sm:block">
               pitchype.com/business/board
             </span>
