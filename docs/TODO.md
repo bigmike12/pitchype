@@ -934,11 +934,13 @@ works in CLAUDE.md §5 "Ratings".
       `20261205100700`, which refuses it) and unhidden after the reveal is
       never announced: the reveal marked it as told without a notice. Send a
       `rating_revealed` on unhide if that ever matters.
-- [ ] Manual browser checks still owed (see the task-8 report for what was
-      seen): replies under "From you" on both hire pages and Remove before the
-      reveal (Task 6), the rating sections on the creator profile, the creator
-      campaign page and the board card, and the panel's removal message at
-      390px (Task 7), on a real phone.
+- [ ] Check ratings on a real phone. Headless Chrome at 390px and 1280px
+      (2026-11-29, throwaway database) covered rating, editing, removing and
+      the reveal on both hire pages, the reply under "From you", the creator
+      profile, the creator campaign page and board card, `/ratings` (reply,
+      change, contact-detail refusal, report) and the admin rating reports
+      (dismiss, hide, unhide, "It may already be hidden or shown."). Not
+      covered: the email copy as received, keyboard-only use of `/ratings`.
 - [ ] Star-only ratings (no comment) are listed with the others so the list
       matches the count; if lists of bare stars read as noise, collapse them
       into a line ("and 4 more without a comment").
