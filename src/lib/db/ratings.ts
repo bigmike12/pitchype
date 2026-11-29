@@ -1,4 +1,4 @@
-// Data access for hire ratings (migrations 20261205100000 to 20261205100700).
+// Data access for hire ratings (migrations 20261205100000 to 20261205100800).
 // Every write goes through a database function that checks the caller and the
 // hire; nobody reads the ratings tables directly.
 
@@ -293,15 +293,16 @@ export async function listCampaignBusinessRatings(
   return listBusinessRatings(data.business_id);
 }
 
-/** A revealed rating the signed-in person received. */
-export type ReceivedRating = ListedRating & {
+/**
+ * A revealed rating the signed-in person received. One an admin removed
+ * (`hidden`) comes without its stars, comment or reply.
+ */
+export type ReceivedRating = Omit<ListedRating, "stars"> & {
   engagementId: string;
   repliedAt: string | null;
   /** A reply can be written now: none yet, or within 7 days of the first. */
   replyEditable: boolean;
-  /** Removed by an admin; its comment is left out. */
-  hidden: boolean;
-};
+} & ({ hidden: false; stars: number } | { hidden: true; stars: null });
 
 /**
  * The signed-in person's own summary, under the same rules as everyone
@@ -323,13 +324,17 @@ export async function ownReceivedRatings(): Promise<ReceivedRating[]> {
   const supabase = await createSessionClient();
   const { data, error } = await supabase.rpc("own_received_ratings");
   if (error) throw new Error(`own ratings failed (${error.code})`);
-  return data.map((row) => ({
-    ...toListed(row),
-    engagementId: row.engagement_id,
-    repliedAt: row.replied_at ?? null,
-    replyEditable: row.reply_editable,
-    hidden: row.hidden,
-  }));
+  return data.map((row) => {
+    const received = {
+      ...toListed(row),
+      engagementId: row.engagement_id,
+      repliedAt: row.replied_at ?? null,
+      replyEditable: row.reply_editable,
+    };
+    return row.hidden
+      ? { ...received, hidden: true, stars: null }
+      : { ...received, hidden: false, stars: row.stars };
+  });
 }
 
 // Replies and reports -------------------------------------------------------------------
@@ -419,13 +424,11 @@ export type RatingReport = {
   stars: number;
   comment: string | null;
   reply: string | null;
-  reporterId: string;
   raterId: string;
   raterName: string | null;
   /** The rater's profile address, when the rater is a creator. */
   raterSlug: string | null;
   ratedId: string;
-  ratedRole: "business" | "influencer" | "admin";
   ratedName: string | null;
   ratedSlug: string | null;
 };
@@ -445,12 +448,10 @@ export async function listRatingReports(): Promise<RatingReport[]> {
     stars: row.stars,
     comment: row.comment ?? null,
     reply: row.reply ?? null,
-    reporterId: row.reporter_id,
     raterId: row.rater_id,
     raterName: row.rater_name ?? null,
     raterSlug: row.rater_slug ?? null,
     ratedId: row.rated_id,
-    ratedRole: row.rated_role,
     ratedName: row.rated_name ?? null,
     ratedSlug: row.rated_slug ?? null,
   }));

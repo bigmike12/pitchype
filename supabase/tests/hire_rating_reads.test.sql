@@ -258,12 +258,12 @@ set local request.jwt.claims = '{"sub": "bdbdbdbd-0000-0000-0000-0000000bd011"}'
 select results_eq(
   $$ select engagement_id, stars::integer, comment, rater_name, reply, reply_editable, hidden
        from public.own_received_ratings() $$,
-  $$ values ('bd000000-0000-0000-0000-00000000e007'::uuid, 3, null::text, 'Kemi Reads Shop', null::text, false, true),
+  $$ values ('bd000000-0000-0000-0000-00000000e007'::uuid, null::integer, null::text, 'Kemi Reads Shop', null::text, false, true),
             ('bd000000-0000-0000-0000-00000000e003'::uuid, 4, 'Tola fine', 'Tola Reads Bakery', null, true, false),
             ('bd000000-0000-0000-0000-00000000e002'::uuid, 4, 'Kemi good', 'Kemi Reads Shop', 'Thanks Kemi', false, false),
             ('bd000000-0000-0000-0000-00000000e001'::uuid, 5, 'Ada on time', 'Ada Reads Kitchen', 'Thanks Ada', true, false),
             ('bd000000-0000-0000-0000-00000000e004'::uuid, 1, 'Tola old job', 'Tola Reads Bakery', null, true, false) $$,
-  'Bayo sees every revealed rating he received, newest first; the hidden one without its comment; replies editable for 7 days');
+  'Bayo sees every revealed rating he received, newest first; the hidden one without its stars or comment; replies editable for 7 days');
 select is((select replied_at from public.own_received_ratings() where engagement_id = 'bd000000-0000-0000-0000-00000000e001'),
   (select replied_at from rating_rows where engagement_id = 'bd000000-0000-0000-0000-00000000e001'
       and rater_id = '00000000-0000-0000-0000-0000000bd001'),

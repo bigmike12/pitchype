@@ -4,7 +4,9 @@
 -- block doesn't stop replying; the rated person can report a revealed rating,
 -- with one open report at a time; only admins hide and unhide, each with a
 -- reason, written to moderation_events; hiding resolves the rating's open
--- reports, and a hidden rating stops counting towards the 3-rater minimum.
+-- reports, and a hidden rating stops counting towards the 3-rater minimum;
+-- the rated person's own list gives a hidden rating without its stars,
+-- comment or reply (20261205100800_hidden_rating_reads).
 -- Run with: supabase test db
 begin;
 
@@ -271,9 +273,10 @@ select is(public.hire_rating_state('cd000000-0000-0000-0000-00000000e002') -> 'm
   'Kemi sees her rating marked hidden, without the reply it took with it');
 
 set local request.jwt.claims = '{"sub": "cdcdcdcd-0000-0000-0000-0000000cd011"}'; -- Bayo
-select is((select array[hidden::text, coalesce(comment, 'none')] from public.own_received_ratings()
+select is((select array[hidden::text, coalesce(comment, 'none'), coalesce(stars::text, 'none'), coalesce(reply, 'none')]
+             from public.own_received_ratings()
             where rating_id = 'cd000000-0000-0000-0000-00000000f002'),
-  array['true', 'none'], 'Bayo sees it as hidden, without its comment');
+  array['true', 'none', 'none', 'none'], 'Bayo sees it as hidden, without its stars, comment or his reply');
 select throws_ok($$ select public.reply_to_rating('cd000000-0000-0000-0000-00000000f002', 'Changing my reply') $$,
   'P0002', null, 'he can''t reply to a hidden rating');
 select throws_ok($$ select public.report_rating('cd000000-0000-0000-0000-00000000f002', 'abusive') $$,

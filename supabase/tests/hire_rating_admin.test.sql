@@ -116,6 +116,10 @@ select throws_ok($$ select * from public.list_rating_reports() $$, '42501', null
 reset role;
 
 -- Dismissing a report -------------------------------------------------------------
+-- Every notice there is before the dismissals, to prove they add none.
+create temp table notices_before on commit drop as
+  select count(*)::integer as n from public.notifications;
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "eaeaeaea-0000-0000-0000-0000000ea011"}'; -- Bayo
 select throws_ok($$ select public.dismiss_rating_report('ea000000-0000-0000-0000-00000000d001') $$,
@@ -143,10 +147,8 @@ select is((select array[resolved_by::text, (resolved_at is not null)::text, reso
   'the report records who dismissed it, when, and the trimmed note');
 select is((select hidden_at from public.hire_ratings where id = 'ea000000-0000-0000-0000-00000000f001'),
   null, 'dismissing leaves the rating visible');
-select is((select count(*)::integer from public.notifications
-            where kind::text like 'rating%'
-              and user_id in ('00000000-0000-0000-0000-0000000ea001', '00000000-0000-0000-0000-0000000ea011')),
-  0, 'and tells nobody');
+select is((select count(*)::integer from public.notifications),
+  (select n from notices_before), 'and tells nobody');
 select is((select count(*)::integer from public.moderation_events
             where user_id = '00000000-0000-0000-0000-0000000ea001'),
   0, 'and records no moderation event');
