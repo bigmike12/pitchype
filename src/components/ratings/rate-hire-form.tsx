@@ -107,7 +107,10 @@ export function RateHirePanel({
                     )}
                   </>
                 ) : (
-                  <p className="text-muted">You didn’t rate this hire.</p>
+                  <p className="text-muted">
+                    You didn’t rate this {ratee === "business" ? "job" : "hire"}
+                    .
+                  </p>
                 )}
               </dd>
             </div>
