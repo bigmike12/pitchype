@@ -1,4 +1,4 @@
-import { ComparisonTable, type ComparisonRow } from "./why-pitchype";
+import { ComparisonTable, type ComparisonRow } from "./comparison-table";
 
 /** "The usual way against Pitchype" for one side of the marketplace. */
 export function AudienceWhy({

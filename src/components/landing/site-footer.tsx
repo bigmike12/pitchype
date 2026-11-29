@@ -8,12 +8,11 @@ import { CookieChoicesButton } from "@/components/analytics/analytics";
 import { Wordmark } from "@/components/brand/wordmark";
 
 const PRODUCT_LINKS = [
-  { href: "/#why", label: "Why Pitchype" },
-  { href: "/#how-it-works", label: "How it works" },
   { href: BUSINESS_PAGE, label: "For businesses" },
   { href: CREATOR_PAGE, label: "For creators" },
-  { href: "/#pricing", label: "Pricing" },
   { href: "/how-escrow-works", label: "How escrow works" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/creators", label: "Find creators" },
   { href: "/#faq", label: "FAQ" },
 ];
 
