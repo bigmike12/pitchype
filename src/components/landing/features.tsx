@@ -1,4 +1,4 @@
-import { Check, Clock, Lock } from "lucide-react";
+import { BadgeCheck, Check, Clock, Lock, Star } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { EXAMPLE_PRICE_KOBO, feeExample } from "@/lib/fees";
@@ -53,33 +53,34 @@ const FEATURES: Feature[] = [
     ),
   },
   {
-    title: "Find the right creators",
-    text: "Filter by niche, platform, state, followers and rate.",
+    title: "Know who you’re hiring",
+    text: "Filter by niche, platform, state, followers and rate, then check verified handles, recent views against followers, and ratings from businesses that hired them.",
     card: "[--glow:var(--color-brand-mint)]",
     fragment: (
-      <ProductFragment label="creator search filtered to fashion creators in Lagos, showing two results">
-        <div className="flex flex-wrap gap-1 pr-14">
-          <Chip>Fashion</Chip>
-          <Chip>Lagos</Chip>
-          <Chip>5k–50k followers</Chip>
+      <ProductFragment label="a creator profile: verified TikTok, 18k followers with views that fit the audience, rated 4.8 by 6 businesses, 12 paid jobs">
+        <div className="flex items-center gap-2 pr-14">
+          <Avatar initials="AO" colour="sun" />
+          <span className="min-w-0">
+            <span className="block font-semibold">Amaka O.</span>
+            <Chip className="mt-1 gap-1">
+              <BadgeCheck className="size-3" aria-hidden="true" /> Verified
+              TikTok
+            </Chip>
+          </span>
         </div>
-        <ul className="mt-3 space-y-2">
-          <li className="flex items-center gap-2">
-            <Avatar initials="AO" colour="sun" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Amaka O.</span>
-              <span className="block text-xs text-muted">18k followers</span>
+        <ul className="mt-3 space-y-1.5 text-xs">
+          <li>18k followers · views fit the audience</li>
+          <li className="flex flex-wrap items-center gap-1.5">
+            <span className="flex text-ink" aria-hidden="true">
+              {Array.from({ length: 5 }, (_, star) => (
+                <Star key={star} className="size-3.5 fill-current" />
+              ))}
             </span>
-            <span className="text-xs font-semibold">from ₦35,000</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Avatar initials="DE" colour="peach" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Dayo E.</span>
-              <span className="block text-xs text-muted">9k followers</span>
+            <span>
+              <b>4.8</b> from 6 businesses
             </span>
-            <span className="text-xs font-semibold">from ₦20,000</span>
           </li>
+          <li>12 paid jobs</li>
         </ul>
       </ProductFragment>
     ),

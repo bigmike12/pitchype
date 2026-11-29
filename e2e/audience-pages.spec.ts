@@ -4,6 +4,36 @@ import { expect, test } from "@playwright/test";
 // creator, so every sign-up button on it carries that role and sign-up
 // doesn't ask again.
 
+test("/for-business explains how to check a creator", async ({ page }) => {
+  test.setTimeout(90_000); // first request compiles the page in dev mode
+  await page.goto("/for-business");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { level: 2, name: "Know who you’re hiring" }),
+  ).toBeVisible();
+  for (const name of [
+    "Verified handles",
+    "Views against followers",
+    "Ratings from businesses",
+    "Track record",
+  ]) {
+    await expect(main.getByRole("heading", { level: 3, name })).toBeVisible();
+  }
+  await expect(
+    main.getByText("How do I know a creator is real?"),
+  ).toBeVisible();
+});
+
+test("the landing page features creator checks", async ({ page }) => {
+  test.setTimeout(90_000); // first request compiles the page in dev mode
+  await page.goto("/");
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("heading", { name: "Know who you’re hiring" }),
+  ).toBeVisible();
+});
+
 test("/for-business loads and signs up as a business", async ({ page }) => {
   test.setTimeout(90_000); // first request compiles the page in dev mode
   const response = await page.goto("/for-business");
