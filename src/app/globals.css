@@ -341,6 +341,68 @@
     100% 100%;
 }
 
+/*
+ * The aurora on ink, for the landing hero: the same grain and drifting fields,
+ * dimmed so white text and photos stay the brightest things on it. Pair with
+ * `on-dark`; add `motion-safe:animate-aurora` to let the fields drift.
+ */
+@utility aurora-dark {
+  background-color: var(--color-ink);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(
+      40% 45% at 85% 5%,
+      rgb(91 61 245 / 0.45) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      35% 40% at 15% 0%,
+      rgb(255 156 200 / 0.2) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 45% at 0% 60%,
+      rgb(250 211 230 / 0.12) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 50% at 100% 100%,
+      rgb(91 61 245 / 0.3) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 30% 100%,
+      rgb(255 107 87 / 0.16) 0%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, #121216 0%, var(--color-ink) 100%);
+  background-size:
+    160px 160px,
+    150% 150%,
+    150% 150%,
+    150% 150%,
+    150% 150%,
+    150% 150%,
+    100% 100%;
+}
+
+/*
+ * `text-gradient` for ink surfaces: coral to rose to lilac. Every stop is
+ * light enough for 4.5:1 on ink, so it reads at any display size.
+ */
+@utility text-gradient-light {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-brand-coral) 0%,
+    #ff9cc8 50%,
+    var(--color-brand-lilac) 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  padding-bottom: 0.08em;
+}
+
 /* A faint dot grid that fades out towards the edges (hero backdrop). */
 @utility dot-grid {
   background-image: radial-gradient(

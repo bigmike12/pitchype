@@ -122,7 +122,7 @@ src/
       feedback/            businesses' and creators' feedback requests (private; admins triage on /admin/feedback)
       (business)/          campaigns, find creators, applications, hires, payments, inbox
       (influencer)/        browse campaigns, profile, applications, jobs, wallet, inbox
-      (admin)/             one page per job: standing, campaign review, verification, reports, feedback, hidden profiles; money (escrow, payouts, ledger, reconciliation)
+      (admin)/             one page per job: standing, campaign review, verification, reports, feedback, hidden profiles; money (escrow, payouts, ledger, reconciliation); home page creators (the hero's four, picked by an admin)
     auth/                  emailed links: confirm/ is a page with a button (the link is used only when it's pressed, so email scanners and previews can't spend it); finish/ repairs a session
     api/webhooks/paystack/ webhook endpoint (thin adapter; the decisions are in lib/payments.ts)
     api/webhooks/dojah/    Dojah webhook endpoint (thin adapter; `handleDojahWebhook` and `applyIdentityEvent` in lib/identity.ts)

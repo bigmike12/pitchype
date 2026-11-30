@@ -53,7 +53,12 @@ test("each role gets its own links", () => {
       ["/admin/money/payouts", "Payouts"],
       ["/admin/money/ledger", "Ledger"],
       ["/admin/money/reconciliation", "Reconciliation"],
+      ["/admin/home-creators", "Home page creators"],
     ],
+  );
+  assert.deepEqual(
+    navGroups(navFor("admin")).map((g) => g.group),
+    ["Review", "Money", "Site"],
   );
 });
 

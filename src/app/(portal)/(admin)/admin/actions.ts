@@ -1,10 +1,16 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { requireRole } from "@/lib/auth";
 import { resolveCampaignReport, transitionCampaign } from "@/lib/db/campaigns";
-import { setPhotoVersion } from "@/lib/db/creators";
+import {
+  HOME_CREATORS_TAG,
+  listHomeCreatorPicks,
+  setHomeCreatorPicks,
+  setPhotoVersion,
+} from "@/lib/db/creators";
 import {
   clearCover,
   getCreatorImages,
@@ -268,4 +274,52 @@ export async function standingDecisionAction(
   sendEmailsAfterResponse();
   refresh();
   return { status: "success", message: "Done." };
+}
+
+// Home page creators -------------------------------------------------------------------
+// Each change saves the whole ordered list (set_home_creator_picks), then
+// refreshes the home page's cached creators so the change shows straight away.
+
+const SLUG = /^[a-z0-9-]{1,70}$/;
+
+async function pickedSlugs(): Promise<string[]> {
+  return (await listHomeCreatorPicks()).map((pick) => pick.slug);
+}
+
+async function saveHomeCreators(slugs: string[]): Promise<void> {
+  const result = await setHomeCreatorPicks(slugs);
+  if (!result.ok) redirect(`/admin/home-creators?error=${result.code}`);
+  updateTag(HOME_CREATORS_TAG);
+  refresh();
+}
+
+export async function addHomeCreatorAction(form: FormData): Promise<void> {
+  await requireRole("admin");
+  const slug = text(form, "slug");
+  if (!SLUG.test(slug)) return;
+  const slugs = await pickedSlugs();
+  if (slugs.includes(slug)) return;
+  await saveHomeCreators([...slugs, slug]);
+}
+
+export async function removeHomeCreatorAction(form: FormData): Promise<void> {
+  await requireRole("admin");
+  const slug = text(form, "slug");
+  if (!SLUG.test(slug)) return;
+  const slugs = await pickedSlugs();
+  if (!slugs.includes(slug)) return;
+  await saveHomeCreators(slugs.filter((s) => s !== slug));
+}
+
+export async function moveHomeCreatorAction(form: FormData): Promise<void> {
+  await requireRole("admin");
+  const slug = text(form, "slug");
+  const direction = text(form, "direction");
+  if (!SLUG.test(slug) || (direction !== "up" && direction !== "down")) return;
+  const slugs = await pickedSlugs();
+  const from = slugs.indexOf(slug);
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (from === -1 || to < 0 || to >= slugs.length) return;
+  [slugs[from], slugs[to]] = [slugs[to], slugs[from]];
+  await saveHomeCreators(slugs);
 }

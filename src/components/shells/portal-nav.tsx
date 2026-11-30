@@ -12,6 +12,7 @@ import {
   Inbox,
   LayoutDashboard,
   LockKeyhole,
+  PanelTop,
   ReceiptText,
   Scale,
   ScanFace,
@@ -79,6 +80,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   ledger: ReceiptText,
   reconciliation: Scale,
   feedback: MessageSquarePlus,
+  homepage: PanelTop,
 };
 
 type MainAction = { href: string; label: string } | null;
