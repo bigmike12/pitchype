@@ -54,7 +54,8 @@ Contrast rules (checked against WCAG AA):
 - `muted` only on white, canvas, `surface-soft` and `surface-card`, never on
   a pastel or an aurora.
 - `text-gradient` (coral to violet) only on display-size type; both ends pass
-  3:1 on the canvas and the auroras.
+  3:1 on the canvas and the auroras. On ink use `text-gradient-light` (coral,
+  pink, lilac), whose stops all pass 4.5:1 there.
 - Text never sits on a shape of another colour.
 
 ## Type
@@ -110,6 +111,9 @@ Surfaces with colour:
   fields with a fine grain. The hero, the auth panel, onboarding's "why we
   ask" panel (alternating per step), the creator and business sections, the
   closing band. Add `motion-safe:animate-aurora` for a slow drift.
+- `aurora-dark`: the same grain and drifting fields on ink (violet, pink and
+  coral, dimmed), with `on-dark`. Only the landing hero's inset panel
+  (since 2026-11-30).
 - `dot-grid`: a faint dot pattern that fades towards the edges; behind the
   hero and the closing band.
 - `beam`: a thin violet-to-coral light that travels round a card's edge. The
@@ -180,6 +184,7 @@ the need before adding it (CLAUDE.md §2).
 | `ClayTile` | `brand/stickers.tsx` | A glossy rounded square in a pastel (`Tone`: sun, lilac, mint, peach, coral, sky, rose): `clay()` gradient, lit top edge, soft drop, an ink Lucide icon; `md` 36px, `lg` 48px. Our stand-in for 3D icons: onboarding's why-card, action cards, empty states, the creators band. Decorative. |
 | `PageHeader` | `ui/page-header.tsx` | The top of every portal page: optional breadcrumbs (ancestors only, each truncated), the `text-display-page` title with an optional `badge`, a 15px muted lead, and `actions` (right from 640px, below on phones). |
 | `Popover` | `ui/popover.tsx` | shadcn/ui's popover (Radix), restyled: a white card floating over the page (hairline and `shadow-pop`, `rounded-card`), aligned to the end of its trigger, kept 16px from the screen edges. Focus the panel itself on open (`onOpenAutoFocus`), so a mouse click doesn't ring the first button. Used by the notifications bell. |
+| `Select` | `ui/select.tsx` | shadcn/ui's select (Radix), trimmed and restyled: a 44px field-style trigger (`rounded-control`, `border-field`, chevron) and the list as a white card under it (hairline and `shadow-pop`, `rounded-card`, 44px rows, a violet tick on the chosen one), kept 16px from the screen edges. Radix brings arrows, type-to-jump, Escape and focus return, and a hidden native select so a `name` submits with the form. Radix allows no empty value, so a "no choice" option uses a stand-in value and the caller submits nothing for it (`landing/platform-picker.tsx`). It needs JavaScript to open; native `<select>` (`SelectField`) stays everywhere else for now (2026-11-30). Used by the hero's platform choice. |
 | `Callout` | `ui/callout.tsx` | One style for every status message in the portal. Tones `info` (a `panel`), `attention` (pale butter with a sun outline), `success` (mint), `danger` (white, danger outline and icon). Icon, bold title, text, optional `action`. Quote an admin's note on its own line, so a note ending in a full stop doesn't get a second one. |
 | `Skeleton` and friends | `ui/skeleton.tsx` | shadcn/ui's Skeleton, restyled (`skeleton` utility). `PageLoading` (the fallback wrapper with its screen-reader label), `HeaderSkeleton` (crumbs, action), `SectionTitleSkeleton`, `PanelSkeleton`, `FormSkeleton`, `FiltersSkeleton`, `CardGridSkeleton` (`action`, `creator`, `campaign`), `TableSkeleton` (like `CampaignTable`). Compose them to match the page's real layout so nothing jumps when it arrives. `OnboardingStepSkeleton` (in `onboarding-step.tsx`), `SidebarSkeleton` and `TopBarSkeleton` (in `portal-shell.tsx`). |
 | `BoardToolbar` | `board/board-toolbar.tsx` | The search and filters above a Kanban board (the hiring board, "Your work"): a `FilterBar` holding Search, an optional Campaign select, and the people stack (the first 8 avatars, then a "+N" chip; tap one to narrow the board to them), with active filters as chips and "Clear all". A GET form, so every filtered board is a URL (`q`, `who`, `campaign`, `col`); the page filters the cards on the server with `matchesBoardFilter`. |
@@ -238,16 +243,33 @@ the need before adding it (CLAUDE.md §2).
   with the scroll. **The landing page is a front door, not a manual**
   (since 2026-11-29: a visitor should get Pitchype in 10 seconds, about 250
   words in all; design `docs/superpowers/specs/2026-11-29-simpler-landing-page-design.md`).
-  It runs: hero (centred "Brand deals that pay. Every time.", one sentence,
-  "Hire creators" and "Get paid for content" buttons that preselect the
-  account type, then `MoneyPicture`: three `panel` cards with `ClayTile`s,
-  the agreed price is held → creator posts → payment released to the
-  creator's wallet; only the agreed price (`EXAMPLE_PRICE_KOBO`) is shown,
-  never the gross and the net side by side, in a row from 640px and
-  stacked with down arrows below), "Find creators" (`FindCreators`: the
-  search on its ring of sample photos, `HeroOrbit`), a two-card split
-  (`AudienceSplit`: one `aurora-warm` and one `aurora` card, one line each,
-  each linking to its audience page), one fee line (`FeeLine`, linking to
+  It runs: hero (since 2026-11-30 an inset `aurora-dark` panel under the
+  header, `rounded-frame`: centred "Brand deals that pay. Every time." with
+  "Every time." in `text-gradient-light`, one sentence, a white search pill
+  to `/creators` (platform select, search box, violet Search button), chips
+  for real directory filters (Verified first, Most followers, four niches;
+  one swipeable line on phones), then four creator cards (two by two below
+  1024px): real listed creators with a photo, verified first, read as a
+  signed-out visitor so no rate ever shows (`listHeroCreators`), with the
+  lead platform and followers on a pill and a note that counts are
+  self-reported unless verified. Until four creators have a photo the cards
+  are sample photos linking to a niche search, with no name, followers or
+  price. Under the cards: "Browse all creators" and "Are you a creator? Get
+  paid for content"; the four creators are an admin's picks, in order, with
+  empty places filled verified first, chosen on `/admin/home-creators`), the
+  workflow (`Workflow`, since 2026-11-30: "One job, start to finish", six
+  steps for both sides, each a pastel `rounded-frame` panel with a "For
+  creators" line, three chips and a sample `ProductFragment`; the heading and
+  a dark pill tab bar, `WorkflowTabs`, stick together under the header on the
+  canvas, and marks the step in view
+  with `aria-current="step"`, one swipeable row on phones; from 1024px each
+  panel sticks a little lower than the last so the next slides over it,
+  below that they stack; the tabs are plain links, so it works without
+  JavaScript and nothing animates), a two-card split
+  (`AudienceSplit`, "Start on your side", since 2026-11-30: the creators'
+  card on `aurora-dark` with a coral button, the businesses' card on
+  `brand-lilac` with an ink one; each has its lead, three coral-dot facts and
+  a sample photo with a white chip, and links to its audience page), one fee line (`FeeLine`, linking to
   `/pricing`), four FAQs (one `panel` per question), the closing aurora band
   (join as a business or a creator, or log in), and the footer signing off
   with the name in giant faded type. New detail goes on an audience page,

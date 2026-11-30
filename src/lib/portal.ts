@@ -25,7 +25,8 @@ export type NavIcon =
   | "payouts"
   | "ledger"
   | "reconciliation"
-  | "feedback";
+  | "feedback"
+  | "homepage";
 
 /** What waits on an admin, one count per admin link that shows one. */
 export type AdminAttention = {
@@ -215,6 +216,12 @@ const NAV: Record<PortalRole, NavItem[]> = {
       label: "Reconciliation",
       icon: "reconciliation",
       group: "Money",
+    },
+    {
+      href: "/admin/home-creators",
+      label: "Home page creators",
+      icon: "homepage",
+      group: "Site",
     },
   ],
 };

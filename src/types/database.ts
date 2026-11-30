@@ -1101,6 +1101,49 @@ export type Database = {
           },
         ]
       }
+      home_creator_picks: {
+        Row: {
+          picked_at: string
+          picked_by: string
+          position: number
+          user_id: string
+        }
+        Insert: {
+          picked_at?: string
+          picked_by: string
+          position: number
+          user_id: string
+        }
+        Update: {
+          picked_at?: string
+          picked_by?: string
+          position?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "home_creator_picks_picked_by_fkey"
+            columns: ["picked_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "home_creator_picks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "home_creator_picks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       identity_checks: {
         Row: {
           cac_cache: Json | null
@@ -2958,6 +3001,20 @@ export type Database = {
         Returns: undefined
       }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      home_creators: {
+        Args: never
+        Returns: {
+          city: string
+          display_name: string
+          media_key: string
+          niches: string[]
+          photo_version: number
+          picked: boolean
+          platforms: Json
+          slug: string
+          state: string
+        }[]
+      }
       identity_attempt_state: {
         Args: { check_kind: string; person: string }
         Returns: Json
@@ -3353,6 +3410,10 @@ export type Database = {
       }
       set_feedback_status: {
         Args: { new_status: string; note: string; request_id: string }
+        Returns: undefined
+      }
+      set_home_creator_picks: {
+        Args: { creator_slugs: string[] }
         Returns: undefined
       }
       set_identity_checks_required: {
