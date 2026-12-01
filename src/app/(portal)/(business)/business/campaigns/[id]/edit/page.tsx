@@ -1,11 +1,14 @@
+import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth";
 import { lagosToday } from "@/lib/campaign";
 import { clickWindowEnded } from "@/lib/campaign";
+import { getCampaignAttachments } from "@/lib/db/campaign-files";
 import { getOwnCampaign, isTrustedBusiness } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
 
@@ -20,8 +23,15 @@ import {
 export const metadata: Metadata = { title: "Edit campaign" };
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{ attachments?: string }>;
 
-export default function EditCampaignPage({ params }: { params: Params }) {
+export default function EditCampaignPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   return (
     // Wide enough for the campaign builder's summary column; the live-edit
     // form keeps the reading width itself.
@@ -34,15 +44,23 @@ export default function EditCampaignPage({ params }: { params: Params }) {
           </PageLoading>
         }
       >
-        <EditCampaign params={params} />
+        <EditCampaign params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function EditCampaign({ params }: { params: Params }) {
+async function EditCampaign({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   const user = await requireRole("business");
   const { id } = await params;
+  // The draft was saved but its attachments weren't (saveCampaignAction).
+  const attachmentsFailed = (await searchParams).attachments === "failed";
   const campaign = await getOwnCampaign(user.id, id);
   if (!campaign) notFound();
   if (!["draft", "open", "paused"].includes(campaign.status)) {
@@ -66,11 +84,22 @@ async function EditCampaign({ params }: { params: Params }) {
         }
       />
       {campaign.status === "draft" ? (
-        <div>
+        <div className="space-y-6">
+          {attachmentsFailed && (
+            <Callout
+              tone="danger"
+              icon={TriangleAlert}
+              title="Your campaign was saved, but its attachments weren’t. Please add them again."
+            />
+          )}
           <CampaignForm
             niches={await listNiches()}
             today={lagosToday()}
             campaign={campaign}
+            attachments={await getCampaignAttachments(
+              campaign.id,
+              campaign.title,
+            )}
             trusted={await isTrustedBusiness(user.id)}
           />
         </div>

@@ -6,13 +6,13 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldMessages } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
+import { shrinkForUpload } from "@/lib/shrink-image";
 
 import {
   removeCoverAction,
   uploadCoverAction,
   type CoverState,
 } from "./actions";
-import { shrinkForUpload } from "./shrink-image";
 
 // Above the server's 1600px-wide crop, small enough for slow connections.
 const MAX_EDGE = 2000;

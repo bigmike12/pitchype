@@ -6,13 +6,13 @@ import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { Button } from "@/components/ui/button";
 import { FieldMessages } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
+import { shrinkForUpload } from "@/lib/shrink-image";
 
 import {
   removePhotoAction,
   uploadPhotoAction,
   type PhotoState,
 } from "./actions";
-import { shrinkForUpload } from "./shrink-image";
 
 // Big enough for the server's 512px square crop with room to spare.
 const MAX_EDGE = 1024;
