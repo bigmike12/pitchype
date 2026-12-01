@@ -12,14 +12,14 @@
 //     checkpoint trail: no money, no status, no review deadline.
 //   - The steps run in order and one failing never stops the others: the
 //     release (money) comes first, and orphan clean-up is last because
-//     nothing depends on it (proof files, then campaign files). (A reminder is never sent for work already past
-//     its deadline because the reminders query itself excludes deadlines in
-//     the past, not because of the order.)
+//     nothing depends on it (proof files, then campaign files). (A reminder
+//     is never sent for work already past its deadline because the reminders
+//     query itself excludes deadlines in the past, not because of the order.)
 //   - Orphan clean-up has two parts: the database rows go first and hand back
 //     their paths, then the files are deleted from the work-proof bucket (or,
-//     for campaign files, the campaign-files bucket). A
-//     file that can't be deleted is not retried (its row is already gone) but
-//     is reported, so someone can clear it by hand.
+//     for campaign files, the campaign-files bucket). A file that can't be
+//     deleted is not retried (its row is already gone) but is reported, so
+//     someone can clear it by hand.
 //   - Any failed step makes the cron answer 500 so the scheduler's log shows
 //     it, and so does any hire the release step couldn't settle (each is
 //     rolled back on its own, the rest are still released, and the next run
