@@ -95,3 +95,27 @@ test("file names get .pdf added, and empty ones become brief.pdf", () => {
   assert.equal(cleanPdfName(""), "brief.pdf");
   assert.equal(cleanPdfName("🚀🚀"), "brief.pdf");
 });
+
+test("the cleaned PDF is kept even when it is not smaller", async () => {
+  // A hand-written, already compact PDF: repacking adds more (a cross-reference
+  // stream and an object stream) than the scripts and title take away.
+  const input = new TextEncoder().encode(
+    "%PDF-1.4\n" +
+      "1 0 obj<</Type/Catalog/Pages 2 0 R/OpenAction<</S/JavaScript/JS(app.alert(1))>>>>endobj\n" +
+      "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+      "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>endobj\n" +
+      "4 0 obj<</Title(Secret plan)>>endobj\n" +
+      "trailer<</Root 1 0 R/Info 4 0 R/Size 5>>\n",
+  );
+  const result = await processCampaignPdf(input);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.repacked, true);
+  assert.ok(
+    result.pdf.byteLength >= input.byteLength,
+    `cleaned ${result.pdf.byteLength} bytes, input ${input.byteLength}`,
+  );
+  const out = await PDFDocument.load(result.pdf, { updateMetadata: false });
+  assert.equal(out.getTitle(), undefined);
+  assert.equal(out.catalog.get(PDFName.of("OpenAction")), undefined);
+});

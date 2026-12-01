@@ -2,8 +2,9 @@
 // file type is not trusted: the file must start with the PDF signature. The
 // document information (title, author, the program that made it), the XMP
 // metadata and anything that runs when the file opens are removed, and the
-// file is repacked with compressed object streams when that makes it smaller.
-// A PDF we can't read (encrypted, damaged, unusual) is kept exactly as it was:
+// file is saved with compressed object streams. The cleaned file is always the
+// one kept, even when it is not smaller: removing scripts is a safety rule, not
+// a size saving. A PDF we can't read (encrypted, damaged, unusual) is kept exactly as it was:
 // it is only ever downloaded by creators, never rendered by us.
 
 import {
@@ -77,10 +78,11 @@ export async function processCampaignPdf(
     return { ok: true, pdf: input, pages: null, repacked: false };
   }
 
-  if (repacked.byteLength < input.byteLength) {
-    return { ok: true, pdf: repacked, pages, repacked: true };
+  // Only a cleaned file that no longer fits the limit falls back to the upload.
+  if (repacked.byteLength > MAX_CAMPAIGN_PDF_BYTES) {
+    return { ok: true, pdf: input, pages, repacked: false };
   }
-  return { ok: true, pdf: input, pages, repacked: false };
+  return { ok: true, pdf: repacked, pages, repacked: true };
 }
 
 /** A safe display name for the creator-facing download: no path, no control
