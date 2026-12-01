@@ -52,6 +52,10 @@ create table public.campaign_files (
   position smallint check (position between 1 and 3),
   created_at timestamptz not null default now(),
 
+  -- Paths are opaque: a file id and an extension, nothing else, and only a PDF
+  -- can still be uploading (images arrive checked and ready).
+  constraint campaign_files_path_check check (path ~ '^(incoming/)?[0-9a-f-]{36}\.(pdf|jpg)$'),
+  constraint campaign_files_uploading_pdf_only check (kind = 'pdf' or state = 'ready'),
   constraint campaign_files_size_check check (state = 'uploading' or bytes is not null),
   constraint campaign_files_pdf_only_name check (kind = 'pdf' or name is null),
   constraint campaign_files_image_only_position check (kind = 'image' or position is null)
@@ -161,8 +165,10 @@ $$;
 
 -- Replaces everything on a draft: links is an array of {url, label} in order,
 -- files the ids to keep, in order (images are numbered by their place).
--- Files that are no longer listed are detached, not deleted: the sweep removes
--- them after a day, so a mistaken save can be undone by listing them again.
+-- Files that are no longer listed are detached, not deleted, so listing them
+-- again undoes a mistaken save. The daily sweep goes by when a file was
+-- uploaded, not when it was detached: a detached file uploaded more than a day
+-- ago may be removed at the next run, so there is no guaranteed undo window.
 create function public.set_campaign_attachments(campaign uuid, links jsonb, files uuid[])
 returns void
 language plpgsql
