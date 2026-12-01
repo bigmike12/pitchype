@@ -67,6 +67,21 @@ async function EditCampaign({
     redirect(`/business/campaigns/${campaign.id}`);
   }
 
+  // Read once so the form below and its key agree.
+  const attachments =
+    campaign.status === "draft"
+      ? await getCampaignAttachments(campaign.id, campaign.title)
+      : null;
+  // A fresh form whenever what's saved changes or a save failed, so the
+  // attachments field starts from the database, not from what the person
+  // had on screen before the redirect.
+  const formKey = [
+    attachmentsFailed ? "failed" : "ok",
+    ...(attachments?.links.map((link) => link.id) ?? []),
+    attachments?.pdf?.id ?? "",
+    ...(attachments?.images.map((image) => image.id) ?? []),
+  ].join("|");
+
   return (
     <>
       <PageHeader
@@ -93,13 +108,11 @@ async function EditCampaign({
             />
           )}
           <CampaignForm
+            key={formKey}
             niches={await listNiches()}
             today={lagosToday()}
             campaign={campaign}
-            attachments={await getCampaignAttachments(
-              campaign.id,
-              campaign.title,
-            )}
+            attachments={attachments}
             trusted={await isTrustedBusiness(user.id)}
           />
         </div>
