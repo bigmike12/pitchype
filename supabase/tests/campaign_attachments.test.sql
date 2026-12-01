@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(86);
+select plan(90);
 
 -- Ada and Bola are businesses, Efe is an admin, C1 is hired on Ada's K1, C2 is not.
 insert into public.users (id, auth_user_id, email, role) values
@@ -88,7 +88,7 @@ select throws_ok($$ select public.register_campaign_file('f2000000-0000-0000-000
     '00000000-0000-0000-0000-0000000ca001', 'image', 'ready', 'f2000000-0000-0000-0000-000000000099.jpg', 90000, null, null) $$,
   'P0001', 'too_many_uploads', 'the 21st unattached file is refused');
 select lives_ok($$ select public.register_campaign_file('f1000000-0000-0000-0000-000000000009',
-    '00000000-0000-0000-0000-0000000ca002', 'image', 'ready', 'f1000000-0000-0000-0000-000000000009.jpg', 90000, null, null) $$,
+    '00000000-0000-0000-0000-0000000ca002', 'pdf', 'uploading', 'incoming/f1000000-0000-0000-0000-000000000009.pdf', null, null, 'Bola.pdf') $$,
   'the limit is per business: Bola can still register');
 
 -- Finishing and discarding an upload --------------------------------------------------------------------
@@ -105,15 +105,21 @@ reset role;
 select is((select array[state, path, bytes::text, pages::text] from public.campaign_files
             where id = 'f1000000-0000-0000-0000-000000000007'),
   array['ready', 'f1000000-0000-0000-0000-000000000007.pdf', '4000000', '12'], 'finishing sets the final path, size and pages');
+select is((select name from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000007'),
+  'Big.pdf', 'the name given when the upload started survives finishing');
 
 set local role service_role;
 select is(public.discard_campaign_upload('f1000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-0000000ca001'),
-  null, 'discarding another business''s file returns nothing');
+  null, 'discarding another business''s upload returns nothing');
+select is(public.discard_campaign_upload('f1000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-0000000ca002'),
+  null, 'a file that is already ready is not discarded');
 select is(public.discard_campaign_upload('f1000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-0000000ca002'),
-  'f1000000-0000-0000-0000-000000000009.jpg', 'discarding your own unattached file returns its path');
+  'incoming/f1000000-0000-0000-0000-000000000009.pdf', 'discarding your own upload in progress returns its path');
 reset role;
 select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000009'), 0,
   'the discarded row is gone');
+select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000008'), 1,
+  'the ready file is still there');
 
 -- Setting attachments ------------------------------------------------------------------------------------
 set local role authenticated;
@@ -130,6 +136,11 @@ select is((select array_agg(id::text || ':' || coalesce(position::text, '-') ord
             where campaign_id = 'ca000000-0000-0000-0000-000000000001'),
   array['f1000000-0000-0000-0000-000000000001:-', 'f1000000-0000-0000-0000-000000000002:1', 'f1000000-0000-0000-0000-000000000003:2'],
   'the PDF has no position and the images are numbered in order');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca001"}'; -- Ada
+select is(public.campaign_attachments('ca000000-0000-0000-0000-000000000001') -> 'files' -> 0 ->> 'name',
+  'Brief.pdf', 'campaign_attachments() returns the PDF''s stored name');
+reset role;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca002"}'; -- Bola

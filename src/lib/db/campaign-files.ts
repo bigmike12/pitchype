@@ -69,8 +69,42 @@ export async function finishCampaignPdf(
   return true;
 }
 
-/** Removes an unattached upload's row; returns its path so the caller can
- *  delete the object, or null when there was nothing to remove. */
+/** A person's own PDF upload: still waiting for its checks, or finished. */
+export type OwnCampaignPdf = {
+  state: "uploading" | "ready";
+  name: string;
+  bytes: number | null;
+  pages: number | null;
+};
+
+/**
+ * The PDF with this id if it is the person's own, else null. The finish action
+ * asks before it touches storage, so an id that isn't theirs reads nothing.
+ * Secret-key client: the CALLER passes the signed-in person's id.
+ */
+export async function findOwnCampaignPdf(
+  fileId: string,
+  ownerId: string,
+): Promise<OwnCampaignPdf | null> {
+  const { data, error } = await createAdminClient()
+    .from("campaign_files")
+    .select("state, name, bytes, pages")
+    .eq("id", fileId)
+    .eq("owner_id", ownerId)
+    .eq("kind", "pdf")
+    .maybeSingle();
+  if (error) throw new Error(`campaign pdf lookup failed (${error.code})`);
+  if (!data) return null;
+  return {
+    state: data.state === "ready" ? "ready" : "uploading",
+    name: data.name ?? "brief.pdf",
+    bytes: data.bytes,
+    pages: data.pages,
+  };
+}
+
+/** Removes an upload in progress (a row still 'uploading'); returns its path so
+ *  the caller can delete the object, or null when there was nothing to remove. */
 export async function discardCampaignUpload(
   fileId: string,
   ownerId: string,

@@ -127,8 +127,10 @@ begin
 end;
 $$;
 
--- Removes an unattached upload the server could not finish; returns its path
--- so the server can delete the object, or null if there was nothing to remove.
+-- Removes an upload the server could not finish; returns its path so the
+-- server can delete the object, or null if there was nothing to remove. Only a
+-- row still 'uploading' goes: a file that is ready (a retry or a double click
+-- finishing the same upload twice) is never discarded by a failed second try.
 create function public.discard_campaign_upload(file_id uuid, owner uuid)
 returns text
 language sql
@@ -137,7 +139,7 @@ security definer
 set search_path = ''
 as $$
   delete from public.campaign_files f
-   where f.id = file_id and f.owner_id = owner and f.campaign_id is null
+   where f.id = file_id and f.owner_id = owner and f.campaign_id is null and f.state = 'uploading'
   returning f.path
 $$;
 

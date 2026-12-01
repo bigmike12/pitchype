@@ -212,14 +212,24 @@ export async function campaignPdfUploadUrl(
   return { path, url: data.signedUrl };
 }
 
-/** The bytes of an uploaded object, or null when nothing is there. */
+/**
+ * The bytes of an uploaded object, or null when nothing is there. Any other
+ * failure (an outage, a timeout) throws: it must not read as "never arrived",
+ * because the caller discards an upload that never arrived.
+ */
 export async function readCampaignUpload(
   path: string,
 ): Promise<Uint8Array | null> {
   const { data, error } = await createAdminClient()
     .storage.from(CAMPAIGN_BUCKET)
     .download(path);
-  if (error || !data) return null;
+  if (error) {
+    // Supabase answers a missing object with statusCode "404"; a missing
+    // bucket is the same code but a setup fault, not a missing upload.
+    const status = "statusCode" in error ? error.statusCode : undefined;
+    if (status === "404" && !/bucket/i.test(error.message)) return null;
+    throw new Error(`campaign upload read failed: ${error.message}`);
+  }
   return new Uint8Array(await data.arrayBuffer());
 }
 

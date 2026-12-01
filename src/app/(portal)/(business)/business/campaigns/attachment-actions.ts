@@ -5,6 +5,7 @@ import { cleanPdfName, processCampaignPdf } from "@/lib/campaign-pdf";
 import { processCampaignImage } from "@/lib/campaign-image";
 import {
   discardCampaignUpload,
+  findOwnCampaignPdf,
   finishCampaignPdf,
   registerCampaignFile,
 } from "@/lib/db/campaign-files";
@@ -28,6 +29,8 @@ type Failure = { ok: false; message: string };
 
 const TOO_MANY_UPLOADS =
   "You have too many files waiting. Save your campaign or remove some first.";
+const PDF_NOT_FINISHED =
+  "Your PDF didn’t finish uploading. Please choose it again.";
 const UPLOAD_FAILED =
   "We couldn’t save that file just now. Please try again in a minute.";
 
@@ -42,18 +45,15 @@ export async function uploadCampaignImageAction(
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false, message: "Choose an image to upload." };
   }
-  const processed = await processCampaignImage(file);
-  if (!processed.ok) return { ok: false, message: processed.message };
-
   const id = crypto.randomUUID();
   const path = `${id}.jpg`;
+  let stored = false;
   try {
+    const processed = await processCampaignImage(file);
+    if (!processed.ok) return { ok: false, message: processed.message };
+
     await saveCampaignFile(path, processed.jpeg, "image/jpeg");
-  } catch (error) {
-    logFailure("image upload", error);
-    return { ok: false, message: UPLOAD_FAILED };
-  }
-  try {
+    stored = true;
     const registered = await registerCampaignFile({
       fileId: id,
       ownerId: user.id,
@@ -76,15 +76,15 @@ export async function uploadCampaignImageAction(
   } catch (error) {
     // Nothing may be left in storage without a row pointing at it: the daily
     // sweep only knows files that have one.
-    logFailure("image registration", error);
-    await deleteQuietly([path]);
+    logFailure("image upload", error);
+    if (stored) await deleteQuietly([path]);
     return { ok: false, message: UPLOAD_FAILED };
   }
 }
 
-export async function startCampaignPdfAction(): Promise<
-  { ok: true; id: string; url: string } | Failure
-> {
+export async function startCampaignPdfAction(
+  originalName: string,
+): Promise<{ ok: true; id: string; url: string } | Failure> {
   const user = await requireRole("business");
   const id = crypto.randomUUID();
   const path = `incoming/${id}.pdf`;
@@ -97,7 +97,8 @@ export async function startCampaignPdfAction(): Promise<
       path,
       bytes: null,
       pages: null,
-      name: null,
+      // The name the creator will see on the download; finishing keeps it.
+      name: cleanPdfName(String(originalName)),
     });
     if (registered === "too_many_uploads") {
       return { ok: false, message: TOO_MANY_UPLOADS };
@@ -118,7 +119,6 @@ export async function startCampaignPdfAction(): Promise<
 
 export async function finishCampaignPdfAction(
   id: string,
-  originalName: string,
 ): Promise<
   | { ok: true; id: string; name: string; bytes: number; pages: number | null }
   | Failure
@@ -126,31 +126,55 @@ export async function finishCampaignPdfAction(
   const user = await requireRole("business");
   // The id becomes part of a storage path, so it must be a plain uuid.
   if (typeof id !== "string" || !UUID.test(id)) {
-    return { ok: false, message: UPLOAD_FAILED };
+    return { ok: false, message: PDF_NOT_FINISHED };
   }
   const incomingPath = `incoming/${id}.pdf`;
   try {
-    // An object that never arrived is checked like an empty one, which says
-    // the upload didn’t finish.
-    const bytes = (await readCampaignUpload(incomingPath)) ?? new Uint8Array();
+    // Ownership first: an id that isn't this person's PDF reads nothing.
+    const own = await findOwnCampaignPdf(id, user.id);
+    if (!own) return { ok: false, message: PDF_NOT_FINISHED };
+    // A retry or a double click after it finished: the same answer again.
+    if (own.state === "ready" && own.bytes !== null) {
+      return {
+        ok: true,
+        id,
+        name: own.name,
+        bytes: own.bytes,
+        pages: own.pages,
+      };
+    }
+
+    // Null means the object never arrived. Any other storage failure throws
+    // and lands in the catch below, leaving the upload for another try.
+    const bytes = await readCampaignUpload(incomingPath);
+    if (!bytes) {
+      await dropUpload(id, user.id);
+      return { ok: false, message: PDF_NOT_FINISHED };
+    }
     const processed = await processCampaignPdf(bytes);
     if (!processed.ok) {
       await dropUpload(id, user.id);
       return { ok: false, message: processed.message };
     }
 
-    const name = cleanPdfName(String(originalName));
     const finalPath = `${id}.pdf`;
     await saveCampaignFile(finalPath, processed.pdf, "application/pdf");
-    const finished = await finishCampaignPdf(
-      id,
-      user.id,
-      finalPath,
-      processed.pdf.byteLength,
-      processed.pages,
-    );
+    let finished: boolean;
+    try {
+      finished = await finishCampaignPdf(
+        id,
+        user.id,
+        finalPath,
+        processed.pdf.byteLength,
+        processed.pages,
+      );
+    } catch (error) {
+      // Leave no object without a ready row, so a retry can save it again.
+      await deleteQuietly([finalPath]);
+      throw error;
+    }
     if (!finished) {
-      // Not this person's upload in progress; the object we just wrote is
+      // Finished by someone else's call a moment ago; the object we wrote is
       // ours alone (saving never overwrites), so take it back.
       await deleteQuietly([finalPath]);
       return { ok: false, message: UPLOAD_FAILED };
@@ -159,7 +183,7 @@ export async function finishCampaignPdfAction(
     return {
       ok: true,
       id,
-      name,
+      name: own.name,
       bytes: processed.pdf.byteLength,
       pages: processed.pages,
     };
