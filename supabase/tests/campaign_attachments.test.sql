@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(57);
+select plan(68);
 
 -- Ada and Bola are businesses, Efe is an admin, C1 is hired on Ada's K1, C2 is not.
 insert into public.users (id, auth_user_id, email, role) values
@@ -263,6 +263,50 @@ select is((select count(*)::integer from public.campaign_files where id = 'f1000
   'and deletes its row');
 select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000003'), 1,
   'a fresh loose file stays');
+
+-- Review for campaigns with attachments --------------------------------------------------------------
+-- Ada has an approved campaign, so a plain fixed-price submission goes straight
+-- to open; with a link attached it waits for an admin. Bola has none.
+update public.campaigns set approved_at = now() where id = 'ca000000-0000-0000-0000-000000000003';
+
+create function pg_temp.draft(title text) returns uuid language sql as $$
+  select public.save_campaign_draft(
+    campaign_id => null, title => title, brief => 'Show our new product to your followers.',
+    guidelines => null, niches => '{}', states => '{}', verified_only => false,
+    price_kobo => 5000000, places => 2,
+    applications_close_on => public.lagos_today() + 5, post_from => public.lagos_today() + 11,
+    deliver_by => public.lagos_today() + 30,
+    platforms => '[{"platform": "instagram", "min_followers": null}]',
+    deliverables => '[{"platform": "instagram", "kind": "post", "quantity": 1}]',
+    payment_model => 'fixed', ends_on => public.lagos_today() + 40
+  )
+$$;
+grant execute on function pg_temp.draft(text) to authenticated;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca001"}'; -- Ada
+select isnt(pg_temp.draft('Ada plain'), null, 'Ada saves a draft with no attachments');
+select isnt(pg_temp.draft('Ada with link'), null, 'Ada saves a second draft');
+select isnt(pg_temp.draft('Ada with image'), null, 'Ada saves a third draft');
+select lives_ok($$ select public.set_campaign_attachments((select id from public.campaigns where title = 'Ada with link'),
+    '[{"url": "https://drive.google.com/brief"}]', '{}') $$, 'Ada attaches a link to the second draft');
+select lives_ok($$ select public.set_campaign_attachments((select id from public.campaigns where title = 'Ada with image'),
+    '[]', array['f1000000-0000-0000-0000-000000000003']::uuid[]) $$, 'and a file to the third');
+select is(public.transition_campaign((select id from public.campaigns where title = 'Ada plain'), 'submit'),
+  'open'::public.campaign_status, 'a trusted business''s plain campaign goes straight to open');
+select is(public.transition_campaign((select id from public.campaigns where title = 'Ada with link'), 'submit'),
+  'pending_review'::public.campaign_status, 'a trusted business''s campaign with a link waits for review');
+select is(public.transition_campaign((select id from public.campaigns where title = 'Ada with image'), 'submit'),
+  'pending_review'::public.campaign_status, 'and so does one with a file');
+
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca002"}'; -- Bola
+select isnt(pg_temp.draft('Bola first'), null, 'Bola saves her first draft');
+select is(public.transition_campaign((select id from public.campaigns where title = 'Bola first'), 'submit'),
+  'pending_review'::public.campaign_status, 'a first campaign waits for review as before');
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca003"}'; -- Efe
+select is(public.transition_campaign((select id from public.campaigns where title = 'Ada with link'), 'approve'),
+  'open'::public.campaign_status, 'an admin approving a campaign with a link opens it');
+reset role;
 
 select * from finish();
 rollback;
