@@ -3376,6 +3376,10 @@ export type Database = {
           released: number
         }[]
       }
+      remove_campaign_attachment: {
+        Args: { attachment: string; reason: string; what: string }
+        Returns: string
+      }
       report_campaign: {
         Args: {
           campaign: string
@@ -3765,6 +3769,7 @@ export type Database = {
         | "appeal_declined"
         | "portfolio_sample_hidden"
         | "cover_removed"
+        | "campaign_attachment_removed"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -3813,6 +3818,7 @@ export type Database = {
         | "portfolio_sample_hidden"
         | "cover_removed"
         | "feedback_shipped"
+        | "campaign_attachment_removed"
       payment_model: "fixed" | "per_click"
       report_reason:
         | "inappropriate_photo"
@@ -4003,6 +4009,7 @@ export const Constants = {
         "appeal_declined",
         "portfolio_sample_hidden",
         "cover_removed",
+        "campaign_attachment_removed",
       ],
       notification_kind: [
         "application_received",
@@ -4052,6 +4059,7 @@ export const Constants = {
         "portfolio_sample_hidden",
         "cover_removed",
         "feedback_shipped",
+        "campaign_attachment_removed",
       ],
       payment_model: ["fixed", "per_click"],
       report_reason: [

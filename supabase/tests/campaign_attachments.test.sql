@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(68);
+select plan(86);
 
 -- Ada and Bola are businesses, Efe is an admin, C1 is hired on Ada's K1, C2 is not.
 insert into public.users (id, auth_user_id, email, role) values
@@ -307,6 +307,85 @@ set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca003"}'
 select is(public.transition_campaign((select id from public.campaigns where title = 'Ada with link'), 'approve'),
   'open'::public.campaign_status, 'an admin approving a campaign with a link opens it');
 reset role;
+
+-- An admin removes one attachment --------------------------------------------------------------------
+-- Three attachments sit on Ada's live campaign K3: a PDF, the second image and a link.
+insert into public.campaign_files (id, owner_id, campaign_id, kind, state, path, bytes, pages, name, position) values
+  ('f1000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000ca001', 'ca000000-0000-0000-0000-000000000003',
+   'pdf', 'ready', 'f1000000-0000-0000-0000-0000000000a1.pdf', 200000, 3, 'brief.pdf', null),
+  ('f1000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000ca001', 'ca000000-0000-0000-0000-000000000003',
+   'image', 'ready', 'f1000000-0000-0000-0000-0000000000a2.jpg', 90000, null, null, 2),
+  ('f1000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000ca001', null,
+   'image', 'ready', 'f1000000-0000-0000-0000-0000000000a3.jpg', 90000, null, null, null);
+insert into public.campaign_links (id, campaign_id, position, url, label) values
+  ('11000000-0000-0000-0000-0000000000b1', 'ca000000-0000-0000-0000-000000000003', 1, 'https://drive.google.com/brief', null),
+  ('11000000-0000-0000-0000-0000000000b2', 'ca000000-0000-0000-0000-000000000003', 2, 'https://example.com/moodboard', 'Mood board');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca001"}'; -- Ada
+select throws_ok($$ select public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a1', 'Not allowed here') $$,
+  '42501', null, 'a business cannot remove an attachment');
+
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca003"}'; -- Efe
+select throws_ok($$ select public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a1', '') $$,
+  '22023', null, 'a removal needs a reason');
+select throws_ok($$ select public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a1', repeat('x', 201)) $$,
+  '22023', null, 'a reason over 200 characters is refused');
+select throws_ok($$ select public.remove_campaign_attachment('thing', 'f1000000-0000-0000-0000-0000000000a1', 'Shows a phone number') $$,
+  '22023', null, 'only a file or a link can be removed');
+select throws_ok($$ select public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a3', 'Shows a phone number') $$,
+  'P0002', null, 'a loose upload on no campaign is not an attachment and cannot be removed here');
+select is(public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a1', '  Shows a phone number  '),
+  'f1000000-0000-0000-0000-0000000000a1.pdf', 'an admin removes the PDF and gets its storage path');
+reset role;
+
+select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-0000000000a1'), 0,
+  'the PDF row is gone');
+select is((select count(*)::integer from public.moderation_events
+            where kind = 'campaign_attachment_removed' and user_id = '00000000-0000-0000-0000-0000000ca001'
+              and actor_id = '00000000-0000-0000-0000-0000000ca003' and reason = 'Shows a phone number'
+              and detail = 'PDF “brief.pdf” on “Attachments K3” (ca000000-0000-0000-0000-000000000003)'), 1,
+  'one moderation event records who, why and what');
+select is((select count(*)::integer from public.notifications
+            where user_id = '00000000-0000-0000-0000-0000000ca001' and kind = 'campaign_attachment_removed'
+              and data ->> 'what' = 'pdf' and data ->> 'label' = 'brief.pdf' and data ->> 'note' = 'Shows a phone number'
+              and data ->> 'campaign_id' = 'ca000000-0000-0000-0000-000000000003'
+              and data ->> 'campaign_title' = 'Attachments K3'), 1,
+  'Ada is told which file went, from which campaign, and why');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca003"}'; -- Efe
+select throws_ok($$ select public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a1', 'Shows a phone number') $$,
+  'P0002', null, 'removing the same file again finds nothing');
+reset role;
+select is((select count(*)::integer from public.moderation_events where kind = 'campaign_attachment_removed'), 1,
+  'the repeat wrote no second event');
+select is((select count(*)::integer from public.notifications where kind = 'campaign_attachment_removed'), 1,
+  'and told nobody twice');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca003"}'; -- Efe
+select is(public.remove_campaign_attachment('file', 'f1000000-0000-0000-0000-0000000000a2', 'Not our product'), 'f1000000-0000-0000-0000-0000000000a2.jpg',
+  'an admin removes an image');
+select is(public.remove_campaign_attachment('link', '11000000-0000-0000-0000-0000000000b1', 'Leads to a shop elsewhere'), null,
+  'removing a link returns null');
+select is(public.remove_campaign_attachment('link', '11000000-0000-0000-0000-0000000000b2', 'Leads to a shop elsewhere'), null,
+  'and so does removing a labelled one');
+reset role;
+
+select is((select count(*)::integer from public.campaign_links where campaign_id = 'ca000000-0000-0000-0000-000000000003'), 0,
+  'both links are gone');
+select is(array(select detail from public.moderation_events
+                 where kind = 'campaign_attachment_removed' and detail not like 'PDF%' order by detail),
+  array['Image 2 on “Attachments K3” (ca000000-0000-0000-0000-000000000003)',
+        'Link https://drive.google.com/brief on “Attachments K3” (ca000000-0000-0000-0000-000000000003)',
+        'Link https://example.com/moodboard on “Attachments K3” (ca000000-0000-0000-0000-000000000003)'],
+  'the event details name the image, and the link by its address');
+select is(array(select data ->> 'label' from public.notifications
+                 where kind = 'campaign_attachment_removed' and data ->> 'what' <> 'pdf' order by data ->> 'label'),
+  array['https://drive.google.com/brief', 'Image 2', 'Mood board'],
+  'the notices label an image by position and a link by its label or address');
+
 
 select * from finish();
 rollback;

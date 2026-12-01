@@ -861,6 +861,30 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See your samples",
       };
     }
+    case "campaign_attachment_removed": {
+      const label = text(d.label);
+      const removed =
+        d.what === "pdf"
+          ? "a PDF"
+          : d.what === "image"
+            ? "an image"
+            : d.what === "link"
+              ? "a link"
+              : "an attachment";
+      return {
+        subject: "We removed an attachment from your campaign",
+        blocks: [
+          p(
+            `We’ve removed ${removed}${label ? ` (${label})` : ""} from ${quoted}.`,
+          ),
+          ...quote("Why", note),
+          p(
+            "The rest of your campaign is unchanged. If your creators need a corrected file, send it to them in your Pitchype messages.",
+          ),
+        ],
+        button: "See your campaign",
+      };
+    }
     case "cover_removed":
       return {
         subject: "We removed your cover picture",

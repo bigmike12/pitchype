@@ -479,6 +479,12 @@ export function describeNotification(
         href: "/profile#samples",
       };
     }
+    case "campaign_attachment_removed":
+      return {
+        title: `We removed an attachment from ${quoted}`,
+        body: note,
+        href: businessCampaign,
+      };
     case "cover_removed":
       return {
         title: "We removed your cover picture",
