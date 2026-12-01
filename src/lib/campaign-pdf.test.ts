@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib";
 
 import {
   cleanPdfName,
@@ -119,3 +119,137 @@ test("the cleaned PDF is kept even when it is not smaller", async () => {
   assert.equal(out.getTitle(), undefined);
   assert.equal(out.catalog.get(PDFName.of("OpenAction")), undefined);
 });
+
+const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1");
+
+// The tags are searched for in the output's own bytes and again after the
+// output is opened and saved uncompressed, because objects inside compressed
+// object streams can't be seen in the raw file.
+async function assertTagsGone(pdf: Uint8Array, tags: string[]) {
+  const expanded = await (
+    await PDFDocument.load(pdf, { updateMetadata: false })
+  ).save({ useObjectStreams: false });
+  for (const tag of tags) {
+    assert.ok(!latin1(pdf).includes(tag), `${tag} is in the output bytes`);
+    assert.ok(!latin1(expanded).includes(tag), `${tag} is in an unused object`);
+  }
+}
+
+const jsAction = (code: string) =>
+  ({ Type: "Action", S: "JavaScript", JS: PDFString.of(code) }) as const;
+
+test("indirect metadata and scripts leave no bytes behind", async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage();
+  doc.setTitle("TAGTITLE");
+  doc.setAuthor("TAGAUTHOR");
+  doc.setSubject("TAGSUBJECT");
+  doc.setKeywords(["TAGKEYWORD"]);
+  doc.setCreator("TAGCREATOR");
+  doc.setProducer("TAGPRODUCER");
+  doc.setCreationDate(new Date("2020-01-02T03:04:05Z"));
+  doc.setModificationDate(new Date("2021-01-02T03:04:05Z"));
+  const info = doc.context.lookup(doc.context.trailerInfo.Info) as unknown as {
+    set(key: PDFName, value: unknown): void;
+  };
+  info.set(PDFName.of("TAGCUSTOMKEY"), PDFString.of("TAGCUSTOMVALUE"));
+
+  const catalog = doc.catalog;
+  catalog.set(
+    PDFName.of("Metadata"),
+    doc.context.register(
+      doc.context.stream("<x:xmpmeta>TAGXMP</x:xmpmeta>", {
+        Type: "Metadata",
+        Subtype: "XML",
+      }),
+    ),
+  );
+  // Stored uncompressed so the tag is findable in the raw bytes.
+  catalog.set(
+    PDFName.of("OpenAction"),
+    doc.context.register(doc.context.obj(jsAction("TAGOPENACTION"))),
+  );
+  catalog.set(
+    PDFName.of("AA"),
+    doc.context.obj({ WC: doc.context.register(doc.context.obj(jsAction("TAGDOCAA"))) }),
+  );
+  catalog.set(
+    PDFName.of("Names"),
+    doc.context.obj({
+      JavaScript: doc.context.register(
+        doc.context.obj({
+          Names: [
+            PDFString.of("named"),
+            doc.context.register(doc.context.obj(jsAction("TAGNAMED"))),
+          ],
+        }),
+      ),
+    }),
+  );
+  page.node.set(
+    PDFName.of("AA"),
+    doc.context.obj({ O: doc.context.register(doc.context.obj(jsAction("TAGPAGEAA"))) }),
+  );
+  const annot = doc.context.register(
+    doc.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: [0, 0, 10, 10],
+      AA: { E: jsAction("TAGANNOTAA") },
+    }),
+  );
+  page.node.set(PDFName.of("Annots"), doc.context.obj([annot]));
+
+  const input = await doc.save({ useObjectStreams: false });
+  for (const tag of ["TAGXMP", "TAGOPENACTION", "TAGPAGEAA", "TAGANNOTAA", "TAGCUSTOMVALUE"]) {
+    assert.ok(latin1(input).includes(tag), `fixture lacks ${tag}`);
+  }
+
+  const result = await processCampaignPdf(input);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.pages, 1);
+  await assertTagsGone(result.pdf, [
+    "TAGCUSTOMKEY",
+    "TAGCUSTOMVALUE",
+    "TAGXMP",
+    "TAGOPENACTION",
+    "TAGDOCAA",
+    "TAGNAMED",
+    "TAGPAGEAA",
+    "TAGANNOTAA",
+  ]);
+
+  const out = await PDFDocument.load(result.pdf, { updateMetadata: false });
+  // These are stored as hex strings, so they are checked through the library.
+  assert.equal(out.getTitle(), undefined);
+  assert.equal(out.getAuthor(), undefined);
+  assert.equal(out.getSubject(), undefined);
+  assert.equal(out.getKeywords(), undefined);
+  assert.equal(out.getCreator(), undefined);
+  assert.equal(out.getProducer(), undefined);
+  assert.equal(out.getCreationDate(), undefined);
+  assert.equal(out.getModificationDate(), undefined);
+  assert.equal(out.catalog.get(PDFName.of("Metadata")), undefined);
+  const outPage = out.getPage(0).node;
+  assert.equal(outPage.get(PDFName.of("AA")), undefined);
+  const annots = outPage.lookup(PDFName.of("Annots"), PDFArray);
+  assert.equal(annots.size(), 1);
+  const outAnnot = annots.lookup(0) as unknown as { get(k: PDFName): unknown };
+  assert.equal(outAnnot.get(PDFName.of("AA")), undefined);
+});
+
+for (const userPassword of ["", "s3cret"]) {
+  test(`an encrypted PDF (user password ${JSON.stringify(userPassword)}) is kept as it was`, async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.encrypt({ userPassword, ownerPassword: "owner" });
+    const input = await doc.save();
+    const result = await processCampaignPdf(input);
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.pages, null);
+    assert.equal(result.repacked, false);
+    assert.deepEqual(result.pdf, input);
+  });
+}

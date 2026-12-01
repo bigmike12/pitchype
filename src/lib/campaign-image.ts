@@ -40,6 +40,8 @@ export async function processCampaignImage(
         withoutEnlargement: true,
       })
       .toColourspace("srgb")
+      // JPEG has no transparency; without this a transparent PNG goes black.
+      .flatten({ background: "#ffffff" })
       // sharp writes no metadata unless asked, so EXIF is gone.
       .jpeg({ quality: 85, mozjpeg: true })
       .toBuffer();

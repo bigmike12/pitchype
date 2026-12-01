@@ -60,3 +60,25 @@ test("a file over 5 MB is refused", async () => {
     message: "Each image must be 5 MB or smaller.",
   });
 });
+
+test("a transparent PNG gets a white background, not black", async () => {
+  const png = await sharp({
+    create: {
+      width: 20,
+      height: 20,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .png()
+    .toBuffer();
+  const result = await processCampaignImage(asFile(png));
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const { data } = await sharp(result.jpeg)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (const channel of [data[0], data[1], data[2]]) {
+    assert.ok(channel >= 250, `channel was ${channel}`);
+  }
+});

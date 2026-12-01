@@ -8,23 +8,18 @@
 // it is only ever downloaded by creators, never rendered by us.
 
 import {
+  PDFArray,
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFRef,
+  type PDFContext,
+  type PDFObject,
 } from "@cantoo/pdf-lib";
 
 export const MAX_CAMPAIGN_PDF_BYTES = 5_242_880;
 
 const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
-
-const INFO_KEYS = [
-  "Title",
-  "Author",
-  "Subject",
-  "Keywords",
-  "Creator",
-  "Producer",
-];
 
 export type CampaignPdfResult =
   | { ok: true; pdf: Uint8Array; pages: number | null; repacked: boolean }
@@ -57,20 +52,35 @@ export async function processCampaignPdf(
     const doc = await PDFDocument.load(input, { updateMetadata: false });
     pages = doc.getPageCount();
 
-    const info = doc.context.lookupMaybe(
-      doc.context.trailerInfo.Info,
-      PDFDict,
-    );
-    for (const key of INFO_KEYS) info?.delete(PDFName.of(key));
-
+    const context = doc.context;
     const catalog = doc.catalog;
-    catalog.delete(PDFName.of("Metadata"));
+
+    // Every key goes (dates and custom keys too), not just the named ones.
+    const info = context.lookupMaybe(context.trailerInfo.Info, PDFDict);
+    for (const key of info?.keys() ?? []) info?.delete(key);
+
+    removeObject(context, catalog, "Metadata");
     // Actions that run on open or on events, and document-level JavaScript.
-    catalog.delete(PDFName.of("OpenAction"));
-    catalog.delete(PDFName.of("AA"));
-    catalog.lookupMaybe(PDFName.of("Names"), PDFDict)?.delete(
-      PDFName.of("JavaScript"),
-    );
+    removeAction(context, catalog, "OpenAction");
+    removeAction(context, catalog, "AA");
+    const names = context.lookupMaybe(catalog.get(PDFName.of("Names")), PDFDict);
+    if (names) removeJavaScriptNames(context, names);
+
+    for (const page of doc.getPages()) {
+      removeAction(context, page.node, "AA");
+      
+      const annotations = page.node.Annots();
+      for (let i = 0; i < (annotations?.size() ?? 0); i++) {
+        const annotation = annotations?.lookupMaybe(i, PDFDict);
+        if (!annotation) continue;
+        removeAction(context, annotation, "AA");
+        // A link that runs a script when clicked.
+        const click = context.lookupMaybe(annotation.get(PDFName.of("A")), PDFDict);
+        if (click?.get(PDFName.of("S")) === PDFName.of("JavaScript")) {
+          removeAction(context, annotation, "A");
+        }
+      }
+    }
 
     repacked = await doc.save({ useObjectStreams: true });
   } catch {
@@ -83,6 +93,56 @@ export async function processCampaignPdf(
     return { ok: true, pdf: input, pages, repacked: false };
   }
   return { ok: true, pdf: repacked, pages, repacked: true };
+}
+
+// pdf-lib saves every indirect object, referenced or not, so taking a key out
+// of a dictionary is not enough: the object it pointed to must be deleted too,
+// or its bytes (the XMP packet, the script) stay in the file.
+function removeObject(context: PDFContext, dict: PDFDict, key: string) {
+  const value = dict.get(PDFName.of(key));
+  dict.delete(PDFName.of(key));
+  if (value instanceof PDFRef) context.delete(value);
+}
+
+// An action, an "additional actions" dictionary of actions, or a chain of
+// actions: the script text and the next action in a chain can be indirect too.
+// Only these are followed, never destinations, which point at real pages.
+function removeAction(context: PDFContext, dict: PDFDict, key: string) {
+  const value = dict.get(PDFName.of(key));
+  dict.delete(PDFName.of(key));
+  dropAction(context, value);
+}
+
+function dropAction(context: PDFContext, value: PDFObject | undefined) {
+  const resolved = context.lookup(value);
+  if (value instanceof PDFRef) context.delete(value);
+  if (!(resolved instanceof PDFDict)) return;
+  for (const key of ["JS", "Next"]) {
+    dropAction(context, resolved.get(PDFName.of(key)));
+  }
+  // An additional-actions dictionary holds actions under event names.
+  if (!resolved.has(PDFName.of("S"))) {
+    for (const [, action] of resolved.entries()) dropAction(context, action);
+  }
+}
+
+function removeJavaScriptNames(context: PDFContext, names: PDFDict) {
+  const tree = names.get(PDFName.of("JavaScript"));
+  names.delete(PDFName.of("JavaScript"));
+  dropNameTree(context, tree);
+}
+
+function dropNameTree(context: PDFContext, value: PDFObject | undefined) {
+  const node = context.lookup(value);
+  if (value instanceof PDFRef) context.delete(value);
+  if (!(node instanceof PDFDict)) return;
+  const entries = context.lookupMaybe(node.get(PDFName.of("Names")), PDFArray);
+  // The array alternates names and actions.
+  for (let i = 1; i < (entries?.size() ?? 0); i += 2) {
+    dropAction(context, entries?.get(i));
+  }
+  const kids = context.lookupMaybe(node.get(PDFName.of("Kids")), PDFArray);
+  for (let i = 0; i < (kids?.size() ?? 0); i++) dropNameTree(context, kids?.get(i));
 }
 
 /** A safe display name for the creator-facing download: no path, no control
