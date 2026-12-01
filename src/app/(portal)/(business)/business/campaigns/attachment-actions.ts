@@ -168,8 +168,11 @@ export async function finishCampaignPdfAction(
         processed.pages,
       );
     } catch (error) {
-      // Leave no object without a ready row, so a retry can save it again.
-      await deleteQuietly([finalPath]);
+      // The call may have worked and only its answer been lost. Take the
+      // object back only while the row is still waiting; if it is ready (or
+      // we can't tell), deleting would leave a row pointing at nothing.
+      const row = await findOwnCampaignPdf(id, user.id).catch(() => null);
+      if (row?.state === "uploading") await deleteQuietly([finalPath]);
       throw error;
     }
     if (!finished) {
