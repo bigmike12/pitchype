@@ -256,15 +256,18 @@ export async function deleteCampaignObjects(paths: string[]): Promise<void> {
 
 /**
  * Two signed URLs per path, valid for 10 minutes: one to view in the browser
- * and one that downloads under `downloadName`. Signing skips row level
- * security, so pass only paths read back from campaign_attachments() through
- * the signed-in person's session client, never a path from a request.
+ * and one that downloads under `downloadName`. A file that can't be signed is
+ * left out of the map (the caller shows it as missing), so one bad object
+ * never takes a whole page down; only a count is logged. Signing skips row
+ * level security, so pass only paths read back from campaign_attachments()
+ * through the signed-in person's session client, never a path from a request.
  */
 export async function campaignFileUrls(
   files: { path: string; downloadName: string }[],
 ): Promise<Map<string, { view: string; download: string }>> {
   const urls = new Map<string, { view: string; download: string }>();
   const bucket = createAdminClient().storage.from(CAMPAIGN_BUCKET);
+  let unsigned = 0;
   for (const file of files) {
     const [view, download] = await Promise.all([
       bucket.createSignedUrl(file.path, CAMPAIGN_URL_SECONDS),
@@ -272,16 +275,15 @@ export async function campaignFileUrls(
         download: file.downloadName,
       }),
     ]);
-    if (view.error) {
-      throw new Error(`campaign urls failed: ${view.error.message}`);
-    }
-    if (download.error) {
-      throw new Error(`campaign urls failed: ${download.error.message}`);
+    if (view.error || download.error) {
+      unsigned += 1;
+      continue;
     }
     urls.set(file.path, {
       view: view.data.signedUrl,
       download: download.data.signedUrl,
     });
   }
+  if (unsigned > 0) console.error(`campaign file urls failed for ${unsigned}`);
   return urls;
 }

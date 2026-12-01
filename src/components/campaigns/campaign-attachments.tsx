@@ -14,7 +14,7 @@ import {
  * whoever the database lets see them. Renders nothing when there is nothing
  * to show. File addresses are signed for 10 minutes, so this is rendered per
  * request and the images use plain <img> (next/image would cache them past
- * their expiry). Given `removeAction` (admins only), each item has a Remove.
+ * their expiry). A failed lookup renders nothing. Given `removeAction` (admins only), each item has a Remove.
  */
 export async function CampaignAttachmentsCard({
   campaignId,
@@ -25,7 +25,14 @@ export async function CampaignAttachmentsCard({
   campaignTitle: string;
   removeAction?: RemoveAttachment;
 }) {
-  const attachments = await getCampaignAttachments(campaignId, campaignTitle);
+  // Attachments are extra: a failed lookup must never take the page down.
+  let attachments: Awaited<ReturnType<typeof getCampaignAttachments>>;
+  try {
+    attachments = await getCampaignAttachments(campaignId, campaignTitle);
+  } catch {
+    console.error("campaign attachments could not be shown");
+    return null;
+  }
   if (
     !attachments ||
     (attachments.links.length === 0 &&
