@@ -1,6 +1,6 @@
 # Campaign attachments: design
 
-Date: 2026-12-01. Status: awaiting sign-off.
+Date: 2026-12-01. Status: approved 2026-12-01.
 Supersedes `docs/campaign-spec-decisions.md` §7 ("no campaign images for now").
 
 ## 1. Why
@@ -166,11 +166,13 @@ change.
 At any status, an admin can remove a single file or link with a written reason (3–500 characters),
 for example a contact number missed at review or found through a report. Mirrors the portfolio's
 `hide_portfolio_sample()`:
-- the row gets `removed_at`, `removed_by` and `removed_reason`; it's kept for the record and left
-  out of `campaign_attachments()` for everyone except admins (who see it marked removed);
-- the stored file is deleted from the bucket straight after (a failure is logged; the daily sweep
-  retries removed files);
-- a `moderation_events` row is written (new kind `campaign_attachment_removed`);
+- **the row is deleted** and **the stored file is deleted** from the bucket straight after, to save
+  storage and cost (decided 2026-12-01). The function deletes the row and returns the path; the
+  server then deletes the object. A failed object delete is logged with a count, as the proof-file
+  sweep does, for clearing by hand;
+- the record of what happened is the append-only `moderation_events` row (new kind
+  `campaign_attachment_removed`), holding the campaign, the kind (PDF, image or link), the PDF's
+  name or the link's address, and the reason;
 - the business is notified (new kind `campaign_attachment_removed`, with the reason, emailed
   `always`; cases in `notifications.ts`, `notification-email.ts` and `notification-email-copy.ts`).
   Hired creators aren't notified (my call): the item simply stops showing.
@@ -206,8 +208,7 @@ business's campaign page, the admin review page and the builder itself.
 - Deleting a draft deletes its links and detaches its files; the daily sweep removes them.
 - The daily job (`review-deadlines`, after the proof-file sweep) deletes `campaign_files` rows that
   are unattached and older than 24 hours, and `uploading` rows older than 24 hours, then removes
-  their objects (final and incoming paths) from storage. It also retries deleting the objects of
-  removed files. As with proof files, rows go first and a
+  their objects (final and incoming paths) from storage. As with proof files, rows go first and a
   failed storage delete is reported, not retried.
 - Files on a submitted campaign are kept for as long as the campaign exists.
 
@@ -220,11 +221,9 @@ PRs redefine.
   Paths: `incoming/<file id>.pdf` while uploading, then `<file id>.pdf` or `<file id>.jpg`.
 - **`campaign_files`:** id, `owner_id` → users, `campaign_id` → campaigns (`on delete set null`),
   `kind` (`pdf` | `image`), `state` (`uploading` | `ready`), `path` (unique), `bytes`, `pages`
-  (PDF, nullable), `name` (PDF), `position` (images), `removed_at`, `removed_by`,
-  `removed_reason`, `created_at`. RLS: select for the owner and admins; no direct writes for any
+  (PDF, nullable), `name` (PDF), `position` (images), `created_at`. RLS: select for the owner and admins; no direct writes for any
   role.
-- **`campaign_links`:** id, `campaign_id` (`on delete cascade`), `position` 1–5, `url`, `label`,
-  `removed_at`, `removed_by`, `removed_reason`. RLS: select for the owner and admins; no direct
+- **`campaign_links`:** id, `campaign_id` (`on delete cascade`), `position` 1–5, `url`, `label`. RLS: select for the owner and admins; no direct
   writes.
 - **Enum values** in their own migration (a new value can't be used in the transaction that adds
   it): `notification_kind` and `moderation_event_kind` gain `campaign_attachment_removed`. #44 adds
@@ -238,7 +237,8 @@ PRs redefine.
 - **`campaign_attachments(campaign)`** (authenticated): the visibility rule in §4.7; returns links and
   file ids, kinds, paths, names, sizes, pages.
 - **`remove_campaign_attachment(kind, id, reason)`** (authenticated, admin checked inside): §4.6a.
-  Returns the file's path so the server can delete the object.
+  Writes the moderation event and the notification, deletes the row, and returns the file's path
+  (null for a link) so the server can delete the object.
 - **`transition_campaign()`:** the `submit` condition in §4.6.
 
 **Saving.** The campaign save action calls `save_campaign_draft()` and then
@@ -262,8 +262,8 @@ presigned PUTs); `docs/DESIGN_SYSTEM.md` if the file picker becomes a reusable c
 
 - **pgTAP:** `set_campaign_attachments` (owner only, draft only, someone else's file, limits, an
   `uploading` file refused, replacing the set, a fourth image refused); `remove_campaign_attachment`
-  (admin only, reason required, hidden from creators and the business afterwards, notification
-  sent once, moderation event written); `campaign_attachments` visibility for each kind of
+  (admin only, reason required, the row gone afterwards, notification sent once, moderation event
+  written with the reason and what was removed); `campaign_attachments` visibility for each kind of
   viewer, including a hired creator after the campaign closes; `submit` sends a campaign with
   attachments to review even for a trusted business, and one without straight to `open` as before;
   grants (no direct writes, `register_campaign_file` service-role only); the sweep query.
@@ -293,7 +293,8 @@ presigned PUTs); `docs/DESIGN_SYSTEM.md` if the file picker becomes a reusable c
 - The proposals in §4 (brief still required, link allow-list, locking at submit, who sees what)
   were played back and accepted.
 - After the design review: an admin can remove one attachment with a reason and the business is
-  told (§4.6a); images are for posting, so they're stored as JPEG with a Download button, and the
+  told (§4.6a), and the removed row and file are deleted, not kept (the moderation event is the
+  record); images are for posting, so they're stored as JPEG with a Download button, and the
   limit is 3 (more go in a Drive link).
 
 **My calls after the design review** (correct any): opaque file paths with no owner id (§4.7); a
