@@ -110,6 +110,12 @@ export function AttachmentsField({
   // Images still wanted: an upload whose image was removed is dropped.
   const liveImages = useRef(new Set(images.map((image) => image.key)));
   const pdfRequest = useRef<XMLHttpRequest | null>(null);
+  // After a Remove the button is gone; focus goes to the matching Add control
+  // (once it has rendered) so keyboard users don't land on <body>.
+  const addLinkButton = useRef<HTMLButtonElement>(null);
+  const pdfPicker = useRef<HTMLInputElement>(null);
+  const imagePicker = useRef<HTMLInputElement>(null);
+  const focusAfterRemove = useRef<"link" | "pdf" | "image" | null>(null);
 
   const busy =
     (pdf !== null && pdf.state !== "ready") ||
@@ -124,8 +130,25 @@ export function AttachmentsField({
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
   useEffect(() => onSummaryChange(summary), [summary, onSummaryChange]);
 
+  useEffect(() => {
+    const target = focusAfterRemove.current;
+    if (!target) return;
+    focusAfterRemove.current = null;
+    const element = {
+      link: addLinkButton.current,
+      pdf: pdfPicker.current,
+      image: imagePicker.current,
+    }[target];
+    element?.focus();
+  }, [links, pdf, images]);
+
   // Stop a PDF upload still running if the page goes.
   useEffect(() => () => pdfRequest.current?.abort(), []);
+
+  function removeLink(key: number) {
+    focusAfterRemove.current = "link";
+    setLinks((rows) => rows.filter((row) => row.key !== key));
+  }
 
   function addLink() {
     setLinks((rows) => [
@@ -228,6 +251,7 @@ export function AttachmentsField({
     // anyway is never attached, and the daily sweep deletes it.
     pdfUpload.current++;
     pdfRequest.current?.abort();
+    focusAfterRemove.current = "pdf";
     setPdf(null);
     setPdfError(null);
     setAnnouncement("PDF removed.");
@@ -306,6 +330,7 @@ export function AttachmentsField({
   }
 
   function removeImage(key: number) {
+    focusAfterRemove.current = "image";
     liveImages.current.delete(key);
     setImages((list) => list.filter((image) => image.key !== key));
     setImageError(null);
@@ -385,9 +410,7 @@ export function AttachmentsField({
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={() =>
-                      setLinks((rows) => rows.filter((r) => r.key !== row.key))
-                    }
+                    onClick={() => removeLink(row.key)}
                     className="text-danger"
                   >
                     <Trash2 aria-hidden="true" />
@@ -405,6 +428,7 @@ export function AttachmentsField({
             variant="secondary"
             className="mt-3"
             onClick={addLink}
+            ref={addLinkButton}
           >
             <Plus aria-hidden="true" />
             Add a link
@@ -426,6 +450,7 @@ export function AttachmentsField({
               Choose PDF
               <input
                 type="file"
+                ref={pdfPicker}
                 accept="application/pdf,.pdf"
                 aria-describedby={pdfError ? "pdf-hint pdf-error" : "pdf-hint"}
                 onChange={(e) => {
@@ -539,6 +564,7 @@ export function AttachmentsField({
                 Add image
                 <input
                   type="file"
+                  ref={imagePicker}
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   aria-describedby={
