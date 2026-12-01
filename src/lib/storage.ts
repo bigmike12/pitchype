@@ -183,3 +183,95 @@ export async function deleteProofObjects(paths: string[]): Promise<void> {
     .remove(paths);
   if (error) throw new Error(`proof delete failed: ${error.message}`);
 }
+
+// Campaign attachments (PDF brief, reference images) --------------------------------------------------------------
+
+// Private bucket, created by supabase/migrations/20261206100000_campaign_attachments.sql
+// (5 MB limit, PDF and JPEG only). Paths are opaque: a file id and an
+// extension, never a user id. Read access is only through signed URLs for
+// paths that campaign_attachments() returned.
+const CAMPAIGN_BUCKET = "campaign-files";
+
+// Same reasoning as proof screenshots.
+const CAMPAIGN_URL_SECONDS = 10 * 60;
+
+/**
+ * A one-time URL the browser PUTs a PDF to, straight into storage, so the file
+ * never passes through a Server Action body (which is capped well below 5 MB).
+ * The object lands at `incoming/<id>.pdf` and is checked and moved by
+ * finishCampaignPdfAction before anyone can see it.
+ */
+export async function campaignPdfUploadUrl(
+  fileId: string,
+): Promise<{ path: string; url: string }> {
+  const path = `incoming/${fileId}.pdf`;
+  const { data, error } = await createAdminClient()
+    .storage.from(CAMPAIGN_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error) throw new Error(`campaign upload url failed: ${error.message}`);
+  return { path, url: data.signedUrl };
+}
+
+/** The bytes of an uploaded object, or null when nothing is there. */
+export async function readCampaignUpload(
+  path: string,
+): Promise<Uint8Array | null> {
+  const { data, error } = await createAdminClient()
+    .storage.from(CAMPAIGN_BUCKET)
+    .download(path);
+  if (error || !data) return null;
+  return new Uint8Array(await data.arrayBuffer());
+}
+
+/** Stores an already-processed PDF or image at `path`. */
+export async function saveCampaignFile(
+  path: string,
+  bytes: Uint8Array,
+  contentType: "application/pdf" | "image/jpeg",
+): Promise<void> {
+  const { error } = await createAdminClient()
+    .storage.from(CAMPAIGN_BUCKET)
+    .upload(path, bytes, { contentType, upsert: false });
+  if (error) throw new Error(`campaign upload failed: ${error.message}`);
+}
+
+/** Deletes objects from the bucket (their rows are removed elsewhere). */
+export async function deleteCampaignObjects(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const { error } = await createAdminClient()
+    .storage.from(CAMPAIGN_BUCKET)
+    .remove(paths);
+  if (error) throw new Error(`campaign delete failed: ${error.message}`);
+}
+
+/**
+ * Two signed URLs per path, valid for 10 minutes: one to view in the browser
+ * and one that downloads under `downloadName`. Signing skips row level
+ * security, so pass only paths read back from campaign_attachments() through
+ * the signed-in person's session client, never a path from a request.
+ */
+export async function campaignFileUrls(
+  files: { path: string; downloadName: string }[],
+): Promise<Map<string, { view: string; download: string }>> {
+  const urls = new Map<string, { view: string; download: string }>();
+  const bucket = createAdminClient().storage.from(CAMPAIGN_BUCKET);
+  for (const file of files) {
+    const [view, download] = await Promise.all([
+      bucket.createSignedUrl(file.path, CAMPAIGN_URL_SECONDS),
+      bucket.createSignedUrl(file.path, CAMPAIGN_URL_SECONDS, {
+        download: file.downloadName,
+      }),
+    ]);
+    if (view.error) {
+      throw new Error(`campaign urls failed: ${view.error.message}`);
+    }
+    if (download.error) {
+      throw new Error(`campaign urls failed: ${download.error.message}`);
+    }
+    urls.set(file.path, {
+      view: view.data.signedUrl,
+      download: download.data.signedUrl,
+    });
+  }
+  return urls;
+}

@@ -1,0 +1,282 @@
+// Data access for what a business attaches to a campaign: links, one PDF and
+// up to three images. The bytes live in storage (lib/storage.ts); these
+// functions keep their rows. Uploading is the server's job (secret-key client,
+// the caller passes the signed-in person's own id from requireRole());
+// attaching and reading go through the person's session, so row level
+// security and the SQL functions' own checks apply.
+
+import type { AttachmentLink } from "@/lib/campaign";
+import { campaignFileUrls, deleteCampaignObjects } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createSessionClient } from "@/lib/supabase/server";
+
+import { isObject, list, num, str } from "./json";
+
+// Registering and finishing uploads --------------------------------------------------------------
+
+/**
+ * Records a stored file (or a PDF about to be checked) for its owner. The
+ * database refuses a 21st unattached upload, which is the one answer the
+ * caller shows to the person.
+ */
+export async function registerCampaignFile(input: {
+  fileId: string;
+  ownerId: string;
+  kind: "pdf" | "image";
+  state: "uploading" | "ready";
+  path: string;
+  bytes: number | null;
+  pages: number | null;
+  name: string | null;
+}): Promise<"ok" | "too_many_uploads"> {
+  // The generated types don't model SQL nulls for function arguments.
+  const nullable = <T>(value: T | null) => value as T;
+  const { error } = await createAdminClient().rpc("register_campaign_file", {
+    file_id: input.fileId,
+    owner: input.ownerId,
+    kind: input.kind,
+    state: input.state,
+    path: input.path,
+    bytes: nullable<number>(input.bytes),
+    pages: nullable<number>(input.pages),
+    name: nullable<string>(input.name),
+  });
+  if (error?.code === "P0001" && error.message === "too_many_uploads") {
+    return "too_many_uploads";
+  }
+  if (error) throw new Error(`campaign file registration failed (${error.code})`);
+  return "ok";
+}
+
+/** Marks a checked PDF ready under its final path. False when no upload of
+ *  that person's was in progress. */
+export async function finishCampaignPdf(
+  fileId: string,
+  ownerId: string,
+  path: string,
+  bytes: number,
+  pages: number | null,
+): Promise<boolean> {
+  const { error } = await createAdminClient().rpc("finish_campaign_pdf", {
+    file_id: fileId,
+    owner: ownerId,
+    path,
+    bytes,
+    pages: pages as number,
+  });
+  if (error?.code === "P0002") return false;
+  if (error) throw new Error(`campaign pdf finish failed (${error.code})`);
+  return true;
+}
+
+/** Removes an unattached upload's row; returns its path so the caller can
+ *  delete the object, or null when there was nothing to remove. */
+export async function discardCampaignUpload(
+  fileId: string,
+  ownerId: string,
+): Promise<string | null> {
+  const { data, error } = await createAdminClient().rpc(
+    "discard_campaign_upload",
+    { file_id: fileId, owner: ownerId },
+  );
+  if (error) throw new Error(`campaign upload discard failed (${error.code})`);
+  return (data as string | null) ?? null;
+}
+
+// Attaching to a draft ----------------------------------------------------------------------------------
+
+export type SetAttachmentsResult =
+  | "ok"
+  | "campaign_locked"
+  | "file_not_available"
+  | "too_many_attachments"
+  | "link_invalid";
+
+const SET_REFUSALS: readonly SetAttachmentsResult[] = [
+  "campaign_locked",
+  "file_not_available",
+  "too_many_attachments",
+  "link_invalid",
+];
+
+/** Replaces everything attached to a draft: the links, and the files to keep
+ *  (images are numbered by their place in the list). */
+export async function setCampaignAttachments(
+  campaignId: string,
+  links: AttachmentLink[],
+  fileIds: string[],
+): Promise<SetAttachmentsResult> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("set_campaign_attachments", {
+    campaign: campaignId,
+    links,
+    files: fileIds,
+  });
+  if (!error) return "ok";
+  const refusal = SET_REFUSALS.find((r) => r === error.message);
+  if (error.code === "P0001" && refusal) return refusal;
+  throw new Error(`campaign attachments save failed (${error.code})`);
+}
+
+// Reading ------------------------------------------------------------------------------------------------
+
+export type CampaignAttachments = {
+  links: { id: string; url: string; label: string | null; host: string }[];
+  pdf: {
+    id: string;
+    name: string;
+    bytes: number;
+    pages: number | null;
+    view: string;
+    download: string;
+  } | null;
+  images: { id: string; position: number; view: string; download: string }[];
+};
+
+/** A link's site for display, without "www.". */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** "My Campaign: Launch!" becomes "my-campaign-launch". */
+function slug(title: string): string {
+  const cleaned = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+  return cleaned === "" ? "campaign" : cleaned;
+}
+
+/**
+ * What the signed-in person may see attached to a campaign (the database
+ * decides who: the owner, an admin, an influencer it is open to, or a hired
+ * creator), with 10-minute view and download URLs for the files. Null when
+ * they may not see the campaign at all.
+ */
+export async function getCampaignAttachments(
+  campaignId: string,
+  campaignTitle: string,
+): Promise<CampaignAttachments | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("campaign_attachments", {
+    campaign: campaignId,
+  });
+  if (error) throw new Error(`campaign attachments lookup failed (${error.code})`);
+  if (!isObject(data)) return null;
+
+  const links = list(data.links).flatMap((entry) => {
+    if (!isObject(entry)) return [];
+    const id = str(entry.id);
+    const url = str(entry.url);
+    if (!id || !url) return [];
+    return [{ id, url, label: str(entry.label), host: hostOf(url) }];
+  });
+
+  type FileRow = {
+    id: string;
+    kind: string;
+    path: string;
+    name: string | null;
+    bytes: number;
+    pages: number | null;
+    position: number | null;
+  };
+  const files = list(data.files).flatMap((entry): FileRow[] => {
+    if (!isObject(entry)) return [];
+    const id = str(entry.id);
+    const kind = str(entry.kind);
+    const path = str(entry.path);
+    const bytes = num(entry.bytes);
+    if (!id || !kind || !path || bytes === null) return [];
+    return [
+      {
+        id,
+        kind,
+        path,
+        name: str(entry.name),
+        bytes,
+        pages: num(entry.pages),
+        position: num(entry.position),
+      },
+    ];
+  });
+
+  const titleSlug = slug(campaignTitle);
+  const urls = await campaignFileUrls(
+    files.map((f) => ({
+      path: f.path,
+      downloadName:
+        f.kind === "pdf"
+          ? (f.name ?? "brief.pdf")
+          : `${titleSlug}-${f.position ?? 1}.jpg`,
+    })),
+  );
+
+  const pdfRow = files.find((f) => f.kind === "pdf");
+  const pdfUrls = pdfRow ? urls.get(pdfRow.path) : undefined;
+  return {
+    links,
+    pdf:
+      pdfRow && pdfUrls
+        ? {
+            id: pdfRow.id,
+            name: pdfRow.name ?? "brief.pdf",
+            bytes: pdfRow.bytes,
+            pages: pdfRow.pages,
+            ...pdfUrls,
+          }
+        : null,
+    images: files.flatMap((f) => {
+      const imageUrls = urls.get(f.path);
+      if (f.kind !== "image" || !imageUrls) return [];
+      return [{ id: f.id, position: f.position ?? 1, ...imageUrls }];
+    }),
+  };
+}
+
+// Taking things away -------------------------------------------------------------------------------------
+
+/**
+ * An admin removes one attachment from a campaign with a written reason (the
+ * database checks the role and the reason). "gone" when it was already
+ * removed. The stored object is deleted afterwards; if that fails the row is
+ * already gone, so the leftover is logged (a count only) for a later sweep.
+ */
+export async function removeCampaignAttachment(
+  what: "file" | "link",
+  id: string,
+  reason: string,
+): Promise<"ok" | "gone"> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("remove_campaign_attachment", {
+    what,
+    attachment: id,
+    reason,
+  });
+  if (error?.code === "P0002") return "gone";
+  if (error) throw new Error(`campaign attachment removal failed (${error.code})`);
+  if (data) {
+    try {
+      await deleteCampaignObjects([data]);
+    } catch {
+      console.error("campaign file delete failed for 1");
+    }
+  }
+  return "ok";
+}
+
+/** The daily sweep: loose uploads older than a day. Returns the paths of the
+ *  rows it removed so the caller can delete the objects. */
+export async function deleteOrphanCampaignFiles(): Promise<string[]> {
+  const { data, error } = await createAdminClient().rpc(
+    "delete_orphan_campaign_files",
+  );
+  if (error) throw new Error(`campaign file sweep failed (${error.code})`);
+  return data;
+}
