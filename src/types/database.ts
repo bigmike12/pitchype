@@ -231,6 +231,95 @@ export type Database = {
           },
         ]
       }
+      campaign_files: {
+        Row: {
+          bytes: number | null
+          campaign_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          name: string | null
+          owner_id: string
+          pages: number | null
+          path: string
+          position: number | null
+          state: string
+        }
+        Insert: {
+          bytes?: number | null
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          name?: string | null
+          owner_id: string
+          pages?: number | null
+          path: string
+          position?: number | null
+          state: string
+        }
+        Update: {
+          bytes?: number | null
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string | null
+          owner_id?: string
+          pages?: number | null
+          path?: string
+          position?: number | null
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_files_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_files_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_links: {
+        Row: {
+          campaign_id: string
+          id: string
+          label: string | null
+          position: number
+          url: string
+        }
+        Insert: {
+          campaign_id: string
+          id?: string
+          label?: string | null
+          position: number
+          url: string
+        }
+        Update: {
+          campaign_id?: string
+          id?: string
+          label?: string | null
+          position?: number
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_links_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_platforms: {
         Row: {
           campaign_id: string
@@ -2771,6 +2860,7 @@ export type Database = {
         }[]
       }
       campaign_applications: { Args: { campaign: string }; Returns: Json }
+      campaign_attachments: { Args: { campaign: string }; Returns: Json }
       campaign_card: {
         Args: {
           k: Database["public"]["Tables"]["campaigns"]["Row"]
@@ -2908,6 +2998,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       deliverable_kind_allowed: {
         Args: {
@@ -2922,6 +3013,10 @@ export type Database = {
       }
       destination_host: { Args: { url: string }; Returns: string }
       director_verified: { Args: { person: string }; Returns: boolean }
+      discard_campaign_upload: {
+        Args: { file_id: string; owner: string }
+        Returns: string
+      }
       display_name_of: { Args: { person: string }; Returns: string }
       edit_application: {
         Args: { application: string; note: string; proposed_price_kobo: number }
@@ -2944,6 +3039,16 @@ export type Database = {
       fee_kobo: {
         Args: { amount: number; bps: number; min_fee: number }
         Returns: number
+      }
+      finish_campaign_pdf: {
+        Args: {
+          bytes: number
+          file_id: string
+          owner: string
+          pages: number
+          path: string
+        }
+        Returns: undefined
       }
       finish_email: {
         Args: { notification: string; was_sent: boolean }
@@ -3233,6 +3338,19 @@ export type Database = {
         Args: { new_directors: Json; person: string }
         Returns: undefined
       }
+      register_campaign_file: {
+        Args: {
+          bytes: number
+          file_id: string
+          kind: string
+          name: string
+          owner: string
+          pages: number
+          path: string
+          state: string
+        }
+        Returns: undefined
+      }
       register_proof_file: {
         Args: {
           bytes: number
@@ -3402,6 +3520,10 @@ export type Database = {
       send_review_reminders: { Args: never; Returns: number }
       set_application_rate: {
         Args: { application: string; rate_kobo: number }
+        Returns: undefined
+      }
+      set_campaign_attachments: {
+        Args: { campaign: string; files: string[]; links: Json }
         Returns: undefined
       }
       set_creator_hidden: {
