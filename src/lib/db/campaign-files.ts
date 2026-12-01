@@ -44,7 +44,8 @@ export async function registerCampaignFile(input: {
   if (error?.code === "P0001" && error.message === "too_many_uploads") {
     return "too_many_uploads";
   }
-  if (error) throw new Error(`campaign file registration failed (${error.code})`);
+  if (error)
+    throw new Error(`campaign file registration failed (${error.code})`);
   return "ok";
 }
 
@@ -201,7 +202,8 @@ export async function getCampaignAttachments(
   const { data, error } = await supabase.rpc("campaign_attachments", {
     campaign: campaignId,
   });
-  if (error) throw new Error(`campaign attachments lookup failed (${error.code})`);
+  if (error)
+    throw new Error(`campaign attachments lookup failed (${error.code})`);
   if (!isObject(data)) return null;
 
   const links = list(data.links).flatMap((entry) => {
@@ -340,7 +342,8 @@ export async function removeCampaignAttachment(
     reason,
   });
   if (error?.code === "P0002") return "gone";
-  if (error) throw new Error(`campaign attachment removal failed (${error.code})`);
+  if (error)
+    throw new Error(`campaign attachment removal failed (${error.code})`);
   if (data) {
     try {
       await deleteCampaignObjects([data]);

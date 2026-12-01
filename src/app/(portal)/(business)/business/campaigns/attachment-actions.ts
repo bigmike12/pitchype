@@ -34,8 +34,7 @@ const PDF_NOT_FINISHED =
 const UPLOAD_FAILED =
   "We couldn’t save that file just now. Please try again in a minute.";
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function uploadCampaignImageAction(
   form: FormData,

@@ -10,7 +10,12 @@ const asFile = (data: Uint8Array | string, name = "pic.png") =>
 
 const solid = (width: number, height: number) =>
   sharp({
-    create: { width, height, channels: 3, background: { r: 20, g: 120, b: 200 } },
+    create: {
+      width,
+      height,
+      channels: 3,
+      background: { r: 20, g: 120, b: 200 },
+    },
   });
 
 test("a big picture is stored as a 2,000 px JPEG with no metadata", async () => {

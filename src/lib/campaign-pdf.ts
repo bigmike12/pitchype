@@ -63,19 +63,25 @@ export async function processCampaignPdf(
     // Actions that run on open or on events, and document-level JavaScript.
     removeAction(context, catalog, "OpenAction");
     removeAction(context, catalog, "AA");
-    const names = context.lookupMaybe(catalog.get(PDFName.of("Names")), PDFDict);
+    const names = context.lookupMaybe(
+      catalog.get(PDFName.of("Names")),
+      PDFDict,
+    );
     if (names) removeJavaScriptNames(context, names);
 
     for (const page of doc.getPages()) {
       removeAction(context, page.node, "AA");
-      
+
       const annotations = page.node.Annots();
       for (let i = 0; i < (annotations?.size() ?? 0); i++) {
         const annotation = annotations?.lookupMaybe(i, PDFDict);
         if (!annotation) continue;
         removeAction(context, annotation, "AA");
         // A link that runs a script when clicked.
-        const click = context.lookupMaybe(annotation.get(PDFName.of("A")), PDFDict);
+        const click = context.lookupMaybe(
+          annotation.get(PDFName.of("A")),
+          PDFDict,
+        );
         if (click?.get(PDFName.of("S")) === PDFName.of("JavaScript")) {
           removeAction(context, annotation, "A");
         }
@@ -142,7 +148,8 @@ function dropNameTree(context: PDFContext, value: PDFObject | undefined) {
     dropAction(context, entries?.get(i));
   }
   const kids = context.lookupMaybe(node.get(PDFName.of("Kids")), PDFArray);
-  for (let i = 0; i < (kids?.size() ?? 0); i++) dropNameTree(context, kids?.get(i));
+  for (let i = 0; i < (kids?.size() ?? 0); i++)
+    dropNameTree(context, kids?.get(i));
 }
 
 /** A safe display name for the creator-facing download: no path, no control

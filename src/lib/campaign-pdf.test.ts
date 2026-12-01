@@ -76,7 +76,10 @@ test("an empty upload is refused", async () => {
 });
 
 test("file names lose paths, control characters and symbols", () => {
-  assert.equal(cleanPdfName("../../etc/Brief\u0000 2026 🚀.pdf"), "Brief 2026.pdf");
+  assert.equal(
+    cleanPdfName("../../etc/Brief\u0000 2026 🚀.pdf"),
+    "Brief 2026.pdf",
+  );
   assert.equal(cleanPdfName("C:\\docs\\plan.pdf"), "plan.pdf");
 });
 
@@ -171,7 +174,9 @@ test("indirect metadata and scripts leave no bytes behind", async () => {
   );
   catalog.set(
     PDFName.of("AA"),
-    doc.context.obj({ WC: doc.context.register(doc.context.obj(jsAction("TAGDOCAA"))) }),
+    doc.context.obj({
+      WC: doc.context.register(doc.context.obj(jsAction("TAGDOCAA"))),
+    }),
   );
   catalog.set(
     PDFName.of("Names"),
@@ -188,7 +193,9 @@ test("indirect metadata and scripts leave no bytes behind", async () => {
   );
   page.node.set(
     PDFName.of("AA"),
-    doc.context.obj({ O: doc.context.register(doc.context.obj(jsAction("TAGPAGEAA"))) }),
+    doc.context.obj({
+      O: doc.context.register(doc.context.obj(jsAction("TAGPAGEAA"))),
+    }),
   );
   const annot = doc.context.register(
     doc.context.obj({
@@ -201,7 +208,13 @@ test("indirect metadata and scripts leave no bytes behind", async () => {
   page.node.set(PDFName.of("Annots"), doc.context.obj([annot]));
 
   const input = await doc.save({ useObjectStreams: false });
-  for (const tag of ["TAGXMP", "TAGOPENACTION", "TAGPAGEAA", "TAGANNOTAA", "TAGCUSTOMVALUE"]) {
+  for (const tag of [
+    "TAGXMP",
+    "TAGOPENACTION",
+    "TAGPAGEAA",
+    "TAGANNOTAA",
+    "TAGCUSTOMVALUE",
+  ]) {
     assert.ok(latin1(input).includes(tag), `fixture lacks ${tag}`);
   }
 
