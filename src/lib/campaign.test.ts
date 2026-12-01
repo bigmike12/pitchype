@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  attachmentSummary,
+  formatFileSize,
   addDays,
   checkDestinationUrl,
   clickWindowEnded,
@@ -792,4 +794,23 @@ test("attachment links: ignores empty rows and allows at most 5", () => {
     error: "Add up to 5 links.",
   });
   assert.ok(parseAttachmentLinks(linkForm(rows.slice(0, 5))).ok);
+});
+
+test("attachment summary: counts in words, empty when nothing is attached", () => {
+  assert.equal(attachmentSummary({ pdf: 0, images: 0, links: 0 }), "");
+  assert.equal(
+    attachmentSummary({ pdf: 1, images: 2, links: 1 }),
+    "1 PDF, 2 images, 1 link",
+  );
+  assert.equal(
+    attachmentSummary({ pdf: 0, images: 1, links: 3 }),
+    "1 image, 3 links",
+  );
+});
+
+test("file size: KB under a megabyte, one decimal MB above", () => {
+  assert.equal(formatFileSize(200), "1 KB");
+  assert.equal(formatFileSize(655_360), "640 KB");
+  assert.equal(formatFileSize(1_887_437), "1.8 MB");
+  assert.equal(formatFileSize(5_242_880), "5.0 MB");
 });

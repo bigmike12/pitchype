@@ -274,6 +274,52 @@ export async function getCampaignAttachments(
   };
 }
 
+export type AttachmentCounts = { pdf: number; images: number; links: number };
+
+/**
+ * How much is attached to each of these campaigns, without signing any URLs:
+ * for the admin review list and the business's own page. Row level security
+ * lets only the owning business and admins read the tables; a campaign with
+ * nothing attached is missing from the map.
+ */
+export async function countCampaignAttachments(
+  campaignIds: string[],
+): Promise<Map<string, AttachmentCounts>> {
+  const counts = new Map<string, AttachmentCounts>();
+  if (campaignIds.length === 0) return counts;
+  const supabase = await createSessionClient();
+  const [files, links] = await Promise.all([
+    supabase
+      .from("campaign_files")
+      .select("campaign_id, kind")
+      .in("campaign_id", campaignIds)
+      .eq("state", "ready"),
+    supabase
+      .from("campaign_links")
+      .select("campaign_id")
+      .in("campaign_id", campaignIds),
+  ]);
+  if (files.error)
+    throw new Error(`campaign file count failed (${files.error.code})`);
+  if (links.error)
+    throw new Error(`campaign link count failed (${links.error.code})`);
+
+  const countFor = (id: string) => {
+    const existing = counts.get(id);
+    if (existing) return existing;
+    const fresh = { pdf: 0, images: 0, links: 0 };
+    counts.set(id, fresh);
+    return fresh;
+  };
+  for (const f of files.data) {
+    if (!f.campaign_id) continue;
+    if (f.kind === "pdf") countFor(f.campaign_id).pdf += 1;
+    else countFor(f.campaign_id).images += 1;
+  }
+  for (const l of links.data) countFor(l.campaign_id).links += 1;
+  return counts;
+}
+
 // Taking things away -------------------------------------------------------------------------------------
 
 /**

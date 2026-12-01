@@ -12,6 +12,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
 import { CampaignClicks } from "@/components/clicks/campaign-clicks";
 import { ClickResults } from "@/components/clicks/click-results";
@@ -40,6 +41,7 @@ import {
 } from "@/lib/campaign";
 import { formatDateTime } from "@/lib/creator-profile";
 import { getApplicationCounts } from "@/lib/db/applications";
+import { countCampaignAttachments } from "@/lib/db/campaign-files";
 import {
   countQualifyingCreators,
   getOwnCampaign,
@@ -101,6 +103,7 @@ async function Campaign({ params }: { params: Params }) {
     clicks,
     results,
     checkpointDates,
+    attachmentCounts,
   ] = await Promise.all([
     listNiches(),
     // Per-click campaigns always go to review, trusted business or not.
@@ -120,7 +123,12 @@ async function Campaign({ params }: { params: Params }) {
     campaign.checkpointsEnabled
       ? listCampaignCheckpoints(campaign.id)
       : Promise.resolve([]),
+    // Attachments send any campaign to review, so the wording must say so.
+    ["draft", "pending_review"].includes(campaign.status)
+      ? countCampaignAttachments([campaign.id])
+      : Promise.resolve(new Map()),
   ]);
+  const hasAttachments = attachmentCounts.has(campaign.id);
   // The schedule is generated when the campaign is submitted; a draft shows
   // the dates it would have.
   const scheduleDates =
@@ -158,7 +166,11 @@ async function Campaign({ params }: { params: Params }) {
         }
       />
 
-      <StatusNotice campaign={campaign} trusted={trusted} />
+      <StatusNotice
+        campaign={campaign}
+        trusted={trusted}
+        hasAttachments={hasAttachments}
+      />
 
       <div className="mt-6 flex flex-wrap items-start gap-3">
         {campaign.status !== "draft" &&
@@ -176,7 +188,7 @@ async function Campaign({ params }: { params: Params }) {
           )}
         <CampaignActions
           campaignId={campaign.id}
-          choices={choicesFor(campaign, trusted)}
+          choices={choicesFor(campaign, trusted && !hasAttachments)}
           identityRequired={!verified}
         />
         {["draft", "open", "paused"].includes(campaign.status) && (
@@ -346,6 +358,11 @@ async function Campaign({ params }: { params: Params }) {
               </p>
             )}
           </SectionCard>
+
+          <CampaignAttachmentsCard
+            campaignId={campaign.id}
+            campaignTitle={campaign.title}
+          />
         </div>
       </div>
     </>
@@ -388,9 +405,12 @@ function choicesFor(
 function StatusNotice({
   campaign,
   trusted,
+  hasAttachments,
 }: {
   campaign: OwnCampaign;
   trusted: boolean;
+  /** Read only for a draft or a campaign waiting for review. */
+  hasAttachments: boolean;
 }) {
   const className = "mt-2";
   if (campaign.removedReason) {
@@ -427,11 +447,13 @@ function StatusNotice({
         title="Draft: only you can see it"
         className={className}
       >
-        {trusted
-          ? "Publishing makes it visible to creators straight away."
-          : campaign.paymentModel === "per_click"
-            ? "We check every pay-per-click campaign before it goes live, to confirm the link is yours. Usually within a working day."
-            : "We check a business’s first campaign before it goes live, usually within a working day."}
+        {campaign.paymentModel === "per_click"
+          ? "We check every pay-per-click campaign before it goes live, to confirm the link is yours. Usually within a working day."
+          : hasAttachments
+            ? "Campaigns with attachments are checked by our team before they go live, usually within a working day."
+            : trusted
+              ? "Publishing makes it visible to creators straight away."
+              : "We check a business’s first campaign before it goes live, usually within a working day."}
       </Callout>
     );
   }
@@ -443,7 +465,9 @@ function StatusNotice({
         title={
           campaign.paymentModel === "per_click"
             ? "We’re checking your campaign and its link"
-            : "We’re checking your first campaign"
+            : hasAttachments
+              ? "We’re checking your campaign and its attachments"
+              : "We’re checking your first campaign"
         }
         className={className}
       >

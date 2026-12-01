@@ -11,7 +11,12 @@ import {
   PanelSkeleton,
 } from "@/components/ui/skeleton";
 import { requireRole } from "@/lib/auth";
+import { attachmentSummary } from "@/lib/campaign";
 import { formatDateTime } from "@/lib/creator-profile";
+import {
+  countCampaignAttachments,
+  type AttachmentCounts,
+} from "@/lib/db/campaign-files";
 import {
   listCampaignsForReview,
   type CampaignForReview,
@@ -59,29 +64,45 @@ async function CampaignReview({
     listCampaignsForReview(),
     searchParams,
   ]);
+  const paged = pageOf(campaigns, parsePage(query.page), QUEUE_PAGE_SIZE);
+  const attachments = await countCampaignAttachments(
+    paged.items.map((c) => c.id),
+  );
 
   return (
     <>
       <PageHeader
         title="Campaigns to review"
-        lead="A business’s first campaign waits here, and every pay-per-click campaign: check its link belongs to the business. Later fixed-price campaigns from an approved business go live without review."
+        lead="A business’s first campaign waits here, every pay-per-click campaign (check its link belongs to the business) and every campaign with attachments. Later fixed-price campaigns from an approved business go live without review when nothing is attached."
       />
       <QueueCard
         id="campaign-review-title"
         title="Waiting for review"
         note="Read it, then approve it or send it back with a note the business sees."
         empty="Nothing waiting."
-        paged={pageOf(campaigns, parsePage(query.page), QUEUE_PAGE_SIZE)}
+        paged={paged}
         noun={["campaign", "campaigns"]}
         hrefFor={(page) => pagedHref("/admin/campaigns", {}, page)}
       >
-        {(c) => <CampaignReviewItem key={c.id} campaign={c} />}
+        {(c) => (
+          <CampaignReviewItem
+            key={c.id}
+            campaign={c}
+            attachments={attachments.get(c.id)}
+          />
+        )}
       </QueueCard>
     </>
   );
 }
 
-function CampaignReviewItem({ campaign }: { campaign: CampaignForReview }) {
+function CampaignReviewItem({
+  campaign,
+  attachments,
+}: {
+  campaign: CampaignForReview;
+  attachments?: AttachmentCounts;
+}) {
   return (
     <li className="p-4 sm:p-5">
       <p className="font-semibold text-ink">
@@ -93,6 +114,12 @@ function CampaignReviewItem({ campaign }: { campaign: CampaignForReview }) {
         {campaign.businessName}, submitted{" "}
         {formatDateTime(campaign.submittedAt)}
       </p>
+      {attachments && (
+        <p className="mt-1 text-sm text-ink">
+          Attachments: {attachmentSummary(attachments)}. Open the campaign to
+          check them.
+        </p>
+      )}
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
         <form action={approveCampaignAction}>
           <input type="hidden" name="campaignId" value={campaign.id} />

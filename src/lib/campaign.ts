@@ -427,6 +427,31 @@ export function parseAttachmentLinks(
   return { ok: true, links };
 }
 
+/** "1 PDF, 2 images, 2 links", or "" when nothing is attached. */
+export function attachmentSummary(counts: {
+  pdf: number;
+  images: number;
+  links: number;
+}): string {
+  const parts = [
+    counts.pdf > 0 ? "1 PDF" : null,
+    counts.images > 0
+      ? `${counts.images} ${counts.images === 1 ? "image" : "images"}`
+      : null,
+    counts.links > 0
+      ? `${counts.links} ${counts.links === 1 ? "link" : "links"}`
+      : null,
+  ];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** "1.8 MB", or "640 KB" under a megabyte. */
+export function formatFileSize(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** How many clicks a creator's budget pays for. */
 export function maxClicks(budgetKobo: number, cpcKobo: number): number {
   return Math.floor(budgetKobo / cpcKobo);

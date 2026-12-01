@@ -10,6 +10,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { removeAttachmentAction } from "@/app/(portal)/(admin)/admin/campaigns/attachment-actions";
+import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
 import {
   DeliverableList,
@@ -311,6 +313,13 @@ async function Campaign({ params }: { params: Params }) {
               </>
             )}
           </SectionCard>
+
+          <CampaignAttachmentsCard
+            campaignId={campaign.id}
+            campaignTitle={campaign.title}
+            // Only admins get here other than creators (businesses are sent away).
+            removeAction={isCreator ? undefined : removeAttachmentAction}
+          />
 
           {isCreator && (
             <div className="max-w-xl pt-6">

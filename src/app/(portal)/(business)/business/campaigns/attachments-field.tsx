@@ -5,7 +5,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { controlClasses, FieldMessages } from "@/components/ui/field";
-import { MAX_ATTACHMENT_LINKS, MAX_CAMPAIGN_IMAGES } from "@/lib/campaign";
+import {
+  attachmentSummary,
+  formatFileSize,
+  MAX_ATTACHMENT_LINKS,
+  MAX_CAMPAIGN_IMAGES,
+} from "@/lib/campaign";
 import type { CampaignAttachments } from "@/lib/db/campaign-files";
 import { shrinkForUpload } from "@/lib/shrink-image";
 import { cn } from "@/lib/utils";
@@ -44,24 +49,6 @@ type Pdf =
 type Image =
   | { key: number; state: "uploading"; preview: string | null }
   | { key: number; state: "ready"; id: string; view: string };
-
-/** "1 PDF, 2 images, 2 links", or "" when nothing is attached. */
-export function attachmentSummary(counts: {
-  pdf: number;
-  images: number;
-  links: number;
-}): string {
-  const parts = [
-    counts.pdf > 0 ? "1 PDF" : null,
-    counts.images > 0
-      ? `${counts.images} ${counts.images === 1 ? "image" : "images"}`
-      : null,
-    counts.links > 0
-      ? `${counts.links} ${counts.links === 1 ? "link" : "links"}`
-      : null,
-  ];
-  return parts.filter(Boolean).join(", ");
-}
 
 /** The builder's optional links, PDF brief and images. */
 export function AttachmentsField({
@@ -588,10 +575,7 @@ export function AttachmentsField({
 
 /** "1.8 MB, 12 pages" (the page count only when it's known). */
 function pdfDetails(bytes: number, pages: number | null): string {
-  const size =
-    bytes < 1024 * 1024
-      ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-      : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const size = formatFileSize(bytes);
   if (pages === null) return size;
   return `${size}, ${pages} ${pages === 1 ? "page" : "pages"}`;
 }
