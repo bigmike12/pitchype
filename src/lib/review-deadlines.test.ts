@@ -35,6 +35,8 @@ type Script = {
   notices?: typeof NO_NOTICES | Error;
   orphans?: string[] | Error;
   deleted?: Error;
+  campaignOrphans?: string[] | Error;
+  campaignDeleted?: Error;
 };
 
 function fakes(script: Script = {}) {
@@ -60,6 +62,15 @@ function fakes(script: Script = {}) {
       await Promise.resolve();
       if (script.deleted) throw script.deleted;
     },
+    deleteOrphanCampaignFiles: step(
+      "campaign-orphans",
+      script.campaignOrphans ?? [],
+    ),
+    deleteCampaignObjects: async (paths) => {
+      calls.push("campaign-delete:" + paths.join(","));
+      await Promise.resolve();
+      if (script.campaignDeleted) throw script.campaignDeleted;
+    },
   };
   return { deps, calls };
 }
@@ -77,6 +88,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     "checkpoints",
     "orphans",
     "delete:u1/a.webp,u2/b.webp",
+    "campaign-orphans",
   ]);
   assert.deepEqual(result, {
     released: 2,
@@ -85,6 +97,8 @@ test("runs release, then reminders, then orphans, and reports each count", async
     checkpointNotices: NO_NOTICES,
     orphans: 2,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 200);
   assert.equal(logged.length, 0);
@@ -100,6 +114,8 @@ test("nothing due is a 200 with zeros", async () => {
     checkpointNotices: NO_NOTICES,
     orphans: 0,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 200);
 });
@@ -117,6 +133,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     "checkpoints",
     "orphans",
     "delete:u1/a.webp",
+    "campaign-orphans",
   ]);
   assert.deepEqual(result, {
     released: null,
@@ -125,6 +142,8 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     checkpointNotices: NO_NOTICES,
     orphans: 1,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 500);
   assert.deepEqual(logged, ["auto-release failed Error"]);
@@ -137,7 +156,7 @@ test("a failing reminder step does not stop the orphan step", async () => {
     orphans: [],
   });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans", "campaign-orphans"]);
   assert.deepEqual(result, {
     released: 1,
     releaseFailed: 0,
@@ -145,6 +164,8 @@ test("a failing reminder step does not stop the orphan step", async () => {
     checkpointNotices: NO_NOTICES,
     orphans: 0,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 500);
 });
@@ -163,6 +184,8 @@ test("a failing orphan step answers 500 after the money steps ran", async () => 
     checkpointNotices: NO_NOTICES,
     orphans: null,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 500);
 });
@@ -174,7 +197,7 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     orphans: [],
   });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans", "campaign-orphans"]);
   assert.deepEqual(result, {
     released: 3,
     releaseFailed: 2,
@@ -182,6 +205,8 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     checkpointNotices: NO_NOTICES,
     orphans: 0,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 500);
   assert.deepEqual(logged, ["auto-release failed for hires 2"]);
@@ -195,6 +220,8 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
     checkpointNotices: NO_NOTICES,
     orphans: 0,
     proofObjectsFailed: 0,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   };
   assert.equal(cronStatus(ok), 200);
   assert.equal(cronStatus({ ...ok, releaseFailed: 1 }), 500);
@@ -214,6 +241,8 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
     200,
   );
   assert.equal(cronStatus({ ...ok, proofObjectsFailed: 1 }), 500);
+  assert.equal(cronStatus({ ...ok, campaignOrphans: null }), 500);
+  assert.equal(cronStatus({ ...ok, campaignObjectsFailed: 1 }), 500);
 });
 
 test("logs carry the error class only, never its message", async () => {
@@ -232,7 +261,7 @@ test("files are deleted from storage only after their rows were removed, and onl
   assert.ok(calls.indexOf("orphans") < calls.indexOf("delete:u1/a.webp"));
   const none = fakes();
   await runReviewDeadlines(none.deps);
-  assert.deepEqual(none.calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(none.calls, ["release", "remind", "checkpoints", "orphans", "campaign-orphans"]);
 });
 
 test("a storage delete failure answers 500 with the count only, and the other steps still ran", async () => {
@@ -249,6 +278,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     "checkpoints",
     "orphans",
     "delete:u1/secret-name.webp,u2/other.webp",
+    "campaign-orphans",
   ]);
   assert.deepEqual(result, {
     released: 1,
@@ -257,6 +287,8 @@ test("a storage delete failure answers 500 with the count only, and the other st
     checkpointNotices: NO_NOTICES,
     orphans: 2,
     proofObjectsFailed: 2,
+    campaignOrphans: 0,
+    campaignObjectsFailed: 0,
   });
   assert.equal(cronStatus(result), 500);
   assert.deepEqual(logged, ["proof file delete failed for 2"]);
@@ -266,7 +298,7 @@ test("the checkpoint step runs after the reminders, and its counts are reported"
   const notices = { ...NO_NOTICES, reminded: 2, overdue: 1 };
   const { deps, calls } = fakes({ notices });
   const result = await runReviewDeadlines(deps);
-  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans"]);
+  assert.deepEqual(calls, ["release", "remind", "checkpoints", "orphans", "campaign-orphans"]);
   assert.deepEqual(result.checkpointNotices, notices);
   assert.equal(cronStatus(result), 200);
 });
@@ -283,6 +315,7 @@ test("a failing checkpoint step does not stop the others, and answers 500", asyn
     "checkpoints",
     "orphans",
     "delete:u1/a.webp",
+    "campaign-orphans",
   ]);
   assert.equal(result.checkpointNotices, null);
   assert.equal(cronStatus(result), 500);
@@ -294,4 +327,58 @@ test("hires whose notices failed answer 500", async () => {
   const result = await runReviewDeadlines(deps);
   assert.equal(cronStatus(result), 500);
   assert.deepEqual(logged, ["checkpoint notices failed for hires 2"]);
+});
+
+test("campaign files: paths from the database step are deleted from storage, after the proof step", async () => {
+  const { deps, calls } = fakes({
+    orphans: ["u1/a.webp"],
+    campaignOrphans: ["incoming/x.pdf", "y.jpg"],
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.deepEqual(calls.slice(-4), [
+    "orphans",
+    "delete:u1/a.webp",
+    "campaign-orphans",
+    "campaign-delete:incoming/x.pdf,y.jpg",
+  ]);
+  assert.equal(result.campaignOrphans, 2);
+  assert.equal(result.campaignObjectsFailed, 0);
+  assert.equal(cronStatus(result), 200);
+});
+
+test("a campaign file storage failure answers 500 with the count only", async () => {
+  const { deps } = fakes({
+    campaignOrphans: ["incoming/secret.pdf", "y.jpg"],
+    campaignDeleted: new Error("could not remove incoming/secret.pdf"),
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.equal(result.campaignOrphans, 2);
+  assert.equal(result.campaignObjectsFailed, 2);
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["campaign file delete failed for 2"]);
+});
+
+test("a failing campaign file query answers 500, after the proof step ran", async () => {
+  const { deps, calls } = fakes({
+    orphans: ["u1/a.webp"],
+    campaignOrphans: new Error("campaign files failed (XX000)"),
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.equal(result.campaignOrphans, null);
+  assert.equal(result.campaignObjectsFailed, 0);
+  assert.ok(calls.includes("delete:u1/a.webp"));
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["orphan campaign files failed Error"]);
+});
+
+test("the proof step still runs when the campaign step would fail, and the other way round", async () => {
+  const proofFails = fakes({
+    orphans: new Error("orphan files failed (XX000)"),
+    campaignOrphans: ["y.jpg"],
+  });
+  const result = await runReviewDeadlines(proofFails.deps);
+  assert.equal(result.orphans, null);
+  assert.equal(result.campaignOrphans, 1);
+  assert.ok(proofFails.calls.includes("campaign-delete:y.jpg"));
+  assert.equal(cronStatus(result), 500);
 });
