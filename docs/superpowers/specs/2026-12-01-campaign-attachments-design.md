@@ -105,8 +105,9 @@ Links and labels go through the same `contactProblem()` check as the brief.
 
 1. The business picks a PDF. The browser checks type and size (for a quick message only), then asks
    the server for an upload slot (Server Action: business role, under the unattached cap). The server
-   registers a `campaign_files` row in state `uploading` and returns a one-time upload URL for
-   `incoming/<owner id>/<file id>.pdf` in the private `campaign-files` bucket.
+   registers a `campaign_files` row in state `uploading` (with the PDF's cleaned original name, which
+   the browser sends when the upload starts) and returns a one-time upload URL for
+   `incoming/<file id>.pdf` in the private `campaign-files` bucket.
 2. The browser PUTs the file to that URL with plain `fetch` (no Supabase SDK in the browser).
 3. The browser calls "finish upload" with the file id. The server downloads the incoming object and:
    - refuses it if it's over 5 MB or doesn't start with `%PDF-` (the only two refusals);
@@ -114,11 +115,9 @@ Links and labels go through the same `contactProblem()` check as the brief.
      2026-12-01) and removes the metadata (title, author, producer, keywords, XMP), document-level
      JavaScript and auto-run actions (`/OpenAction`, `/AA`, the JavaScript name tree);
    - saves it with object streams, which repacks the file without touching images or fonts;
-   - stores the repacked file at `<owner id>/<file id>.pdf`, unless it came out larger than the
-     original, in which case the original is stored (with its metadata; rare, and worth less than the
-     bytes);
-   - deletes the incoming object and marks the row `ready` with its size, page count (when known)
-     and original file name (cleaned, ≤ 120 characters, shown to creators).
+   - stores the repacked file at `<file id>.pdf` (see "Changed during the build" for the size rule);
+   - deletes the incoming object and marks the row `ready` with its size and page count (when
+     known). Finishing is safe to repeat.
 4. **If the library can't open or rewrite the file** (some valid PDFs trip it, and so does any
    encryption, including common "permissions-only" exports), the original is stored unchanged,
    with no page count (my call, 2026-12-01). The business isn't blocked; the admin review (§4.6)
@@ -135,7 +134,7 @@ which every phone gallery and posting app accepts, and the limit is 3 per campai
 One image per Server Action request: the browser shrinks it first (to 2,000 px, so it fits under
 Vercel's limit), then the server checks the content (JPEG, PNG or WebP), turns it upright, resizes
 to at most 2,000 px on the longest side (never enlarging; enough for Instagram and TikTok), converts
-to sRGB and saves **JPEG quality 85** (sharp's mozjpeg) with no metadata, so no GPS or camera
+to sRGB (transparent PNGs are flattened onto white first) and saves **JPEG quality 85** (sharp's mozjpeg) with no metadata, so no GPS or camera
 details. Stored at `<file id>.jpg` in `campaign-files`, registered `ready`. The content checks and
 resize are shared with `src/lib/proof-image.ts`; only the output step differs.
 
@@ -163,7 +162,7 @@ change.
 
 ### 4.6a An admin removes one attachment (decided 2026-12-01)
 
-At any status, an admin can remove a single file or link with a written reason (3–500 characters),
+At any status, an admin can remove a single file or link with a written reason (2–200 characters, the `moderation_events` limit),
 for example a contact number missed at review or found through a report. Mirrors the portfolio's
 `hide_portfolio_sample()`:
 - **the row is deleted** and **the stored file is deleted** from the bucket straight after, to save
@@ -211,6 +210,24 @@ business's campaign page, the admin review page and the builder itself.
   their objects (final and incoming paths) from storage. As with proof files, rows go first and a
   failed storage delete is reported, not retried.
 - Files on a submitted campaign are kept for as long as the campaign exists.
+
+### Changed during the build (2026-12-01)
+
+- **The cleaned PDF is always stored** (§4.3), whatever its size, unless the cleaned file is over
+  5 MB, in which case the original is stored. Stripping scripts is a security property and must not
+  depend on size (ruling 2026-12-01; replaces "the original if the repack is larger"). Removal covers
+  every Info key, XMP, document-level JavaScript, `/OpenAction`, `/AA` on the catalog, pages and
+  annotations, and JavaScript in annotation `/A`. The removed objects' bytes are deleted from the
+  file, not just unhooked. **Not covered:** AcroForm-only field actions, RichMedia and XFA; admin
+  review is the backstop.
+- **Images are flattened onto white** before JPEG, so transparent PNGs don't turn black.
+- **The PDF's cleaned name is stored when the upload starts** (`startCampaignPdfAction(originalName)`),
+  not at finish. Finishing an upload is safe to repeat, and `discard_campaign_upload` removes only
+  `uploading` rows.
+- **Admin removal reason is 2–200 characters** (the `moderation_events_decision_check` limit),
+  replacing 3–500 in §4.6a.
+- **A trusted business's draft with attachments** shows "Submit for review" and the sentence that
+  attachments are checked, since §4.6 sends it to review.
 
 ## 5. Data and functions
 
