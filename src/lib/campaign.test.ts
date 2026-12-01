@@ -11,6 +11,7 @@ import {
   lagosToday,
   maxSpend,
   creatorReceivesKobo,
+  parseAttachmentLinks,
   parseCampaignForm,
   parseLiveEditForm,
   perClickGuidance,
@@ -697,4 +698,98 @@ test("a live edit can move the end date later but not earlier", () => {
     current,
   );
   assert.ok(!pushed.ok && pushed.errors.endsOn);
+});
+
+function linkForm(rows: [string, string][]): FormData {
+  const form = new FormData();
+  for (const [url, label] of rows) {
+    form.append("attachmentUrl", url);
+    form.append("attachmentLabel", label);
+  }
+  return form;
+}
+
+test("attachment links: accepts allowed hosts and keeps the label", () => {
+  const result = parseAttachmentLinks(
+    linkForm([
+      ["https://drive.google.com/file/d/abc/view", " Promo video "],
+      ["https://www.youtube.com/watch?v=x", ""],
+      ["https://m.facebook.com/page/posts/1", "Our page"],
+    ]),
+  );
+  assert.deepEqual(result, {
+    ok: true,
+    links: [
+      { url: "https://drive.google.com/file/d/abc/view", label: "Promo video" },
+      { url: "https://www.youtube.com/watch?v=x", label: null },
+      { url: "https://m.facebook.com/page/posts/1", label: "Our page" },
+    ],
+  });
+});
+
+test("attachment links: refuses insecure, off-list and look-alike hosts", () => {
+  const cases: [string, string][] = [
+    ["http://drive.google.com/x", "Use a secure link, starting with https://"],
+    [
+      "https://wa.me/2348012345678",
+      "Use a link from Google Drive, Dropbox, YouTube or a similar site.",
+    ],
+    [
+      "https://t.me/x",
+      "Use a link from Google Drive, Dropbox, YouTube or a similar site.",
+    ],
+    [
+      "https://evil-drive.google.com.attacker.io/x",
+      "Use a link from Google Drive, Dropbox, YouTube or a similar site.",
+    ],
+    [
+      "https://drive.google.com.evil.io/",
+      "Use a link from Google Drive, Dropbox, YouTube or a similar site.",
+    ],
+    [
+      "https://notdropbox.com/x",
+      "Use a link from Google Drive, Dropbox, YouTube or a similar site.",
+    ],
+    ["not a link", "Enter a full link, starting with https://"],
+  ];
+  for (const [url, error] of cases) {
+    assert.deepEqual(
+      parseAttachmentLinks(linkForm([[url, ""]])),
+      { ok: false, error },
+      url,
+    );
+  }
+});
+
+test("attachment links: refuses long links, long or contact-detail labels", () => {
+  const long = `https://drive.google.com/${"a".repeat(480)}`;
+  assert.ok(!parseAttachmentLinks(linkForm([[long, ""]])).ok);
+  const longLabel = parseAttachmentLinks(
+    linkForm([["https://drive.google.com/x", "a".repeat(61)]]),
+  );
+  assert.ok(!longLabel.ok);
+  const phone = parseAttachmentLinks(
+    linkForm([["https://drive.google.com/x", "Call me on 08012345678"]]),
+  );
+  assert.ok(!phone.ok && /Remove the/.test(phone.error));
+});
+
+test("attachment links: ignores empty rows and allows at most 5", () => {
+  const ok = parseAttachmentLinks(
+    linkForm([
+      ["", "orphan label"],
+      ["  ", ""],
+      ["https://vimeo.com/1", ""],
+    ]),
+  );
+  assert.ok(ok.ok && ok.links.length === 1);
+  const rows: [string, string][] = [1, 2, 3, 4, 5, 6].map((n) => [
+    `https://vimeo.com/${n}`,
+    "",
+  ]);
+  assert.deepEqual(parseAttachmentLinks(linkForm(rows)), {
+    ok: false,
+    error: "Add up to 5 links.",
+  });
+  assert.ok(parseAttachmentLinks(linkForm(rows.slice(0, 5))).ok);
 });
