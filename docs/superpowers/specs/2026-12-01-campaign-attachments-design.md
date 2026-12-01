@@ -108,7 +108,7 @@ Links and labels go through the same `contactProblem()` check as the brief.
    registers a `campaign_files` row in state `uploading` (with the PDF's cleaned original name, which
    the browser sends when the upload starts) and returns a one-time upload URL for
    `incoming/<file id>.pdf` in the private `campaign-files` bucket.
-2. The browser PUTs the file to that URL with plain `fetch` (no Supabase SDK in the browser).
+2. The browser PUTs the file to that URL with `XMLHttpRequest`, for upload progress (no Supabase SDK in the browser).
 3. The browser calls "finish upload" with the file id. The server downloads the incoming object and:
    - refuses it if it's over 5 MB or doesn't start with `%PDF-` (the only two refusals);
    - opens it with **`@cantoo/pdf-lib`** (MIT, maintained fork of `pdf-lib`; new dependency, approved
@@ -226,6 +226,9 @@ business's campaign page, the admin review page and the builder itself.
   `uploading` rows.
 - **Admin removal reason is 2–200 characters** (the `moderation_events_decision_check` limit),
   replacing 3–500 in §4.6a.
+- **The admin review queue shows counts, not the files.** `/admin/campaigns` lists what is attached
+  ("1 PDF, 2 images, 3 links") and links to the campaign page; the full view and Remove are on
+  `/campaigns/[id]`. The queue also tells admins to open each link to check where it goes.
 - **A trusted business's draft with attachments** shows "Submit for review" and the sentence that
   attachments are checked, since §4.6 sends it to review.
 

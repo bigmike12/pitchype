@@ -103,7 +103,7 @@ using `@cantoo/pdf-lib`, a plain JavaScript library, not a provider) and images 
 
 | What | Where | Provider-specific? | To replace |
 |---|---|---|---|
-| Signed upload URL (the browser PUTs the PDF with plain `fetch`), download, upload, delete, 10-minute signed read URLs | `src/lib/storage.ts` (`campaignPdfUploadUrl`, `readCampaignUpload`, `saveCampaignFile`, `deleteCampaignObjects`, `campaignFileUrls`) | Yes: `supabase.storage` | Rewrite those functions for S3 or R2: a presigned PUT for the upload, a presigned GET for reading (keep the path scheme). Callers don't change |
+| Signed upload URL (the browser PUTs the PDF with `XMLHttpRequest`, for upload progress, no SDK), download, upload, delete, 10-minute signed read URLs | `src/lib/storage.ts` (`campaignPdfUploadUrl`, `readCampaignUpload`, `saveCampaignFile`, `deleteCampaignObjects`, `campaignFileUrls`) | Yes: `supabase.storage` | Rewrite those functions for S3 or R2: a presigned PUT for the upload, a presigned GET for reading (keep the path scheme). Callers don't change |
 | The bucket | `supabase/migrations/20261206100000_campaign_attachments.sql` inserts a private bucket into `storage.buckets`, with no storage policies | Yes | Create a private bucket in the new provider; skip that insert on plain Postgres |
 | Which file belongs to what | `campaign_files` and `campaign_links` tables, written through SQL functions | No: plain Postgres | Export the tables with the data |
 | Removing files never attached | The daily `review-deadlines` job deletes the stale rows and then their objects with `deleteCampaignObjects`; an admin's removal does the same for one file. A failed object delete is logged and leaves the file to be removed by hand | Partly | The storage half is `deleteCampaignObjects` |

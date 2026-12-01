@@ -78,7 +78,7 @@ async function CampaignReview({
       <QueueCard
         id="campaign-review-title"
         title="Waiting for review"
-        note="Read it, then approve it or send it back with a note the business sees."
+        note="Read it, then approve it or send it back with a note the business sees. Open each link to check where it goes."
         empty="Nothing waiting."
         paged={paged}
         noun={["campaign", "campaigns"]}

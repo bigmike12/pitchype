@@ -4,8 +4,9 @@
 // metadata and anything that runs when the file opens are removed, and the
 // file is saved with compressed object streams. The cleaned file is always the
 // one kept, even when it is not smaller: removing scripts is a safety rule, not
-// a size saving. A PDF we can't read (encrypted, damaged, unusual) is kept exactly as it was:
-// it is only ever downloaded by creators, never rendered by us.
+// a size saving. A PDF we can't read (encrypted, damaged, unusual) is kept
+// exactly as it was: we never render it ourselves, but it opens in the
+// viewer's own browser from the storage origin, so admin review is the check.
 
 import {
   PDFArray,
