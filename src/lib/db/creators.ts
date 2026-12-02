@@ -180,7 +180,8 @@ export async function listHomeCreatorPicks(): Promise<HomeCreatorPick[]> {
     throw new Error(`home creator picks lookup failed (${error.code})`);
   return data.flatMap((row) => {
     const p = row.influencer_profiles;
-    // Only a published profile has a slug, and only a listed one can be picked.
+    // A pick must be listed when it is made (set_home_creator_picks), so it has a
+    // slug; skip the rare row without one rather than link nowhere.
     if (!p?.slug) return [];
     return [
       {

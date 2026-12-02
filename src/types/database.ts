@@ -1139,6 +1139,24 @@ export type Database = {
           },
         ]
       }
+      handle_reservations: {
+        Row: {
+          email: string
+          expires_at: string
+          handle: string
+        }
+        Insert: {
+          email: string
+          expires_at: string
+          handle: string
+        }
+        Update: {
+          email?: string
+          expires_at?: string
+          handle?: string
+        }
+        Relationships: []
+      }
       hire_checkpoints: {
         Row: {
           campaign_checkpoint_id: string | null
@@ -1474,6 +1492,8 @@ export type Database = {
           cover_version: number | null
           created_at: string
           display_name: string
+          handle_change_available: boolean
+          handle_change_used_at: string | null
           hidden_at: string | null
           hidden_reason: string | null
           media_key: string
@@ -1493,6 +1513,8 @@ export type Database = {
           cover_version?: number | null
           created_at?: string
           display_name: string
+          handle_change_available?: boolean
+          handle_change_used_at?: string | null
           hidden_at?: string | null
           hidden_reason?: string | null
           media_key?: string
@@ -1512,6 +1534,8 @@ export type Database = {
           cover_version?: number | null
           created_at?: string
           display_name?: string
+          handle_change_available?: boolean
+          handle_change_used_at?: string | null
           hidden_at?: string | null
           hidden_reason?: string | null
           media_key?: string
@@ -2382,6 +2406,32 @@ export type Database = {
           },
         ]
       }
+      slug_redirects: {
+        Row: {
+          created_at: string
+          old_slug: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          old_slug: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          old_slug?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slug_redirects_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       submissions: {
         Row: {
           captured_on: string | null
@@ -2879,6 +2929,7 @@ export type Database = {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
       }
+      change_handle_once: { Args: { new_handle: string }; Returns: string }
       check_standing: { Args: { person: string }; Returns: undefined }
       checkpoint_applicability: {
         Args: { due_on: string; started: string }
@@ -3100,6 +3151,9 @@ export type Database = {
           user_id: string
         }[]
       }
+      handle_availability: { Args: { h: string }; Returns: string }
+      handle_in_use: { Args: { h: string }; Returns: boolean }
+      handle_is_reserved: { Args: { h: string }; Returns: boolean }
       held_places: { Args: { campaign: string }; Returns: number }
       hide_portfolio_sample: {
         Args: { reason: string; sample: string }
@@ -3408,6 +3462,10 @@ export type Database = {
       }
       request_payout: { Args: { amount_kobo: number }; Returns: string }
       require_admin: { Args: never; Returns: string }
+      reserve_handle: {
+        Args: { for_email: string; h: string }
+        Returns: string
+      }
       resolve_campaign_report: {
         Args: { report_id: string }
         Returns: undefined
@@ -3538,6 +3596,7 @@ export type Database = {
         Args: { new_status: string; note: string; request_id: string }
         Returns: undefined
       }
+      set_first_handle: { Args: { new_handle: string }; Returns: string }
       set_home_creator_picks: {
         Args: { creator_slugs: string[] }
         Returns: undefined

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -87,4 +87,25 @@ test("messages exist for every problem", () => {
     HANDLE_MESSAGES.invalid,
     "Use 3–30 letters, numbers or single hyphens.",
   );
+});
+
+// handle_is_reserved() in the handles migration holds the same list between
+// $reserved_handles$ markers; keep the two equal.
+test("the database's reserved list equals RESERVED_HANDLES", () => {
+  const migration = readFileSync(
+    new URL(
+      "../../supabase/migrations/20261207100000_handles.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const match = migration.match(
+    /\$reserved_handles\$([\s\S]*?)\$reserved_handles\$/,
+  );
+  assert.ok(match, "the migration has a $reserved_handles$ block");
+  const sqlList = match[1]
+    .replace(/[{}\s]/g, "")
+    .split(",")
+    .filter(Boolean);
+  assert.deepEqual(sqlList, [...RESERVED_HANDLES]);
 });
