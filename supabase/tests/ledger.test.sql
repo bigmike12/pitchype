@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(51);
 
 -- Ada is a business; Chidi is a creator hired by Ada; Uche is an unrelated
 -- creator; Efe is an admin.
@@ -183,10 +183,22 @@ select is((select count(*)::integer from public.ledger_entries), 0, 'an unrelate
 set local request.jwt.claims = '{"sub": "88888888-0000-0000-0000-0000000c8004"}'; -- Efe
 select is((select count(*)::integer from public.ledger_entries), (select n from all_rows), 'an admin reads every row');
 
+-- Hype accounts (migration 20261207100700) belong to someone.
+reset role;
+select throws_ok($$ select public.post_ledger_group('correction', null, 'x', null, null, null, null, null,
+  '[{"account": "paystack", "amount": 1}, {"account": "creator_wallet_held", "amount": -1}]') $$,
+  '23514', null, 'held creator money needs an owner');
+select throws_ok($$ select public.post_ledger_group('correction', null, 'x', null, null, null, null, null,
+  '[{"account": "paystack", "amount": -1}, {"account": "creator_debt", "amount": 1}]') $$,
+  '23514', null, 'creator debt needs an owner');
+select ok(not has_function_privilege('authenticated',
+  'public.post_ledger_group(text, uuid, text, uuid, uuid, uuid, text, uuid, jsonb, uuid)', 'execute'),
+  'signed-in people have no grant on post_ledger_group');
+
 -- Only the money functions post, as the owner: no app role needs the function.
 reset role;
 select ok(not has_function_privilege('service_role',
-  'public.post_ledger_group(text, uuid, text, uuid, uuid, uuid, text, uuid, jsonb)', 'execute'),
+  'public.post_ledger_group(text, uuid, text, uuid, uuid, uuid, text, uuid, jsonb, uuid)', 'execute'),
   'the service role has no grant on post_ledger_group');
 set local role service_role;
 select throws_ok($$ select public.post_ledger_group('correction', null, 'x', null, null, null, null, null,

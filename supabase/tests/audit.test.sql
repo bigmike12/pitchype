@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(67);
+select plan(69);
 
 -- Bola is a business, Ngozi an admin, Tunde and Sade creators. Tunde's ₦50,000
 -- hire is paid by card, released in full and partly paid out; Sade's is paid
@@ -123,6 +123,16 @@ select is(public.reconciliation_figures(
   '{"expected_cash_kobo": 5155194, "difference_kobo": 100, "ledger_balanced": false,
     "note": "Ledger accounts sum to -600 kobo, not 0. Paystack balance differs from expected cash by 100 kobo."}'::jsonb,
   'an unbalanced ledger is reported, and wallets and payouts in flight count as cash owed');
+-- Hypes (migration 20261207100700): held creator money is owed like a wallet,
+-- and creator debt is owed to us, like cash.
+select is(public.reconciliation_figures(
+            '{"paystack": 101700, "creator_wallet_held": -95000, "platform_revenue": -6700}', 101700),
+  '{"expected_cash_kobo": 101700, "difference_kobo": 0, "ledger_balanced": true, "note": null}'::jsonb,
+  'a held ₦1,000 Hype: Paystack holds the ₦1,017 the fan paid');
+select is(public.reconciliation_figures(
+            '{"paystack": 905000, "escrow": -1000000, "creator_debt": 95000}', 905000),
+  '{"expected_cash_kobo": 905000, "difference_kobo": 0, "ledger_balanced": true, "note": null}'::jsonb,
+  'a lost chargeback the creator owes ₦950 for: expected cash is less by the debt');
 select is(public.reconciliation_figures('{"paystack": 1000, "escrow": -1000}', 900) -> 'difference_kobo',
   '-100'::jsonb, 'missing accounts count as zero, and a shortfall is negative');
 

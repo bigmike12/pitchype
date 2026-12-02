@@ -1396,6 +1396,93 @@ export type Database = {
           },
         ]
       }
+      hypes: {
+        Row: {
+          amount_kobo: number
+          anonymous: boolean
+          charge_kobo: number
+          clears_at: string | null
+          created_at: string
+          creator_id: string
+          disputed_at: string | null
+          email: string
+          fee_config_id: string
+          fee_kobo: number
+          hidden_from_supporters: boolean
+          id: string
+          message: string | null
+          net_kobo: number
+          paid_at: string | null
+          receipt_sent_at: string | null
+          reference: string
+          reversed_at: string | null
+          status: Database["public"]["Enums"]["hype_status"]
+          supporter_name: string | null
+          total_kobo: number
+        }
+        Insert: {
+          amount_kobo: number
+          anonymous: boolean
+          charge_kobo: number
+          clears_at?: string | null
+          created_at?: string
+          creator_id: string
+          disputed_at?: string | null
+          email: string
+          fee_config_id: string
+          fee_kobo: number
+          hidden_from_supporters?: boolean
+          id?: string
+          message?: string | null
+          net_kobo: number
+          paid_at?: string | null
+          receipt_sent_at?: string | null
+          reference: string
+          reversed_at?: string | null
+          status?: Database["public"]["Enums"]["hype_status"]
+          supporter_name?: string | null
+          total_kobo: number
+        }
+        Update: {
+          amount_kobo?: number
+          anonymous?: boolean
+          charge_kobo?: number
+          clears_at?: string | null
+          created_at?: string
+          creator_id?: string
+          disputed_at?: string | null
+          email?: string
+          fee_config_id?: string
+          fee_kobo?: number
+          hidden_from_supporters?: boolean
+          id?: string
+          message?: string | null
+          net_kobo?: number
+          paid_at?: string | null
+          receipt_sent_at?: string | null
+          reference?: string
+          reversed_at?: string | null
+          status?: Database["public"]["Enums"]["hype_status"]
+          supporter_name?: string | null
+          total_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hypes_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hypes_fee_config_id_fkey"
+            columns: ["fee_config_id"]
+            isOneToOne: false
+            referencedRelation: "fee_config"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       identity_checks: {
         Row: {
           cac_cache: Json | null
@@ -1737,6 +1824,7 @@ export type Database = {
           event_type: string
           fee_config_id: string
           group_id: string
+          hype_id: string | null
           id: string
           owner_user_id: string | null
           payment_id: string | null
@@ -1753,6 +1841,7 @@ export type Database = {
           event_type: string
           fee_config_id: string
           group_id: string
+          hype_id?: string | null
           id?: string
           owner_user_id?: string | null
           payment_id?: string | null
@@ -1769,6 +1858,7 @@ export type Database = {
           event_type?: string
           fee_config_id?: string
           group_id?: string
+          hype_id?: string | null
           id?: string
           owner_user_id?: string | null
           payment_id?: string | null
@@ -1796,6 +1886,13 @@ export type Database = {
             columns: ["fee_config_id"]
             isOneToOne: false
             referencedRelation: "fee_config"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_hype_fk"
+            columns: ["hype_id"]
+            isOneToOne: false
+            referencedRelation: "hypes"
             referencedColumns: ["id"]
           },
           {
@@ -2995,6 +3092,7 @@ export type Database = {
       }
     }
     Functions: {
+      abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
@@ -3468,6 +3566,28 @@ export type Database = {
           title: string
         }[]
       }
+      my_hypes: {
+        Args: never
+        Returns: {
+          amount_kobo: number
+          anonymous: boolean
+          charge_kobo: number
+          clears_at: string
+          created_at: string
+          disputed_at: string
+          fee_kobo: number
+          hidden_from_supporters: boolean
+          id: string
+          message: string
+          net_kobo: number
+          paid_at: string
+          reference: string
+          reversed_at: string
+          status: Database["public"]["Enums"]["hype_status"]
+          supporter_name: string
+          total_kobo: number
+        }[]
+      }
       my_identity_checks: {
         Args: never
         Returns: {
@@ -3522,6 +3642,7 @@ export type Database = {
           config: string
           engagement: string
           event_type: string
+          hype?: string
           lines: Json
           payment: string
           payout: string
@@ -3582,6 +3703,18 @@ export type Database = {
       record_hub_view: {
         Args: { h: string; visitor: string }
         Returns: undefined
+      }
+      record_hype_payment: {
+        Args: {
+          currency: string
+          event_key: string
+          paid_at: string
+          paid_kobo: number
+          payload: Json
+          paystack_fee_kobo: number
+          reference: string
+        }
+        Returns: string
       }
       record_reconciliation: {
         Args: { paystack_balance_kobo: number }
@@ -3867,6 +4000,17 @@ export type Database = {
         Returns: string
       }
       start_engagement: { Args: { engagement: string }; Returns: undefined }
+      start_hype: {
+        Args: {
+          amount: number
+          anonymous: boolean
+          creator: string
+          email: string
+          message: string
+          supporter_name: string
+        }
+        Returns: Json
+      }
       start_identity_check: {
         Args: { kind: string; legal_name: string }
         Returns: Json
@@ -4047,6 +4191,14 @@ export type Database = {
         | "forest"
         | "ink"
       hub_theme: "porcelain" | "aurora" | "midnight" | "bold"
+      hype_status:
+        | "started"
+        | "held"
+        | "cleared"
+        | "released_early"
+        | "reversed"
+        | "abandoned"
+        | "needs_review"
       moderation_event_kind:
         | "strike"
         | "strike_voided"
@@ -4298,6 +4450,15 @@ export const Constants = {
         "ink",
       ],
       hub_theme: ["porcelain", "aurora", "midnight", "bold"],
+      hype_status: [
+        "started",
+        "held",
+        "cleared",
+        "released_early",
+        "reversed",
+        "abandoned",
+        "needs_review",
+      ],
       moderation_event_kind: [
         "strike",
         "strike_voided",
