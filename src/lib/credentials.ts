@@ -1,6 +1,7 @@
 // Rules for the sign-up, login and password forms.
 
 import { text, type FieldErrors, type Parsed } from "./form-data.ts";
+import { checkHandleShape, HANDLE_MESSAGES, normaliseHandle } from "./handles.ts";
 
 export const SIGNUP_ROLES = ["business", "influencer"] as const;
 export type SignupRole = (typeof SIGNUP_ROLES)[number];
@@ -49,14 +50,22 @@ const normaliseEmail = (raw: string) => raw.trim().toLowerCase();
 export function parseSignUpForm(
   form: FormData,
 ): Parsed<
-  { email: string; password: string; role: SignupRole },
-  "email" | "password" | "role"
+  {
+    email: string;
+    password: string;
+    role: SignupRole;
+    // A creator's address on the hub domain; null for a business.
+    handle: string | null;
+  },
+  "email" | "password" | "role" | "handle"
 > {
   const email = normaliseEmail(text(form, "email"));
   const password = text(form, "password");
   const role = text(form, "role");
+  const handle =
+    role === "influencer" ? normaliseHandle(text(form, "handle")) : null;
 
-  const errors: FieldErrors<"email" | "password" | "role"> = {};
+  const errors: FieldErrors<"email" | "password" | "role" | "handle"> = {};
   if (!isSignupRole(role)) {
     errors.role = "Choose whether you’re a business or a creator.";
   }
@@ -64,11 +73,23 @@ export function parseSignUpForm(
   if (emailError) errors.email = emailError;
   const passwordError = newPasswordProblem(password);
   if (passwordError) errors.password = passwordError;
+  if (handle !== null) {
+    if (handle === "") {
+      errors.handle = "Choose your handle.";
+    } else {
+      const problem = checkHandleShape(handle);
+      if (problem) errors.handle = HANDLE_MESSAGES[problem];
+    }
+  }
 
   if (Object.keys(errors).length > 0 || !isSignupRole(role)) {
-    return { ok: false, errors, values: { email, role } };
+    return {
+      ok: false,
+      errors,
+      values: { email, role, ...(handle !== null ? { handle } : {}) },
+    };
   }
-  return { ok: true, value: { email, password, role } };
+  return { ok: true, value: { email, password, role, handle } };
 }
 
 export function parseLoginForm(

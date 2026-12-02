@@ -2,7 +2,9 @@
 
 import { Camera, Lock, Mail, MailCheck, Store } from "lucide-react";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+
+import { HandleField } from "@/components/hub/handle-field";
 
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
@@ -35,14 +37,22 @@ const ROLES = [
 
 export function SignUpForm({
   initialRole,
+  initialHandle,
 }: {
   /** From the "I'm a business / creator" links and the audience pages: the account type is already chosen. */
   initialRole?: SignupRole;
+  /** From the hub's claim page: the handle the visitor already checked. */
+  initialHandle?: string;
 }) {
   const [state, formAction, pending] = useActionState<SignUpState, FormData>(
     signUpAction,
     { status: "idle" },
   );
+  // Which account type is picked, so the handle box shows only for creators.
+  const [pickedRole, setPickedRole] = useState<string | undefined>(
+    initialRole ?? state.values?.role,
+  );
+  const role = initialRole ?? state.values?.role ?? pickedRole;
 
   if (state.status === "success") {
     return (
@@ -67,7 +77,16 @@ export function SignUpForm({
   }
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form
+      action={formAction}
+      className="space-y-5"
+      onChange={(event) => {
+        const target = event.target;
+        if (target instanceof HTMLInputElement && target.name === "role") {
+          setPickedRole(target.value);
+        }
+      }}
+    >
       {initialRole ? (
         <>
           {/* A plain hidden field, so the role is submitted even before
@@ -93,6 +112,14 @@ export function SignUpForm({
           defaultValue={state.values?.role}
           required
           error={state.errors?.role}
+        />
+      )}
+
+      {role === "influencer" && (
+        <HandleField
+          required
+          defaultValue={state.values?.handle ?? initialHandle ?? ""}
+          error={state.errors?.handle}
         />
       )}
 

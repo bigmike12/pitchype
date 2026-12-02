@@ -71,6 +71,7 @@ export async function signUp(input: {
   email: string;
   password: string;
   role: SignupRole;
+  handle: string | null;
 }): Promise<
   | { ok: true }
   | Failure<"weak_password" | "email_rejected" | "rate_limited" | "unavailable">
@@ -82,7 +83,12 @@ export async function signUp(input: {
     options: {
       // Kept on the auth record until the email is confirmed; the app user
       // is created from it at first sign-in.
-      data: { signup_role: input.role },
+      // The handle is reserved in the database (reserve_handle); this copy
+      // is only a record of what was asked for.
+      data: {
+        signup_role: input.role,
+        ...(input.handle ? { signup_handle: input.handle } : {}),
+      },
       emailRedirectTo: EMAIL_LINK_BASE,
     },
   });

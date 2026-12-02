@@ -33,6 +33,11 @@ async function FormWithRole({
 }: {
   searchParams: PageProps<"/signup">["searchParams"];
 }) {
-  const { role } = await searchParams;
-  return <SignUpForm initialRole={signupRoleFromParam(role)} />;
+  const { role, handle } = await searchParams;
+  return (
+    <SignUpForm
+      initialRole={signupRoleFromParam(role)}
+      initialHandle={typeof handle === "string" ? handle.slice(0, 31) : undefined}
+    />
+  );
 }
