@@ -911,6 +911,32 @@ validated; everything below waits for switching them on.
       browser (headless Chrome is stopped by Paystack's Cloudflare check), and
       confirm the return page thanks you, the row is `held`, a replayed
       webhook is a duplicate and the receipt email arrives once.
+- [ ] **You: ask Paystack whether fan tips fit our merchant category** and
+      our account's terms, alongside the escrow question (CLAUDE.md §6.4
+      compliance flag). Hypes hold fans' money for creators for 7 days, the
+      same kind of question as escrow. Don't switch Hypes on for real money
+      before the answer.
+- [ ] **You: set up `pitchype.me`.** Buy or confirm the domain, add it to the
+      same Vercel project, point its DNS at Vercel, and set
+      `HUB_HOST=pitchype.me` and `NEXT_PUBLIC_HUB_URL=https://pitchype.me` in
+      the production environment (docs/PROVIDERS.md, "Second domain"). Until
+      `HUB_HOST` is set, Hub pages are off and the editor's public link has
+      nowhere to go.
+- [ ] **You: look at the 8 accent colours** on each of the 4 themes (the
+      My page preview shows them). They pass the contrast tests in
+      `src/lib/hub.test.ts`; whether they look right is your call. Change the
+      hexes in `HUB_THEMES` (`src/lib/hub.ts`), and the test tells you if a
+      new one is too faint.
+- [ ] `scripts/money-race.mjs` scenario 11 ("unknown reference, bad amounts")
+      still expects `mismatch` for an over- or underpaid card payment; since
+      `20261130100000` (2026-11-26) an overpayment funds and credits the
+      extra, and an underpayment is stranded. Update the scenario's expected
+      outcomes; the code is right.
+- [ ] `supabase/tests/clicks.test.sql` tests 35–36 depend on today's Lagos
+      date and fail at some times of day (on `main` too). Pin the dates.
+- [ ] Early release has an admin off switch, Hype itself doesn't: an admin
+      stops a creator's Hypes only by hiding their profile. Add a switch if
+      repeat chargebacks make it needed.
 
 ## Done
 
