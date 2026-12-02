@@ -669,3 +669,74 @@
   background: #fff;
   box-shadow: var(--shadow-card);
 }
+
+/* Creator Hub themes (pitchype.me/<handle>; docs/DESIGN_SYSTEM.md, "Creator
+   Hub"). Each theme sets the --hub-* variables the page reads; the accent and
+   its button text come from src/lib/hub.ts as inline variables, because they
+   change per theme. src/lib/hub.test.ts keeps these hex values equal to
+   HUB_THEMES and checks their contrast. */
+:root {
+  --hub-porcelain-ink: #0e0e10;
+  --hub-porcelain-muted: #5c5c64;
+  --hub-porcelain-card: #ffffff;
+  --hub-porcelain-hairline: #e6e6e1;
+
+  --hub-aurora-ink: #0e0e10;
+  --hub-aurora-muted: #55555f;
+  --hub-aurora-card: #fbfaff;
+  --hub-aurora-hairline: #ffffff;
+
+  --hub-midnight-ink: #f3f3f1;
+  --hub-midnight-muted: #a8a8b0;
+  --hub-midnight-card: #1c1c22;
+  --hub-midnight-hairline: #2c2c34;
+
+  --hub-bold-ink: #1a0d05;
+  --hub-bold-muted: #4a2614;
+  --hub-bold-card: #ffe6d6;
+  --hub-bold-hairline: #ffb98f;
+}
+
+.hub-theme-porcelain {
+  --hub-bg: #f8f8f6;
+  --hub-ink: var(--hub-porcelain-ink);
+  --hub-muted: var(--hub-porcelain-muted);
+  --hub-card: var(--hub-porcelain-card);
+  --hub-hairline: var(--hub-porcelain-hairline);
+  --hub-radius: var(--radius-card);
+  background: var(--hub-bg);
+}
+
+.hub-theme-aurora {
+  --hub-bg: #f6f4ff;
+  --hub-ink: var(--hub-aurora-ink);
+  --hub-muted: var(--hub-aurora-muted);
+  --hub-card: var(--hub-aurora-card);
+  --hub-hairline: var(--hub-aurora-hairline);
+  --hub-radius: 999px;
+  background:
+    radial-gradient(120% 80% at 10% 0%, #e6dfff 0%, transparent 60%),
+    radial-gradient(100% 70% at 100% 40%, #ffe2d4 0%, transparent 60%),
+    radial-gradient(100% 70% at 0% 100%, #d6f4e8 0%, transparent 60%),
+    var(--hub-bg);
+}
+
+.hub-theme-midnight {
+  --hub-bg: #0e0e10;
+  --hub-ink: var(--hub-midnight-ink);
+  --hub-muted: var(--hub-midnight-muted);
+  --hub-card: var(--hub-midnight-card);
+  --hub-hairline: var(--hub-midnight-hairline);
+  --hub-radius: var(--radius-card);
+  background: var(--hub-bg);
+}
+
+.hub-theme-bold {
+  --hub-bg: #ff7a2f;
+  --hub-ink: var(--hub-bold-ink);
+  --hub-muted: var(--hub-bold-muted);
+  --hub-card: var(--hub-bold-card);
+  --hub-hairline: var(--hub-bold-hairline);
+  --hub-radius: 0.25rem;
+  background: var(--hub-bg);
+}
