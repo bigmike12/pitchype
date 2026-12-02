@@ -80,6 +80,9 @@ test("the Hype refusals have words", () => {
     "nothing_held",
     "no_debt",
     "nothing_to_pay",
+    "block_reason_required",
+    "no_such_creator",
+    "no_such_hype",
   ]) {
     assert.equal(isRefusal(code), true, code);
   }

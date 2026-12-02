@@ -220,7 +220,8 @@ async function WalletContent({ searchParams }: { searchParams: SearchParams }) {
                 </li>
               ))}
             </ul>
-            {earlyRelease.heldKobo > 0 && (
+            {/* Release is refused while anything is owed. */}
+            {earlyRelease.heldKobo > 0 && summary.debtKobo === 0 && (
               <div className="border-t border-hairline px-4 py-4 sm:px-5">
                 <EarlyReleaseControl {...earlyRelease} />
               </div>

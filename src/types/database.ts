@@ -1415,6 +1415,7 @@ export type Database = {
           paid_at: string | null
           receipt_sent_at: string | null
           reference: string
+          release_group_id: string | null
           reversed_at: string | null
           status: Database["public"]["Enums"]["hype_status"]
           supporter_name: string | null
@@ -1438,6 +1439,7 @@ export type Database = {
           paid_at?: string | null
           receipt_sent_at?: string | null
           reference: string
+          release_group_id?: string | null
           reversed_at?: string | null
           status?: Database["public"]["Enums"]["hype_status"]
           supporter_name?: string | null
@@ -1461,6 +1463,7 @@ export type Database = {
           paid_at?: string | null
           receipt_sent_at?: string | null
           reference?: string
+          release_group_id?: string | null
           reversed_at?: string | null
           status?: Database["public"]["Enums"]["hype_status"]
           supporter_name?: string | null
@@ -3108,6 +3111,18 @@ export type Database = {
         }
         Returns: string
       }
+      admin_creator_debts: {
+        Args: never
+        Returns: {
+          blocked_at: string
+          blocked_reason: string
+          creator_id: string
+          debt_kobo: number
+          display_name: string
+          early_release_blocked: boolean
+          handle: string
+        }[]
+      }
       admin_engagement_trail: { Args: { engagement: string }; Returns: Json }
       admin_feedback_requests: {
         Args: never
@@ -3128,6 +3143,11 @@ export type Database = {
           title: string
         }[]
       }
+      admin_hype_totals: {
+        Args: { from_at: string; to_at: string }
+        Returns: Json
+      }
+      admin_hype_trail: { Args: { hype: string }; Returns: Json }
       admin_ledger: {
         Args: {
           engagement: string
@@ -3140,7 +3160,22 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_list_hypes: {
+        Args: {
+          creator: string
+          from_at: string
+          page: number
+          reference: string
+          status: Database["public"]["Enums"]["hype_status"]
+          to_at: string
+        }
+        Returns: Json
+      }
       admin_platform_overview: { Args: never; Returns: Json }
+      admin_set_early_release_block: {
+        Args: { blocked: boolean; creator: string; reason: string }
+        Returns: undefined
+      }
       all_distinct: { Args: { items: string[] }; Returns: boolean }
       allow_identity_retry: {
         Args: { person: string; reason: string }

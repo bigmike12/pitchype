@@ -481,6 +481,8 @@ export type AdminLedgerRow = {
   actorName: string;
   reason: string | null;
   feeConfigId: string;
+  /** The Hype a line is about (Creator Hub), or null. */
+  hypeId: string | null;
   createdAt: string;
 };
 
@@ -533,6 +535,7 @@ export async function listLedger(
           actorName: str(r.actor_name) ?? "System",
           reason: str(r.reason),
           feeConfigId: str(r.fee_config_id) ?? "",
+          hypeId: str(r.hype_id),
           createdAt: str(r.created_at) ?? "",
         },
       ];

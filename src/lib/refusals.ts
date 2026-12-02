@@ -148,6 +148,9 @@ const REFUSAL_TEXT = {
     "Releasing Hypes early is turned off for your account. They’ll be available when their hold ends.",
   nothing_held: "There are no Hypes on hold to release.",
   no_debt: "You don’t owe anything.",
+  block_reason_required: "Write a reason of 3 to 500 characters.",
+  no_such_creator: "We couldn’t find that creator.",
+  no_such_hype: "We couldn’t find that Hype.",
   nothing_to_pay:
     "Your balance is empty, so there’s nothing to pay with yet. A Hype that clears pays it off first.",
 } as const;

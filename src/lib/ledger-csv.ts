@@ -24,6 +24,7 @@ const COLUMNS = [
   "actor_name",
   "reason",
   "fee_config_id",
+  "hype_id",
 ] as const;
 
 // Characters that make a spreadsheet read a cell as a formula.
@@ -74,6 +75,7 @@ export function ledgerToCsv(rows: AdminLedgerRow[]): string {
       textCell(r.actorName),
       textCell(r.reason),
       textCell(r.feeConfigId),
+      textCell(r.hypeId),
     ];
     lines.push(cells.join(","));
   }

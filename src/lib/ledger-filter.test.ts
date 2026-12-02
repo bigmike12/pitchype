@@ -61,8 +61,17 @@ test("pages are whole numbers of at least 1 and capped", () => {
   assert.equal(parseLedgerFilter({ page: "99999999" }).page, 1);
 });
 
-test("there are nine event types", () => {
-  assert.equal(LEDGER_EVENTS.length, 9);
+test("there are fourteen event types, the five Hype ones included", () => {
+  assert.equal(LEDGER_EVENTS.length, 14);
+  for (const event of [
+    "hype_received",
+    "hype_cleared",
+    "hype_released_early",
+    "hype_reversed",
+    "hype_debt_paid",
+  ]) {
+    assert.equal(parseLedgerFilter({ event }).event, event);
+  }
 });
 
 test("the query string carries only the filters that are set", () => {

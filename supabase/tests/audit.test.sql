@@ -158,8 +158,10 @@ select ok((select bool_and(difference_kobo = paystack_balance_kobo - expected_ca
   'each run stores the balance, the expected cash and their difference');
 select is((select note from public.reconciliation_runs where ran_at = now() and difference_kobo = 0), null,
   'a clean run has no note');
-select is((select note from public.reconciliation_runs where ran_at = now() and difference_kobo = 100),
-  'Paystack balance differs from expected cash by 100 kobo.', 'a run with a difference says so');
+-- Starts with: held Hype money and creator debt elsewhere in the database
+-- add their own lines after it (20261207101500_admin_hypes).
+select matches((select note from public.reconciliation_runs where ran_at = now() and difference_kobo = 100),
+  '^Paystack balance differs from expected cash by 100 kobo\.', 'a run with a difference says so');
 
 select throws_ok($$ update public.reconciliation_runs set difference_kobo = 0 $$,
   'P0001', 'reconciliation_runs_append_only', 'a run cannot be changed, even by the owner');

@@ -20,11 +20,12 @@ const row: AdminLedgerRow = {
   actorName: "Efe",
   reason: "Work approved",
   feeConfigId: "f1",
+  hypeId: null,
   createdAt: "2026-11-13T09:30:00+00:00",
 };
 
 const HEADER =
-  "id,group_id,created_at,event_type,account,owner_user_id,owner_name,engagement_id,payment_id,payout_id,paystack_reference,amount_kobo,amount_naira,actor_user_id,actor_name,reason,fee_config_id";
+  "id,group_id,created_at,event_type,account,owner_user_id,owner_name,engagement_id,payment_id,payout_id,paystack_reference,amount_kobo,amount_naira,actor_user_id,actor_name,reason,fee_config_id,hype_id";
 
 test("an empty list is just the header", () => {
   assert.equal(ledgerToCsv([]), `${HEADER}\r\n`);
@@ -35,8 +36,17 @@ test("a row becomes one line, with UTC timestamps and both amounts", () => {
   assert.equal(lines.length, 2);
   assert.equal(
     lines[1],
-    "r1,g1,2026-11-13T09:30:00.000Z,hire_settled,creator_wallet,u1,Ada,e1,,,,-4750000,-47500.00,a1,Efe,Work approved,f1",
+    "r1,g1,2026-11-13T09:30:00.000Z,hire_settled,creator_wallet,u1,Ada,e1,,,,-4750000,-47500.00,a1,Efe,Work approved,f1,",
   );
+});
+
+test("a Hype's lines carry its id", () => {
+  const lines = ledgerToCsv([
+    { ...row, eventType: "hype_cleared", engagementId: null, hypeId: "h1" },
+  ])
+    .trimEnd()
+    .split("\r\n");
+  assert.ok(lines[1].endsWith(",f1,h1"));
 });
 
 test("naira strings are built from integers", () => {

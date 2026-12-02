@@ -4,11 +4,13 @@
 // hiding a supporter) uses their session; the database functions check who is
 // asking, freeze the amounts and take the locks.
 
+import type { AdminHypeRow, HypeFilter, HypeStatus } from "@/lib/hype-admin";
 import type { HypeReceiptInput } from "@/lib/hype-receipt";
 import type { HypeStatusShown } from "@/lib/hype-wallet";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSessionClient } from "@/lib/supabase/server";
 
+import { bool, isObject, list, num, obj, str } from "./json";
 import { refused, type Result } from "./refusal";
 
 export type HypeRefusal =
@@ -328,5 +330,234 @@ export async function setHypeHidden(
     hidden,
   });
   if (error) return refused(error, "hide hype");
+  return { ok: true, value: null };
+}
+
+// Admins: fan payments (design §6.9) ------------------------------------------------------------
+// Session client; every function refuses anyone but an admin inside the
+// database.
+
+// The generated types don't model SQL nulls for function arguments.
+const nullable = <T>(value: T | null | undefined) => (value ?? null) as T;
+
+export type AdminHypeTotals = {
+  collectedKobo: number;
+  paystackChargesKobo: number;
+  revenueKobo: number;
+  creatorCreditsKobo: number;
+  heldKobo: number;
+  debtOutstandingKobo: number;
+  releasedEarlyCount: number;
+  reversedCount: number;
+  needsReviewCount: number;
+  disputedCount: number;
+};
+
+/** Totals for Hypes paid in [fromAt, toAt), and the balances right now. */
+export async function getAdminHypeTotals(
+  fromAt: string,
+  toAt: string,
+): Promise<AdminHypeTotals> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("admin_hype_totals", {
+    from_at: fromAt,
+    to_at: toAt,
+  });
+  if (error) throw new Error(`hype totals failed (${error.code})`);
+  const t = obj(data);
+  return {
+    collectedKobo: num(t.collectedKobo) ?? 0,
+    paystackChargesKobo: num(t.paystackChargesKobo) ?? 0,
+    revenueKobo: num(t.revenueKobo) ?? 0,
+    creatorCreditsKobo: num(t.creatorCreditsKobo) ?? 0,
+    heldKobo: num(t.heldKobo) ?? 0,
+    debtOutstandingKobo: num(t.debtOutstandingKobo) ?? 0,
+    releasedEarlyCount: num(t.releasedEarlyCount) ?? 0,
+    reversedCount: num(t.reversedCount) ?? 0,
+    needsReviewCount: num(t.needsReviewCount) ?? 0,
+    disputedCount: num(t.disputedCount) ?? 0,
+  };
+}
+
+export const ADMIN_HYPES_PAGE_SIZE = 50;
+
+/** One page (50) of Hypes matching the filters, newest first; never the fan's email. */
+export async function listAdminHypes(
+  filter: Pick<HypeFilter, "status" | "creator" | "reference">,
+  period: { fromAt: string; toAt: string },
+  page: number,
+): Promise<{ total: number; rows: AdminHypeRow[] }> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("admin_list_hypes", {
+    status: nullable<HypeStatus>(filter.status),
+    creator: nullable<string>(filter.creator),
+    from_at: period.fromAt,
+    to_at: period.toAt,
+    reference: nullable<string>(filter.reference),
+    page,
+  });
+  if (error) throw new Error(`hype list failed (${error.code})`);
+  const root = obj(data);
+  return {
+    total: num(root.total) ?? 0,
+    rows: list(root.rows).flatMap((r) => {
+      if (!isObject(r) || !str(r.id)) return [];
+      return [
+        {
+          id: str(r.id) ?? "",
+          reference: str(r.reference) ?? "",
+          creatorId: str(r.creator_id) ?? "",
+          creatorName: str(r.creator_name),
+          creatorHandle: str(r.creator_handle),
+          amountKobo: num(r.amount_kobo) ?? 0,
+          chargeKobo: num(r.charge_kobo) ?? 0,
+          feeKobo: num(r.fee_kobo) ?? 0,
+          netKobo: num(r.net_kobo) ?? 0,
+          totalKobo: num(r.total_kobo) ?? 0,
+          status: str(r.status) ?? "",
+          paidAt: str(r.paid_at),
+          clearsAt: str(r.clears_at),
+          createdAt: str(r.created_at) ?? "",
+          disputed: bool(r.disputed),
+        },
+      ];
+    }),
+  };
+}
+
+export type AdminHypeTrail = {
+  hype: AdminHypeRow & {
+    supporterName: string | null;
+    anonymous: boolean;
+    message: string | null;
+    /** The fan's email: on this page only, for chargeback evidence. */
+    email: string;
+    disputedAt: string | null;
+    reversedAt: string | null;
+    hiddenFromSupporters: boolean;
+    feeConfigId: string;
+  };
+  groups: {
+    groupId: string;
+    eventType: string;
+    createdAt: string;
+    actorName: string;
+    reason: string | null;
+    paystackReference: string | null;
+    /** The early-release group, shared with the creator's other Hypes. */
+    shared: boolean;
+    lines: { account: string; ownerName: string | null; amountKobo: number }[];
+  }[];
+  addsUp: boolean;
+};
+
+/** One Hype and every ledger group that moved its money; null if there's no such Hype. */
+export async function getAdminHypeTrail(
+  hypeId: string,
+): Promise<AdminHypeTrail | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("admin_hype_trail", {
+    hype: hypeId,
+  });
+  if (error) {
+    if (error.message === "no_such_hype" || error.code === "22P02") return null;
+    throw new Error(`hype trail failed (${error.code})`);
+  }
+  const root = obj(data);
+  const h = obj(root.hype);
+  if (!str(h.id)) return null;
+  return {
+    hype: {
+      id: str(h.id) ?? "",
+      reference: str(h.reference) ?? "",
+      creatorId: str(h.creator_id) ?? "",
+      creatorName: str(h.creator_name),
+      creatorHandle: str(h.creator_handle),
+      amountKobo: num(h.amount_kobo) ?? 0,
+      chargeKobo: num(h.charge_kobo) ?? 0,
+      feeKobo: num(h.fee_kobo) ?? 0,
+      netKobo: num(h.net_kobo) ?? 0,
+      totalKobo: num(h.total_kobo) ?? 0,
+      status: str(h.status) ?? "",
+      paidAt: str(h.paid_at),
+      clearsAt: str(h.clears_at),
+      createdAt: str(h.created_at) ?? "",
+      disputed: str(h.disputed_at) !== null && str(h.status) !== "reversed",
+      supporterName: str(h.supporter_name),
+      anonymous: bool(h.anonymous),
+      message: str(h.message),
+      email: str(h.email) ?? "",
+      disputedAt: str(h.disputed_at),
+      reversedAt: str(h.reversed_at),
+      hiddenFromSupporters: bool(h.hidden_from_supporters),
+      feeConfigId: str(h.fee_config_id) ?? "",
+    },
+    groups: list(root.groups).flatMap((g) => {
+      if (!isObject(g) || !str(g.group_id)) return [];
+      return [
+        {
+          groupId: str(g.group_id) ?? "",
+          eventType: str(g.event_type) ?? "",
+          createdAt: str(g.created_at) ?? "",
+          actorName: str(g.actor_name) ?? "System",
+          reason: str(g.reason),
+          paystackReference: str(g.paystack_reference),
+          shared: bool(g.shared),
+          lines: list(g.lines).flatMap((l) => {
+            if (!isObject(l)) return [];
+            return [
+              {
+                account: str(l.account) ?? "",
+                ownerName: str(l.owner_name),
+                amountKobo: num(l.amount_kobo) ?? 0,
+              },
+            ];
+          }),
+        },
+      ];
+    }),
+    addsUp: bool(root.adds_up),
+  };
+}
+
+export type CreatorDebt = {
+  creatorId: string;
+  displayName: string;
+  handle: string | null;
+  debtKobo: number;
+  earlyReleaseBlocked: boolean;
+  blockedReason: string | null;
+  blockedAt: string | null;
+};
+
+/** Creators who owe debt or have early release blocked, most owed first. */
+export async function listCreatorDebts(): Promise<CreatorDebt[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("admin_creator_debts");
+  if (error) throw new Error(`creator debts failed (${error.code})`);
+  return data.map((row) => ({
+    creatorId: row.creator_id,
+    displayName: row.display_name,
+    handle: row.handle,
+    debtKobo: row.debt_kobo,
+    earlyReleaseBlocked: row.early_release_blocked,
+    blockedReason: row.blocked_reason,
+    blockedAt: row.blocked_at,
+  }));
+}
+
+/** Turns a creator's early release off (a reason is required) or back on. */
+export async function setEarlyReleaseBlock(
+  creatorId: string,
+  blocked: boolean,
+  reason: string | null,
+): Promise<Result<null>> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("admin_set_early_release_block", {
+    creator: creatorId,
+    blocked,
+    reason: nullable<string>(reason),
+  });
+  if (error) return refused(error, "set early release block");
   return { ok: true, value: null };
 }
