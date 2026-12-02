@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(42);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Bayo has a published hub; Chidi's hub is off; Efe is hidden by an admin;
@@ -132,11 +132,50 @@ select throws_ok($$
   values ('00000000-0000-0000-0000-00000000d004', 'No Handle', 'Lagos', 'Ikeja', true) $$,
   '23514', null, 'a hub needs a handle to be published');
 
+-- Saving the whole list at once (migration 20261207100300) ----------------------
+reset role;
+delete from public.hub_links where user_id = '00000000-0000-0000-0000-00000000b002';
+insert into public.hub_links (id, user_id, title, url, position) values
+  ('11111111-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000b002', 'First', 'https://example.com/1', 1),
+  ('11111111-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000b002', 'Second', 'https://example.com/2', 2);
+insert into public.hub_links (id, user_id, title, url, position) values
+  ('22222222-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000c003', 'Chidi''s', 'https://example.com/c', 1);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-000000000002"}';
+
+select lives_ok($$ select public.save_hub_links('[
+  {"id": "11111111-0000-0000-0000-000000000002", "title": "Second, now first", "url": "https://example.com/2", "featured": true},
+  {"title": "Brand new", "url": "https://example.com/new", "featured": false}
+]'::jsonb) $$, 'Bayo saves a reordered list with one new link');
+select results_eq(
+  $$ select title, featured from public.hub_links
+      where user_id = '00000000-0000-0000-0000-00000000b002' order by position $$,
+  $$ values ('Second, now first', true), ('Brand new', false) $$,
+  'the list is replaced in the new order, the first link deleted');
+select is((select position::int from public.hub_links where id = '11111111-0000-0000-0000-000000000002'), 1,
+  'a kept link keeps its id and moves');
+select throws_ok($$ select public.save_hub_links(
+  (select jsonb_agg(jsonb_build_object('title', 'L' || n, 'url', 'https://example.com/' || n, 'featured', false))
+     from generate_series(1, 21) n)) $$,
+  '23514', null, '21 links are refused');
+select throws_ok($$ select public.save_hub_links('[
+  {"title": "A", "url": "https://example.com/a", "featured": true},
+  {"title": "B", "url": "https://example.com/b", "featured": true}
+]'::jsonb) $$, '23514', null, 'two featured links are refused');
+select is((select count(*)::int from public.hub_links where user_id = '00000000-0000-0000-0000-00000000b002'), 2,
+  'a refused save changes nothing');
+select lives_ok($$ select public.save_hub_links('[
+  {"id": "22222222-0000-0000-0000-000000000001", "title": "Taken over", "url": "https://evil.example.com", "featured": false}
+]'::jsonb) $$, 'naming another creator''s link id only adds a link of his own');
+reset role;
+select is((select title from public.hub_links where id = '22222222-0000-0000-0000-000000000001'), 'Chidi''s',
+  'Chidi''s link is untouched');
+
 -- The admin ------------------------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-000000000004"}';
 select is((select count(*)::int from public.hub_links
-            where user_id = '00000000-0000-0000-0000-00000000b002'), 20, 'an admin sees every link');
+            where user_id = '00000000-0000-0000-0000-00000000b002'), 1, 'an admin sees every link');
 
 select * from finish();
 rollback;

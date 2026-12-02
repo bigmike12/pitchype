@@ -26,7 +26,8 @@ export type NavIcon =
   | "ledger"
   | "reconciliation"
   | "feedback"
-  | "homepage";
+  | "homepage"
+  | "hub";
 
 /** What waits on an admin, one count per admin link that shows one. */
 export type AdminAttention = {
@@ -121,6 +122,7 @@ const NAV: Record<PortalRole, NavItem[]> = {
       under: ["/jobs"],
     },
     { href: "/inbox", label: "Inbox", icon: "inbox", group: "Work" },
+    { href: "/my-page", label: "My page", icon: "hub", group: "Creator Hub" },
     { href: "/wallet", label: "Wallet", icon: "wallet", group: "Money" },
     { href: "/profile", label: "Your profile", icon: "profile", group: "You" },
     { href: "/feedback", label: "Feedback", icon: "feedback", group: "Help" },

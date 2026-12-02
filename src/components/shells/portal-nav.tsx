@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AtSign,
   CircleHelp,
   ClipboardList,
   BadgeCheck,
@@ -59,6 +60,7 @@ import { CONTACT_EMAIL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
+  hub: AtSign,
   home: House,
   campaigns: Megaphone,
   creators: Search,

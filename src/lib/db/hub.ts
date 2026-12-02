@@ -5,9 +5,22 @@
 import { cacheLife, cacheTag } from "next/cache";
 
 import type { HubPageData, HubSocial } from "@/components/hub/types";
-import { checkSections, HUB_ACCENTS, HUB_THEME_NAMES } from "@/lib/hub";
+import type { Platform } from "@/lib/creator-profile";
+import {
+  checkSections,
+  HUB_ACCENTS,
+  HUB_SOCIAL_PLATFORMS,
+  HUB_THEME_NAMES,
+  type HubAccent,
+  type HubSection,
+  type HubSocialPlatform,
+  type HubThemeName,
+} from "@/lib/hub";
 import { profilePhotoUrl } from "@/lib/storage";
-import { createAnonServerClient } from "@/lib/supabase/server";
+import {
+  createAnonServerClient,
+  createSessionClient,
+} from "@/lib/supabase/server";
 
 /** The cache tag of one hub page; saving in the editor revalidates it. */
 export const hubTag = (handle: string) => `hub:${handle}`;
@@ -72,4 +85,189 @@ export async function listHubHandles(): Promise<
   );
   if (error) throw new Error(`hub handles lookup failed (${error.code})`);
   return data.map((row) => ({ handle: row.handle, updatedAt: row.updated_at }));
+}
+
+// The editor (pitchype.com/my-page) ------------------------------------------------
+// Runs as the signed-in creator: row level security limits every read and
+// write to their own profile, links and socials.
+
+export type MyHubPlatform = {
+  platform: Platform;
+  handle: string;
+  showOnHub: boolean;
+};
+
+export type MyHub = {
+  handle: string | null;
+  handleChangeAvailable: boolean;
+  displayName: string;
+  bio: string | null;
+  photoUrl: string | null;
+  published: boolean;
+  theme: HubThemeName;
+  accent: HubAccent;
+  sections: HubSection[];
+  hypeEnabled: boolean;
+  marketplacePublished: boolean;
+  allowIndexing: boolean;
+  updatedAt: string;
+  hiddenReason: string | null;
+  links: HubPageData["links"];
+  platforms: MyHubPlatform[];
+  socialLinks: { platform: HubSocialPlatform; url: string }[];
+};
+
+export async function getMyHub(userId: string): Promise<MyHub | null> {
+  const supabase = await createSessionClient();
+  const [profile, links, platforms, socials] = await Promise.all([
+    supabase
+      .from("influencer_profiles")
+      .select(
+        "slug, handle_change_available, display_name, bio, media_key, photo_version, published, hub_published, hub_theme, hub_accent, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
+      )
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("hub_links")
+      .select("id, title, url, featured")
+      .eq("user_id", userId)
+      .order("position"),
+    supabase
+      .from("influencer_platforms")
+      .select("platform, handle, show_on_hub")
+      .eq("user_id", userId)
+      .order("platform"),
+    supabase
+      .from("hub_social_links")
+      .select("platform, url")
+      .eq("user_id", userId),
+  ]);
+  for (const result of [profile, links, platforms, socials]) {
+    if (result.error) {
+      throw new Error(`hub editor lookup failed (${result.error.code})`);
+    }
+  }
+  const row = profile.data;
+  if (!row) return null;
+  const platformRows = platforms.data ?? [];
+  return {
+    handle: row.slug,
+    handleChangeAvailable: row.handle_change_available,
+    displayName: row.display_name,
+    bio: row.bio,
+    photoUrl: profilePhotoUrl(row.media_key, row.photo_version),
+    published: row.hub_published,
+    theme: row.hub_theme,
+    accent: row.hub_accent,
+    sections: checkSections(row.hub_sections) ?? [],
+    hypeEnabled: row.hype_enabled,
+    // Listed on the marketplace: published, with a platform, not hidden.
+    marketplacePublished:
+      row.published && platformRows.length > 0 && row.hidden_reason === null,
+    allowIndexing: row.allow_indexing,
+    updatedAt: row.updated_at,
+    hiddenReason: row.hidden_reason,
+    links: links.data ?? [],
+    platforms: platformRows.map((p) => ({
+      platform: p.platform,
+      handle: p.handle,
+      showOnHub: p.show_on_hub,
+    })),
+    socialLinks: (socials.data ?? []).flatMap((s) =>
+      (HUB_SOCIAL_PLATFORMS as readonly string[]).includes(s.platform)
+        ? [{ platform: s.platform as HubSocialPlatform, url: s.url }]
+        : [],
+    ),
+  };
+}
+
+export type HubSettings = {
+  published: boolean;
+  theme: HubThemeName;
+  accent: HubAccent;
+  sections: HubSection[];
+  hypeEnabled: boolean;
+};
+
+export type HubSave = HubSettings & {
+  links: { id?: string; title: string; url: string; featured: boolean }[];
+  platformsOnHub: Partial<Record<Platform, boolean>>;
+  socialLinks: Partial<Record<HubSocialPlatform, string | null>>;
+};
+
+/**
+ * Saves everything the editor shows, already checked by the action. Links go
+ * in one call (save_hub_links) so a reorder is all or nothing.
+ */
+export async function saveMyHub(userId: string, input: HubSave): Promise<void> {
+  const supabase = await createSessionClient();
+
+  const links = await supabase.rpc("save_hub_links", { links: input.links });
+  if (links.error) throw new Error(`hub links save failed (${links.error.code})`);
+
+  for (const [platform, show] of Object.entries(input.platformsOnHub)) {
+    const { error } = await supabase
+      .from("influencer_platforms")
+      .update({ show_on_hub: show })
+      .eq("user_id", userId)
+      .eq("platform", platform as Platform);
+    if (error) throw new Error(`hub platform save failed (${error.code})`);
+  }
+
+  for (const [platform, url] of Object.entries(input.socialLinks)) {
+    const { error } = url
+      ? await supabase
+          .from("hub_social_links")
+          .upsert({ user_id: userId, platform, url })
+      : await supabase
+          .from("hub_social_links")
+          .delete()
+          .eq("user_id", userId)
+          .eq("platform", platform);
+    if (error) throw new Error(`hub social link save failed (${error.code})`);
+  }
+
+  // Last, so publishing waits until the links and socials are in place.
+  const { error } = await supabase
+    .from("influencer_profiles")
+    .update({
+      hub_published: input.published,
+      hub_theme: input.theme,
+      hub_accent: input.accent,
+      hub_sections: input.sections,
+      hype_enabled: input.hypeEnabled,
+    })
+    .eq("user_id", userId);
+  if (error) throw new Error(`hub settings save failed (${error.code})`);
+}
+
+const HANDLE_ANSWERS = new Set([
+  "set",
+  "changed",
+  "not_available",
+  "taken",
+  "reserved",
+  "invalid",
+]);
+
+/** A creator with no handle picks one (set_first_handle). */
+export async function setFirstHandle(handle: string): Promise<string> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("set_first_handle", {
+    new_handle: handle,
+  });
+  if (error) throw new Error(`first handle failed (${error.code})`);
+  if (!HANDLE_ANSWERS.has(data)) throw new Error("first handle: unknown answer");
+  return data;
+}
+
+/** An existing creator's one free change (change_handle_once). */
+export async function changeHandleOnce(handle: string): Promise<string> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("change_handle_once", {
+    new_handle: handle,
+  });
+  if (error) throw new Error(`handle change failed (${error.code})`);
+  if (!HANDLE_ANSWERS.has(data)) throw new Error("handle change: unknown answer");
+  return data;
 }

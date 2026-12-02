@@ -1,0 +1,219 @@
+"use server";
+
+import { refresh, updateTag } from "next/cache";
+
+import { requireRole } from "@/lib/auth";
+import { isPlatform } from "@/lib/creator-profile";
+import {
+  changeHandleOnce,
+  getMyHub,
+  hubTag,
+  saveMyHub,
+  setFirstHandle,
+  type HubSave,
+} from "@/lib/db/hub";
+import { text, type FormState } from "@/lib/form-data";
+import {
+  checkHandleShape,
+  HANDLE_MESSAGES,
+  normaliseHandle,
+} from "@/lib/handles";
+import {
+  checkHubLink,
+  checkSections,
+  checkSocialUrl,
+  HUB_ACCENTS,
+  HUB_LINK_MESSAGES,
+  HUB_SOCIAL_LABELS,
+  HUB_SOCIAL_PLATFORMS,
+  HUB_THEME_NAMES,
+  type HubSocialPlatform,
+} from "@/lib/hub";
+
+const SAVE_FAILED =
+  "We couldn’t save that just now. Please try again in a minute.";
+
+export type HubSaveResult =
+  | { ok: true }
+  | {
+      ok: false;
+      message: string;
+      /** Problems with single links, by their place in the list. */
+      linkErrors?: Record<number, string>;
+      socialErrors?: Partial<Record<HubSocialPlatform, string>>;
+    };
+
+/** The editor's unsaved state, as the browser sends it. Checked here. */
+export type HubSaveInput = {
+  published: boolean;
+  theme: string;
+  accent: string;
+  sections: string[];
+  links: { id?: string; title: string; url: string; featured: boolean }[];
+  platformsOnHub: Record<string, boolean>;
+  socialLinks: Record<string, string>;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Authenticate, authorise (creators, their own hub), validate, act.
+export async function saveHubAction(
+  input: HubSaveInput,
+): Promise<HubSaveResult> {
+  const user = await requireRole("influencer");
+  const hub = await getMyHub(user.id);
+  if (!hub) return { ok: false, message: "Set up your profile first." };
+
+  const theme = HUB_THEME_NAMES.find((t) => t === input.theme);
+  const accent = HUB_ACCENTS.find((a) => a === input.accent);
+  const sections = Array.isArray(input.sections)
+    ? checkSections(input.sections.filter((s) => typeof s === "string"))
+    : null;
+  if (!theme || !accent || !sections || typeof input.published !== "boolean") {
+    return { ok: false, message: SAVE_FAILED };
+  }
+  if (input.published && !hub.handle) {
+    return {
+      ok: false,
+      message: "Choose your handle before you publish your page.",
+    };
+  }
+
+  if (!Array.isArray(input.links) || input.links.length > 20) {
+    return { ok: false, message: "Your page can have up to 20 links." };
+  }
+  const linkErrors: Record<number, string> = {};
+  const links: HubSave["links"] = [];
+  input.links.forEach((link, index) => {
+    const checked = checkHubLink({
+      title: String(link?.title ?? ""),
+      url: String(link?.url ?? ""),
+    });
+    if (!checked.ok) {
+      linkErrors[index] = HUB_LINK_MESSAGES[checked.error];
+      return;
+    }
+    links.push({
+      ...(typeof link.id === "string" && UUID.test(link.id)
+        ? { id: link.id }
+        : {}),
+      ...checked.value,
+      featured: link.featured === true,
+    });
+  });
+  if (links.filter((link) => link.featured).length > 1) {
+    return { ok: false, message: "Only one link can be featured." };
+  }
+
+  const socialErrors: Partial<Record<HubSocialPlatform, string>> = {};
+  const socialLinks: HubSave["socialLinks"] = {};
+  for (const platform of HUB_SOCIAL_PLATFORMS) {
+    const raw = String(input.socialLinks?.[platform] ?? "").trim();
+    if (raw === "") {
+      socialLinks[platform] = null;
+    } else if (checkSocialUrl(platform, raw)) {
+      socialLinks[platform] = raw;
+    } else {
+      socialErrors[platform] =
+        platform === "website"
+          ? "Use a full web address starting with https://."
+          : `Use a link to your ${HUB_SOCIAL_LABELS[platform]} profile.`;
+    }
+  }
+
+  if (Object.keys(linkErrors).length > 0 || Object.keys(socialErrors).length > 0) {
+    return {
+      ok: false,
+      message: "Some links need fixing before you can save.",
+      linkErrors,
+      socialErrors,
+    };
+  }
+
+  const platformsOnHub: HubSave["platformsOnHub"] = {};
+  for (const [platform, show] of Object.entries(input.platformsOnHub ?? {})) {
+    if (
+      isPlatform(platform) &&
+      typeof show === "boolean" &&
+      hub.platforms.some((p) => p.platform === platform)
+    ) {
+      platformsOnHub[platform] = show;
+    }
+  }
+
+  try {
+    await saveMyHub(user.id, {
+      published: input.published,
+      theme,
+      accent,
+      sections,
+      hypeEnabled: sections.includes("hype"),
+      links,
+      platformsOnHub,
+      socialLinks,
+    });
+  } catch (error) {
+    console.error(
+      "hub save failed",
+      error instanceof Error ? error.message : error,
+    );
+    return { ok: false, message: SAVE_FAILED };
+  }
+  if (hub.handle) updateTag(hubTag(hub.handle));
+  refresh();
+  return { ok: true };
+}
+
+export type HandleState = FormState<"handle">;
+
+const HANDLE_RESULT_MESSAGES: Record<string, string> = {
+  not_available: "You can’t change your handle again.",
+  taken: HANDLE_MESSAGES.taken,
+  reserved: HANDLE_MESSAGES.reserved,
+  invalid: HANDLE_MESSAGES.invalid,
+};
+
+/** Picks a first handle, or uses an existing creator's one free change. */
+export async function saveHandleAction(
+  _previous: HandleState,
+  form: FormData,
+): Promise<HandleState> {
+  const user = await requireRole("influencer");
+  const hub = await getMyHub(user.id);
+  if (!hub) return { status: "error", message: "Set up your profile first." };
+
+  const handle = normaliseHandle(text(form, "handle"));
+  const shape = handle === "" ? "invalid" : checkHandleShape(handle);
+  if (shape) {
+    return {
+      status: "error",
+      errors: { handle: HANDLE_MESSAGES[shape] },
+      values: { handle },
+    };
+  }
+
+  let answer: string;
+  try {
+    answer = hub.handle
+      ? await changeHandleOnce(handle)
+      : await setFirstHandle(handle);
+  } catch (error) {
+    console.error(
+      "handle save failed",
+      error instanceof Error ? error.message : error,
+    );
+    return { status: "error", message: SAVE_FAILED, values: { handle } };
+  }
+  if (answer !== "set" && answer !== "changed") {
+    return {
+      status: "error",
+      errors: { handle: HANDLE_RESULT_MESSAGES[answer] ?? SAVE_FAILED },
+      values: { handle },
+    };
+  }
+  // The old page and the new one both change.
+  if (hub.handle) updateTag(hubTag(hub.handle));
+  updateTag(hubTag(handle));
+  refresh();
+  return { status: "success", values: { handle } };
+}

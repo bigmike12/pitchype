@@ -3660,6 +3660,7 @@ export type Database = {
         Args: { applications: boolean; campaigns: boolean; messages: boolean }
         Returns: undefined
       }
+      save_hub_links: { Args: { links: Json }; Returns: undefined }
       screening_facts: { Args: { person: string }; Returns: Json }
       screening_state: { Args: { person: string }; Returns: string }
       search_creators: {
