@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   HeaderSkeleton,
@@ -23,8 +21,8 @@ import {
 } from "@/lib/db/campaigns";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
 
-import { approveCampaignAction, sendBackCampaignAction } from "../actions";
 import { QUEUE_PAGE_SIZE, QueueCard } from "../queue";
+import { CampaignReviewActions } from "./review-actions";
 
 export const metadata: Metadata = { title: "Campaigns to review" };
 
@@ -106,7 +104,7 @@ function CampaignReviewItem({
   return (
     <li className="p-4 sm:p-5">
       <p className="font-semibold text-ink">
-        <Link href={`/campaigns/${campaign.id}`} className="link">
+        <Link href={`/campaigns/${campaign.id}?from=review`} className="link">
           {campaign.title}
         </Link>
       </p>
@@ -120,29 +118,8 @@ function CampaignReviewItem({
           check them.
         </p>
       )}
-      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
-        <form action={approveCampaignAction}>
-          <input type="hidden" name="campaignId" value={campaign.id} />
-          <Button type="submit">Approve</Button>
-        </form>
-        <form
-          action={sendBackCampaignAction}
-          className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end"
-        >
-          <input type="hidden" name="campaignId" value={campaign.id} />
-          <TextField
-            id={`send-back-${campaign.id}`}
-            label="Or send back with a note"
-            name="note"
-            required
-            minLength={2}
-            maxLength={500}
-            className="flex-1"
-          />
-          <Button type="submit" variant="secondary">
-            Send back
-          </Button>
-        </form>
+      <div className="mt-4">
+        <CampaignReviewActions campaignId={campaign.id} />
       </div>
     </li>
   );
