@@ -30,7 +30,8 @@ const SIGNED_OUT_ONLY = ["/login", "/signup", "/forgot-password"];
 const HUB_HOST_NAME = (process.env.HUB_HOST ?? "").split(":")[0].toLowerCase();
 
 export async function proxy(request: NextRequest) {
-  if (HUB_HOST_NAME && request.nextUrl.hostname === HUB_HOST_NAME) {
+  const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (HUB_HOST_NAME && host === HUB_HOST_NAME) {
     return NextResponse.next();
   }
   const { response, signedIn } = await refreshSession(request);

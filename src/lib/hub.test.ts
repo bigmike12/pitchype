@@ -128,3 +128,20 @@ test("the theme tokens in globals.css equal HUB_THEMES", () => {
     }
   }
 });
+
+// The base layer colours h1–h3 with var(--heading, ink), so a theme that
+// doesn't set --heading shows the creator's name in porcelain ink: invisible
+// on Midnight.
+test("every hub theme colours its headings with the theme's ink", () => {
+  const css = readFileSync(
+    new URL("../app/globals.css", import.meta.url),
+    "utf8",
+  );
+  for (const themeName of Object.keys(HUB_THEMES)) {
+    const block = css.match(
+      new RegExp(`\\.hub-theme-${themeName} \\{([^}]*)\\}`),
+    )?.[1];
+    assert.ok(block, `.hub-theme-${themeName} is defined`);
+    assert.match(block, /--heading:\s*var\(--hub-ink\);/, themeName);
+  }
+});

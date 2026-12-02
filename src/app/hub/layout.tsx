@@ -8,7 +8,7 @@ import { HUB_URL } from "@/lib/site";
 // There is no session here; creators edit their page on pitchype.com.
 export const metadata: Metadata = {
   metadataBase: new URL(HUB_URL),
-  title: { default: "Pitchype", template: "%s" },
+  title: { absolute: "Pitchype", template: "%s" },
 };
 
 export default function HubLayout({ children }: LayoutProps<"/hub">) {

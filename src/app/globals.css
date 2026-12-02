@@ -700,6 +700,7 @@
 .hub-theme-porcelain {
   --hub-bg: #f8f8f6;
   --hub-ink: var(--hub-porcelain-ink);
+  --heading: var(--hub-ink);
   --hub-muted: var(--hub-porcelain-muted);
   --hub-card: var(--hub-porcelain-card);
   --hub-hairline: var(--hub-porcelain-hairline);
@@ -713,6 +714,7 @@
 .hub-theme-aurora {
   --hub-bg: #f6f4ff;
   --hub-ink: var(--hub-aurora-ink);
+  --heading: var(--hub-ink);
   --hub-muted: var(--hub-aurora-muted);
   --hub-card: var(--hub-aurora-card);
   --hub-hairline: var(--hub-aurora-hairline);
@@ -730,6 +732,7 @@
 .hub-theme-midnight {
   --hub-bg: #0e0e10;
   --hub-ink: var(--hub-midnight-ink);
+  --heading: var(--hub-ink);
   --hub-muted: var(--hub-midnight-muted);
   --hub-card: var(--hub-midnight-card);
   --hub-hairline: var(--hub-midnight-hairline);
@@ -743,6 +746,7 @@
 .hub-theme-bold {
   --hub-bg: #ff7a2f;
   --hub-ink: var(--hub-bold-ink);
+  --heading: var(--hub-ink);
   --hub-muted: var(--hub-bold-muted);
   --hub-card: var(--hub-bold-card);
   --hub-hairline: var(--hub-bold-hairline);

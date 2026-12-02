@@ -14,7 +14,10 @@ type Rewrite = {
 
 // Single paths the framework serves itself (icons, social cards) that must
 // keep working on the hub host. These words are reserved handles too.
-const FRAMEWORK_PATHS = "_next|icon|apple-icon|opengraph-image|twitter-image|manifest";
+// "hub" too: Next keeps applying rewrites to a rewritten path, so /hub (from
+// "/") must not be taken for a handle.
+const FRAMEWORK_PATHS =
+  "_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest";
 
 export function hubRewrites(hubHost: string): { beforeFiles: Rewrite[] } {
   // Next matches a host condition against the host name, without the port,
