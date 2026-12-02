@@ -1,0 +1,104 @@
+// A creator's handle is their address on the hub domain (pitchype.me/<handle>)
+// and the slug of their marketplace profile. These are the rules for its
+// shape and the words nobody can take. The database keeps the same list in
+// handle_is_reserved() (migration 20261207100000); a test keeps them equal.
+
+// Route folders under src/app, words people would mistake for Pitchype's own
+// pages, and words kept for later features. Keep it sorted.
+export const RESERVED_HANDLES: readonly string[] = [
+  "about",
+  "account",
+  "admin",
+  "api",
+  "app",
+  "applications",
+  "auth",
+  "billing",
+  "blog",
+  "business",
+  "businesses",
+  "campaigns",
+  "careers",
+  "checkout",
+  "claim",
+  "contact",
+  "creator",
+  "creators",
+  "dashboard",
+  "docs",
+  "explore",
+  "faq",
+  "feedback",
+  "for-business",
+  "for-creators",
+  "forgot-password",
+  "help",
+  "home",
+  "how-escrow-works",
+  "hub",
+  "hype",
+  "hypes",
+  "inbox",
+  "jobs",
+  "l",
+  "legal",
+  "link-expired",
+  "login",
+  "logout",
+  "me",
+  "my-page",
+  "notifications",
+  "official",
+  "onboarding",
+  "payments",
+  "payouts",
+  "pitchype",
+  "press",
+  "pricing",
+  "privacy",
+  "profile",
+  "r",
+  "reset-password",
+  "robots",
+  "security",
+  "settings",
+  "signin",
+  "signup",
+  "sitemap",
+  "status",
+  "support",
+  "team",
+  "terms",
+  "wallet",
+  "www",
+];
+
+const HANDLE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const MIN_LENGTH = 3;
+const MAX_LENGTH = 30;
+
+export type HandleProblem = "invalid" | "reserved";
+export type HandleAvailability = "available" | "taken" | "reserved" | "invalid";
+
+export const HANDLE_MESSAGES: Record<
+  Exclude<HandleAvailability, "available">,
+  string
+> = {
+  taken: "That handle is taken. Try another.",
+  reserved: "That handle isn't available. Try another.",
+  invalid: "Use 3–30 letters, numbers or single hyphens.",
+};
+
+export function normaliseHandle(raw: string): string {
+  return raw.trim().replace(/^@/, "").toLowerCase();
+}
+
+// Reserved is checked first so short reserved words ("me", "r") read as
+// "not available" rather than as a shape problem.
+export function checkHandleShape(handle: string): HandleProblem | null {
+  if (RESERVED_HANDLES.includes(handle)) return "reserved";
+  if (handle.length < MIN_LENGTH || handle.length > MAX_LENGTH) {
+    return "invalid";
+  }
+  return HANDLE_PATTERN.test(handle) ? null : "invalid";
+}
