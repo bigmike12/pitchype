@@ -54,3 +54,5 @@ next-env.d.ts
 /env
 
 graphify-out/
+# Impeccable design-checker settings (local)
+.impeccable/
