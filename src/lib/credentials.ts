@@ -1,7 +1,11 @@
 // Rules for the sign-up, login and password forms.
 
 import { text, type FieldErrors, type Parsed } from "./form-data.ts";
-import { checkHandleShape, HANDLE_MESSAGES, normaliseHandle } from "./handles.ts";
+import {
+  checkHandleShape,
+  HANDLE_MESSAGES,
+  normaliseHandle,
+} from "./handles.ts";
 
 export const SIGNUP_ROLES = ["business", "influencer"] as const;
 export type SignupRole = (typeof SIGNUP_ROLES)[number];
@@ -47,9 +51,7 @@ function newPasswordProblem(password: string): string | null {
 
 const normaliseEmail = (raw: string) => raw.trim().toLowerCase();
 
-export function parseSignUpForm(
-  form: FormData,
-): Parsed<
+export function parseSignUpForm(form: FormData): Parsed<
   {
     email: string;
     password: string;

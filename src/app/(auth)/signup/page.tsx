@@ -37,7 +37,9 @@ async function FormWithRole({
   return (
     <SignUpForm
       initialRole={signupRoleFromParam(role)}
-      initialHandle={typeof handle === "string" ? handle.slice(0, 31) : undefined}
+      initialHandle={
+        typeof handle === "string" ? handle.slice(0, 31) : undefined
+      }
     />
   );
 }

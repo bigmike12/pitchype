@@ -17,6 +17,7 @@ import {
   type HubThemeName,
 } from "@/lib/hub";
 import { profilePhotoUrl } from "@/lib/storage";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
   createSessionClient,
@@ -103,9 +104,8 @@ export async function getHubPage(handle: string): Promise<HubPageData | null> {
 export async function listHubHandles(): Promise<
   { handle: string; updatedAt: string }[]
 > {
-  const { data, error } = await createAnonServerClient().rpc(
-    "list_hub_handles",
-  );
+  const { data, error } =
+    await createAnonServerClient().rpc("list_hub_handles");
   if (error) throw new Error(`hub handles lookup failed (${error.code})`);
   return data.map((row) => ({ handle: row.handle, updatedAt: row.updated_at }));
 }
@@ -226,7 +226,8 @@ export async function saveMyHub(userId: string, input: HubSave): Promise<void> {
   const supabase = await createSessionClient();
 
   const links = await supabase.rpc("save_hub_links", { links: input.links });
-  if (links.error) throw new Error(`hub links save failed (${links.error.code})`);
+  if (links.error)
+    throw new Error(`hub links save failed (${links.error.code})`);
 
   for (const [platform, show] of Object.entries(input.platformsOnHub)) {
     const { error } = await supabase
@@ -280,7 +281,8 @@ export async function setFirstHandle(handle: string): Promise<string> {
     new_handle: handle,
   });
   if (error) throw new Error(`first handle failed (${error.code})`);
-  if (!HANDLE_ANSWERS.has(data)) throw new Error("first handle: unknown answer");
+  if (!HANDLE_ANSWERS.has(data))
+    throw new Error("first handle: unknown answer");
   return data;
 }
 
@@ -291,6 +293,52 @@ export async function changeHandleOnce(handle: string): Promise<string> {
     new_handle: handle,
   });
   if (error) throw new Error(`handle change failed (${error.code})`);
-  if (!HANDLE_ANSWERS.has(data)) throw new Error("handle change: unknown answer");
+  if (!HANDLE_ANSWERS.has(data))
+    throw new Error("handle change: unknown answer");
   return data;
+}
+
+// Views and clicks (migration 20261207100500) ---------------------------------------
+
+/** Counts a visit to a visible hub; once per visitor per Lagos day. Server only. */
+export async function recordHubView(
+  handle: string,
+  visitorHash: string,
+): Promise<void> {
+  const { error } = await createAdminClient().rpc("record_hub_view", {
+    h: handle,
+    visitor: visitorHash,
+  });
+  if (error) throw new Error(`hub view failed (${error.code})`);
+}
+
+/**
+ * Counts a click (unless visitorHash is null) and answers the link's
+ * address, or null if the link or its hub isn't showing. Server only.
+ */
+export async function recordHubLinkClick(
+  linkId: string,
+  visitorHash: string | null,
+): Promise<string | null> {
+  const { data, error } = await createAdminClient().rpc(
+    "record_hub_link_click",
+    // The generated types don't model SQL nulls for function arguments.
+    { link: linkId, visitor: visitorHash as string },
+  );
+  if (error) throw new Error(`hub link click failed (${error.code})`);
+  return data ?? null;
+}
+
+export type HubStats = {
+  views7: number;
+  views30: number;
+  links: { id: string; title: string; clicks7: number; clicks30: number }[];
+};
+
+/** The signed-in creator's own views and clicks for the editor. */
+export async function getMyHubStats(): Promise<HubStats> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("hub_stats");
+  if (error) throw new Error(`hub stats failed (${error.code})`);
+  return data as unknown as HubStats;
 }

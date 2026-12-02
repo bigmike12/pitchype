@@ -121,7 +121,10 @@ export async function saveHubAction(
     }
   }
 
-  if (Object.keys(linkErrors).length > 0 || Object.keys(socialErrors).length > 0) {
+  if (
+    Object.keys(linkErrors).length > 0 ||
+    Object.keys(socialErrors).length > 0
+  ) {
     return {
       ok: false,
       message: "Some links need fixing before you can save.",

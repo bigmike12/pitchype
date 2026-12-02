@@ -19,7 +19,10 @@ test("hub paths are rewritten on the hub host, in order", () => {
       ["/hype/return", "/hub/hype/return"],
       ["/l/:id", "/hub/l/:id"],
       ["/api/hub/:path*", "/api/hub/:path*"],
-      ["/:handle((?!(?:_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest)$)[^/.]+)", "/hub/:handle"],
+      [
+        "/:handle((?!(?:_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest)$)[^/.]+)",
+        "/hub/:handle",
+      ],
       [
         "/:handle((?!(?:_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest)$)[^/.]+)/report",
         "/hub/:handle/report",
@@ -63,12 +66,20 @@ test("a port in HUB_HOST is dropped: Next matches the host name only", () => {
 // must not then be read as the handle "hub" (it rendered /hub/hub).
 test("the handle rule never matches a hub path or a framework path", () => {
   const { beforeFiles } = hubRewrites("pitchype.me");
-  const handleRule = beforeFiles.find((rule) => rule.destination === "/hub/:handle");
+  const handleRule = beforeFiles.find(
+    (rule) => rule.destination === "/hub/:handle",
+  );
   assert.ok(handleRule);
   const pattern = handleRule.source.match(/^\/:handle\((.*)\)$/)?.[1];
   assert.ok(pattern);
   const matches = (segment: string) => new RegExp(`^${pattern}$`).test(segment);
-  for (const path of ["hub", "_next", "icon", "apple-icon", "opengraph-image"]) {
+  for (const path of [
+    "hub",
+    "_next",
+    "icon",
+    "apple-icon",
+    "opengraph-image",
+  ]) {
     assert.equal(matches(path), false, path);
   }
   for (const handle of ["ada", "hubert", "iconic", "api-man"]) {

@@ -34,7 +34,11 @@ export async function ogFonts() {
  * Our images are WebP, which the renderer can't decode: fetch one and hand it
  * over as a PNG data URL, or null if it can't be had (the card still renders).
  */
-export async function asPngDataUrl(url: string | null, width: number, height: number) {
+export async function asPngDataUrl(
+  url: string | null,
+  width: number,
+  height: number,
+) {
   if (!url) return null;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) });

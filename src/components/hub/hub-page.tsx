@@ -164,8 +164,8 @@ function WorkWithMe({ handle, mode }: { handle: string; mode: Mode }) {
         Work with me
       </h2>
       <p className="mt-1 text-sm text-(--hub-muted)">
-        Brands can hire me on Pitchype, with payment held safely until the
-        work is done.
+        Brands can hire me on Pitchype, with payment held safely until the work
+        is done.
       </p>
       <Target
         mode={mode}

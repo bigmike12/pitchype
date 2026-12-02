@@ -1251,6 +1251,58 @@ export type Database = {
           },
         ]
       }
+      hub_daily_visits: {
+        Row: {
+          day: string
+          user_id: string
+          visitor_hash: string
+        }
+        Insert: {
+          day: string
+          user_id: string
+          visitor_hash: string
+        }
+        Update: {
+          day?: string
+          user_id?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_daily_visits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hub_link_clicks: {
+        Row: {
+          day: string
+          link_id: string
+          visitor_hash: string
+        }
+        Insert: {
+          day: string
+          link_id: string
+          visitor_hash: string
+        }
+        Update: {
+          day?: string
+          link_id?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_link_clicks_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "hub_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hub_links: {
         Row: {
           created_at: string
@@ -3278,6 +3330,7 @@ export type Database = {
       }
       hub_page: { Args: { h: string }; Returns: Json }
       hub_sections_valid: { Args: { sections: string[] }; Returns: boolean }
+      hub_stats: { Args: never; Returns: Json }
       hub_visible: {
         Args: { p: Database["public"]["Tables"]["influencer_profiles"]["Row"] }
         Returns: boolean
@@ -3483,6 +3536,14 @@ export type Database = {
           note: string
         }
         Returns: string
+      }
+      record_hub_link_click: {
+        Args: { link: string; visitor: string }
+        Returns: string
+      }
+      record_hub_view: {
+        Args: { h: string; visitor: string }
+        Returns: undefined
       }
       record_reconciliation: {
         Args: { paystack_balance_kobo: number }

@@ -74,7 +74,8 @@ export function HubEditor({ hub }: { hub: MyHub }) {
     hub.links.map((link) => ({ ...link, key: link.id })),
   );
   const [platformsOnHub, setPlatformsOnHub] = useState<Record<string, boolean>>(
-    () => Object.fromEntries(hub.platforms.map((p) => [p.platform, p.showOnHub])),
+    () =>
+      Object.fromEntries(hub.platforms.map((p) => [p.platform, p.showOnHub])),
   );
   const [socialLinks, setSocialLinks] = useState<Record<string, string>>(() =>
     Object.fromEntries(hub.socialLinks.map((s) => [s.platform, s.url])),
@@ -83,7 +84,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [pending, startTransition] = useTransition();
 
-  const enabledSections = sections.filter((row) => row.on).map((row) => row.section);
+  const enabledSections = sections
+    .filter((row) => row.on)
+    .map((row) => row.section);
 
   const socials: HubSocial[] = [
     ...hub.platforms
@@ -266,9 +269,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
 
           <SectionCard title="Sections" id="hub-sections" padded>
             <p className="text-sm text-muted">
-              Turn sections on or off and set their order. “Hype” lets fans
-              send you tips; “Work with me” shows while your marketplace
-              profile is published.
+              Turn sections on or off and set their order. “Hype” lets fans send
+              you tips; “Work with me” shows while your marketplace profile is
+              published.
             </p>
             <ol className="mt-3 divide-y divide-hairline">
               {sections.map((row, index) => (
@@ -280,7 +283,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
                       onChange={(event) =>
                         setSections((current) =>
                           current.map((r, i) =>
-                            i === index ? { ...r, on: event.target.checked } : r,
+                            i === index
+                              ? { ...r, on: event.target.checked }
+                              : r,
                           ),
                         )
                       }
@@ -296,7 +301,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
                     size="icon"
                     aria-label={`Move ${HUB_SECTION_LABELS[row.section]} up`}
                     disabled={index === 0}
-                    onClick={() => setSections((c) => move(c, index, index - 1))}
+                    onClick={() =>
+                      setSections((c) => move(c, index, index - 1))
+                    }
                   >
                     <ArrowUp aria-hidden="true" />
                   </Button>
@@ -306,7 +313,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
                     size="icon"
                     aria-label={`Move ${HUB_SECTION_LABELS[row.section]} down`}
                     disabled={index === sections.length - 1}
-                    onClick={() => setSections((c) => move(c, index, index + 1))}
+                    onClick={() =>
+                      setSections((c) => move(c, index, index + 1))
+                    }
                   >
                     <ArrowDown aria-hidden="true" />
                   </Button>
@@ -319,7 +328,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
             title="Links"
             id="hub-links"
             padded
-            aside={<span className="text-sm text-muted">{links.length} of 20</span>}
+            aside={
+              <span className="text-sm text-muted">{links.length} of 20</span>
+            }
           >
             {links.length === 0 && (
               <p className="text-sm text-muted">
@@ -410,7 +421,9 @@ export function HubEditor({ hub }: { hub: MyHub }) {
                       aria-label={`Delete “${link.title || "this link"}”`}
                       className="ml-auto"
                       onClick={() =>
-                        setLinks((current) => current.filter((_, i) => i !== index))
+                        setLinks((current) =>
+                          current.filter((_, i) => i !== index),
+                        )
                       }
                     >
                       <Trash2 aria-hidden="true" />
@@ -443,8 +456,8 @@ export function HubEditor({ hub }: { hub: MyHub }) {
 
           <SectionCard title="Socials" id="hub-socials" padded>
             <p className="text-sm text-muted">
-              Showing a handle here makes it public, including to businesses
-              who aren’t signed in.
+              Showing a handle here makes it public, including to businesses who
+              aren’t signed in.
             </p>
             {hub.platforms.length > 0 && (
               <ul className="mt-3 space-y-2">

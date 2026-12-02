@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 
 import { HubPage } from "@/components/hub/hub-page";
 import type { HubPageData } from "@/components/hub/types";
+import { ViewBeacon } from "@/components/hub/view-beacon";
 import { findSlugRedirect } from "@/lib/db/creators";
 import { getHubPage } from "@/lib/db/hub";
 import { checkHandleShape, normaliseHandle } from "@/lib/handles";
@@ -57,6 +58,7 @@ export default async function HubHandlePage({ params }: { params: Params }) {
   return (
     <main id="main">
       <HubPage data={data} mode="public" />
+      <ViewBeacon handle={data.handle} />
     </main>
   );
 }

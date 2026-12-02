@@ -32,11 +32,17 @@ test("links must be https, short enough and not a contact route", () => {
     [{ title: "Site", url: "not a url" }, "url"],
     [{ title: "Site", url: `https://example.com/${"a".repeat(2048)}` }, "url"],
     [{ title: "Chat", url: "https://wa.me/2348031234567" }, "blocked_host"],
-    [{ title: "Chat", url: "https://api.whatsapp.com/send?phone=1" }, "blocked_host"],
+    [
+      { title: "Chat", url: "https://api.whatsapp.com/send?phone=1" },
+      "blocked_host",
+    ],
     [{ title: "Group", url: "https://chat.whatsapp.com/abc" }, "blocked_host"],
     [{ title: "Channel", url: "https://t.me/ada" }, "blocked_host"],
     [{ title: "Call 08031234567", url: "https://example.com" }, "contact"],
-    [{ title: "Site", url: "https://example.com/?to=ada@example.com" }, "contact"],
+    [
+      { title: "Site", url: "https://example.com/?to=ada@example.com" },
+      "contact",
+    ],
     [{ title: "", url: "https://example.com" }, "title"],
     [{ title: "a".repeat(61), url: "https://example.com" }, "title"],
   ];
@@ -47,12 +53,27 @@ test("links must be https, short enough and not a contact route", () => {
 
 test("a social link must be on that platform's site", () => {
   assert.equal(checkSocialUrl("facebook", "https://evil.com/ada"), false);
-  assert.equal(checkSocialUrl("facebook", "https://www.facebook.com/ada"), true);
-  assert.equal(checkSocialUrl("facebook", "https://facebook.com.evil.com"), false);
+  assert.equal(
+    checkSocialUrl("facebook", "https://www.facebook.com/ada"),
+    true,
+  );
+  assert.equal(
+    checkSocialUrl("facebook", "https://facebook.com.evil.com"),
+    false,
+  );
   assert.equal(checkSocialUrl("threads", "https://www.threads.net/@ada"), true);
-  assert.equal(checkSocialUrl("snapchat", "https://snapchat.com/add/ada"), true);
-  assert.equal(checkSocialUrl("linkedin", "https://ng.linkedin.com/in/ada"), true);
-  assert.equal(checkSocialUrl("spotify", "https://open.spotify.com/artist/1"), true);
+  assert.equal(
+    checkSocialUrl("snapchat", "https://snapchat.com/add/ada"),
+    true,
+  );
+  assert.equal(
+    checkSocialUrl("linkedin", "https://ng.linkedin.com/in/ada"),
+    true,
+  );
+  assert.equal(
+    checkSocialUrl("spotify", "https://open.spotify.com/artist/1"),
+    true,
+  );
   assert.equal(checkSocialUrl("spotify", "https://spotify.evil.com"), false);
   assert.equal(checkSocialUrl("website", "https://ada.example.com"), true);
   assert.equal(checkSocialUrl("website", "http://ada.example.com"), false);
