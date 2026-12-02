@@ -2138,18 +2138,21 @@ export type Database = {
         Row: {
           email_applications: boolean
           email_campaigns: boolean
+          email_hypes: boolean
           email_messages: boolean
           user_id: string
         }
         Insert: {
           email_applications?: boolean
           email_campaigns?: boolean
+          email_hypes?: boolean
           email_messages?: boolean
           user_id: string
         }
         Update: {
           email_applications?: boolean
           email_campaigns?: boolean
+          email_hypes?: boolean
           email_messages?: boolean
           user_id?: string
         }
@@ -3210,6 +3213,7 @@ export type Database = {
           email: string
           email_applications: boolean
           email_campaigns: boolean
+          email_hypes: boolean
           email_messages: boolean
           id: string
           kind: string
@@ -3912,7 +3916,12 @@ export type Database = {
         Returns: string
       }
       save_email_preferences: {
-        Args: { applications: boolean; campaigns: boolean; messages: boolean }
+        Args: {
+          applications: boolean
+          campaigns: boolean
+          hypes?: boolean
+          messages: boolean
+        }
         Returns: undefined
       }
       save_hub_links: { Args: { links: Json }; Returns: undefined }
@@ -4279,6 +4288,9 @@ export type Database = {
         | "cover_removed"
         | "feedback_shipped"
         | "campaign_attachment_removed"
+        | "hype_received"
+        | "hype_reversed"
+        | "hype_debt_cleared"
       payment_model: "fixed" | "per_click"
       report_reason:
         | "inappropriate_photo"
@@ -4540,6 +4552,9 @@ export const Constants = {
         "cover_removed",
         "feedback_shipped",
         "campaign_attachment_removed",
+        "hype_received",
+        "hype_reversed",
+        "hype_debt_cleared",
       ],
       payment_model: ["fixed", "per_click"],
       report_reason: [

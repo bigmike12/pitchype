@@ -814,3 +814,64 @@ test("a shipped request without a note ends at its title", () => {
   );
   assert.equal(d?.body, "#42 Dark mode");
 });
+
+test("a Hype tells the creator who sent it, their share and when they can withdraw it", () => {
+  const view = describeNotification(
+    row("hype_received", {
+      supporterName: "Ada",
+      amountKobo: 100_000,
+      netKobo: 95_000,
+      clearsAt: "2026-12-09T09:00:00Z",
+    }),
+    "influencer",
+  );
+  assert.deepEqual(view, {
+    title: "Ada sent you a ₦1,000 Hype",
+    body: "₦950 is yours after our 5%. You can withdraw it from 9 Dec 2026.",
+    href: "/hypes",
+  });
+});
+
+test("an anonymous Hype comes from someone", () => {
+  const view = describeNotification(
+    row("hype_received", { supporterName: null, amountKobo: 50_000 }),
+    "influencer",
+  );
+  assert.equal(view?.title, "Someone sent you a ₦500 Hype");
+});
+
+test("a reversed Hype says what was taken and what's owed, plainly", () => {
+  const owed = describeNotification(
+    row("hype_reversed", {
+      amountKobo: 100_000,
+      takenKobo: 30_000,
+      debtKobo: 65_000,
+    }),
+    "influencer",
+  );
+  assert.deepEqual(owed, {
+    title: "A ₦1,000 Hype was reversed by the fan’s bank",
+    body: "₦300 was taken back from your balance. You owe ₦650. Withdrawals are paused until it’s cleared.",
+    href: "/wallet",
+  });
+  const settled = describeNotification(
+    row("hype_reversed", {
+      amountKobo: 100_000,
+      takenKobo: 95_000,
+      debtKobo: 0,
+    }),
+    "influencer",
+  );
+  assert.equal(settled?.body, "₦950 was taken back from your balance.");
+});
+
+test("clearing the debt reopens withdrawals", () => {
+  assert.deepEqual(
+    describeNotification(row("hype_debt_cleared"), "influencer"),
+    {
+      title: "You’re all clear",
+      body: "Withdrawals are open again.",
+      href: "/wallet",
+    },
+  );
+});

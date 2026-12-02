@@ -3,6 +3,7 @@
 // turns that into what a person reads, so copy changes need no migration.
 
 import { formatDay } from "./campaign.ts";
+import { lagosDate } from "./checkpoints.ts";
 import {
   formatDateTime,
   PLATFORM_RULES,
@@ -408,6 +409,24 @@ export function describeNotification(
         href: "/feedback",
       };
     }
+    case "hype_received":
+      return {
+        title: hypeReceivedTitle(d),
+        body: hypeShareLine(d),
+        href: "/hypes",
+      };
+    case "hype_reversed":
+      return {
+        title: hypeReversedTitle(d),
+        body: hypeReversedBody(d),
+        href: "/wallet",
+      };
+    case "hype_debt_cleared":
+      return {
+        title: "You’re all clear",
+        body: "Withdrawals are open again.",
+        href: "/wallet",
+      };
     case "identity_needs_review":
       return {
         title: "We’re taking a closer look",
@@ -558,6 +577,55 @@ export function payoutSentBody(d: Record<string, unknown>): string {
   const fee = transferFee(amount);
   if (fee >= amount) return "It’s on its way to your bank account.";
   return `${formatNaira(amount - fee)} is on its way to your bank after the ${formatNaira(fee)} transfer cost.`;
+}
+
+/** "₦1,000 " ready to sit before "Hype", or "" if the amount is missing. */
+function hypeAmount(d: Record<string, unknown>): string {
+  const amount = kobo(d.amountKobo);
+  return amount === null ? "" : `${formatNaira(amount)} `;
+}
+
+/** "Ada sent you a ₦1,000 Hype"; "Someone" when the fan stayed anonymous. */
+export function hypeReceivedTitle(d: Record<string, unknown>): string {
+  const from =
+    typeof d.supporterName === "string" && d.supporterName.trim() !== ""
+      ? d.supporterName
+      : "Someone";
+  const amount = hypeAmount(d);
+  return `${from} sent you ${amount ? `a ${amount}` : "a "}Hype`;
+}
+
+/** "₦950 is yours after our 5%. You can withdraw it from 9 Dec 2026." */
+export function hypeShareLine(d: Record<string, unknown>): string | null {
+  const net = kobo(d.netKobo);
+  const clearsAt = typeof d.clearsAt === "string" ? new Date(d.clearsAt) : null;
+  const when =
+    clearsAt && !Number.isNaN(clearsAt.getTime())
+      ? ` You can withdraw it from ${formatDay(lagosDate(clearsAt))}.`
+      : "";
+  if (net === null) return when.trim() || null;
+  return `${formatNaira(net)} is yours after our 5%.${when}`;
+}
+
+export function hypeReversedTitle(d: Record<string, unknown>): string {
+  const amount = hypeAmount(d);
+  return `${amount ? `A ${amount}` : "A "}Hype was reversed by the fan’s bank`;
+}
+
+/** What came back out of their balance and, if any, what they now owe. */
+export function hypeReversedBody(d: Record<string, unknown>): string | null {
+  const taken = kobo(d.takenKobo);
+  const debt = kobo(d.debtKobo);
+  const parts: string[] = [];
+  if (taken !== null && taken > 0) {
+    parts.push(`${formatNaira(taken)} was taken back from your balance.`);
+  }
+  if (debt !== null && debt > 0) {
+    parts.push(
+      `You owe ${formatNaira(debt)}. Withdrawals are paused until it’s cleared.`,
+    );
+  }
+  return parts.length > 0 ? parts.join(" ") : null;
 }
 
 export function kobo(value: unknown): number | null {

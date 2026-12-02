@@ -10,8 +10,18 @@ import {
 } from "./notification-email.ts";
 import { describeNotification } from "./notifications.ts";
 
-const ALL_OFF = { applications: false, campaigns: false, messages: false };
-const ALL_EMAILS_ON = { applications: true, campaigns: true, messages: true };
+const ALL_OFF = {
+  applications: false,
+  campaigns: false,
+  messages: false,
+  hypes: false,
+};
+const ALL_EMAILS_ON = {
+  applications: true,
+  campaigns: true,
+  messages: true,
+  hypes: true,
+};
 
 const describes = (kind: string) =>
   describeNotification(
@@ -79,6 +89,8 @@ test("money and deadline kinds always send", () => {
     "identity_failed",
     "identity_needs_review",
     "feedback_shipped",
+    "hype_reversed",
+    "hype_debt_cleared",
   ];
   for (const kind of always) {
     assert.equal(wantsEmail(kind, ALL_OFF), true, kind);
@@ -99,6 +111,7 @@ test("switches control their group", () => {
     ],
     campaigns: ["campaign_approved", "campaign_sent_back"],
     messages: ["new_message"],
+    hypes: ["hype_received"],
   } as const;
 
   for (const [group, kinds] of Object.entries(groups)) {
@@ -132,19 +145,23 @@ test("an unknown kind is not emailed", () => {
 test("parseEmailPreferences reads checkboxes", () => {
   const form = new FormData();
   form.set("messages", "on");
+  form.set("hypes", "on");
   assert.deepEqual(parseEmailPreferences(form), {
     applications: false,
     campaigns: false,
     messages: true,
+    hypes: true,
   });
 });
 
-test("a person who has chosen nothing gets no chat email", () => {
+test("a person who has chosen nothing gets no chat email, but does hear about Hypes", () => {
   assert.deepEqual(DEFAULT_EMAIL_PREFERENCES, {
     applications: true,
     campaigns: true,
     messages: false,
+    hypes: true,
   });
+  assert.equal(wantsEmail("hype_received", DEFAULT_EMAIL_PREFERENCES), true);
   assert.equal(wantsEmail("new_message", DEFAULT_EMAIL_PREFERENCES), false);
   assert.equal(
     wantsEmail("application_received", DEFAULT_EMAIL_PREFERENCES),

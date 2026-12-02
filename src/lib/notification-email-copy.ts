@@ -14,6 +14,10 @@ import { formatDateTime } from "./creator-profile.ts";
 import { formatNaira } from "./money.ts";
 import {
   describeNotification,
+  hypeReceivedTitle,
+  hypeReversedBody,
+  hypeReversedTitle,
+  hypeShareLine,
   identityFailureLine,
   kobo,
   payoutAmount,
@@ -736,6 +740,46 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See your requests",
       };
     }
+
+    // Hypes -----------------------------------------------------------------
+    case "hype_received": {
+      const share = hypeShareLine(d);
+      return {
+        subject: hypeReceivedTitle(d),
+        blocks: [
+          p("A fan just sent you a Hype from your Pitchype page. Nice one."),
+          ...quote("Their message", text(d.message)),
+          ...(share ? [p(share)] : []),
+        ],
+        button: "See your Hypes",
+      };
+    }
+    case "hype_reversed": {
+      const body = hypeReversedBody(d);
+      return {
+        subject: hypeReversedTitle(d),
+        blocks: [
+          p(
+            "The fan asked their bank to take the payment back, and the bank agreed, so the money went back to them.",
+          ),
+          ...(body ? [p(body)] : []),
+          p(
+            `New Hypes pay off what’s owed first as they clear. If you think this is wrong, write to us at ${CONTACT_EMAIL}.`,
+          ),
+        ],
+        button: "See your wallet",
+      };
+    }
+    case "hype_debt_cleared":
+      return {
+        subject: "You’re all clear",
+        blocks: [
+          p(
+            "What you owed from a reversed Hype is paid off. Withdrawals are open again.",
+          ),
+        ],
+        button: "See your wallet",
+      };
 
     // Chat ------------------------------------------------------------------
     case "new_message": {

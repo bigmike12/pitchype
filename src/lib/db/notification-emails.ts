@@ -64,6 +64,7 @@ export async function claimDueEmails(max: number): Promise<DueEmail[]> {
       applications: r.email_applications,
       campaigns: r.email_campaigns,
       messages: r.email_messages,
+      hypes: r.email_hypes,
     },
     // Read defensively: code that ships before the 20261203100000 migration
     // gets no name column, and greets "Hi there" instead of failing.
@@ -94,7 +95,7 @@ export async function getMyEmailPreferences(): Promise<EmailPreferences> {
   const supabase = await createSessionClient();
   const { data, error } = await supabase
     .from("notification_preferences")
-    .select("email_applications, email_campaigns, email_messages")
+    .select("email_applications, email_campaigns, email_messages, email_hypes")
     .maybeSingle();
   if (error) throw new Error(`email preferences failed (${error.code})`);
   if (!data) return DEFAULT_EMAIL_PREFERENCES;
@@ -102,6 +103,7 @@ export async function getMyEmailPreferences(): Promise<EmailPreferences> {
     applications: data.email_applications,
     campaigns: data.email_campaigns,
     messages: data.email_messages,
+    hypes: data.email_hypes,
   };
 }
 
@@ -114,6 +116,7 @@ export async function saveMyEmailPreferences(
     applications: preferences.applications,
     campaigns: preferences.campaigns,
     messages: preferences.messages,
+    hypes: preferences.hypes,
   });
   if (error) throw new Error(`save email preferences failed (${error.code})`);
 }

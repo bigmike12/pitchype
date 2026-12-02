@@ -58,6 +58,13 @@ const TYPICAL = {
   number: 12,
   kind: "creator_nin",
   reason: "selfie_mismatch",
+  supporterName: "Ada",
+  amountKobo: 100_000,
+  netKobo: 95_000,
+  clearsAt: "2026-12-09T09:00:00Z",
+  message: "Love the recipes!",
+  takenKobo: 30_000,
+  debtKobo: 65_000,
 };
 
 const all = (copy: EmailCopy) => emailText(copy);
@@ -243,4 +250,35 @@ test("no emoji anywhere in the copy", () => {
 test("a subject that starts with the fallback title is capitalised", () => {
   const copy = describeEmail(row("campaign_approved", {}), "business")!;
   assert.match(copy.subject, /^Your campaign/);
+});
+
+test("a Hype email names the fan, the amount, the creator's share and the fan's message", () => {
+  const copy = describeEmail(row("hype_received", TYPICAL), "influencer");
+  assert.ok(copy);
+  assert.equal(copy.subject, "Ada sent you a ₦1,000 Hype");
+  const words = emailText(copy);
+  assert.match(words, /₦950 is yours after our 5%/);
+  assert.match(words, /9 Dec 2026/);
+  assert.match(words, /Love the recipes!/);
+  assert.equal(copy.href, "/hypes");
+});
+
+test("an anonymous Hype email says someone", () => {
+  const copy = describeEmail(
+    row("hype_received", { ...TYPICAL, supporterName: null }),
+    "influencer",
+  );
+  assert.equal(copy?.subject, "Someone sent you a ₦1,000 Hype");
+});
+
+test("a reversed Hype email says what was taken, what's owed and that withdrawals are paused", () => {
+  const copy = describeEmail(row("hype_reversed", TYPICAL), "influencer");
+  assert.ok(copy);
+  assert.equal(copy.subject, "A ₦1,000 Hype was reversed by the fan’s bank");
+  const words = emailText(copy);
+  assert.match(words, /₦300/);
+  assert.match(
+    words,
+    /You owe ₦650\. Withdrawals are paused until it’s cleared\./,
+  );
 });

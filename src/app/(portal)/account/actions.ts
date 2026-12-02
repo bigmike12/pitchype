@@ -97,7 +97,10 @@ export async function updateEmailPreferencesAction(
   // Admins have no bell and receive no notifications, so nothing to switch.
   if (user.role === "admin") redirect("/home");
 
-  const preferences = parseEmailPreferences(form);
+  const parsed = parseEmailPreferences(form);
+  // Only creators see the Hype switch; for anyone else it stays on, unused.
+  const preferences =
+    user.role === "influencer" ? parsed : { ...parsed, hypes: true };
   try {
     await saveMyEmailPreferences(preferences);
   } catch (error) {
