@@ -10,7 +10,12 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { requireRole } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/creator-profile";
-import { listMyHypes, MY_HYPES_PAGE_SIZE, type MyHype } from "@/lib/db/hypes";
+import {
+  clearDueHypesOf,
+  listMyHypes,
+  MY_HYPES_PAGE_SIZE,
+  type MyHype,
+} from "@/lib/db/hypes";
 import { hypeStatusWords } from "@/lib/hype-wallet";
 import { formatNaira } from "@/lib/money";
 import { pageCount, pagedHref, parsePage } from "@/lib/paging";
@@ -74,7 +79,9 @@ function HideControl({ hype }: { hype: MyHype }) {
 }
 
 async function HypesContent({ searchParams }: { searchParams: SearchParams }) {
-  await requireRole("influencer");
+  const user = await requireRole("influencer");
+  // Shown as cleared, not "on hold" with a date already past.
+  await clearDueHypesOf(user.id);
   const { page: pageParam } = await searchParams;
   const page = parsePage(pageParam);
   const { rows, count, totals } = await listMyHypes(page);

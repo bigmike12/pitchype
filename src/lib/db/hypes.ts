@@ -132,6 +132,19 @@ export async function clearDueHypes(): Promise<number> {
   return data ?? 0;
 }
 
+/**
+ * Clears one creator's Hypes whose hold is over, so their wallet and Hypes
+ * page never wait for the daily job (design §6.5). The same function the job
+ * and request_payout() run, under the same locks, so repeating it is safe. A
+ * failure leaves them held for the job; the page still loads.
+ */
+export async function clearDueHypesOf(userId: string): Promise<void> {
+  const { error } = await createAdminClient().rpc("clear_due_hypes", {
+    person: userId,
+  });
+  if (error) console.error(`clearing due hypes failed (${error.code})`);
+}
+
 /** The daily job: Hypes started over 24 hours ago and never paid. */
 export async function abandonStaleHypes(): Promise<number> {
   const { data, error } = await createAdminClient().rpc("abandon_stale_hypes");

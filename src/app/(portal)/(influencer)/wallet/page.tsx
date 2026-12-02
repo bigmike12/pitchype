@@ -20,7 +20,11 @@ import {
 import { requireRole } from "@/lib/auth";
 import { isIdentityVerified } from "@/lib/db/identity";
 import { formatDate, formatDateTime } from "@/lib/creator-profile";
-import { getEarlyReleasePreview, listHeldHypes } from "@/lib/db/hypes";
+import {
+  clearDueHypesOf,
+  getEarlyReleasePreview,
+  listHeldHypes,
+} from "@/lib/db/hypes";
 import {
   getCreatorWalletSummary,
   getWalletBalance,
@@ -110,6 +114,9 @@ function StatementRow({
 async function WalletContent({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireRole("influencer");
   const { bank, page, payouts: payoutsPage } = await searchParams;
+  // Hypes past their hold move to the balance before it's read, so a creator
+  // never waits for the daily job to ask for a payout.
+  await clearDueHypesOf(user.id);
   // The balance is read with the secret-key client, so the id is the signed-in
   // person's, never anything from the request.
   const [
