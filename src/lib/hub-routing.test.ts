@@ -21,6 +21,10 @@ test("hub paths are rewritten on the hub host, in order", () => {
       ["/api/hub/:path*", "/api/hub/:path*"],
       ["/:handle((?!(?:_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest)$)[^/.]+)", "/hub/:handle"],
       [
+        "/:handle((?!(?:_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest)$)[^/.]+)/report",
+        "/hub/:handle/report",
+      ],
+      [
         "/:path((?!_next/|api/hub/|hub/|hype/return$|l/)[^/]+/.+)",
         "/hub/not-found",
       ],

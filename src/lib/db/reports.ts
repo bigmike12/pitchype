@@ -40,6 +40,8 @@ export type OpenReport = {
     hidden: boolean;
     /** Samples still up, for taking one down. */
     samples: { id: string; imageUrl: string; caption: string | null }[];
+    /** Their Hub (pitchype.me/<handle>): reports can come from there too. */
+    hub: { published: boolean; links: { title: string; url: string }[] };
   };
 };
 
@@ -48,7 +50,7 @@ export async function listOpenReports(): Promise<OpenReport[]> {
   const { data, error } = await supabase
     .from("profile_reports")
     .select(
-      "id, reason, details, created_at, user_id, influencer_profiles (display_name, slug, photo_version, cover_version, media_key, hidden_at)",
+      "id, reason, details, created_at, user_id, influencer_profiles (display_name, slug, photo_version, cover_version, media_key, hidden_at, hub_published)",
     )
     .is("resolved_at", null)
     .order("created_at")
@@ -68,6 +70,17 @@ export async function listOpenReports(): Promise<OpenReport[]> {
     : { data: [], error: null };
   if (samples.error) {
     throw new Error(`report samples lookup failed (${samples.error.code})`);
+  }
+  // Admins read every Hub link (RLS).
+  const hubLinks = reported.length
+    ? await supabase
+        .from("hub_links")
+        .select("user_id, title, url")
+        .in("user_id", reported)
+        .order("position")
+    : { data: [], error: null };
+  if (hubLinks.error) {
+    throw new Error(`report hub links lookup failed (${hubLinks.error.code})`);
   }
 
   return data.map((r) => {
@@ -106,6 +119,14 @@ export async function listOpenReports(): Promise<OpenReport[]> {
               ]
             : [],
         ),
+        hub: {
+          published: Boolean(r.influencer_profiles?.hub_published),
+          links: hubLinks.data.flatMap((link) =>
+            link.user_id === r.user_id
+              ? [{ title: link.title, url: link.url }]
+              : [],
+          ),
+        },
       },
     };
   });

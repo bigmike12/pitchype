@@ -44,6 +44,10 @@ export function hubRewrites(hubHost: string): { beforeFiles: Rewrite[] } {
       onHub("/l/:id", "/hub/l/:id"),
       onHub("/api/hub/:path*", "/api/hub/:path*"),
       onHub(`/:handle((?!(?:${FRAMEWORK_PATHS})$)[^/.]+)`, "/hub/:handle"),
+      onHub(
+        `/:handle((?!(?:${FRAMEWORK_PATHS})$)[^/.]+)/report`,
+        "/hub/:handle/report",
+      ),
       // Every other path with two or more parts (the rest of pitchype.com) is
       // a 404 here, so the site isn't served twice under two domains.
       onHub(

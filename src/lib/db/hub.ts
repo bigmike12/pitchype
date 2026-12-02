@@ -2,7 +2,7 @@
 // only through hub_page() and list_hub_handles(), which answer for visible
 // hubs and nothing else.
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 
 import type { HubPageData, HubSocial } from "@/components/hub/types";
 import type { Platform } from "@/lib/creator-profile";
@@ -24,6 +24,27 @@ import {
 
 /** The cache tag of one hub page; saving in the editor revalidates it. */
 export const hubTag = (handle: string) => `hub:${handle}`;
+
+/**
+ * Drops a creator's cached hub page after a change it shows: their photo,
+ * bio or platforms, or an admin hiding them. Server Actions only. Changes
+ * made elsewhere (a suspension from strikes) show within getHubPage's
+ * cache life.
+ */
+export async function refreshHubOf(userId: string): Promise<void> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("influencer_profiles")
+    .select("slug")
+    .eq("user_id", userId)
+    .maybeSingle();
+  // The change itself is saved; a stale page for a minute is the worst case.
+  if (error) {
+    console.error(`hub handle lookup failed (${error.code})`);
+    return;
+  }
+  if (data?.slug) updateTag(hubTag(data.slug));
+}
 
 type HubPageRow = {
   handle: string;
@@ -62,11 +83,13 @@ function toHubPageData(row: HubPageRow): HubPageData {
 
 /**
  * A visible hub's page, or null (unpublished, hidden, suspended or no such
- * handle: all the same). Cached per handle until the creator saves.
+ * handle: all the same). Cached per handle, dropped by refreshHubOf() and
+ * the editor's save; "minutes" bounds every other change (a suspension) to
+ * about a minute.
  */
 export async function getHubPage(handle: string): Promise<HubPageData | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(hubTag(handle));
   const { data, error } = await createAnonServerClient().rpc("hub_page", {
     h: handle,

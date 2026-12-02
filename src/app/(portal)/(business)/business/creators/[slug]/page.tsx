@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { ReportForm } from "@/app/(marketing)/creators/[slug]/report-form";
+import { ReportForm } from "@/components/creators/report-form";
 import { CreatorProfileView } from "@/components/creators/creator-profile-view";
 import { BlockControl } from "@/app/(portal)/account/block-control";
 import { startConversationAction } from "@/app/(portal)/inbox/actions";

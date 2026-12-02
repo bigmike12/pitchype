@@ -274,6 +274,15 @@ export function HubPage({
           >
             Made with Pitchype
           </Target>
+          {mode === "public" && (
+            <a
+              href={`/${data.handle}/report`}
+              rel="nofollow"
+              className="underline underline-offset-4"
+            >
+              Report this page
+            </a>
+          )}
           {footer}
         </footer>
       </div>

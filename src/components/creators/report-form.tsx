@@ -10,13 +10,14 @@ import { FormMessage } from "@/components/ui/form-message";
 import { MAX_REPORT_NOTE_LENGTH, REPORT_REASONS } from "@/lib/creator-profile";
 import { cn } from "@/lib/utils";
 
-import { reportCreatorAction, type ReportState } from "./actions";
+import { reportCreatorAction, type ReportState } from "./report-action";
 
 /**
  * "Report this profile", tucked into a disclosure so it's there for the few
- * who need it. <details> opens without JavaScript.
+ * who need it. <details> opens without JavaScript. The Hub's report page
+ * shows it open, since that page is only the form.
  */
-export function ReportForm({ slug }: { slug: string }) {
+export function ReportForm({ slug, open }: { slug: string; open?: boolean }) {
   const [state, formAction, pending] = useActionState<ReportState, FormData>(
     reportCreatorAction,
     { status: "idle" },
@@ -25,7 +26,7 @@ export function ReportForm({ slug }: { slug: string }) {
   const errors = state.errors ?? {};
 
   return (
-    <details className="group rounded-card bg-surface-soft">
+    <details open={open} className="group rounded-card bg-surface-soft">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-card px-4 py-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
         <Flag className="size-4" aria-hidden="true" />
         Report this profile

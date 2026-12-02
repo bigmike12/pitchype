@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { CreatorProfileView } from "@/components/creators/creator-profile-view";
 import { ProfileSkeleton } from "@/components/creators/profile-skeleton";
+import { ReportForm } from "@/components/creators/report-form";
 import { ShareProfileButton } from "@/components/creators/share-profile-button";
 import { buttonVariants } from "@/components/ui/button";
 import { getSignedInUser } from "@/lib/auth";
@@ -19,8 +20,6 @@ import {
 } from "@/lib/db/creators";
 import { stateLabel } from "@/lib/profile";
 import { SITE_URL } from "@/lib/site";
-
-import { ReportForm } from "./report-form";
 
 type Params = Promise<{ slug: string }>;
 
