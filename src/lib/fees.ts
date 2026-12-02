@@ -271,3 +271,79 @@ export function transferFee(amountKobo: number): number {
     amountKobo >= TRANSFER_STAMP_DUTY_FROM_KOBO ? TRANSFER_STAMP_DUTY_KOBO : 0;
   return tier!.feeKobo + stampDuty;
 }
+
+// Hypes: fan tips on the Creator Hub (design §6.2). These seed the hype_*
+// columns of fee_config; the database freezes the amounts on each hypes row.
+
+/** Pitchype's fee on a Hype, no minimum. 500 bps = 5%. */
+export const HYPE_FEE_BPS = 500;
+/** Smallest Hype: ₦500. */
+export const HYPE_MIN_KOBO = 50_000;
+/** Largest Hype: ₦500,000, to limit what a stolen card can do. */
+export const HYPE_MAX_KOBO = 50_000_000;
+/** Days a Hype is held before the creator can withdraw it. */
+export const HYPE_HOLD_DAYS = 7;
+/** Releasing held Hypes early costs 3% of what's held. */
+export const HYPE_EARLY_RELEASE_BPS = 300;
+
+const KOBO_PER_NAIRA = 100;
+
+function requireHypeAmount(amountKobo: number): void {
+  if (
+    !Number.isInteger(amountKobo) ||
+    amountKobo % KOBO_PER_NAIRA !== 0 ||
+    amountKobo < HYPE_MIN_KOBO ||
+    amountKobo > HYPE_MAX_KOBO
+  ) {
+    throw new Error(
+      `A Hype must be whole naira from ${HYPE_MIN_KOBO} to ${HYPE_MAX_KOBO} kobo, got ${amountKobo}`,
+    );
+  }
+}
+
+/**
+ * The processing charge added for the fan: the smallest whole-naira amount S
+ * with paystackCharge(A + S) <= S, so the creator's share never pays for the
+ * card. Mirrors hype_charge() in the database.
+ */
+export function hypeCharge(amountKobo: number): number {
+  requireHypeAmount(amountKobo);
+  let charge =
+    Math.ceil(paystackCharge(amountKobo) / KOBO_PER_NAIRA) * KOBO_PER_NAIRA;
+  while (paystackCharge(amountKobo + charge) > charge) {
+    charge += KOBO_PER_NAIRA;
+  }
+  return charge;
+}
+
+export type HypeAmounts = {
+  /** What the fan chose (A). */
+  amountKobo: number;
+  /** Card processing added for the fan (S). */
+  chargeKobo: number;
+  /** Pitchype's fee (F). */
+  feeKobo: number;
+  /** The creator's credit (N = A − F). */
+  netKobo: number;
+  /** What the fan pays (G = A + S). */
+  totalKobo: number;
+};
+
+/** Every amount of one Hype. Mirrors hype_amounts() in the database. */
+export function hypeAmounts(amountKobo: number): HypeAmounts {
+  const chargeKobo = hypeCharge(amountKobo);
+  const feeKobo = Math.round((amountKobo * HYPE_FEE_BPS) / BPS_PER_WHOLE);
+  return {
+    amountKobo,
+    chargeKobo,
+    feeKobo,
+    netKobo: amountKobo - feeKobo,
+    totalKobo: amountKobo + chargeKobo,
+  };
+}
+
+/** What releasing `heldKobo` of held Hypes early costs (design §6.6). */
+export function earlyReleaseFee(heldKobo: number): number {
+  requireWholeKobo("Held amount", heldKobo, 0);
+  return Math.round((heldKobo * HYPE_EARLY_RELEASE_BPS) / BPS_PER_WHOLE);
+}

@@ -1045,6 +1045,11 @@ export type Database = {
           business_fee_bps: number
           created_at: string
           creator_fee_bps: number
+          hype_early_release_bps: number
+          hype_fee_bps: number
+          hype_hold_days: number
+          hype_max_kobo: number
+          hype_min_kobo: number
           id: string
           min_fee_kobo: number
           min_payout_kobo: number
@@ -1057,6 +1062,11 @@ export type Database = {
           business_fee_bps: number
           created_at?: string
           creator_fee_bps: number
+          hype_early_release_bps?: number
+          hype_fee_bps?: number
+          hype_hold_days?: number
+          hype_max_kobo?: number
+          hype_min_kobo?: number
           id?: string
           min_fee_kobo: number
           min_payout_kobo: number
@@ -1069,6 +1079,11 @@ export type Database = {
           business_fee_bps?: number
           created_at?: string
           creator_fee_bps?: number
+          hype_early_release_bps?: number
+          hype_fee_bps?: number
+          hype_hold_days?: number
+          hype_max_kobo?: number
+          hype_min_kobo?: number
           id?: string
           min_fee_kobo?: number
           min_payout_kobo?: number
@@ -3170,6 +3185,11 @@ export type Database = {
           business_fee_bps: number
           created_at: string
           creator_fee_bps: number
+          hype_early_release_bps: number
+          hype_fee_bps: number
+          hype_hold_days: number
+          hype_max_kobo: number
+          hype_min_kobo: number
           id: string
           min_fee_kobo: number
           min_payout_kobo: number
@@ -3335,6 +3355,20 @@ export type Database = {
         Args: { p: Database["public"]["Tables"]["influencer_profiles"]["Row"] }
         Returns: boolean
       }
+      hype_amounts: {
+        Args: {
+          amount: number
+          cfg: Database["public"]["Tables"]["fee_config"]["Row"]
+        }
+        Returns: Record<string, unknown>
+      }
+      hype_charge: {
+        Args: {
+          amount: number
+          cfg: Database["public"]["Tables"]["fee_config"]["Row"]
+        }
+        Returns: number
+      }
       identity_attempt_state: {
         Args: { check_kind: string; person: string }
         Returns: Json
@@ -3478,6 +3512,10 @@ export type Database = {
         Returns: undefined
       }
       payment_in_flight: { Args: { engagement: string }; Returns: boolean }
+      paystack_charge: {
+        Args: { charged: number; rate: Json }
+        Returns: number
+      }
       post_ledger_group: {
         Args: {
           actor: string
