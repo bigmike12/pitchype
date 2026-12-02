@@ -5,10 +5,12 @@ import { afterEach, beforeEach, test } from "node:test";
 import { MoneyStateError } from "./db/money-errors.ts";
 import {
   confirmCardPayment,
+  confirmHype,
   confirmTransfer,
   handlePaystackWebhook,
   stuckPayoutCutoff,
   type CardDeps,
+  type HypeDeps,
   type TransferDeps,
   type WebhookDeps,
 } from "./payments.ts";
@@ -16,6 +18,7 @@ import { PaystackError } from "./paystack.ts";
 
 const REF = "pit_0123456789abcdef0123456789abcdef";
 const PO_REF = "pit_po_0123456789abcdef0123456789abcdef";
+const HY_REF = "pit_hy_0123456789abcdef0123456789abcdef";
 const SECRET = "sk_test_payments_unit_secret";
 
 const realSecret = process.env.PAYSTACK_SECRET_KEY;
@@ -169,11 +172,7 @@ test("Paystack's collected amount, not ours, is what gets recorded", async () =>
 });
 
 test("the database's own answers pass through", async () => {
-  for (const answer of [
-    "funded",
-    "stranded",
-    "duplicate",
-  ] as const) {
+  for (const answer of ["funded", "stranded", "duplicate"] as const) {
     const { deps } = cardDeps(success(), answer);
     assert.equal(await confirmCardPayment(REF, deps), answer);
   }
@@ -372,9 +371,13 @@ function webhookDeps(
   transfer: () => Promise<
     Awaited<ReturnType<WebhookDeps["confirmTransfer"]>>
   > = async () => "paid",
+  hype: () => Promise<
+    Awaited<ReturnType<WebhookDeps["confirmHype"]>>
+  > = async () => "held",
 ) {
   const cardCalls: string[] = [];
   const transferCalls: string[] = [];
+  const hypeCalls: string[] = [];
   const deps: WebhookDeps = {
     confirmCardPayment: async (reference) => {
       cardCalls.push(reference);
@@ -384,8 +387,12 @@ function webhookDeps(
       transferCalls.push(reference);
       return transfer();
     },
+    confirmHype: async (reference) => {
+      hypeCalls.push(reference);
+      return hype();
+    },
   };
-  return { deps, cardCalls, transferCalls };
+  return { deps, cardCalls, transferCalls, hypeCalls };
 }
 
 const event = (name: string, reference: unknown) =>
@@ -581,5 +588,137 @@ test("a not_found from Paystack never fails a payout that isn't processing", asy
     );
     assert.equal(await confirmTransfer(PO_REF, deps), "pending", status);
     assert.equal(finishes.length, 0, status);
+  }
+});
+
+// Hypes (Creator Hub design §6.4) ------------------------------------------------------------
+
+type RecordedHype = Parameters<HypeDeps["recordHypePayment"]>[0];
+
+function hypeDeps(
+  verified: Verified | (() => Promise<Verified>),
+  recordResult: Awaited<ReturnType<HypeDeps["recordHypePayment"]>> = "held",
+) {
+  const records: RecordedHype[] = [];
+  const deps: HypeDeps = {
+    verifyTransaction: async () =>
+      typeof verified === "function" ? verified() : verified,
+    recordHypePayment: async (input) => {
+      records.push(input);
+      return recordResult;
+    },
+  };
+  return { deps, records };
+}
+
+const hypePaid = (overrides: Partial<Verified> = {}) =>
+  success({
+    amountKobo: 101_700,
+    feesKobo: 1_524,
+    raw: {
+      reference: HY_REF,
+      amount: 101_700,
+      fees: 1_524,
+      currency: "NGN",
+      status: "success",
+      paid_at: "2026-12-02T09:00:00.000Z",
+      customer: { email: "fan@example.com" },
+    },
+    ...overrides,
+  });
+
+test("a verified Hype is recorded with Paystack's amount, currency, fee and time", async () => {
+  const { deps, records } = hypeDeps(hypePaid());
+  assert.equal(await confirmHype(HY_REF, deps), "held");
+  assert.equal(records.length, 1);
+  assert.deepEqual(
+    { ...records[0], payload: undefined },
+    {
+      reference: HY_REF,
+      eventKey: `charge.success:${HY_REF}`,
+      paidKobo: 101_700,
+      currency: "NGN",
+      paystackFeeKobo: 1_524,
+      paidAt: "2026-12-02T09:00:00.000Z",
+      payload: undefined,
+    },
+  );
+  assert.ok(!JSON.stringify(records[0].payload).includes("fan@example.com"));
+});
+
+test("a Hype in another currency still goes to the database, which holds it for review", async () => {
+  const { deps, records } = hypeDeps(
+    hypePaid({ currency: "USD" }),
+    "needs_review",
+  );
+  assert.equal(await confirmHype(HY_REF, deps), "needs_review");
+  assert.equal(records[0].currency, "USD");
+});
+
+test("a pending, failed or abandoned Hype writes nothing", async () => {
+  for (const status of ["pending", "failed", "abandoned"] as const) {
+    const { deps, records } = hypeDeps(hypePaid({ status }));
+    assert.equal(
+      await confirmHype(HY_REF, deps),
+      status === "pending" ? "pending" : "failed",
+    );
+    assert.equal(records.length, 0);
+  }
+});
+
+test("charge.success with a Hype reference confirms the Hype, not a card payment", async () => {
+  const body = event("charge.success", HY_REF);
+  const { deps, cardCalls, hypeCalls } = webhookDeps();
+  assert.deepEqual(await handlePaystackWebhook(body, sign(body), deps), {
+    status: 200,
+    body: { ok: true, result: "held" },
+  });
+  assert.deepEqual(hypeCalls, [HY_REF]);
+  assert.equal(cardCalls.length, 0);
+});
+
+test("a Hype Paystack still calls pending asks for a retry", async () => {
+  const body = event("charge.success", HY_REF);
+  const { deps } = webhookDeps(undefined, undefined, async () => "pending");
+  assert.equal(
+    (await handlePaystackWebhook(body, sign(body), deps)).status,
+    503,
+  );
+});
+
+test("a Hype Paystack doesn't know is acknowledged; other errors are retried", async () => {
+  const body = event("charge.success", HY_REF);
+  const unknown = webhookDeps(undefined, undefined, async () => {
+    throw new PaystackError("Not found", 404);
+  });
+  assert.deepEqual(
+    await handlePaystackWebhook(body, sign(body), unknown.deps),
+    {
+      status: 200,
+      body: { ok: true, result: "not_verified" },
+    },
+  );
+  const down = webhookDeps(undefined, undefined, async () => {
+    throw new Error("database down");
+  });
+  assert.equal(
+    (await handlePaystackWebhook(body, sign(body), down.deps)).status,
+    500,
+  );
+});
+
+test("a Hype reference of the wrong length is ignored", async () => {
+  for (const reference of [
+    "pit_hy_abc",
+    `${HY_REF}0`,
+    "pit_hy_0123456789ABCDEF0123456789abcdef",
+  ]) {
+    const body = event("charge.success", reference);
+    const { deps, cardCalls, hypeCalls } = webhookDeps();
+    assert.deepEqual(await handlePaystackWebhook(body, sign(body), deps), {
+      status: 200,
+      body: { ok: true, result: "ignored" },
+    });
+    assert.equal(cardCalls.length + hypeCalls.length, 0, reference);
   }
 });

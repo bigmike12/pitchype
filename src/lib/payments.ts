@@ -152,6 +152,93 @@ export async function confirmCardPayment(
   }
 }
 
+// Hypes (Creator Hub design §6.4) ------------------------------------------------------------
+
+export type HypeDeps = {
+  verifyTransaction: typeof verifyTransaction;
+  recordHypePayment: (input: {
+    reference: string;
+    eventKey: string;
+    paidKobo: number;
+    currency: string;
+    paystackFeeKobo: number;
+    paidAt: string;
+    payload: Json;
+  }) => Promise<"held" | "duplicate" | "needs_review" | "unknown_reference">;
+};
+
+export type HypeResult =
+  | "held"
+  | "duplicate"
+  | "needs_review"
+  | "unknown_reference"
+  | "pending"
+  | "failed";
+
+/**
+ * Asks Paystack about a fan's Hype and, if it succeeded, records it. The
+ * database decides the rest: a different amount or currency is held for
+ * review with nothing posted. Throws when Paystack or the database can't be
+ * reached; the caller retries.
+ */
+export async function confirmHype(
+  reference: string,
+  deps?: HypeDeps,
+): Promise<HypeResult> {
+  const d = deps ?? (await realHypeDeps());
+  const verified = await d.verifyTransaction(reference);
+  if (verified.status === "pending") return "pending";
+  if (verified.status === "failed" || verified.status === "abandoned") {
+    return "failed";
+  }
+
+  const payload = trim(verified.raw, [
+    "reference",
+    "amount",
+    "fees",
+    "currency",
+    "status",
+    "channel",
+    "paid_at",
+    "id",
+  ]);
+  const result = await d.recordHypePayment({
+    reference,
+    eventKey: `charge.success:${reference}`,
+    paidKobo: verified.amountKobo,
+    currency: verified.currency,
+    paystackFeeKobo: verified.feesKobo,
+    paidAt:
+      typeof payload.paid_at === "string"
+        ? payload.paid_at
+        : new Date().toISOString(),
+    payload,
+  });
+  if (result === "needs_review") {
+    console.error("hype needs review", reference);
+  }
+  return result;
+}
+
+// A newly held Hype gets its receipt once the response has gone out, whichever
+// of the webhook and the return page recorded it.
+async function realHypeDeps(): Promise<HypeDeps> {
+  const [hypes, { after }, receipts] = await Promise.all([
+    import("./db/hypes.ts"),
+    import("next/server"),
+    import("./send-hype-receipt.ts"),
+  ]);
+  return {
+    verifyTransaction,
+    recordHypePayment: async (input) => {
+      const result = await hypes.recordHypePayment(input);
+      if (result === "held")
+        after(() => receipts.sendHypeReceipt(input.reference));
+      return result;
+    },
+  };
+}
+
 /** 15 minutes before `now`: a transfer still unknown to Paystack after this is treated as never sent. */
 export function stuckPayoutCutoff(now: Date): Date {
   return new Date(now.getTime() - 15 * 60_000);
@@ -225,6 +312,7 @@ export async function confirmTransfer(
 export type WebhookDeps = {
   confirmCardPayment: (reference: string) => Promise<CardPaymentResult>;
   confirmTransfer: (reference: string) => Promise<TransferResult>;
+  confirmHype: (reference: string) => Promise<HypeResult>;
 };
 
 type WebhookResponse = {
@@ -232,8 +320,9 @@ type WebhookResponse = {
   body: { ok: boolean; result?: string };
 };
 
-// The references we create (start_payment, approve_payout). Anything else is
-// not ours, and is never sent on to Paystack.
+// The references we create (start_payment, approve_payout, start_hype).
+// Anything else is not ours, and is never sent on to Paystack.
+export const HYPE_REFERENCE = /^pit_hy_[0-9a-f]{32}$/;
 const CARD_REFERENCE = /^pit_[0-9a-f]{32}$/;
 const PAYOUT_REFERENCE = /^pit_po_[0-9a-f]{32}$/;
 const TRANSFER_EVENTS = new Set([
@@ -254,7 +343,7 @@ const TRANSFER_EVENTS = new Set([
 export async function handlePaystackWebhook(
   rawBody: string,
   signature: string | null,
-  deps: WebhookDeps = { confirmCardPayment, confirmTransfer },
+  deps: WebhookDeps = { confirmCardPayment, confirmTransfer, confirmHype },
 ): Promise<WebhookResponse> {
   if (!isValidSignature(rawBody, signature)) {
     return { status: 401, body: { ok: false } };
@@ -284,6 +373,13 @@ export async function handlePaystackWebhook(
   }
 
   try {
+    // Checked before card payments, though the card pattern can't match it.
+    if (event === "charge.success" && HYPE_REFERENCE.test(reference)) {
+      const result = await deps.confirmHype(reference);
+      if (result === "pending")
+        return { status: 503, body: { ok: false, result } };
+      return { status: 200, body: { ok: true, result } };
+    }
     if (event === "charge.success" && CARD_REFERENCE.test(reference)) {
       const result = await deps.confirmCardPayment(reference);
       // Paystack said success but its verify endpoint doesn't agree yet.

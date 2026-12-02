@@ -53,6 +53,11 @@ export type RenderOptions = {
   name: string | null;
   /** False for "always" kinds (money, deadlines, the account). */
   switchable: boolean;
+  /**
+   * Sent to someone with no Pitchype account (a fan's Hype receipt): there
+   * are no account settings to point to.
+   */
+  guest?: boolean;
 };
 
 const PARAGRAPH_STYLE = `font-family: ${FONT}; font-size: 16px; line-height: 26px; color: ${BODY};`;
@@ -213,11 +218,15 @@ export function renderEmail(
               Questions? Write to us at <a href="mailto:${escapeHtml(CONTACT_EMAIL)}" style="color: ${INK}; text-decoration: underline;">${escapeHtml(CONTACT_EMAIL)}</a>.
             </td>
           </tr>
-          <tr>
+          ${
+            options.guest
+              ? ""
+              : `<tr>
             <td class="pad" style="padding: 12px 24px 0 24px; font-family: ${FONT}; font-size: 13px; line-height: 20px; color: ${MUTED};">
               ${escapeHtml(preferenceLine)} <a href="${settingsAttr}" style="color: ${INK}; text-decoration: underline;">account settings</a>.
             </td>
-          </tr>
+          </tr>`
+          }
         </table>
       </td>
     </tr>
@@ -239,7 +248,9 @@ export function renderEmail(
     "--",
     `Follow Pitchype: ${SOCIAL_PROFILES.map((profile) => `${profile.label} ${profile.url}`).join(" | ")}`,
     `Questions? Write to us at ${CONTACT_EMAIL}.`,
-    `${preferenceLine} account settings: ${settingsLink}`,
+    ...(options.guest
+      ? []
+      : [`${preferenceLine} account settings: ${settingsLink}`]),
     "",
   ].join("\n");
 

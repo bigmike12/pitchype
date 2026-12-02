@@ -228,7 +228,12 @@ export function HubPage({
         return <Links key={section} links={data.links} mode={mode} />;
       case "hype":
         return data.hypeEnabled ? (
-          <HypeBox key={section} displayName={data.displayName} />
+          <HypeBox
+            key={section}
+            displayName={data.displayName}
+            handle={data.handle}
+            mode={mode}
+          />
         ) : null;
       case "work_with_me":
         return data.marketplacePublished ? (

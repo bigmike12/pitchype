@@ -3219,6 +3219,7 @@ export type Database = {
           role: string
         }[]
       }
+      claim_hype_receipt: { Args: { hype_reference: string }; Returns: Json }
       clean_note: { Args: { note: string }; Returns: string }
       clean_reason: { Args: { reason: string }; Returns: string }
       clear_cover: {
@@ -3467,6 +3468,7 @@ export type Database = {
         }
         Returns: number
       }
+      hype_creator: { Args: { hype_reference: string }; Returns: Json }
       identity_attempt_state: {
         Args: { check_kind: string; person: string }
         Returns: Json
