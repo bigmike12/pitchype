@@ -313,7 +313,10 @@ function CampaignReportItem({ report }: { report: OpenCampaignReport }) {
   return (
     <li className="p-4 sm:p-5">
       <p className="font-semibold text-ink">
-        <Link href={`/campaigns/${report.campaign.id}`} className="link">
+        <Link
+          href={`/campaigns/${report.campaign.id}?from=reports`}
+          className="link"
+        >
           {report.campaign.title}
         </Link>
         {!live && (

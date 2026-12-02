@@ -7,11 +7,13 @@ import { requireRole } from "@/lib/auth";
 import {
   BUSINESS_ACTIONS,
   lagosToday,
+  parseAttachmentLinks,
   parseCampaignForm,
   parseLiveEditForm,
   type CampaignAction,
   type CampaignField,
 } from "@/lib/campaign";
+import { setCampaignAttachments } from "@/lib/db/campaign-files";
 import {
   deleteDraft,
   getOwnCampaign,
@@ -54,6 +56,20 @@ export async function saveCampaignAction(
     };
   }
 
+  const attachmentLinks = parseAttachmentLinks(form);
+  if (!attachmentLinks.ok) {
+    return {
+      status: "error",
+      message: "Check the highlighted fields.",
+      errors: { attachments: attachmentLinks.error },
+      values: typed(form),
+    };
+  }
+  // Ids of the files to keep, in order; blank entries are ignored.
+  const attachmentFiles = form
+    .getAll("attachmentFile")
+    .filter((v): v is string => typeof v === "string" && v !== "");
+
   const existing = text(form, "campaignId");
   let id: string;
   try {
@@ -70,6 +86,23 @@ export async function saveCampaignAction(
   } catch (error) {
     logFailure("save", error);
     return { status: "error", message: SAVE_FAILED, values: typed(form) };
+  }
+  // The draft is saved; if only its attachments weren’t, open it with a
+  // notice rather than showing the form again, which would make a second
+  // draft of a new campaign.
+  let attachments: Awaited<ReturnType<typeof setCampaignAttachments>> =
+    "campaign_locked";
+  try {
+    attachments = await setCampaignAttachments(
+      id,
+      attachmentLinks.links,
+      attachmentFiles,
+    );
+  } catch (error) {
+    logFailure("attachments", error);
+  }
+  if (attachments !== "ok") {
+    redirect(`/business/campaigns/${id}/edit?attachments=failed`);
   }
   redirect(`/business/campaigns/${id}`);
 }

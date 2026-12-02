@@ -10,6 +10,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { removeAttachmentAction } from "@/app/(portal)/(admin)/admin/campaigns/attachment-actions";
+import { CampaignReviewActions } from "@/app/(portal)/(admin)/admin/campaigns/review-actions";
+import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
 import {
   DeliverableList,
@@ -48,8 +51,22 @@ import {
 export const metadata: Metadata = { title: "Campaign" };
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export default function CampaignPage({ params }: { params: Params }) {
+// Admins open this page from the review queue or from a report; `?from=` says
+// which, so the way back leads there. Anything else falls back to the admin home.
+const ADMIN_BACK = {
+  review: { href: "/admin/campaigns", label: "Campaigns to review" },
+  reports: { href: "/admin/reports", label: "Reports" },
+} as const;
+
+export default function CampaignPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   return (
     <div className="max-w-6xl">
       <Suspense
@@ -63,16 +80,22 @@ export default function CampaignPage({ params }: { params: Params }) {
           </PageLoading>
         }
       >
-        <Campaign params={params} />
+        <Campaign params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Campaign({ params }: { params: Params }) {
+async function Campaign({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   const user = await requireUser();
   if (user.role === "business") redirect("/business/campaigns");
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   // Creators get it only while open; admins always (for review).
   const campaign = await getCampaign(id);
   if (!campaign) notFound();
@@ -100,7 +123,9 @@ async function Campaign({ params }: { params: Params }) {
         crumbs={[
           isCreator
             ? { href: "/campaigns", label: "Campaigns" }
-            : { href: "/admin", label: "Admin" },
+            : query.from === "review" || query.from === "reports"
+              ? ADMIN_BACK[query.from]
+              : { href: "/admin", label: "Admin" },
         ]}
         badge={
           !isCreator && (
@@ -311,6 +336,23 @@ async function Campaign({ params }: { params: Params }) {
               </>
             )}
           </SectionCard>
+
+          <CampaignAttachmentsCard
+            campaignId={campaign.id}
+            campaignTitle={campaign.title}
+            // Only admins get here other than creators (businesses are sent away).
+            removeAction={isCreator ? undefined : removeAttachmentAction}
+          />
+
+          {!isCreator && campaign.status === "pending_review" && (
+            <SectionCard id="review-title" title="Review this campaign" padded>
+              <p className="mb-4 text-sm text-muted">
+                Read the brief and open each attachment, then approve it or send
+                it back with a note the business sees.
+              </p>
+              <CampaignReviewActions campaignId={campaign.id} />
+            </SectionCard>
+          )}
 
           {isCreator && (
             <div className="max-w-xl pt-6">

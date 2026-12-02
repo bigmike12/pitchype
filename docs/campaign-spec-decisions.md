@@ -108,9 +108,11 @@ Store every hit. Separately mark which are billable, and pay only for billable o
 
 ## 7. Images
 
-**Decision:** no campaign images for now (logged in `docs/TODO.md`).
-- A single product photo can reuse the profile photo pipeline later.
-- A business logo is a cheaper first image to add, using the same pipeline.
+**Decision (changed 2026-12-01):** a campaign can carry attachments: up to 5 links, one PDF brief and up to 3 reference images for creators to download and post. Design: `docs/superpowers/specs/2026-12-01-campaign-attachments-design.md`.
+- Images are stored as JPEG (≤ 2,000 px, no metadata); the PDF is stripped of metadata and scripts.
+- Any campaign with an attachment goes to admin review, whatever the business's history.
+- Attachments are locked from submit on; an admin can remove one with a reason, which deletes it.
+- A business logo or a campaign cover image is still not built.
 
 ## 8. Timelines, checkpoints and final requirements
 
