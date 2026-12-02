@@ -3226,6 +3226,7 @@ export type Database = {
         Args: { creator: string; reason: string }
         Returns: number
       }
+      clear_due_hypes: { Args: { person?: string }; Returns: number }
       click_settles_at: { Args: { deliver_by: string }; Returns: string }
       click_window_end: { Args: { deliver_by: string }; Returns: string }
       click_window_open: {
@@ -3342,6 +3343,7 @@ export type Database = {
         Returns: string
       }
       display_name_of: { Args: { person: string }; Returns: string }
+      early_release_preview: { Args: never; Returns: Json }
       edit_application: {
         Args: { application: string; note: string; proposed_price_kobo: number }
         Returns: undefined
@@ -3768,6 +3770,7 @@ export type Database = {
         Returns: undefined
       }
       relax_standing: { Args: { person: string }; Returns: undefined }
+      release_held_hypes_early: { Args: never; Returns: Json }
       release_if_overdue: {
         Args: { e: Database["public"]["Tables"]["engagements"]["Row"] }
         Returns: boolean

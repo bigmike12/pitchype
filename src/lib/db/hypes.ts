@@ -116,3 +116,17 @@ export async function hypeCreatorFor(
     (data as { displayName: string; handle: string | null } | null) ?? null
   );
 }
+
+/** The daily job: clears every held Hype past its hold (clear_due_hypes()). */
+export async function clearDueHypes(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc("clear_due_hypes", {});
+  if (error) throw new Error(`clear due hypes failed (${error.code})`);
+  return data ?? 0;
+}
+
+/** The daily job: Hypes started over 24 hours ago and never paid. */
+export async function abandonStaleHypes(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc("abandon_stale_hypes");
+  if (error) throw new Error(`abandon stale hypes failed (${error.code})`);
+  return data ?? 0;
+}
