@@ -883,6 +883,35 @@ validated; everything below waits for switching them on.
 - [ ] Contact-form spam is held back by a honeypot and 5 sends per IP per
       hour; revisit (e.g. a CAPTCHA) only if spam gets through.
 
+## 18. Creator Hub and Hypes (2026-12-02)
+
+- [ ] **Claude/owner: confirm Paystack's dispute events in test mode before
+      Hypes go live** (owner of the check: whoever has Paystack dashboard
+      access). Paystack's docs don't document the dispute webhook payload; the
+      code (`confirmHypeDispute` in `src/lib/payments.ts`) assumes, from the
+      Dispute API docs and third-party samples:
+      - events `charge.dispute.create`, `charge.dispute.remind`,
+        `charge.dispute.resolve`, each with `data.id` = the dispute id;
+      - `GET /dispute/:id` answers `status` (`resolved` once decided),
+        `resolution` (`merchant-accepted` or `declined`; `auto-accepted` when
+        Paystack accepts after 16 hours), `refund_amount` in kobo, `currency`
+        and `transaction.reference`;
+      - a lost dispute is any resolution other than `declined` with a refund
+        above zero.
+      Check each, and whether `declined` really means Pitchype kept the money.
+- [ ] **Paystack's chargeback fee isn't booked.** Nothing says how it's taken
+      (CLAUDE.md §6.4 says ₦2,500 each). `reverse_hype()` accepts a fee, but
+      the webhook passes 0, so a fee taken from the balance shows up as a
+      reconciliation difference. Once the test above shows where the fee
+      appears, pass it in.
+- [ ] A partial refund after a lost dispute still takes the creator's whole
+      share back (spec §6.7); the difference stays with Pitchype. Revisit if
+      partial refunds happen in practice.
+- [ ] **Manual check owed:** pay a Hype with a Paystack test card in a real
+      browser (headless Chrome is stopped by Paystack's Cloudflare check), and
+      confirm the return page thanks you, the row is `held`, a replayed
+      webhook is a duplicate and the receipt email arrives once.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

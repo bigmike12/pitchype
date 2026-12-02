@@ -130,3 +130,50 @@ export async function abandonStaleHypes(): Promise<number> {
   if (error) throw new Error(`abandon stale hypes failed (${error.code})`);
   return data ?? 0;
 }
+
+/** mark_hype_disputed(): a Paystack dispute opened on this Hype. */
+export async function markHypeDisputed(
+  reference: string,
+  eventKey: string,
+): Promise<"disputed" | "duplicate" | "unknown_reference"> {
+  const { data, error } = await createAdminClient().rpc("mark_hype_disputed", {
+    reference,
+    event_key: eventKey,
+  });
+  if (error) throw new Error(`mark hype disputed failed (${error.code})`);
+  return data as "disputed" | "duplicate" | "unknown_reference";
+}
+
+/** clear_hype_dispute(): a dispute Pitchype won. */
+export async function clearHypeDispute(
+  reference: string,
+  eventKey: string,
+): Promise<"resolved" | "duplicate" | "unknown_reference"> {
+  const { data, error } = await createAdminClient().rpc("clear_hype_dispute", {
+    reference,
+    event_key: eventKey,
+  });
+  if (error) throw new Error(`clear hype dispute failed (${error.code})`);
+  return data as "resolved" | "duplicate" | "unknown_reference";
+}
+
+/** reverse_hype(): a dispute Pitchype lost; see its comment in the migration. */
+export async function reverseHype(
+  reference: string,
+  eventKey: string,
+  refundedKobo: number,
+  chargebackFeeKobo: number,
+): Promise<"reversed" | "duplicate" | "unknown_reference" | "not_paid"> {
+  const { data, error } = await createAdminClient().rpc("reverse_hype", {
+    reference,
+    event_key: eventKey,
+    refunded_kobo: refundedKobo,
+    chargeback_fee_kobo: chargebackFeeKobo,
+  });
+  if (error) throw new Error(`reverse hype failed (${error.code})`);
+  return (
+    data as {
+      result: "reversed" | "duplicate" | "unknown_reference" | "not_paid";
+    }
+  ).result;
+}

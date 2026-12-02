@@ -32,7 +32,10 @@ function secretKey(): string {
 function safeMessage(message: string): string {
   const key = secretKey();
   const withoutKey = key === "" ? message : message.split(key).join("[key]");
-  return withoutKey.replace(/\d{10,}/g, (digits) => `******${digits.slice(-4)}`);
+  return withoutKey.replace(
+    /\d{10,}/g,
+    (digits) => `******${digits.slice(-4)}`,
+  );
 }
 
 function fail(message: string, status = 0): never {
@@ -237,7 +240,8 @@ export async function listBanks(): Promise<{ code: string; name: string }[]> {
     });
     if (next !== null) query.set("next", next);
     const result = await request("GET", `/bank?${query.toString()}`);
-    if (!Array.isArray(result.data)) fail("Paystack returned an unexpected response");
+    if (!Array.isArray(result.data))
+      fail("Paystack returned an unexpected response");
     for (const entry of result.data) {
       const bank = asObject(entry);
       const code = requireString(bank.code);
@@ -346,7 +350,8 @@ export async function verifyTransfer(reference: string): Promise<{
 /** The NGN balance in our Paystack account, in kobo. */
 export async function getBalanceKobo(): Promise<number> {
   const result = await request("GET", "/balance");
-  if (!Array.isArray(result.data)) fail("Paystack returned an unexpected response");
+  if (!Array.isArray(result.data))
+    fail("Paystack returned an unexpected response");
   for (const entry of result.data) {
     const balance = asObject(entry);
     if (
@@ -358,4 +363,47 @@ export async function getBalanceKobo(): Promise<number> {
     }
   }
   return fail("Paystack returned no NGN balance");
+}
+
+export type PaystackDispute = {
+  id: number;
+  /** awaiting-merchant-feedback, awaiting-bank-feedback, pending, resolved, … */
+  status: string;
+  /** merchant-accepted or declined (docs); auto-accepted seen in samples. Null until resolved. */
+  resolution: string | null;
+  /** What Paystack refunded (or will) to the customer, in kobo; null if not a whole amount. */
+  refundAmountKobo: number | null;
+  currency: string;
+  /** The disputed charge's reference, from the dispute's transaction. */
+  reference: string | null;
+};
+
+/**
+ * A dispute as Paystack holds it (GET /dispute/:id). The webhook reads only
+ * the dispute's id from the event and believes this answer instead.
+ */
+export async function fetchDispute(id: number): Promise<PaystackDispute> {
+  if (!Number.isSafeInteger(id) || id <= 0) fail("Invalid dispute id");
+  const result = await request("GET", `/dispute/${id}`);
+  const data = asObject(result.data);
+  if (data.id !== id) {
+    fail("Paystack answered for a different dispute than the one requested");
+  }
+  const transaction =
+    typeof data.transaction === "object" && data.transaction !== null
+      ? (data.transaction as Record<string, unknown>)
+      : {};
+  return {
+    id,
+    status: typeof data.status === "string" ? data.status : "",
+    resolution: typeof data.resolution === "string" ? data.resolution : null,
+    refundAmountKobo:
+      Number.isSafeInteger(data.refund_amount) &&
+      (data.refund_amount as number) >= 0
+        ? (data.refund_amount as number)
+        : null,
+    currency: typeof data.currency === "string" ? data.currency : "",
+    reference:
+      typeof transaction.reference === "string" ? transaction.reference : null,
+  };
 }

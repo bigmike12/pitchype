@@ -6,11 +6,13 @@ import { MoneyStateError } from "./db/money-errors.ts";
 import {
   confirmCardPayment,
   confirmHype,
+  confirmHypeDispute,
   confirmTransfer,
   handlePaystackWebhook,
   stuckPayoutCutoff,
   type CardDeps,
   type HypeDeps,
+  type HypeDisputeDeps,
   type TransferDeps,
   type WebhookDeps,
 } from "./payments.ts";
@@ -374,10 +376,14 @@ function webhookDeps(
   hype: () => Promise<
     Awaited<ReturnType<WebhookDeps["confirmHype"]>>
   > = async () => "held",
+  dispute: () => Promise<
+    Awaited<ReturnType<WebhookDeps["confirmHypeDispute"]>>
+  > = async () => "disputed",
 ) {
   const cardCalls: string[] = [];
   const transferCalls: string[] = [];
   const hypeCalls: string[] = [];
+  const disputeCalls: string[] = [];
   const deps: WebhookDeps = {
     confirmCardPayment: async (reference) => {
       cardCalls.push(reference);
@@ -391,8 +397,12 @@ function webhookDeps(
       hypeCalls.push(reference);
       return hype();
     },
+    confirmHypeDispute: async (id, name) => {
+      disputeCalls.push(`${name}:${id}`);
+      return dispute();
+    },
   };
-  return { deps, cardCalls, transferCalls, hypeCalls };
+  return { deps, cardCalls, transferCalls, hypeCalls, disputeCalls };
 }
 
 const event = (name: string, reference: unknown) =>
@@ -721,4 +731,175 @@ test("a Hype reference of the wrong length is ignored", async () => {
     });
     assert.equal(cardCalls.length + hypeCalls.length, 0, reference);
   }
+});
+
+// Hype chargebacks ---------------------------------------------------------------------------
+
+function disputeDeps(
+  dispute: Partial<Awaited<ReturnType<HypeDisputeDeps["fetchDispute"]>>> = {},
+) {
+  const calls: string[] = [];
+  const deps: HypeDisputeDeps = {
+    fetchDispute: async (id) => ({
+      id,
+      status: "resolved",
+      resolution: "merchant-accepted",
+      refundAmountKobo: 101_700,
+      currency: "NGN",
+      reference: HY_REF,
+      ...dispute,
+    }),
+    markHypeDisputed: async (reference, key) => {
+      calls.push(`mark ${reference} ${key}`);
+      return "disputed";
+    },
+    clearHypeDispute: async (reference, key) => {
+      calls.push(`clear ${reference} ${key}`);
+      return "resolved";
+    },
+    reverseHype: async (reference, key, refunded, fee) => {
+      calls.push(`reverse ${reference} ${key} ${refunded} ${fee}`);
+      return "reversed";
+    },
+  };
+  return { deps, calls };
+}
+
+test("a new dispute (or a reminder) on a Hype marks it disputed", async () => {
+  for (const name of ["charge.dispute.create", "charge.dispute.remind"]) {
+    const { deps, calls } = disputeDeps({
+      status: "awaiting-merchant-feedback",
+      resolution: null,
+    });
+    assert.equal(await confirmHypeDispute(31, name, deps), "disputed");
+    assert.deepEqual(calls, [`mark ${HY_REF} dispute:31:open`]);
+  }
+});
+
+test("a resolved dispute we lost reverses the Hype for what Paystack refunded", async () => {
+  for (const resolution of ["merchant-accepted", "auto-accepted"]) {
+    const { deps, calls } = disputeDeps({
+      resolution,
+      refundAmountKobo: 101_700,
+    });
+    assert.equal(
+      await confirmHypeDispute(32, "charge.dispute.resolve", deps),
+      "reversed",
+    );
+    assert.deepEqual(calls, [`reverse ${HY_REF} dispute:32:resolve 101700 0`]);
+  }
+});
+
+test("a dispute declined in our favour, or with nothing refunded, clears the mark", async () => {
+  for (const dispute of [
+    { resolution: "declined" },
+    { resolution: "merchant-accepted", refundAmountKobo: 0 },
+  ]) {
+    const { deps, calls } = disputeDeps(dispute);
+    assert.equal(
+      await confirmHypeDispute(33, "charge.dispute.resolve", deps),
+      "resolved",
+    );
+    assert.deepEqual(calls, [`clear ${HY_REF} dispute:33:resolve`]);
+  }
+});
+
+test("a resolve event Paystack's dispute doesn't show as resolved yet is pending", async () => {
+  const { deps, calls } = disputeDeps({
+    status: "awaiting-bank-feedback",
+    resolution: null,
+  });
+  assert.equal(
+    await confirmHypeDispute(34, "charge.dispute.resolve", deps),
+    "pending",
+  );
+  assert.deepEqual(calls, []);
+});
+
+test("a lost dispute without a whole refund amount is pending, never guessed", async () => {
+  const { deps, calls } = disputeDeps({ refundAmountKobo: null });
+  assert.equal(
+    await confirmHypeDispute(35, "charge.dispute.resolve", deps),
+    "pending",
+  );
+  assert.deepEqual(calls, []);
+});
+
+test("disputes on hires, unknown references or other currencies are left alone", async () => {
+  for (const dispute of [
+    { reference: REF },
+    { reference: null },
+    { currency: "USD" },
+  ]) {
+    const { deps, calls } = disputeDeps(dispute);
+    assert.equal(
+      await confirmHypeDispute(36, "charge.dispute.resolve", deps),
+      "ignored",
+    );
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("the webhook sends dispute events on by the dispute's id, whatever else the body says", async () => {
+  const { deps, disputeCalls, hypeCalls, cardCalls } = webhookDeps();
+  const body = JSON.stringify({
+    event: "charge.dispute.create",
+    data: { id: 358949, transaction: { reference: REF } },
+  });
+  const response = await handlePaystackWebhook(body, sign(body), deps);
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { ok: true, result: "disputed" });
+  assert.deepEqual(disputeCalls, ["charge.dispute.create:358949"]);
+  assert.deepEqual(hypeCalls, []);
+  assert.deepEqual(cardCalls, []);
+});
+
+test("a dispute event without a numeric id, or an unknown dispute event, is ignored", async () => {
+  for (const payload of [
+    { event: "charge.dispute.create", data: { id: "abc" } },
+    { event: "charge.dispute.create", data: {} },
+    { event: "charge.dispute.other", data: { id: 5 } },
+  ]) {
+    const { deps, disputeCalls } = webhookDeps();
+    const body = JSON.stringify(payload);
+    const response = await handlePaystackWebhook(body, sign(body), deps);
+    assert.deepEqual(response.body, { ok: true, result: "ignored" });
+    assert.deepEqual(disputeCalls, []);
+  }
+});
+
+test("a pending dispute answer asks Paystack to retry; 404 is acknowledged; other errors are 500", async () => {
+  const body = JSON.stringify({
+    event: "charge.dispute.resolve",
+    data: { id: 7 },
+  });
+  const pending = webhookDeps(
+    undefined,
+    undefined,
+    undefined,
+    async () => "pending",
+  );
+  assert.equal(
+    (await handlePaystackWebhook(body, sign(body), pending.deps)).status,
+    503,
+  );
+
+  const missing = webhookDeps(undefined, undefined, undefined, async () => {
+    throw new PaystackError("Dispute not found", 404);
+  });
+  assert.deepEqual(
+    (await handlePaystackWebhook(body, sign(body), missing.deps)).body,
+    {
+      ok: true,
+      result: "not_verified",
+    },
+  );
+
+  const down = webhookDeps(undefined, undefined, undefined, async () => {
+    throw new PaystackError("Bad gateway", 502);
+  });
+  assert.equal(
+    (await handlePaystackWebhook(body, sign(body), down.deps)).status,
+    500,
+  );
 });

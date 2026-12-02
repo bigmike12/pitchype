@@ -3227,6 +3227,10 @@ export type Database = {
         Returns: number
       }
       clear_due_hypes: { Args: { person?: string }; Returns: number }
+      clear_hype_dispute: {
+        Args: { event_key: string; reference: string }
+        Returns: string
+      }
       click_settles_at: { Args: { deliver_by: string }; Returns: string }
       click_window_end: { Args: { deliver_by: string }; Returns: string }
       click_window_open: {
@@ -3552,6 +3556,10 @@ export type Database = {
         Args: { main_number: number; request_id: string }
         Returns: undefined
       }
+      mark_hype_disputed: {
+        Args: { event_key: string; reference: string }
+        Returns: string
+      }
       mark_notifications_read: { Args: { ids?: string[] }; Returns: number }
       my_applications: { Args: never; Returns: Json }
       my_blocks: { Args: never; Returns: Json }
@@ -3631,6 +3639,7 @@ export type Database = {
         }
         Returns: string
       }
+      pay_creator_debt: { Args: never; Returns: Json }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
@@ -3825,6 +3834,15 @@ export type Database = {
       resolve_profile_report: {
         Args: { report_id: string }
         Returns: undefined
+      }
+      reverse_hype: {
+        Args: {
+          chargeback_fee_kobo: number
+          event_key: string
+          reference: string
+          refunded_kobo: number
+        }
+        Returns: Json
       }
       review_handle_verification: {
         Args: { approve: boolean; follower_count?: number; request_id: string }
