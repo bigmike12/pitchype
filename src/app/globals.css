@@ -703,6 +703,9 @@
   --hub-muted: var(--hub-porcelain-muted);
   --hub-card: var(--hub-porcelain-card);
   --hub-hairline: var(--hub-porcelain-hairline);
+  --hub-link-bg: var(--hub-card);
+  --hub-link-text: var(--hub-ink);
+  --hub-link-border: var(--hub-hairline);
   --hub-radius: var(--radius-card);
   background: var(--hub-bg);
 }
@@ -713,6 +716,9 @@
   --hub-muted: var(--hub-aurora-muted);
   --hub-card: var(--hub-aurora-card);
   --hub-hairline: var(--hub-aurora-hairline);
+  --hub-link-bg: rgb(255 255 255 / 0.65);
+  --hub-link-text: var(--hub-ink);
+  --hub-link-border: var(--hub-hairline);
   --hub-radius: 999px;
   background:
     radial-gradient(120% 80% at 10% 0%, #e6dfff 0%, transparent 60%),
@@ -727,6 +733,9 @@
   --hub-muted: var(--hub-midnight-muted);
   --hub-card: var(--hub-midnight-card);
   --hub-hairline: var(--hub-midnight-hairline);
+  --hub-link-bg: var(--hub-card);
+  --hub-link-text: var(--hub-ink);
+  --hub-link-border: var(--hub-hairline);
   --hub-radius: var(--radius-card);
   background: var(--hub-bg);
 }
@@ -737,6 +746,10 @@
   --hub-muted: var(--hub-bold-muted);
   --hub-card: var(--hub-bold-card);
   --hub-hairline: var(--hub-bold-hairline);
+  /* Links are dark blocks with page-coloured text (7.3:1). */
+  --hub-link-bg: var(--hub-ink);
+  --hub-link-text: var(--hub-bg);
+  --hub-link-border: var(--hub-ink);
   --hub-radius: 0.25rem;
   background: var(--hub-bg);
 }

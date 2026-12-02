@@ -14,11 +14,10 @@ import {
   normaliseHandle,
   type HandleAvailability,
 } from "@/lib/handles";
+import { HUB_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-const HUB_DOMAIN = (
-  process.env.NEXT_PUBLIC_HUB_URL ?? "https://pitchype.me"
-).replace(/^https?:\/\//, "");
+const HUB_DOMAIN = HUB_URL.replace(/^https?:\/\//, "");
 
 type Answer = HandleAvailability | "checking" | null;
 

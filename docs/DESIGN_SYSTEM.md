@@ -523,6 +523,35 @@ the need before adding it (CLAUDE.md §2).
   holds the new ones, so the next save sends stale data. Plain uncontrolled
   forms can keep `action={formAction}`.
 
+- **Creator Hub** (`pitchype.me/<handle>`, `src/components/hub/hub-page.tsx`;
+  design `docs/superpowers/specs/2026-12-02-creator-hub-design.md` §7): a
+  creator's own page, so it is the one place the look is theirs to choose, and
+  only within presets. A centred column up to 30rem on the theme's background
+  (full width on phones): a round 96px photo with a card-coloured ring, the
+  name in `text-display-md`, `@handle` and the bio, then the creator's
+  sections in their order (socials as pills, links as full-width rows with an
+  icon from the link's site and the title centred, the featured one taller
+  and bolder, the Hype box and "Work with me" as cards with an accent button,
+  supporters as cards), and "Made with Pitchype" at the foot.
+  - **Four themes** (`hub_theme`): Porcelain (the site's canvas, white cards),
+    Aurora (pastel gradient, frosted pill-shaped cards), Midnight (ink page,
+    raised dark cards), Bold (an orange page with ink link blocks and
+    square-ish corners). Each is a `.hub-theme-<name>` class in `globals.css`
+    setting `--hub-bg`, `--hub-ink`, `--hub-muted`, `--hub-card`,
+    `--hub-hairline`, `--hub-link-*` and `--hub-radius`; components read only
+    those.
+  - **Eight accents** (`hub_accent`: violet, coral, lime, ocean, rose, amber,
+    forest and ink, shown as "Mono"): the button colour and its text, set as
+    `--hub-accent` and `--hub-accent-text` from `HUB_THEMES` in
+    `src/lib/hub.ts`, a shade per theme (deep on the light themes, bright on
+    Midnight, very dark on Bold). `src/lib/hub.test.ts` holds every pair to
+    4.5:1 for button text, 3:1 against the page, and theme text to 7:1 (muted
+    4.5:1). No free colour picker, photo background or font choice: fonts stay
+    Bricolage Grotesque and Inter.
+  - **Fixed:** the layout, the order of the header, sizes and motion (hover
+    lifts 1px under `motion-safe`). The editor's preview renders the same
+    component with `mode="preview"`, where nothing navigates or submits.
+
 ## Inspiration, not copying
 
 The 2026-11-16 portal rebuild borrows structure from HeroUI Pro's dashboard
