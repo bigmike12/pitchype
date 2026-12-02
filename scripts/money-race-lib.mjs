@@ -480,6 +480,84 @@ export async function requestPayout(creator, amount) {
   return must(as.user(creator), `public.request_payout(${amount})`);
 }
 
+// Hypes (Creator Hub) -------------------------------------------------------------------------------
+// A creator whose Hub is live with Hype on, a verified identity and a bank
+// account, so request_payout() can run. Each has its own handle.
+
+export async function newHypeCreator() {
+  const creator = newPerson("influencer", "hyper");
+  const handle = `race-${randomUUID().slice(0, 8)}`;
+  await run(`
+insert into public.users (id, auth_user_id, email, role) values ${userRow(creator)};${verifiedSql(creator)}
+insert into public.influencer_profiles (user_id, display_name, state, city, slug)
+values (${lit(creator.id)}, 'Race Hyper', 'Lagos', 'Yaba', ${lit(handle)});
+update public.influencer_profiles set hub_published = true, hype_enabled = true where user_id = ${lit(creator.id)};`);
+  await must(
+    as.service,
+    `public.save_bank_account_for(${lit(creator.id)}, '058', 'GTBank', '1234', 'RACE TESTER', ${lit(`RCP_hype_${RUN}`)})`,
+  );
+  return creator;
+}
+
+// Starts a Hype; answers its reference and what the fan pays.
+export async function startHypeFor(creator, amountKobo) {
+  const started = JSON.parse(
+    await must(
+      as.service,
+      `public.start_hype(${lit(creator.id)}, ${amountKobo}, 'Race Fan', false, null, 'fan@race.pitchype.test')`,
+    ),
+  );
+  return { reference: started.reference, totalKobo: started.totalKobo };
+}
+
+export function hypePayCall(hype, key, paidAt = "now()") {
+  return `public.record_hype_payment(${lit(hype.reference)}, ${lit(key)}, ${hype.totalKobo}, 'NGN', 1524, ${paidAt}, '{}')`;
+}
+
+// A Hype paid `daysAgo` days ago (8 or more: its hold is over, so it's due).
+export async function paidHype(creator, amountKobo, daysAgo = 0) {
+  const hype = await startHypeFor(creator, amountKobo);
+  await must(
+    as.service,
+    hypePayCall(
+      hype,
+      `charge.success:${hype.reference}`,
+      `now() - interval '${daysAgo} days'`,
+    ),
+  );
+  return hype;
+}
+
+// Moves money in or out of a creator's wallet, as a correction (test fixture).
+export async function adjustWallet(creator, kobo, why) {
+  await run(`select public.post_ledger_group('correction', null, ${lit(why)}, null, null, null, null, null,
+  jsonb_build_array(jsonb_build_object('account', 'creator_wallet', 'owner', ${lit(creator.id)}, 'amount', ${-kobo}),
+                    jsonb_build_object('account', 'paystack', 'amount', ${kobo})));`);
+}
+
+// A creator's Hypes and money: statuses (sorted), groups by event, balances.
+export function hypeFacts(creator) {
+  return json(`select json_build_object(
+  'statuses', (select coalesce(json_agg(h.status::text order by h.status::text), '[]'::json)
+                 from public.hypes h where h.creator_id = ${lit(creator.id)} and h.status <> 'started'),
+  'received', (select count(distinct l.group_id) from public.ledger_entries l
+                join public.hypes h on h.id = l.hype_id
+               where h.creator_id = ${lit(creator.id)} and l.event_type = 'hype_received'),
+  'cleared', (select count(distinct l.group_id) from public.ledger_entries l
+               where l.owner_user_id = ${lit(creator.id)} and l.event_type = 'hype_cleared'),
+  'released', (select count(distinct l.group_id) from public.ledger_entries l
+                where l.owner_user_id = ${lit(creator.id)} and l.event_type = 'hype_released_early'),
+  'reversed', (select count(distinct l.group_id) from public.ledger_entries l
+                join public.hypes h on h.id = l.hype_id
+               where h.creator_id = ${lit(creator.id)} and l.event_type = 'hype_reversed'),
+  'earlyFee', (select coalesce(-sum(l.amount_kobo), 0) from public.ledger_entries l
+                where l.event_type = 'hype_released_early' and l.account = 'platform_revenue'
+                  and l.actor_user_id = ${lit(creator.id)}),
+  'wallet', public.wallet_balance(${lit(creator.id)}, 'creator_wallet'),
+  'held', public.wallet_balance(${lit(creator.id)}, 'creator_wallet_held'),
+  'debt', public.wallet_balance(${lit(creator.id)}, 'creator_debt'))`);
+}
+
 // Stage 7 fixtures: a hire taken through the real functions, as the people
 // would. Each helper builds on the one before it.
 
@@ -724,19 +802,29 @@ v as (
   select (j ->> 'paystack')::numeric as ps, (j ->> 'escrow')::numeric as es,
          (j ->> 'business_wallet')::numeric as bw, (j ->> 'creator_wallet')::numeric as cw,
          (j ->> 'payout_in_flight')::numeric as pif, (j ->> 'platform_revenue')::numeric as pr,
-         (j ->> 'paystack_fees')::numeric as pf
+         (j ->> 'paystack_fees')::numeric as pf,
+         -- The Hype accounts (Creator Hub design §6.8): held money is owed like a
+         -- wallet; creator debt is owed to us, like cash.
+         coalesce((j ->> 'creator_wallet_held')::numeric, 0) as ch,
+         coalesce((j ->> 'creator_debt')::numeric, 0) as cd
     from totals
 ),
 race_users as (select id from public.users where email like ${lit(`%@${DOMAIN}`)})
 select json_build_object(
-  'sum', (select ps + es + bw + cw + pif + pr + pf from v),
-  'identity_gap', (select ps - (-(es + bw + cw + pif + pr) - pf) from v),
+  'sum', (select ps + es + bw + cw + ch + pif + pr + pf + cd from v),
+  'identity_gap', (select ps - (-(es + bw + cw + ch + pif + pr) - pf - cd) from v),
   'unbalanced_groups', (select count(*) from (
       select 1 from public.ledger_entries group by group_id having sum(amount_kobo) <> 0) x),
   'overdrawn_wallets', (select count(*) from (
       select 1 from public.ledger_entries l
-       where l.account in ('business_wallet', 'creator_wallet') and l.owner_user_id in (select id from race_users)
+       where l.account in ('business_wallet', 'creator_wallet', 'creator_wallet_held')
+         and l.owner_user_id in (select id from race_users)
        group by l.owner_user_id, l.account having sum(l.amount_kobo) > 0) x),
+  -- Debt is an asset (positive); paid down below zero would be paying twice.
+  'negative_debt', (select count(*) from (
+      select 1 from public.ledger_entries l
+       where l.account = 'creator_debt' and l.owner_user_id in (select id from race_users)
+       group by l.owner_user_id having sum(l.amount_kobo) < 0) x),
   'overdrawn_escrow', (select count(*) from (
       select 1 from public.ledger_entries l join public.engagements e on e.id = l.engagement_id
        where l.account = 'escrow' and e.business_id in (select id from race_users)
@@ -762,6 +850,7 @@ select json_build_object(
   for (const name of [
     "unbalanced_groups",
     "overdrawn_wallets",
+    "negative_debt",
     "overdrawn_escrow",
     "overdrawn_in_flight",
     "escrow_not_matching_status",

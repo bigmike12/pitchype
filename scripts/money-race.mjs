@@ -1,4 +1,4 @@
-// Races the Stage 6 and 7 money functions against each other on the local Supabase
+// Races the Stage 6 and 7 money functions (and the Hype ones) against each other on the local Supabase
 // database, each call in its own Postgres session, and checks that money
 // never moves twice and the ledger always balances. pgTAP runs in one
 // transaction, so it cannot show what happens when sessions overlap; this can.
@@ -27,10 +27,16 @@ import { randomUUID } from "node:crypto";
 
 import {
   RUN,
+  adjustWallet,
   as,
   clickCall,
   clickHireFacts,
   heldClickHire,
+  hypeFacts,
+  hypePayCall,
+  newHypeCreator,
+  paidHype,
+  startHypeFor,
   startedClickHire,
   attempt,
   charge,
@@ -1681,6 +1687,194 @@ async function approveTwiceAtOnce(c) {
   return "6 rounds";
 }
 
+// 31–36 -------------------------------------------------------------------------------------------------
+//
+// Hypes (Creator Hub design §6). Every function takes the creator's users row
+// first, then the Hype, so these races must end with each Hype moved once,
+// no wallet or held money below zero and debt never paid twice. A ₦1,000
+// Hype: the fan pays ₦1,017, the creator's share is ₦950.
+
+const HYPE = 100_000;
+const HYPE_NET = 95_000;
+
+async function hypeSameEventKey(c) {
+  const creator = await newHypeCreator();
+  const hype = await startHypeFor(creator, HYPE);
+  const key = `charge.success:${hype.reference}`;
+  const outcomes = await race(
+    times(5, () => ({ who: as.service, call: hypePayCall(hype, key) })),
+  );
+  sameCounts(c, "outcomes", outcomes, { held: 1, duplicate: 4 });
+  const f = await hypeFacts(creator);
+  c.eq("one hype_received group", f.received, 1);
+  c.eq("held once", f.held, HYPE_NET);
+  c.eq("events stored", await eventsStored([key]), 1);
+  return fmt(tally(outcomes));
+}
+
+async function hypeDifferentEventKeys(c) {
+  const creator = await newHypeCreator();
+  const hype = await startHypeFor(creator, HYPE);
+  const keys = times(5, (i) => `charge.success:${hype.reference}:${RUN}:${i}`);
+  const outcomes = await race(
+    keys.map((key) => ({ who: as.service, call: hypePayCall(hype, key) })),
+  );
+  sameCounts(c, "outcomes", outcomes, { held: 1, duplicate: 4 });
+  const f = await hypeFacts(creator);
+  c.eq("one hype_received group", f.received, 1);
+  c.eq("held once", f.held, HYPE_NET);
+  return fmt(tally(outcomes));
+}
+
+async function hypeClearVsPayout(c) {
+  // Two Hypes past their hold; the daily job and a payout request (which
+  // clears due Hypes itself) arrive together. Each Hype clears once and the
+  // payout comes out of what cleared.
+  const seen = [];
+  for (let round = 1; round <= 4; round++) {
+    const creator = await newHypeCreator();
+    await paidHype(creator, HYPE, 8);
+    await paidHype(creator, HYPE, 9);
+    const [job, payout] = await racePair(
+      { who: as.service, call: "public.clear_due_hypes()" },
+      { who: as.user(creator), call: "public.request_payout(150000)" },
+      round % 2 === 0,
+    );
+    c.ok(
+      `round ${round}: the payout went through`,
+      !payout.startsWith("error:"),
+      payout,
+    );
+    c.ok(`round ${round}: the job didn't fail`, !job.startsWith("error:"), job);
+    seen.push(Number(job) > 0 ? "job cleared some" : "payout cleared both");
+    const f = await hypeFacts(creator);
+    c.eq(
+      `round ${round}: each Hype cleared once`,
+      [f.cleared, f.statuses],
+      [2, ["cleared", "cleared"]],
+    );
+    c.eq(
+      `round ${round}: wallet ₦1,900 less the ₦1,500 payout`,
+      [f.wallet, f.held],
+      [2 * HYPE_NET - 150000, 0],
+    );
+  }
+  c.winners("who cleared", seen);
+  return seen.join(", ");
+}
+
+async function hypeReleaseVsClear(c) {
+  // One Hype past its hold and one inside it. Releasing early clears the due
+  // one free first and releases only the other; the job clears the due one.
+  // The fee is charged on the released Hype alone.
+  const seen = [];
+  for (let round = 1; round <= 4; round++) {
+    const creator = await newHypeCreator();
+    await paidHype(creator, HYPE, 8);
+    await paidHype(creator, HYPE, 0);
+    const [release, job] = await racePair(
+      { who: as.user(creator), call: "public.release_held_hypes_early()" },
+      { who: as.service, call: "public.clear_due_hypes()" },
+      round % 2 === 0,
+    );
+    c.ok(
+      `round ${round}: the release went through`,
+      !release.startsWith("error:"),
+      release,
+    );
+    seen.push(Number(job) > 0 ? "job cleared it" : "release cleared it");
+    const f = await hypeFacts(creator);
+    c.eq(
+      `round ${round}: one cleared, one released early, never both`,
+      f.statuses,
+      ["cleared", "released_early"],
+    );
+    c.eq(`round ${round}: one group each`, [f.cleared, f.released], [1, 1]);
+    c.eq(`round ${round}: 3% only on the released ₦950`, f.earlyFee, 2850);
+    c.eq(
+      `round ${round}: wallet ₦950 + ₦921.50, nothing held`,
+      [f.wallet, f.held],
+      [HYPE_NET + HYPE_NET - 2850, 0],
+    );
+  }
+  c.winners("who cleared the due Hype", seen);
+  return seen.join(", ");
+}
+
+async function hypeReverseVsClear(c) {
+  // A Hype past its hold is reversed by the fan's bank as the job clears it.
+  // Either way the creator's share comes back exactly once, from held money
+  // or from the wallet, and nothing goes below zero.
+  const seen = [];
+  for (let round = 1; round <= 4; round++) {
+    const creator = await newHypeCreator();
+    const hype = await paidHype(creator, HYPE, 8);
+    const [reverse, job] = await racePair(
+      {
+        who: as.service,
+        call: `(public.reverse_hype(${lit(hype.reference)}, ${lit(`dispute:race-${RUN}-${round}:resolve`)}, ${hype.totalKobo}, 0) ->> 'result')`,
+      },
+      { who: as.service, call: "public.clear_due_hypes()" },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: reversed`, reverse, "reversed");
+    c.ok(`round ${round}: the job didn't fail`, !job.startsWith("error:"), job);
+    const f = await hypeFacts(creator);
+    seen.push(f.cleared === 1 ? "cleared first" : "reversed first");
+    c.eq(
+      `round ${round}: one reversal, at most one clearing`,
+      [f.reversed, f.cleared <= 1, f.statuses],
+      [1, true, ["reversed"]],
+    );
+    c.eq(
+      `round ${round}: nothing left, nothing owed`,
+      [f.wallet, f.held, f.debt],
+      [0, 0, 0],
+    );
+  }
+  c.winners("order", seen);
+  return seen.join(", ");
+}
+
+async function hypePayDebtVsClear(c) {
+  // A creator owes ₦650 from a reversal and has ₦200 in the wallet; a Hype
+  // past its hold clears as they press "Clear it from my balance". The debt
+  // is paid exactly once and never goes below zero.
+  const seen = [];
+  for (let round = 1; round <= 4; round++) {
+    const creator = await newHypeCreator();
+    const first = await paidHype(creator, HYPE, 9);
+    await must(as.service, `public.clear_due_hypes(${lit(creator.id)})`);
+    await adjustWallet(creator, -65000, "race fixture: spent");
+    await must(
+      as.service,
+      `public.reverse_hype(${lit(first.reference)}, ${lit(`dispute:race-debt-${RUN}-${round}:resolve`)}, ${first.totalKobo}, 0)`,
+    );
+    await adjustWallet(creator, 20000, "race fixture: earned");
+    await paidHype(creator, HYPE, 8);
+    const [pay, job] = await racePair(
+      { who: as.user(creator), call: "public.pay_creator_debt()" },
+      { who: as.service, call: "public.clear_due_hypes()" },
+      round % 2 === 0,
+    );
+    seen.push(
+      pay.startsWith("error:") ? "job paid it all" : "creator paid part",
+    );
+    if (pay.startsWith("error:"))
+      c.eq(`round ${round}: nothing left to pay`, pay, "error:no_debt");
+    c.ok(`round ${round}: the job didn't fail`, !job.startsWith("error:"), job);
+    const f = await hypeFacts(creator);
+    c.eq(`round ${round}: debt paid once, to zero`, f.debt, 0);
+    c.eq(
+      `round ${round}: ₦200 + ₦950 − ₦650 in the wallet`,
+      [f.wallet, f.held],
+      [20000 + HYPE_NET - 65000, 0],
+    );
+  }
+  c.winners("order", seen);
+  return seen.join(", ");
+}
+
 const scenarios = [
   ["1 same event key ×5", sameEventKey],
   ["2 same reference, 5 event keys", differentEventKeys],
@@ -1712,6 +1906,12 @@ const scenarios = [
   ["28 click vs settlement", clickVsSettlement],
   ["29 approve vs rate change", approveVsRateChange],
   ["30 approve twice at once", approveTwiceAtOnce],
+  ["31 Hype paid, same event key ×5", hypeSameEventKey],
+  ["32 Hype paid, 5 event keys", hypeDifferentEventKeys],
+  ["33 clear job vs payout request", hypeClearVsPayout],
+  ["34 release early vs clear job", hypeReleaseVsClear],
+  ["35 reversal vs clear job", hypeReverseVsClear],
+  ["36 pay debt vs clear job", hypePayDebtVsClear],
 ];
 
 async function runOnce(scenario) {
