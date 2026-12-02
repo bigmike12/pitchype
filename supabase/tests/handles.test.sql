@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(35);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Bayo has had a profile since before handles (slug bayo-cooks); Chidi signs
@@ -83,6 +83,23 @@ select is(public.change_handle_once('bayo-again'), 'not_available', 'a second ch
 
 set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-000000000003"}';
 select is(public.change_handle_once('chidi-new'), 'not_available', 'a new account cannot use the change');
+
+-- Old addresses lead to the new one (migration 20261207100100) ----------------
+set local role anon;
+set local request.jwt.claims = '{}';
+select is(public.slug_redirect_target('bayo-cooks'), 'bayo-eats', 'the old address points at the new handle');
+select is(public.slug_redirect_target('never-was'), null, 'an unknown address points nowhere');
+reset role;
+update public.influencer_profiles set hidden_at = now(), hidden_reason = 'Test'
+ where user_id = '00000000-0000-0000-0000-00000000b002';
+set local role anon;
+select is(public.slug_redirect_target('bayo-cooks'), null, 'a hidden creator''s old address points nowhere');
+reset role;
+update public.influencer_profiles set hidden_at = null, hidden_reason = null, published = false
+ where user_id = '00000000-0000-0000-0000-00000000b002';
+set local role anon;
+select is(public.slug_redirect_target('bayo-cooks'), null, 'an unpublished creator''s old address points nowhere');
+set local role authenticated;
 
 -- A first handle for a creator who has none.
 reset role;

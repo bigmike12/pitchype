@@ -1,7 +1,7 @@
 import { PencilLine } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { CreatorProfileView } from "@/components/creators/creator-profile-view";
@@ -12,6 +12,7 @@ import { getSignedInUser } from "@/lib/auth";
 import { PLATFORM_RULES } from "@/lib/creator-profile";
 import {
   getCreatorPortfolio,
+  findSlugRedirect,
   getListedCreator,
   listNiches,
   type CreatorPage,
@@ -84,7 +85,11 @@ export default function CreatorProfilePage({ params }: { params: Params }) {
 async function Profile({ params }: { params: Params }) {
   const { slug } = await params;
   const creator = await getListedCreator(slug);
-  if (!creator) notFound();
+  if (!creator) {
+    const target = await findSlugRedirect(slug);
+    if (target) permanentRedirect(`/creators/${target}`);
+    notFound();
+  }
   const [niches, samples, viewer] = await Promise.all([
     nicheNames(creator),
     getCreatorPortfolio(creator.slug, creator.mediaKey),

@@ -3644,6 +3644,7 @@ export type Database = {
         Returns: undefined
       }
       ship_feedback: { Args: { main: string }; Returns: undefined }
+      slug_redirect_target: { Args: { old: string }; Returns: string }
       standing_problem: { Args: { person: string }; Returns: string }
       standing_review: { Args: never; Returns: Json }
       start_conversation: {

@@ -215,6 +215,20 @@ export async function setHomeCreatorPicks(
   throw new Error(`home creator picks update failed (${error.code})`);
 }
 
+/**
+ * Where an old address (a slug from before a handle change) leads now: the
+ * creator's current handle while they're visible, else null (then 404).
+ */
+export async function findSlugRedirect(slug: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,70}$/.test(slug)) return null;
+  const { data, error } = await createAnonServerClient().rpc(
+    "slug_redirect_target",
+    { old: slug },
+  );
+  if (error) throw new Error(`slug redirect lookup failed (${error.code})`);
+  return typeof data === "string" ? data : null;
+}
+
 /** One listed creator, or null. Memoised per request (metadata + page). */
 export const getListedCreator = cache(
   async (slug: string): Promise<CreatorPage | null> => {

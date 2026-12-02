@@ -1,7 +1,7 @@
 import { MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { ReportForm } from "@/app/(marketing)/creators/[slug]/report-form";
@@ -14,6 +14,7 @@ import { ProfileSkeleton } from "@/components/creators/profile-skeleton";
 import { ShareProfileButton } from "@/components/creators/share-profile-button";
 import {
   getCreatorPortfolio,
+  findSlugRedirect,
   getListedCreator,
   listNiches,
 } from "@/lib/db/creators";
@@ -50,7 +51,11 @@ async function Creator({ params }: { params: Params }) {
     listNiches(),
     listMyBlocks(),
   ]);
-  if (!creator) notFound();
+  if (!creator) {
+    const target = await findSlugRedirect(slug);
+    if (target) permanentRedirect(`/business/creators/${target}`);
+    notFound();
+  }
   // Businesses always get the user id (they message and block by it).
   const creatorId = creator.userId;
   if (!creatorId) notFound();
