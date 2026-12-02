@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { hubRewrites } from "./hub-routing.ts";
+
+test("no hub host means no rewrites: the app behaves as before", () => {
+  assert.deepEqual(hubRewrites(""), { beforeFiles: [] });
+});
+
+test("hub paths are rewritten on the hub host, in order", () => {
+  const { beforeFiles } = hubRewrites("pitchype.me");
+  const onHub = beforeFiles.filter((rule) => rule.has);
+  assert.deepEqual(
+    onHub.map((rule) => [rule.source, rule.destination]),
+    [
+      ["/", "/hub"],
+      ["/robots.txt", "/hub/robots"],
+      ["/sitemap.xml", "/hub/sitemap"],
+      ["/hype/return", "/hub/hype/return"],
+      ["/l/:id", "/hub/l/:id"],
+      ["/api/hub/:path*", "/api/hub/:path*"],
+      ["/:handle((?!(?:_next|icon|apple-icon|opengraph-image|twitter-image|manifest)$)[^/.]+)", "/hub/:handle"],
+      [
+        "/:path((?!_next/|api/hub/|hub/|hype/return$|l/)[^/]+/.+)",
+        "/hub/not-found",
+      ],
+    ],
+  );
+  for (const rule of onHub) {
+    assert.deepEqual(rule.has, [{ type: "host", value: "pitchype\\.me" }]);
+  }
+});
+
+test("the hub's own routes are a 404 on every other host", () => {
+  const { beforeFiles } = hubRewrites("pitchype.me");
+  const elsewhere = beforeFiles.filter((rule) => rule.missing);
+  assert.deepEqual(elsewhere, [
+    {
+      source: "/hub/:path*",
+      destination: "/hub-only-on-the-hub-domain",
+      missing: [{ type: "host", value: "pitchype\\.me" }],
+    },
+    {
+      source: "/hub",
+      destination: "/hub-only-on-the-hub-domain",
+      missing: [{ type: "host", value: "pitchype\\.me" }],
+    },
+  ]);
+});
+
+test("a port in HUB_HOST is dropped: Next matches the host name only", () => {
+  const { beforeFiles } = hubRewrites("hub.localhost:3030");
+  assert.deepEqual(beforeFiles[0].has, [
+    { type: "host", value: "hub\\.localhost" },
+  ]);
+});

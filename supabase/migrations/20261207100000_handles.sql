@@ -17,14 +17,15 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select h = any ($reserved_handles${about,account,admin,api,app,applications,auth,billing,blog,business,
-   businesses,campaigns,careers,checkout,claim,contact,creator,creators,
-   dashboard,docs,explore,faq,feedback,for-business,for-creators,
-   forgot-password,help,home,how-escrow-works,hub,hype,hypes,inbox,jobs,l,
-   legal,link-expired,login,logout,me,my-page,notifications,official,
-   onboarding,payments,payouts,pitchype,press,pricing,privacy,profile,r,
-   reset-password,robots,security,settings,signin,signup,sitemap,status,
-   support,team,terms,wallet,www}$reserved_handles$::text[])
+  select h = any ($reserved_handles${about,account,admin,api,app,apple-icon,applications,auth,billing,blog,
+   business,businesses,campaigns,careers,checkout,claim,contact,creator,
+   creators,dashboard,docs,explore,faq,favicon,feedback,for-business,
+   for-creators,forgot-password,help,home,how-escrow-works,hub,hype,hypes,
+   icon,inbox,jobs,l,legal,link-expired,login,logout,manifest,me,my-page,
+   not-found,notifications,official,onboarding,opengraph-image,payments,
+   payouts,pitchype,press,pricing,privacy,profile,r,reset-password,robots,
+   security,settings,signin,signup,sitemap,status,support,team,terms,
+   twitter-image,wallet,www}$reserved_handles$::text[])
 $$;
 
 -- Tables -------------------------------------------------------------------------

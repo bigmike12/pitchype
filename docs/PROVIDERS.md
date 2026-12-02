@@ -119,6 +119,7 @@ using `@cantoo/pdf-lib`, a plain JavaScript library, not a provider) and images 
 | Client IP for rate limiting | `src/components/landing/waitlist-action.ts` reads `x-forwarded-for` | Behaviour, not code | Make sure the proxy in front sets/overwrites `x-forwarded-for` |
 | Cached pages (`use cache`) | Footer year | No | Next's default in-memory cache works on one instance; multiple instances need a shared cache handler |
 | Function region | Vercel project setting (Frankfurt, next to the database) | Setting only | Host the app near the database |
+| Second domain (Creator Hub) | `pitchype.me` is added to the same Vercel project as a domain, with its DNS pointed at Vercel; `HUB_HOST=pitchype.me` and `NEXT_PUBLIC_HUB_URL=https://pitchype.me` in the project's environment. `next.config.ts` rewrites that host's paths into `src/app/hub/*` (`src/lib/hub-routing.ts`) | No: host-conditioned rewrites are plain Next.js | On any Node host or in Docker, point both domains at the same app and set the same two variables; the proxy in front must pass the original `Host` header. Hub pages are cached per handle (`use cache`), so several instances need a shared cache handler, as above |
 | Request size | Vercel stops request bodies at 4.5MB, so the browser shrinks photos before upload; `next.config.ts` allows Server Actions up to 6MB for the 5MB photo limit | Behaviour, not code | On other hosts, make sure the proxy in front allows ~6MB bodies |
 
 ## Supabase Realtime (live chat and the notifications bell)

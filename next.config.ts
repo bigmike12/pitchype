@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { hubRewrites } from "./src/lib/hub-routing";
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -7,6 +9,11 @@ const nextConfig: NextConfig = {
   // Pages from the site that used this domain before. Google still lists them
   // as sitelinks; permanent redirects send those visitors somewhere useful
   // and tell Google to replace the old links.
+  // The Creator Hub's domain (pitchype.me) is served from src/app/hub/*;
+  // without HUB_HOST there are no rewrites and the hub pages are off.
+  async rewrites() {
+    return hubRewrites(process.env.HUB_HOST ?? "");
+  },
   async redirects() {
     return [
       { source: "/services", destination: "/for-business", permanent: true },
