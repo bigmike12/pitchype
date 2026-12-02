@@ -116,7 +116,7 @@ export function EarlyReleaseControl({
         label="Release it now"
         title="Release your Hypes now?"
         confirmLabel={`Release ${formatNaira(releasedKobo)}`}
-        action={releaseEarlyAction}
+        action={releaseEarlyAction.bind(null, heldKobo)}
       >
         <Amounts
           rows={[

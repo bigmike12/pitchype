@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hubRewrites } from "./hub-routing.ts";
+import { hubRewrites, siteRedirects } from "./hub-routing.ts";
 
 test("no hub host means no rewrites: the app behaves as before", () => {
   assert.deepEqual(hubRewrites(""), { beforeFiles: [] });
@@ -85,4 +85,25 @@ test("the handle rule never matches a hub path or a framework path", () => {
   for (const handle of ["ada", "hubert", "iconic", "api-man"]) {
     assert.equal(matches(handle), true, handle);
   }
+});
+
+test("the old site's redirects never fire on the hub host, where those words are handles", () => {
+  const redirects = siteRedirects("pitchype.me:3000");
+  assert.deepEqual(
+    redirects.map((rule) => [rule.source, rule.destination, rule.permanent]),
+    [
+      ["/services", "/for-business", true],
+      ["/service", "/for-business", true],
+      ["/home-services", "/for-business", true],
+      ["/contact-us", "/contact", true],
+      ["/contactus", "/contact", true],
+    ],
+  );
+  for (const rule of redirects) {
+    assert.deepEqual(rule.missing, [{ type: "host", value: "pitchype\\.me" }]);
+  }
+});
+
+test("without a hub host the old redirects apply everywhere", () => {
+  for (const rule of siteRedirects("")) assert.equal(rule.missing, undefined);
 });

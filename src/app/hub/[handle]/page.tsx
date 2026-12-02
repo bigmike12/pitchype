@@ -6,7 +6,7 @@ import type { HubPageData } from "@/components/hub/types";
 import { ViewBeacon } from "@/components/hub/view-beacon";
 import { findSlugRedirect } from "@/lib/db/creators";
 import { getHubPage } from "@/lib/db/hub";
-import { checkHandleShape, normaliseHandle } from "@/lib/handles";
+import { isHubAddress, normaliseHandle } from "@/lib/handles";
 import { HUB_URL } from "@/lib/site";
 
 type Params = PageProps<"/hub/[handle]">["params"];
@@ -21,7 +21,7 @@ const DESCRIPTION_LENGTH = 155;
 async function hubOr404(params: Params): Promise<HubPageData> {
   const { handle: raw } = await params;
   const handle = normaliseHandle(decodeURIComponent(raw));
-  if (checkHandleShape(handle) !== null) notFound();
+  if (!isHubAddress(handle)) notFound();
   if (handle !== raw) permanentRedirect(`/${handle}`);
 
   const data = await getHubPage(handle);

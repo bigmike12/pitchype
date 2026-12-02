@@ -61,7 +61,7 @@ select set_config('test.h3', pg_temp.hype(100000, now() - interval '8 days', nul
 select set_config('test.h5', pg_temp.hype(100000, now() - interval '9 days', null, 1524), true); -- clears, reversed
 select set_config('test.h4', pg_temp.hype(100000, now(), null, 1524), true);                      -- released early
 select pg_temp.as_femi();
-select public.release_held_hypes_early(); -- clears h3 and h5 first, then ₦950 − ₦28.50
+select public.release_held_hypes_early(95000); -- clears h3 and h5 first, then ₦950 − ₦28.50
 reset role;
 -- Femi spends all but ₦300 of the ₦2,821.50, then h5 is reversed: ₦300 back, ₦650 owed.
 select public.post_ledger_group('correction', null, 'test fixture: spent', null, null, null, null, null,
@@ -182,7 +182,7 @@ reset role;
 -- Femi owes nothing once a Hype clears; then the block is what refuses.
 update public.hypes set clears_at = now() - interval '1 minute' where reference = current_setting('test.h2');
 select pg_temp.as_femi();
-select throws_ok($$ select public.release_held_hypes_early() $$, 'P0001', 'early_release_blocked',
+select throws_ok($$ select public.release_held_hypes_early(0) $$, 'P0001', 'early_release_blocked',
   'a blocked creator can''t release early');
 select pg_temp.as_admin();
 select lives_ok($$ select public.admin_set_early_release_block('00000000-0000-0000-0000-0000000f2001', false, null) $$,

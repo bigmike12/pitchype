@@ -83,6 +83,10 @@ export const RESERVED_HANDLES: readonly string[] = [
 const HANDLE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MIN_LENGTH = 3;
 const MAX_LENGTH = 30;
+// What influencer_profiles.slug allows. Slugs made before handles (from
+// display names: 2 characters, "creator", up to 70) don't fit a new handle's
+// shape, and their pages still have to be found.
+const SLUG_MAX_LENGTH = 70;
 
 export type HandleProblem = "invalid" | "reserved";
 export type HandleAvailability = "available" | "taken" | "reserved" | "invalid";
@@ -108,4 +112,9 @@ export function checkHandleShape(handle: string): HandleProblem | null {
     return "invalid";
   }
   return HANDLE_PATTERN.test(handle) ? null : "invalid";
+}
+
+/** Whether this could be some creator's address: any slug a profile can have. */
+export function isHubAddress(handle: string): boolean {
+  return handle.length <= SLUG_MAX_LENGTH && HANDLE_PATTERN.test(handle);
 }

@@ -904,9 +904,28 @@ validated; everything below waits for switching them on.
       the webhook passes 0, so a fee taken from the balance shows up as a
       reconciliation difference. Once the test above shows where the fee
       appears, pass it in.
-- [ ] A partial refund after a lost dispute still takes the creator's whole
-      share back (spec §6.7); the difference stays with Pitchype. Revisit if
-      partial refunds happen in practice.
+- [ ] **You: confirm the partial-chargeback rule** (decided by Claude in the
+      final review, 2026-12-03, migration `20261207101600`): when a lost
+      dispute refunds the fan less than they paid, the creator gives back what
+      was refunded, up to their share, and Pitchype keeps its fee and charge.
+      The alternative is pro rata (the creator gives back refund × share ÷
+      paid). One function to change (`reverse_hype()`).
+- [ ] **You: decide how long fans' emails are kept** (on `hypes`, for
+      receipts and chargeback evidence) and say so in the privacy policy. The
+      spec doesn't say.
+- [ ] Minor gaps from the final review, none blocking: the early-release
+      block reason allows 3–500 characters in the form but 2–200 in the
+      table (a long reason shows the admin an error page); `approve_payout()`
+      doesn't look at creator debt, so a payout requested before a chargeback
+      still goes out (show debt on `/admin/money/payouts` at least); the Hype
+      return page thanks a fan who refreshes after a `needs_review` result;
+      clearing failures don't fail the daily money-checks job; no record of
+      which admin blocked early release; "7-day" is hard-coded in the wallet
+      copy; the Hypes overview is on `/hypes`, not My page (spec §8);
+      `reserve_handle()` drops an earlier reservation before the new pick
+      wins; `needs_review` Hypes aren't counted on `/admin/money` itself; a
+      malformed hub address (`/%E0`) is a 500, not the 404; disputed Hypes
+      still show among supporters until reversed.
 - [ ] **Manual check owed:** pay a Hype with a Paystack test card in a real
       browser (headless Chrome is stopped by Paystack's Cloudflare check), and
       confirm the return page thanks you, the row is `held`, a replayed

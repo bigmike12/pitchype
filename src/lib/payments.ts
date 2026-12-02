@@ -317,10 +317,12 @@ export async function confirmHypeDispute(
     return "ignored";
   }
 
-  if (event !== "charge.dispute.resolve") {
+  // The fetched dispute decides, not the event's name: a create retried after
+  // the resolve must settle it, or the Hype would stay disputed for ever.
+  if (dispute.status !== "resolved") {
+    if (event === "charge.dispute.resolve") return "pending";
     return d.markHypeDisputed(dispute.reference, `dispute:${disputeId}:open`);
   }
-  if (dispute.status !== "resolved") return "pending";
   const key = `dispute:${disputeId}:resolve`;
   if (dispute.resolution === "declined" || dispute.refundAmountKobo === 0) {
     return d.clearHypeDispute(dispute.reference, key);

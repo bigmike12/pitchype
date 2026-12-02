@@ -314,10 +314,17 @@ export async function getEarlyReleasePreview(): Promise<EarlyRelease> {
   return data as EarlyRelease;
 }
 
-/** Releases every held Hype now, less the early-release fee. */
-export async function releaseHeldHypesEarly(): Promise<Result<EarlyRelease>> {
+/**
+ * Releases every held Hype now, less the early-release fee. Refused
+ * (amount_changed) unless what's held is still the amount the creator saw.
+ */
+export async function releaseHeldHypesEarly(
+  expectedHeldKobo: number,
+): Promise<Result<EarlyRelease>> {
   const supabase = await createSessionClient();
-  const { data, error } = await supabase.rpc("release_held_hypes_early");
+  const { data, error } = await supabase.rpc("release_held_hypes_early", {
+    expected_held_kobo: expectedHeldKobo,
+  });
   if (error) return refused(error, "release hypes early");
   return { ok: true, value: data as EarlyRelease };
 }

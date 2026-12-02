@@ -78,6 +78,7 @@ test("the Hype refusals have words", () => {
     "debt_outstanding",
     "early_release_blocked",
     "nothing_held",
+    "amount_changed",
     "no_debt",
     "nothing_to_pay",
     "block_reason_required",

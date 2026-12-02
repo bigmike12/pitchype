@@ -1773,7 +1773,10 @@ async function hypeReleaseVsClear(c) {
     await paidHype(creator, HYPE, 8);
     await paidHype(creator, HYPE, 0);
     const [release, job] = await racePair(
-      { who: as.user(creator), call: "public.release_held_hypes_early()" },
+      {
+        who: as.user(creator),
+        call: `public.release_held_hypes_early(${HYPE_NET})`,
+      },
       { who: as.service, call: "public.clear_due_hypes()" },
       round % 2 === 0,
     );

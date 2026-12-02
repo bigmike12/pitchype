@@ -804,6 +804,22 @@ test("a dispute declined in our favour, or with nothing refunded, clears the mar
   }
 });
 
+test("a late create or reminder for a dispute Paystack already resolved settles it, never re-marks it", async () => {
+  // The create delivery failed and was retried after the resolve: marking
+  // the Hype disputed now would hold it for ever.
+  for (const name of ["charge.dispute.create", "charge.dispute.remind"]) {
+    const won = disputeDeps({ resolution: "declined" });
+    assert.equal(await confirmHypeDispute(37, name, won.deps), "resolved");
+    assert.deepEqual(won.calls, [`clear ${HY_REF} dispute:37:resolve`]);
+
+    const lost = disputeDeps({ refundAmountKobo: 101_700 });
+    assert.equal(await confirmHypeDispute(38, name, lost.deps), "reversed");
+    assert.deepEqual(lost.calls, [
+      `reverse ${HY_REF} dispute:38:resolve 101700 0`,
+    ]);
+  }
+});
+
 test("a resolve event Paystack's dispute doesn't show as resolved yet is pending", async () => {
   const { deps, calls } = disputeDeps({
     status: "awaiting-bank-feedback",

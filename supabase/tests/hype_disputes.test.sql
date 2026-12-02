@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(38);
 
 -- Hana's Hype is reversed while held; Kola's after it cleared; Lara's is
 -- disputed and then won; Musa's refund differs from what he paid.
@@ -127,16 +127,19 @@ select is((select sum(amount_kobo) from public.ledger_entries where group_id = p
 
 -- A refund that differs from what the fan paid ---------------------------------------------------
 set local role service_role;
-select is(public.reverse_hype(current_setting('test.musa'), 'dispute:34:resolve', 50000, 0) ->> 'takenFromHeld', '95000',
-  'the creator''s share is taken back whatever Paystack refunded');
+select is(public.reverse_hype(current_setting('test.musa'), 'dispute:34:resolve', 50000, 0),
+  '{"result": "reversed", "takenFromHeld": 50000, "takenFromWallet": 0, "addedToDebt": 0}'::jsonb,
+  'a partial refund takes back only what Paystack refunded from the creator''s share');
 reset role;
 select results_eq(
   $$ select account, amount_kobo, reason from public.ledger_entries
       where group_id = pg_temp.group_of(current_setting('test.musa')) order by account $$,
-  $$ values ('creator_wallet_held'::text, 95000::bigint, 'Paystack refunded a different amount'::text),
-            ('paystack', -50000, 'Paystack refunded a different amount'),
-            ('platform_revenue', -45000, 'Paystack refunded a different amount') $$,
-  'the difference goes to platform revenue, with the reason');
+  $$ values ('creator_wallet'::text, -45000::bigint, 'Paystack refunded a different amount'::text),
+            ('creator_wallet_held', 95000, 'Paystack refunded a different amount'),
+            ('paystack', -50000, 'Paystack refunded a different amount') $$,
+  'the rest of the creator''s share leaves the hold for their wallet, and Pitchype keeps its own share');
+select is(pg_temp.bal('00000000-0000-0000-0000-0000000f0004', 'creator_wallet'), 45000::bigint,
+  'Musa keeps ₦450 of his ₦950');
 
 -- Paying debt from the wallet --------------------------------------------------------------------
 set local role authenticated;

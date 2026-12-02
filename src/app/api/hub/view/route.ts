@@ -4,7 +4,7 @@
 
 import { clientIp } from "@/lib/client-ip";
 import { recordHubView } from "@/lib/db/hub";
-import { checkHandleShape, normaliseHandle } from "@/lib/handles";
+import { isHubAddress, normaliseHandle } from "@/lib/handles";
 import { hubVisitorHash, isLikelyBot } from "@/lib/hub-stats";
 
 const NO_CONTENT = () =>
@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return NO_CONTENT();
   }
-  if (checkHandleShape(handle) !== null) return NO_CONTENT();
+  if (!isHubAddress(handle)) return NO_CONTENT();
 
   try {
     await recordHubView(

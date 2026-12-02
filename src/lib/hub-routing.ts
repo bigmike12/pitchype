@@ -19,14 +19,17 @@ type Rewrite = {
 const FRAMEWORK_PATHS =
   "_next|hub|icon|apple-icon|opengraph-image|twitter-image|manifest";
 
-export function hubRewrites(hubHost: string): { beforeFiles: Rewrite[] } {
-  // Next matches a host condition against the host name, without the port,
-  // as a regular expression.
+// Next matches a host condition against the host name, without the port, as
+// a regular expression. Null without a hub host.
+function hubHostCondition(hubHost: string): HostCondition[] | null {
   const hostName = hubHost.split(":")[0].trim().toLowerCase();
-  if (hostName === "") return { beforeFiles: [] };
-  const host: HostCondition[] = [
-    { type: "host", value: hostName.replace(/\./g, "\\.") },
-  ];
+  if (hostName === "") return null;
+  return [{ type: "host", value: hostName.replace(/\./g, "\\.") }];
+}
+
+export function hubRewrites(hubHost: string): { beforeFiles: Rewrite[] } {
+  const host = hubHostCondition(hubHost);
+  if (host === null) return { beforeFiles: [] };
   const onHub = (source: string, destination: string): Rewrite => ({
     source,
     destination,
@@ -58,4 +61,33 @@ export function hubRewrites(hubHost: string): { beforeFiles: Rewrite[] } {
       { source: "/hub", destination: nowhere, missing: host },
     ],
   };
+}
+
+type Redirect = {
+  source: string;
+  destination: string;
+  permanent: true;
+  missing?: HostCondition[];
+};
+
+// Pages from the site that used pitchype.com before. Google still lists them
+// as sitelinks; permanent redirects send those visitors somewhere useful and
+// tell Google to replace the old links. Never on the hub host, where these
+// words are creators' handles (Next runs redirects before rewrites).
+const OLD_SITE_PAGES: [string, string][] = [
+  ["/services", "/for-business"],
+  ["/service", "/for-business"],
+  ["/home-services", "/for-business"],
+  ["/contact-us", "/contact"],
+  ["/contactus", "/contact"],
+];
+
+export function siteRedirects(hubHost: string): Redirect[] {
+  const host = hubHostCondition(hubHost);
+  return OLD_SITE_PAGES.map(([source, destination]) => ({
+    source,
+    destination,
+    permanent: true,
+    ...(host === null ? {} : { missing: host }),
+  }));
 }

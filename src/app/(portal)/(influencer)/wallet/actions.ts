@@ -219,12 +219,18 @@ export type HypeMoneyState = FormState<never>;
 
 /**
  * Releases every held Hype now, less the early-release fee. The database
- * works out the amounts at the current fee and clears any due Hypes first;
- * the page showed the same preview before the creator confirmed.
+ * works out the amounts at the current fee and clears any due Hypes first,
+ * and refuses if what's held is no longer the amount the page showed the
+ * creator before they confirmed (bound by the button).
  */
-export async function releaseEarlyAction(): Promise<HypeMoneyState> {
+export async function releaseEarlyAction(
+  shownHeldKobo: number,
+): Promise<HypeMoneyState> {
   await requireRole("influencer");
-  const result = await releaseHeldHypesEarly();
+  if (!Number.isSafeInteger(shownHeldKobo) || shownHeldKobo <= 0) {
+    return { status: "error", message: refusalText("amount_changed") };
+  }
+  const result = await releaseHeldHypesEarly(shownHeldKobo);
   refresh();
   if (!result.ok) {
     return { status: "error", message: refusalText(result.reason) };

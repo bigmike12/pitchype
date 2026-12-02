@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(37);
 
 -- Gina: Hypes due, not yet due and disputed. Desmond and Dele owe debt.
 -- Ebun releases early; Bisi is blocked from it; Pela requests a payout.
@@ -123,10 +123,12 @@ set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-000000000004"}'
 select is(public.early_release_preview(),
   '{"heldKobo": 142500, "feeKobo": 4275, "releasedKobo": 138225}'::jsonb,
   'the preview shows ₦1,425 held, a ₦42.75 fee and ₦1,382.25 to the wallet');
-select is(public.release_held_hypes_early(),
+select throws_ok($$ select public.release_held_hypes_early(100000) $$, 'P0001', 'amount_changed',
+  'a release for another amount than the creator was shown is refused');
+select is(public.release_held_hypes_early(142500),
   '{"heldKobo": 142500, "feeKobo": 4275, "releasedKobo": 138225}'::jsonb,
   'releasing answers the same numbers');
-select throws_ok($$ select public.release_held_hypes_early() $$, 'P0001', 'nothing_held',
+select throws_ok($$ select public.release_held_hypes_early(0) $$, 'P0001', 'nothing_held',
   'a second release finds nothing held');
 select is(public.early_release_preview(),
   '{"heldKobo": 0, "feeKobo": 0, "releasedKobo": 0}'::jsonb, 'and the preview shows nothing');
@@ -154,16 +156,16 @@ select results_eq(
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-000000000005"}'; -- Bisi
-select throws_ok($$ select public.release_held_hypes_early() $$, 'P0001', 'early_release_blocked',
+select throws_ok($$ select public.release_held_hypes_early(0) $$, 'P0001', 'early_release_blocked',
   'a creator an admin blocked can''t release early');
 set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-000000000003"}'; -- Dele, in debt
-select throws_ok($$ select public.release_held_hypes_early() $$, 'P0001', 'debt_outstanding',
+select throws_ok($$ select public.release_held_hypes_early(0) $$, 'P0001', 'debt_outstanding',
   'nor one who owes debt');
 set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-000000000002"}'; -- Desmond
-select throws_ok($$ select public.release_held_hypes_early() $$, 'P0001', 'nothing_held',
+select throws_ok($$ select public.release_held_hypes_early(0) $$, 'P0001', 'nothing_held',
   'nor one with nothing held');
 set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-000000000007"}'; -- a business
-select throws_ok($$ select public.release_held_hypes_early() $$, '42501', null,
+select throws_ok($$ select public.release_held_hypes_early(0) $$, '42501', null,
   'a business can''t release Hypes');
 reset role;
 
@@ -198,7 +200,7 @@ select is(pg_temp.bal('00000000-0000-0000-0000-0000000e0006', 'creator_wallet'),
 -- Grants ---------------------------------------------------------------------------------------
 select ok(not has_function_privilege('authenticated', 'public.clear_due_hypes(uuid)', 'execute'),
   'signed-in people can''t run the clearing job');
-select ok(not has_function_privilege('anon', 'public.release_held_hypes_early()', 'execute')
+select ok(not has_function_privilege('anon', 'public.release_held_hypes_early(bigint)', 'execute')
           and not has_function_privilege('anon', 'public.early_release_preview()', 'execute'),
   'nor can visitors release or preview');
 

@@ -161,7 +161,7 @@ select public.clear_due_hypes('00000000-0000-0000-0000-0000000d1102');
 select pg_temp.hype(100000, now());
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d1d1d1d1-0000-0000-0000-0000000d1102"}';
-select public.release_held_hypes_early();
+select public.release_held_hypes_early(95000);
 reset role;
 select pg_temp.hype(200000, now() - interval '1 day');
 select pg_temp.hype(50000, now() - interval '2 days');

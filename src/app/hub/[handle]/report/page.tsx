@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { ReportForm } from "@/components/creators/report-form";
 import { getHubPage } from "@/lib/db/hub";
-import { checkHandleShape, normaliseHandle } from "@/lib/handles";
+import { isHubAddress, normaliseHandle } from "@/lib/handles";
 
 // pitchype.me/<handle>/report: the marketplace's report form for a Hub
 // (design §7.2). The report is an ordinary profile_reports row, so it reaches
@@ -20,7 +20,7 @@ export default async function HubReportPage({
 }: PageProps<"/hub/[handle]/report">) {
   const { handle: raw } = await params;
   const handle = normaliseHandle(decodeURIComponent(raw));
-  if (checkHandleShape(handle) !== null) notFound();
+  if (!isHubAddress(handle)) notFound();
   const data = await getHubPage(handle);
   if (!data) notFound();
 

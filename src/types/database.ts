@@ -3838,7 +3838,10 @@ export type Database = {
         Returns: undefined
       }
       relax_standing: { Args: { person: string }; Returns: undefined }
-      release_held_hypes_early: { Args: never; Returns: Json }
+      release_held_hypes_early: {
+        Args: { expected_held_kobo: number }
+        Returns: Json
+      }
       release_if_overdue: {
         Args: { e: Database["public"]["Tables"]["engagements"]["Row"] }
         Returns: boolean

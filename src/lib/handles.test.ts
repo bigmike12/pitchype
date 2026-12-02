@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   checkHandleShape,
   HANDLE_MESSAGES,
+  isHubAddress,
   normaliseHandle,
   RESERVED_HANDLES,
 } from "./handles.ts";
@@ -108,4 +109,32 @@ test("the database's reserved list equals RESERVED_HANDLES", () => {
     .split(",")
     .filter(Boolean);
   assert.deepEqual(sqlList, [...RESERVED_HANDLES]);
+});
+
+test("isHubAddress takes any slug a profile can already have, not only new handles", () => {
+  // Slugs made from display names before handles: 2 characters, the
+  // reserved "creator" fallback, and up to 70 characters.
+  for (const ok of [
+    "jo",
+    "creator",
+    "chiamaka-okonkwo-adebayo-beauty",
+    "a".repeat(70),
+    "adebayo-eats",
+  ]) {
+    assert.equal(isHubAddress(ok), true, ok);
+  }
+  for (const bad of [
+    "",
+    "a".repeat(71),
+    "a--b",
+    "-a",
+    "a-",
+    "a_b",
+    "Ab",
+    "a.b",
+    "a b",
+    "%e0",
+  ]) {
+    assert.equal(isHubAddress(bad), false, bad);
+  }
 });

@@ -147,6 +147,8 @@ const REFUSAL_TEXT = {
   early_release_blocked:
     "Releasing Hypes early is turned off for your account. They’ll be available when their hold ends.",
   nothing_held: "There are no Hypes on hold to release.",
+  amount_changed:
+    "What’s on hold changed since you opened this page. Check the new amounts and try again.",
   no_debt: "You don’t owe anything.",
   block_reason_required: "Write a reason of 3 to 500 characters.",
   no_such_creator: "We couldn’t find that creator.",
