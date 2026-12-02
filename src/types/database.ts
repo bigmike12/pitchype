@@ -1251,6 +1251,84 @@ export type Database = {
           },
         ]
       }
+      hub_links: {
+        Row: {
+          created_at: string
+          featured: boolean
+          id: string
+          position: number
+          title: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          featured?: boolean
+          id?: string
+          position: number
+          title: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          featured?: boolean
+          id?: string
+          position?: number
+          title?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "hub_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      hub_social_links: {
+        Row: {
+          platform: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          platform: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          platform?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_social_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "hub_social_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       identity_checks: {
         Row: {
           cac_cache: Json | null
@@ -1446,6 +1524,7 @@ export type Database = {
           followers_updated_at: string
           handle: string
           platform: Database["public"]["Enums"]["social_platform"]
+          show_on_hub: boolean
           updated_at: string
           user_id: string
         }
@@ -1455,6 +1534,7 @@ export type Database = {
           followers_updated_at?: string
           handle: string
           platform: Database["public"]["Enums"]["social_platform"]
+          show_on_hub?: boolean
           updated_at?: string
           user_id: string
         }
@@ -1464,6 +1544,7 @@ export type Database = {
           followers_updated_at?: string
           handle?: string
           platform?: Database["public"]["Enums"]["social_platform"]
+          show_on_hub?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -1496,6 +1577,13 @@ export type Database = {
           handle_change_used_at: string | null
           hidden_at: string | null
           hidden_reason: string | null
+          hub_accent: Database["public"]["Enums"]["hub_accent"]
+          hub_published: boolean
+          hub_sections: string[]
+          hub_theme: Database["public"]["Enums"]["hub_theme"]
+          hype_early_release_blocked_at: string | null
+          hype_early_release_blocked_reason: string | null
+          hype_enabled: boolean
           media_key: string
           niches: string[]
           photo_version: number | null
@@ -1517,6 +1605,13 @@ export type Database = {
           handle_change_used_at?: string | null
           hidden_at?: string | null
           hidden_reason?: string | null
+          hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_published?: boolean
+          hub_sections?: string[]
+          hub_theme?: Database["public"]["Enums"]["hub_theme"]
+          hype_early_release_blocked_at?: string | null
+          hype_early_release_blocked_reason?: string | null
+          hype_enabled?: boolean
           media_key?: string
           niches?: string[]
           photo_version?: number | null
@@ -1538,6 +1633,13 @@ export type Database = {
           handle_change_used_at?: string | null
           hidden_at?: string | null
           hidden_reason?: string | null
+          hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_published?: boolean
+          hub_sections?: string[]
+          hub_theme?: Database["public"]["Enums"]["hub_theme"]
+          hype_early_release_blocked_at?: string | null
+          hype_early_release_blocked_reason?: string | null
+          hype_enabled?: boolean
           media_key?: string
           niches?: string[]
           photo_version?: number | null
@@ -3174,6 +3276,12 @@ export type Database = {
           state: string
         }[]
       }
+      hub_page: { Args: { h: string }; Returns: Json }
+      hub_sections_valid: { Args: { sections: string[] }; Returns: boolean }
+      hub_visible: {
+        Args: { p: Database["public"]["Tables"]["influencer_profiles"]["Row"] }
+        Returns: boolean
+      }
       identity_attempt_state: {
         Args: { check_kind: string; person: string }
         Returns: Json
@@ -3225,6 +3333,13 @@ export type Database = {
           link: Database["public"]["Tables"]["tracked_links"]["Row"]
         }
         Returns: Json
+      }
+      list_hub_handles: {
+        Args: never
+        Returns: {
+          handle: string
+          updated_at: string
+        }[]
       }
       list_open_campaigns: {
         Args: {
@@ -3822,6 +3937,16 @@ export type Database = {
         | "cancelled"
         | "refunded"
       follower_range: "1k_5k" | "5k_10k" | "10k_50k" | "50k_100k" | "100k_plus"
+      hub_accent:
+        | "violet"
+        | "coral"
+        | "lime"
+        | "ocean"
+        | "rose"
+        | "amber"
+        | "forest"
+        | "ink"
+      hub_theme: "porcelain" | "aurora" | "midnight" | "bold"
       moderation_event_kind:
         | "strike"
         | "strike_voided"
@@ -4062,6 +4187,17 @@ export const Constants = {
         "refunded",
       ],
       follower_range: ["1k_5k", "5k_10k", "10k_50k", "50k_100k", "100k_plus"],
+      hub_accent: [
+        "violet",
+        "coral",
+        "lime",
+        "ocean",
+        "rose",
+        "amber",
+        "forest",
+        "ink",
+      ],
+      hub_theme: ["porcelain", "aurora", "midnight", "bold"],
       moderation_event_kind: [
         "strike",
         "strike_voided",
