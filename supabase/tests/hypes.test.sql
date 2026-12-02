@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(43);
+select plan(58);
 
 -- Bayo has a live Hub with Hype on; Chidi's Hub is unpublished; Dami has
 -- Hype off; Efe is suspended. Funmi is another creator with Hype on.
@@ -186,6 +186,91 @@ select throws_ok($$ select public.record_hype_payment('x', 'y', 1, 'NGN', 0, now
 set local role anon;
 select throws_ok($$ select public.start_hype('00000000-0000-0000-0000-0000000d0001', 100000, 'Ada', false, null, 'a@b.co') $$,
   '42501', null, 'visitors can''t either');
+
+-- Supporters on the Hub -----------------------------------------------------------------------
+reset role;
+-- Bayo gets a paid anonymous Hype, one later reversed, one he hides and one that clears.
+set local role service_role;
+create function pg_temp.paid(name text, paid timestamptz) returns text language plpgsql as $f$
+declare
+  s jsonb := public.start_hype('00000000-0000-0000-0000-0000000d0001', 100000, name, name is null,
+                               'Thanks ' || coalesce(name, 'anon'), 'fan@example.com');
+begin
+  perform public.record_hype_payment(s ->> 'reference', 'evt-sup-' || (s ->> 'reference'), 101700, 'NGN', 0, paid, '{}');
+  return s ->> 'reference';
+end;
+$f$;
+select pg_temp.paid(null, now() - interval '1 hour');
+select set_config('test.tolu', pg_temp.paid('Tolu', now() - interval '2 hours'), true);
+select set_config('test.hana', pg_temp.paid('Hana', now() - interval '3 hours'), true);
+select set_config('test.grace', pg_temp.paid('Grace', now() - interval '9 days'), true);
+select public.clear_due_hypes('00000000-0000-0000-0000-0000000d0001');
+select public.reverse_hype(current_setting('test.tolu'), 'dispute:sup:resolve', 101700, 0);
+reset role;
+
+set local role anon;
+select is((select count(*)::int from public.hub_supporters('bayo-hype')), 0,
+  'no supporters show until the creator adds the section');
+reset role;
+update public.influencer_profiles set hub_sections = '{socials,links,hype,supporters}'
+ where user_id in ('00000000-0000-0000-0000-0000000d0001', '00000000-0000-0000-0000-0000000d0002');
+
+-- (Funmi can't read the table, so look the id up as the owner of the test.)
+select set_config('test.hana_id', (select id::text from public.hypes where reference = current_setting('test.hana')), true);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-000000000005"}'; -- Funmi
+select throws_ok(format($$ select public.set_hype_hidden(%L::uuid, true) $$, current_setting('test.hana_id')),
+  '42501', null, 'another creator can''t hide Bayo''s Hype');
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-000000000001"}'; -- Bayo
+select lives_ok(format($$ select public.set_hype_hidden(%L::uuid, true) $$, current_setting('test.hana_id')),
+  'Bayo hides a Hype from his supporters');
+reset role;
+select is((select hidden_from_supporters from public.hypes where id = current_setting('test.hana_id')::uuid), true,
+  'and it is marked hidden');
+
+set local role anon;
+select set_eq($$ select supporter_name, message from public.hub_supporters('bayo-hype') $$,
+  $$ values ('Ada Obi'::text, 'Love the recipes!'::text), ('Grace', 'Thanks Grace') $$,
+  'supporters show named, paid Hypes: not anonymous, hidden, reversed or needing review');
+select is((select count(*)::int from public.hub_supporters('chidi-hype')), 0,
+  'an unpublished Hub shows no supporters');
+select is((select count(*)::int from public.hub_supporters('nobody-here')), 0,
+  'nor does a handle that doesn''t exist');
+select throws_ok(format($$ select public.set_hype_hidden(%L::uuid, false) $$, current_setting('test.hana_id')),
+  '42501', null, 'visitors can''t hide or show Hypes');
+reset role;
+select ok(not exists (select 1 from information_schema.routines r
+                        join information_schema.parameters p on p.specific_name = r.specific_name
+                       where r.routine_schema = 'public' and r.routine_name = 'hub_supporters'
+                         and p.parameter_mode = 'OUT' and p.parameter_name !~ '^(supporter_name|message|paid_at)$'),
+  'hub_supporters returns only the name, the message and when');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-000000000001"}'; -- Bayo
+select lives_ok(format($$ select public.set_hype_hidden(%L::uuid, false) $$, current_setting('test.hana_id')),
+  'Bayo shows it again');
+set local role anon;
+select is((select count(*)::int from public.hub_supporters('bayo-hype')), 3, 'and it is back on the Hub');
+reset role;
+-- At most 20, the newest.
+set local role service_role;
+select pg_temp.paid('Fan ' || n, now() - make_interval(mins => n)) from generate_series(1, 25) n;
+set local role anon;
+select is((select count(*)::int from public.hub_supporters('bayo-hype')), 20, 'the Hub shows the latest 20');
+select is((select min(paid_at) from public.hub_supporters('bayo-hype')), now() - interval '20 minutes',
+  'newest first, so the oldest shown is the 20th newest');
+reset role;
+
+-- Totals for the creator's Hypes page: paid Hypes they keep (not reversed,
+-- not needing review, not unpaid).
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-000000000001"}'; -- Bayo
+select results_eq($$ select hypes, amount_kobo, net_kobo from public.my_hype_totals() $$,
+  $$ values (29, 2900000::bigint, 2755000::bigint) $$,
+  'Bayo''s totals count his 29 kept Hypes: ₦29,000, ₦27,550 his');
+set local role anon;
+select throws_ok($$ select * from public.my_hype_totals() $$, '42501', null, 'visitors can''t read totals');
+reset role;
 
 select * from finish();
 rollback;

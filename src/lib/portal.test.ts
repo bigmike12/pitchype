@@ -32,6 +32,7 @@ test("each role gets its own links", () => {
       ["/applications", "Your work"],
       ["/inbox", "Inbox"],
       ["/my-page", "My page"],
+      ["/hypes", "Hypes"],
       ["/wallet", "Wallet"],
       ["/profile", "Your profile"],
       ["/feedback", "Feedback"],
@@ -166,7 +167,7 @@ test("the sidebar groups links under captions, keeping their order", () => {
     ]),
     [
       ["Work", ["Home", "Campaigns", "Your work", "Inbox"]],
-      ["Creator Hub", ["My page"]],
+      ["Creator Hub", ["My page", "Hypes"]],
       ["Money", ["Wallet"]],
       ["You", ["Your profile"]],
       ["Help", ["Feedback"]],

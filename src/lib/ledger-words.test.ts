@@ -169,3 +169,48 @@ test("no detail without a release, or when nothing was taken", () => {
   });
   assert.equal("detail" in refund, false);
 });
+
+test("each Hype event reads from the creator's side", () => {
+  assert.equal(
+    row("hype_received", "creator_wallet_held", -95_000).label,
+    "Hype received, on hold",
+  );
+  assert.equal(
+    row("hype_cleared", "creator_wallet", -95_000).label,
+    "Hype now available",
+  );
+  assert.equal(
+    row("hype_released_early", "creator_wallet", -92_150).label,
+    "Released early, less our 3% fee",
+  );
+  assert.equal(
+    row("hype_reversed", "creator_wallet", 50_000).label,
+    "Hype reversed by the fan’s bank",
+  );
+  assert.equal(
+    row("hype_reversed", "creator_wallet_held", 95_000).label,
+    "Hype reversed by the fan’s bank",
+  );
+  assert.equal(
+    row("hype_debt_paid", "creator_wallet", 20_000).label,
+    "Paid towards what you owe",
+  );
+});
+
+test("Hype words never contradict their sign", () => {
+  const contradictions: [string, string, number][] = [
+    ["hype_cleared", "creator_wallet", 95_000],
+    ["hype_released_early", "creator_wallet", 92_150],
+    ["hype_reversed", "creator_wallet", -50_000],
+    ["hype_debt_paid", "creator_wallet", -20_000],
+    ["hype_received", "creator_wallet_held", 95_000],
+    ["hype_cleared", "business_wallet", -95_000],
+  ];
+  for (const [eventType, account, amount] of contradictions) {
+    assert.equal(
+      row(eventType, account, amount).label,
+      "Wallet activity",
+      `${eventType} ${account} ${amount}`,
+    );
+  }
+});

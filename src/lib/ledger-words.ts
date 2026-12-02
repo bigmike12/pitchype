@@ -27,8 +27,15 @@ function labelFor(
 ): string {
   const business = account === "business_wallet";
   const creator = account === "creator_wallet";
-  if (!business && !creator) return "Wallet activity";
   const into = amountKobo < 0;
+  // Held Hype money is the creator's too, not yet withdrawable.
+  if (account === "creator_wallet_held") {
+    if (eventType === "hype_received" && into) return "Hype received, on hold";
+    if (eventType === "hype_reversed" && !into)
+      return "Hype reversed by the fan’s bank";
+    return "Wallet activity";
+  }
+  if (!business && !creator) return "Wallet activity";
   switch (eventType) {
     case "payment_received":
       // A card payment that funds a hire with part of the wallet posts the
@@ -47,6 +54,18 @@ function labelFor(
       return creator && into
         ? "Payout returned to your wallet"
         : "Wallet activity";
+    case "hype_cleared":
+      return creator && into ? "Hype now available" : "Wallet activity";
+    case "hype_released_early":
+      return creator && into
+        ? "Released early, less our 3% fee"
+        : "Wallet activity";
+    case "hype_reversed":
+      return creator && !into
+        ? "Hype reversed by the fan’s bank"
+        : "Wallet activity";
+    case "hype_debt_paid":
+      return creator && !into ? "Paid towards what you owe" : "Wallet activity";
     case "correction":
       return "Adjustment";
     default:

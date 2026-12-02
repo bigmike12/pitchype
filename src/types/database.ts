@@ -3281,8 +3281,12 @@ export type Database = {
       creator_wallet_summary: {
         Args: { person: string }
         Returns: {
+          debt_kobo: number
           earned_kobo: number
           fee_kobo: number
+          held_kobo: number
+          hypes_kobo: number
+          next_clear_at: string
           other_kobo: number
           payouts_kobo: number
         }[]
@@ -3460,6 +3464,14 @@ export type Database = {
       hub_page: { Args: { h: string }; Returns: Json }
       hub_sections_valid: { Args: { sections: string[] }; Returns: boolean }
       hub_stats: { Args: never; Returns: Json }
+      hub_supporters: {
+        Args: { h: string }
+        Returns: {
+          message: string
+          paid_at: string
+          supporter_name: string
+        }[]
+      }
       hub_visible: {
         Args: { p: Database["public"]["Tables"]["influencer_profiles"]["Row"] }
         Returns: boolean
@@ -3580,6 +3592,14 @@ export type Database = {
           number: number
           status: string
           title: string
+        }[]
+      }
+      my_hype_totals: {
+        Args: never
+        Returns: {
+          amount_kobo: number
+          hypes: number
+          net_kobo: number
         }[]
       }
       my_hypes: {
@@ -3979,6 +3999,10 @@ export type Database = {
       set_first_handle: { Args: { new_handle: string }; Returns: string }
       set_home_creator_picks: {
         Args: { creator_slugs: string[] }
+        Returns: undefined
+      }
+      set_hype_hidden: {
+        Args: { hidden: boolean; hype: string }
         Returns: undefined
       }
       set_identity_checks_required: {

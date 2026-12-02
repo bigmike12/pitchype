@@ -141,6 +141,15 @@ const REFUSAL_TEXT = {
     "That request is itself merged into another. Use the main request’s number.",
   has_duplicates:
     "Other requests are merged into this one. Merge them into the new main request first.",
+  // Hypes (the wallet)
+  debt_outstanding:
+    "You owe money from a reversed Hype. Clear it from your balance first.",
+  early_release_blocked:
+    "Releasing Hypes early is turned off for your account. They’ll be available when their hold ends.",
+  nothing_held: "There are no Hypes on hold to release.",
+  no_debt: "You don’t owe anything.",
+  nothing_to_pay:
+    "Your balance is empty, so there’s nothing to pay with yet. A Hype that clears pays it off first.",
 } as const;
 
 export type Refusal = keyof typeof REFUSAL_TEXT;

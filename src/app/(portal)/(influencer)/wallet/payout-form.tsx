@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import { MIN_PAYOUT_KOBO, transferFee } from "@/lib/fees";
+import { debtOutstandingText } from "@/lib/hype-wallet";
 import { formatNaira } from "@/lib/money";
 import { parsePayoutAmount, payoutPreview } from "@/lib/payout-request";
 import { refusalText } from "@/lib/refusals";
@@ -23,11 +24,14 @@ export function PayoutForm({
   balanceKobo,
   hasBankAccount,
   identityRequired = false,
+  debtKobo = 0,
 }: {
   balanceKobo: number;
   hasBankAccount: boolean;
   /** The creator has not confirmed their identity: payouts stay shut, with the reason. */
   identityRequired?: boolean;
+  /** What a reversed Hype left owed: payouts stay shut until it's paid. */
+  debtKobo?: number;
 }) {
   const [amount, setAmount] = useState("");
   const [state, formAction, pending] = useActionState<PayoutState, FormData>(
@@ -41,11 +45,13 @@ export function PayoutForm({
 
   const blocked = identityRequired
     ? "Confirm your identity to withdraw your earnings. Your balance stays in your wallet."
-    : !hasBankAccount
-      ? "Add a bank account above to ask for a payout."
-      : balanceKobo < MIN_PAYOUT_KOBO
-        ? `You can ask for a payout once your balance is ${formatNaira(MIN_PAYOUT_KOBO)} or more.`
-        : null;
+    : debtKobo > 0
+      ? debtOutstandingText(debtKobo)
+      : !hasBankAccount
+        ? "Add a bank account above to ask for a payout."
+        : balanceKobo < MIN_PAYOUT_KOBO
+          ? `You can ask for a payout once your balance is ${formatNaira(MIN_PAYOUT_KOBO)} or more.`
+          : null;
 
   const parsed = parsePayoutAmount(amount);
   let line: string;

@@ -63,7 +63,10 @@ type HubPageRow = {
   updatedAt: string;
 };
 
-function toHubPageData(row: HubPageRow): HubPageData {
+function toHubPageData(
+  row: HubPageRow,
+  supporters: HubPageData["supporters"],
+): HubPageData {
   return {
     handle: row.handle,
     displayName: row.displayName,
@@ -78,15 +81,15 @@ function toHubPageData(row: HubPageRow): HubPageData {
     marketplacePublished: row.marketplacePublished,
     allowIndexing: row.allowIndexing,
     updatedAt: row.updatedAt,
-    supporters: [],
+    supporters,
   };
 }
 
 /**
  * A visible hub's page, or null (unpublished, hidden, suspended or no such
  * handle: all the same). Cached per handle, dropped by refreshHubOf() and
- * the editor's save; "minutes" bounds every other change (a suspension) to
- * about a minute.
+ * the editor's save; "minutes" bounds every other change (a suspension, a
+ * new supporter) to about a minute.
  */
 export async function getHubPage(handle: string): Promise<HubPageData | null> {
   "use cache";
@@ -97,7 +100,25 @@ export async function getHubPage(handle: string): Promise<HubPageData | null> {
   });
   if (error) throw new Error(`hub page lookup failed (${error.code})`);
   if (!data) return null;
-  return toHubPageData(data as unknown as HubPageRow);
+  const row = data as unknown as HubPageRow;
+  return toHubPageData(
+    row,
+    row.sections.includes("supporters") ? await getHubSupporters(handle) : [],
+  );
+}
+
+/** The latest named supporters of a visible hub (hub_supporters()); no amounts. */
+async function getHubSupporters(
+  handle: string,
+): Promise<HubPageData["supporters"]> {
+  const { data, error } = await createAnonServerClient().rpc("hub_supporters", {
+    h: handle,
+  });
+  if (error) throw new Error(`hub supporters lookup failed (${error.code})`);
+  return data.map((row) => ({
+    name: row.supporter_name,
+    message: row.message,
+  }));
 }
 
 /** Visible hubs that allow indexing, for pitchype.me/sitemap.xml. */

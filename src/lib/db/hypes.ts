@@ -1,9 +1,15 @@
-// Data access for Hypes (migrations 20261207100800, 20261207100900). Fans have
-// no account, so everything here runs with the service role, from the server
-// only; the database functions do the checks and freeze the amounts.
+// Data access for Hypes (migrations 20261207100800 to 20261207101400). Fans
+// have no account, so the fan's side runs with the service role, from the
+// server only. The creator's side (their Hypes, releasing early, paying debt,
+// hiding a supporter) uses their session; the database functions check who is
+// asking, freeze the amounts and take the locks.
 
 import type { HypeReceiptInput } from "@/lib/hype-receipt";
+import type { HypeStatusShown } from "@/lib/hype-wallet";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createSessionClient } from "@/lib/supabase/server";
+
+import { refused, type Result } from "./refusal";
 
 export type HypeRefusal =
   "unavailable" | "amount" | "name" | "message" | "email";
@@ -176,4 +182,151 @@ export async function reverseHype(
       result: "reversed" | "duplicate" | "unknown_reference" | "not_paid";
     }
   ).result;
+}
+
+// The creator's side -----------------------------------------------------------------------------
+
+/** Where a Hype stands on the creator's pages. Unpaid ones never show. */
+export type MyHypeStatus = HypeStatusShown;
+
+const SHOWN_STATUSES: MyHypeStatus[] = [
+  "held",
+  "cleared",
+  "released_early",
+  "reversed",
+];
+
+export type MyHype = {
+  id: string;
+  supporterName: string | null;
+  message: string | null;
+  amountKobo: number;
+  netKobo: number;
+  status: MyHypeStatus;
+  paidAt: string;
+  clearsAt: string;
+  disputed: boolean;
+  hiddenFromSupporters: boolean;
+};
+
+type MyHypeRow = {
+  id: string;
+  supporter_name: string | null;
+  message: string | null;
+  amount_kobo: number;
+  net_kobo: number;
+  status: string;
+  paid_at: string | null;
+  clears_at: string | null;
+  disputed_at: string | null;
+  hidden_from_supporters: boolean;
+};
+
+function toMyHype(row: MyHypeRow): MyHype {
+  return {
+    id: row.id,
+    supporterName: row.supporter_name,
+    message: row.message,
+    amountKobo: row.amount_kobo,
+    netKobo: row.net_kobo,
+    status: row.status as MyHypeStatus,
+    // Every shown status is paid, so both are set.
+    paidAt: row.paid_at ?? "",
+    clearsAt: row.clears_at ?? "",
+    disputed: row.disputed_at !== null,
+    hiddenFromSupporters: row.hidden_from_supporters,
+  };
+}
+
+export const MY_HYPES_PAGE_SIZE = 20;
+
+/**
+ * One page of the signed-in creator's paid Hypes, newest first, and totals
+ * for the Hypes they keep (my_hype_totals()). Never the fan's email.
+ */
+export async function listMyHypes(page: number): Promise<{
+  rows: MyHype[];
+  count: number;
+  totals: { count: number; amountKobo: number; netKobo: number };
+}> {
+  const supabase = await createSessionClient();
+  const from = (page - 1) * MY_HYPES_PAGE_SIZE;
+  const [list, totals] = await Promise.all([
+    supabase
+      .rpc("my_hypes", undefined, { count: "exact" })
+      .in("status", SHOWN_STATUSES)
+      .range(from, from + MY_HYPES_PAGE_SIZE - 1),
+    supabase.rpc("my_hype_totals"),
+  ]);
+  if (list.error) throw new Error(`my hypes failed (${list.error.code})`);
+  if (totals.error) {
+    throw new Error(`my hype totals failed (${totals.error.code})`);
+  }
+  const sum = totals.data[0];
+  return {
+    rows: list.data.map(toMyHype),
+    count: list.count ?? 0,
+    totals: {
+      count: sum?.hypes ?? 0,
+      amountKobo: sum?.amount_kobo ?? 0,
+      netKobo: sum?.net_kobo ?? 0,
+    },
+  };
+}
+
+/** The signed-in creator's Hypes still on hold, the next to clear first. */
+export async function listHeldHypes(): Promise<MyHype[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .rpc("my_hypes")
+    .eq("status", "held")
+    .order("clears_at", { ascending: true });
+  if (error) throw new Error(`held hypes failed (${error.code})`);
+  return data.map(toMyHype);
+}
+
+export type EarlyRelease = {
+  heldKobo: number;
+  feeKobo: number;
+  releasedKobo: number;
+};
+
+/** What releasing the held Hypes now would move (early_release_preview()). */
+export async function getEarlyReleasePreview(): Promise<EarlyRelease> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("early_release_preview");
+  if (error) throw new Error(`early release preview failed (${error.code})`);
+  return data as EarlyRelease;
+}
+
+/** Releases every held Hype now, less the early-release fee. */
+export async function releaseHeldHypesEarly(): Promise<Result<EarlyRelease>> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("release_held_hypes_early");
+  if (error) return refused(error, "release hypes early");
+  return { ok: true, value: data as EarlyRelease };
+}
+
+/** Pays what the creator can of their debt from the wallet. */
+export async function payCreatorDebt(): Promise<
+  Result<{ paidKobo: number; debtKobo: number }>
+> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("pay_creator_debt");
+  if (error) return refused(error, "pay creator debt");
+  return { ok: true, value: data as { paidKobo: number; debtKobo: number } };
+}
+
+/** Hides one of the creator's Hypes from their supporters list, or shows it. */
+export async function setHypeHidden(
+  hypeId: string,
+  hidden: boolean,
+): Promise<Result<null>> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("set_hype_hidden", {
+    hype: hypeId,
+    hidden,
+  });
+  if (error) return refused(error, "hide hype");
+  return { ok: true, value: null };
 }

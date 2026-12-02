@@ -8,6 +8,7 @@ import {
   Banknote,
   EyeOff,
   Gavel,
+  HandHeart,
   Flag,
   House,
   Inbox,
@@ -61,6 +62,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   hub: AtSign,
+  hypes: HandHeart,
   home: House,
   campaigns: Megaphone,
   creators: Search,

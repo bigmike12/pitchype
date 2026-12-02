@@ -235,13 +235,21 @@ export type CreatorWalletSummary = {
   feeKobo: number;
   /** Asked for and not returned: sent to the bank or on its way. */
   payoutsKobo: number;
+  /** Hype money into the wallet, less any taken back or paid towards debt. */
+  hypesKobo: number;
   /** Anything else on the wallet (corrections). */
   otherKobo: number;
+  /** Hypes still in their hold, beside the wallet. */
+  heldKobo: number;
+  /** What a reversed Hype left owing. */
+  debtKobo: number;
+  /** When the next held Hype clears; null with none held. */
+  nextClearAt: string | null;
 };
 
 /**
- * A creator's wallet as earned before fees, fees, payouts and what is left;
- * the parts add up to getWalletBalance(). Secret-key client, like
+ * A creator's wallet as earned before fees, fees, payouts, Hypes and what is
+ * left (the parts add up to getWalletBalance()), plus held money and debt. Secret-key client, like
  * getWalletBalance: pass the signed-in person's own id.
  */
 export async function getCreatorWalletSummary(
@@ -257,7 +265,11 @@ export async function getCreatorWalletSummary(
     earnedKobo: row?.earned_kobo ?? 0,
     feeKobo: row?.fee_kobo ?? 0,
     payoutsKobo: row?.payouts_kobo ?? 0,
+    hypesKobo: row?.hypes_kobo ?? 0,
     otherKobo: row?.other_kobo ?? 0,
+    heldKobo: row?.held_kobo ?? 0,
+    debtKobo: row?.debt_kobo ?? 0,
+    nextClearAt: row?.next_clear_at ?? null,
   };
 }
 

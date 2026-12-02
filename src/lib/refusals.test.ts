@@ -72,3 +72,15 @@ test("an escrow that does not match the price points to the money trail", () => 
   assert.equal(isRefusal("escrow_mismatch"), true);
   assert.match(refusalText("escrow_mismatch"), /money trail/);
 });
+
+test("the Hype refusals have words", () => {
+  for (const code of [
+    "debt_outstanding",
+    "early_release_blocked",
+    "nothing_held",
+    "no_debt",
+    "nothing_to_pay",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+  }
+});
