@@ -2633,6 +2633,105 @@ export type Database = {
           },
         ]
       }
+      rate_card_requests: {
+        Row: {
+          brief: string
+          business_id: string
+          campaign_id: string | null
+          created_at: string
+          creator_id: string
+          decided_at: string | null
+          decline_reason: string | null
+          engagement_id: string | null
+          expires_at: string
+          id: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          line_id: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          quantity: number
+          status: Database["public"]["Enums"]["rate_request_status"]
+          turnaround_days: number
+          unit_price_kobo: number
+          updated_at: string
+        }
+        Insert: {
+          brief: string
+          business_id: string
+          campaign_id?: string | null
+          created_at?: string
+          creator_id: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          engagement_id?: string | null
+          expires_at: string
+          id?: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          line_id?: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          quantity: number
+          status?: Database["public"]["Enums"]["rate_request_status"]
+          turnaround_days: number
+          unit_price_kobo: number
+          updated_at?: string
+        }
+        Update: {
+          brief?: string
+          business_id?: string
+          campaign_id?: string | null
+          created_at?: string
+          creator_id?: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          engagement_id?: string | null
+          expires_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["deliverable_kind"]
+          line_id?: string | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          quantity?: number
+          status?: Database["public"]["Enums"]["rate_request_status"]
+          turnaround_days?: number
+          unit_price_kobo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rate_card_requests_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "rate_card_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limit_hits: {
         Row: {
           hit_at: string
@@ -3427,6 +3526,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      decline_rate_request: {
+        Args: { reason?: string; request: string }
+        Returns: undefined
+      }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       deliverable_kind_allowed: {
@@ -3622,6 +3725,8 @@ export type Database = {
       }
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
+      lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
+      lapse_rate_requests: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
       lift_suspension: {
@@ -3730,6 +3835,7 @@ export type Database = {
           status: string
         }[]
       }
+      my_rate_requests: { Args: never; Returns: Json }
       new_link_code: { Args: never; Returns: string }
       new_verification_code: { Args: never; Returns: string }
       non_delivery_dispute_at: {
@@ -3788,6 +3894,14 @@ export type Database = {
         Returns: boolean
       }
       public_rate_card: { Args: { h: string }; Returns: Json }
+      rate_line_text: {
+        Args: {
+          of_kind: Database["public"]["Enums"]["deliverable_kind"]
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          qty: number
+        }
+        Returns: string
+      }
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
@@ -4075,6 +4189,10 @@ export type Database = {
         Args: { body: string; conversation: string; dedupe: string }
         Returns: Json
       }
+      send_rate_request: {
+        Args: { brief: string; line: string; qty: number }
+        Returns: string
+      }
       send_review_reminders: { Args: never; Returns: number }
       set_application_rate: {
         Args: { application: string; rate_kobo: number }
@@ -4268,6 +4386,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: undefined
       }
+      withdraw_rate_request: { Args: { request: string }; Returns: undefined }
       write_checkpoint_evidence: {
         Args: {
           captured_on: string
@@ -4416,6 +4535,12 @@ export type Database = {
         | "rate_request_declined"
         | "rate_request_lapsed"
       payment_model: "fixed" | "per_click"
+      rate_request_status:
+        | "pending"
+        | "accepted"
+        | "declined"
+        | "lapsed"
+        | "withdrawn"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -4685,6 +4810,13 @@ export const Constants = {
         "rate_request_lapsed",
       ],
       payment_model: ["fixed", "per_click"],
+      rate_request_status: [
+        "pending",
+        "accepted",
+        "declined",
+        "lapsed",
+        "withdrawn",
+      ],
       report_reason: [
         "inappropriate_photo",
         "impersonation",

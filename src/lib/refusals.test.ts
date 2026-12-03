@@ -88,3 +88,19 @@ test("the Hype refusals have words", () => {
     assert.equal(isRefusal(code), true, code);
   }
 });
+
+test("the rate card request refusals have words", () => {
+  for (const code of [
+    "line_unavailable",
+    "request_open",
+    "too_many_requests",
+    "quantity_invalid",
+    "brief_invalid",
+    "reason_invalid",
+    "no_such_request",
+    "request_closed",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+  }
+  assert.match(refusalText("request_open"), /already have a request waiting/);
+});

@@ -155,6 +155,20 @@ const REFUSAL_TEXT = {
   no_such_hype: "We couldn’t find that Hype.",
   nothing_to_pay:
     "Your balance is empty, so there’s nothing to pay with yet. A Hype that clears pays it off first.",
+  // Rate card requests
+  line_unavailable:
+    "That service isn’t available to request right now. Check the creator’s page for what they offer.",
+  request_open: "You already have a request waiting for this creator.",
+  too_many_requests:
+    "You have 5 requests waiting for an answer. Wait for some to be answered, or withdraw one.",
+  quantity_invalid: "Ask for 1 to 5.",
+  brief_invalid:
+    "Write a brief of 20 to 2,000 characters, with no phone numbers, emails or links to other apps.",
+  reason_invalid:
+    "Keep the reason to 2 to 200 characters, with no phone numbers, emails or links to other apps.",
+  no_such_request: "We couldn’t find that request.",
+  request_closed:
+    "This request has already been answered, withdrawn or has run out of time.",
 } as const;
 
 export type Refusal = keyof typeof REFUSAL_TEXT;
