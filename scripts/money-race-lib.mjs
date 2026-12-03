@@ -265,7 +265,7 @@ export function times(n, make) {
 // engagement due in 48 hours. Each hire gets its own business, so wallet
 // money from one hire never changes how another is paid.
 
-function newPerson(role, tag) {
+export function newPerson(role, tag) {
   return {
     id: randomUUID(),
     auth: randomUUID(),
@@ -274,14 +274,14 @@ function newPerson(role, tag) {
   };
 }
 
-function userRow(p) {
+export function userRow(p) {
   return `(${lit(p.id)}, ${lit(p.auth)}, ${lit(p.email)}, ${lit(p.role)})`;
 }
 
 // A verified identity (and, for creators, a clear screening) so the identity
 // gates do not stand in the way of scenarios about money. Direct inserts, as
 // the pgTAP fixtures do; the identity scenarios use the real functions.
-function verifiedSql(p) {
+export function verifiedSql(p) {
   const kind = p.role === "influencer" ? "creator_nin" : "owner_nin";
   const screening =
     p.role === "influencer"
@@ -381,6 +381,55 @@ values (${lit(campaign)}, ${lit(business.id)}, 'open', 'Money race rate test',
 insert into public.applications (id, campaign_id, creator_id, status)
 values (${lit(application)}, ${lit(campaign)}, ${lit(creator.id)}, 'submitted');`);
   return { application, business, creator, campaign };
+}
+
+// A brand and a listed creator with one Instagram reel line at ₦40,000 and,
+// unless `pending` is false, one pending request for it (inserted directly, as
+// the other fixtures are). `expiresSql` is the request's expires_at.
+export async function rateRequest({
+  pending = true,
+  expiresSql = "now() + interval '5 days'",
+} = {}) {
+  const business = newPerson("business", "biz");
+  const creator = newPerson("influencer", "creator");
+  const line = randomUUID();
+  const request = randomUUID();
+  const slug = `rc${randomUUID().slice(0, 8)}`;
+  await run(`
+insert into public.users (id, auth_user_id, email, role) values ${userRow(business)}, ${userRow(creator)};${verifiedSql(business)}${verifiedSql(creator)}
+insert into public.business_profiles (user_id, business_name, contact_name, state, city)
+values (${lit(business.id)}, 'Race Test Business', 'Race Tester', 'Lagos', 'Ikeja');
+insert into public.influencer_profiles (user_id, display_name, state, city, slug, niches, published)
+values (${lit(creator.id)}, 'Race Test Creator', 'Lagos', 'Yaba', ${lit(slug)}, '{fashion}', true);
+insert into public.influencer_platforms (user_id, platform, handle, follower_range)
+values (${lit(creator.id)}, 'instagram', ${lit(slug)}, '1k_5k');
+insert into public.rate_card_lines (id, user_id, platform, kind, price_kobo, turnaround_days, position)
+values (${lit(line)}, ${lit(creator.id)}, 'instagram', 'reel', 4000000, 7, 1);${
+    pending
+      ? `
+insert into public.rate_card_requests (id, business_id, creator_id, line_id, platform, kind, quantity,
+                                       unit_price_kobo, turnaround_days, brief, expires_at)
+values (${lit(request)}, ${lit(business.id)}, ${lit(creator.id)}, ${lit(line)}, 'instagram', 'reel', 2,
+        4000000, 7, 'A brief that is long enough for the checks.', ${expiresSql});`
+      : ""
+  }`);
+  return { business, creator, line, request };
+}
+
+// What the race left behind for a rate-card request.
+export function rateRequestFacts(r) {
+  return json(`
+select json_build_object(
+  'status', (select status from public.rate_card_requests where business_id = ${lit(r.business.id)}
+              and creator_id = ${lit(r.creator.id)} order by created_at limit 1),
+  'requests', (select count(*) from public.rate_card_requests where business_id = ${lit(r.business.id)}),
+  'pending', (select count(*) from public.rate_card_requests where business_id = ${lit(r.business.id)}
+               and status = 'pending'),
+  'hires', (select count(*) from public.engagements where creator_id = ${lit(r.creator.id)}),
+  'orders', (select count(*) from public.campaigns where business_id = ${lit(r.business.id)}
+              and source = 'rate_card'),
+  'linked', (select count(*) from public.rate_card_requests q join public.engagements e on e.id = q.engagement_id
+              where q.business_id = ${lit(r.business.id)}))`);
 }
 
 // A started per-click hire whose click window ended 4 days ago, so its 72-hour

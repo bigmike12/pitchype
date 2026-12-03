@@ -64,6 +64,8 @@ import {
   payoutFacts,
   race,
   racePair,
+  rateRequest,
+  rateRequestFacts,
   rateApplication,
   recordCall,
   requestPayout,
@@ -1878,6 +1880,126 @@ async function hypePayDebtVsClear(c) {
   return seen.join(", ");
 }
 
+// 37–40 -------------------------------------------------------------------------------------------------
+
+// Rate-card requests (design §9). The creator accepts through accept_rate_request(),
+// the brand withdraws or sends through the request functions; none moves money,
+// so the checks are about states and hires: one outcome, at most one hire.
+
+const acceptCall = (r) => `public.accept_rate_request(${lit(r.request)})`;
+const withdrawCall = (r) => `public.withdraw_rate_request(${lit(r.request)})`;
+const sendCall = (r) =>
+  `public.send_rate_request(${lit(r.line)}, 1, 'A brief that is long enough for the checks.')`;
+const isOk = (o) => !o.startsWith("error:");
+
+async function acceptTwice(c) {
+  for (let round = 1; round <= 6; round++) {
+    const r = await rateRequest();
+    const outcomes = await racePair(
+      { who: as.user(r.creator), call: acceptCall(r) },
+      { who: as.user(r.creator), call: acceptCall(r) },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: one accepted`, outcomes.filter(isOk).length, 1);
+    c.eq(
+      `round ${round}: the other is request_closed`,
+      outcomes.filter((o) => !isOk(o)),
+      ["error:request_closed"],
+    );
+    c.eq(`round ${round}: one hire, one order`, await rateRequestFacts(r), {
+      status: "accepted",
+      requests: 1,
+      pending: 0,
+      hires: 1,
+      orders: 1,
+      linked: 1,
+    });
+  }
+  return "6 rounds";
+}
+
+async function acceptVsWithdraw(c) {
+  const winners = [];
+  for (let round = 1; round <= 8; round++) {
+    const r = await rateRequest();
+    const [accepted, withdrawn] = await racePair(
+      { who: as.user(r.creator), call: acceptCall(r) },
+      { who: as.user(r.business), call: withdrawCall(r) },
+      round % 2 === 0,
+    );
+    c.eq(
+      `round ${round}: exactly one wins`,
+      [isOk(accepted), isOk(withdrawn)].filter(Boolean).length,
+      1,
+    );
+    const f = await rateRequestFacts(r);
+    if (isOk(accepted)) {
+      winners.push("accept");
+      c.eq(
+        `round ${round}: accepted means one hire`,
+        [f.status, f.hires],
+        ["accepted", 1],
+      );
+    } else {
+      winners.push("withdraw");
+      c.eq(
+        `round ${round}: withdrawn means no hire`,
+        [f.status, f.hires],
+        ["withdrawn", 0],
+      );
+      c.eq(
+        `round ${round}: accept was refused`,
+        accepted,
+        "error:request_closed",
+      );
+    }
+  }
+  c.winners("accept against withdraw", winners);
+  return "8 rounds";
+}
+
+async function acceptVsLapse(c) {
+  for (let round = 1; round <= 6; round++) {
+    const r = await rateRequest({ expiresSql: "now() - interval '1 second'" });
+    const [accepted] = await racePair(
+      { who: as.user(r.creator), call: acceptCall(r) },
+      { who: as.service, call: "public.lapse_rate_requests()" },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: accept is refused`, accepted, "error:request_closed");
+    const f = await rateRequestFacts(r);
+    c.eq(
+      `round ${round}: lapsed, no hire`,
+      [f.status, f.hires, f.orders],
+      ["lapsed", 0, 0],
+    );
+  }
+  return "6 rounds";
+}
+
+async function sendTwiceAtOnce(c) {
+  for (let round = 1; round <= 6; round++) {
+    const r = await rateRequest({ pending: false });
+    const outcomes = await racePair(
+      { who: as.user(r.business), call: sendCall(r) },
+      { who: as.user(r.business), call: sendCall(r) },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: one sent`, outcomes.filter(isOk).length, 1);
+    c.eq(
+      `round ${round}: the other is request_open`,
+      outcomes.filter((o) => !isOk(o)),
+      ["error:request_open"],
+    );
+    c.eq(
+      `round ${round}: one pending row`,
+      (await rateRequestFacts(r)).pending,
+      1,
+    );
+  }
+  return "6 rounds";
+}
+
 const scenarios = [
   ["1 same event key ×5", sameEventKey],
   ["2 same reference, 5 event keys", differentEventKeys],
@@ -1915,6 +2037,10 @@ const scenarios = [
   ["34 release early vs clear job", hypeReleaseVsClear],
   ["35 reversal vs clear job", hypeReverseVsClear],
   ["36 pay debt vs clear job", hypePayDebtVsClear],
+  ["37 accept a rate request twice at once", acceptTwice],
+  ["38 accept vs withdraw", acceptVsWithdraw],
+  ["39 accept vs the daily lapse", acceptVsLapse],
+  ["40 send twice at once", sendTwiceAtOnce],
 ];
 
 async function runOnce(scenario) {

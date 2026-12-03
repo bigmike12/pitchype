@@ -7,6 +7,9 @@
 //   - Safe to run twice or late: each database function only acts on what is
 //     due, re-checks under its locks, and marks what it did (auto_release
 //     migration).
+//   - Rate-card requests nobody answered in 5 days are marked lapsed and their
+//     brands told, one step after the checkpoints (lapse_rate_requests()). It
+//     moves no money: nothing is paid until a request is accepted.
 //   - Checkpoint notices (reminders, overdue notices, warnings) are one more
 //     step after the review reminders. They only send notices and write the
 //     checkpoint trail: no money, no status, no review deadline.
@@ -44,6 +47,7 @@ export type ReviewDeadlineDeps = {
   }>;
   sendReviewReminders: () => Promise<number>;
   runCheckpointNotices: () => Promise<CheckpointNoticeCounts>;
+  lapseRateRequests: () => Promise<number>;
   deleteOrphanProofFiles: () => Promise<string[]>;
   deleteProofObjects: (paths: string[]) => Promise<void>;
   deleteOrphanCampaignFiles: () => Promise<string[]>;
@@ -58,6 +62,8 @@ export type ReviewDeadlinesResult = {
   reminded: number | null;
   /** Checkpoint reminders, overdue notices and warnings sent; null when the step failed. */
   checkpointNotices: CheckpointNoticeCounts | null;
+  /** Rate-card requests marked lapsed this run; null when the step failed. */
+  rateRequestsLapsed: number | null;
   orphans: number | null;
   /** Orphan files that couldn't be deleted from storage this run. */
   proofObjectsFailed: number;
@@ -71,12 +77,14 @@ export type ReviewDeadlinesResult = {
 async function realDeps(): Promise<ReviewDeadlineDeps> {
   const submissions = await import("./db/submissions.ts");
   const checkpoints = await import("./db/checkpoints.ts");
+  const rateCard = await import("./db/rate-card.ts");
   const campaignFiles = await import("./db/campaign-files.ts");
   const storage = await import("./storage.ts");
   return {
     releaseOverdueSubmissions: submissions.releaseOverdueSubmissions,
     sendReviewReminders: submissions.sendReviewReminders,
     runCheckpointNotices: checkpoints.runCheckpointNotices,
+    lapseRateRequests: rateCard.lapseRateRequests,
     deleteOrphanProofFiles: submissions.deleteOrphanProofFiles,
     deleteProofObjects: storage.deleteProofObjects,
     deleteOrphanCampaignFiles: campaignFiles.deleteOrphanCampaignFiles,
@@ -106,6 +114,7 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.reminded === null ||
     result.checkpointNotices === null ||
     result.checkpointNotices.failed > 0 ||
+    result.rateRequestsLapsed === null ||
     result.orphans === null ||
     result.proofObjectsFailed > 0 ||
     result.campaignOrphans === null ||
@@ -138,6 +147,10 @@ export async function runReviewDeadlines(
       checkpointNotices.failed,
     );
   }
+  const rateRequestsLapsed = await attempt(
+    "rate request lapse failed",
+    d.lapseRateRequests,
+  );
   const orphanPaths = await attempt(
     "orphan proof files failed",
     d.deleteOrphanProofFiles,
@@ -171,6 +184,7 @@ export async function runReviewDeadlines(
     releaseFailed: release?.failed ?? null,
     reminded,
     checkpointNotices,
+    rateRequestsLapsed,
     orphans: orphanPaths ? orphanPaths.length : null,
     proofObjectsFailed,
     campaignOrphans: campaignPaths ? campaignPaths.length : null,

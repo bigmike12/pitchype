@@ -33,6 +33,7 @@ type Script = {
   released?: { released: number; failed: number } | Error;
   reminded?: number | Error;
   notices?: typeof NO_NOTICES | Error;
+  rateRequests?: number | Error;
   orphans?: string[] | Error;
   deleted?: Error;
   campaignOrphans?: string[] | Error;
@@ -56,6 +57,7 @@ function fakes(script: Script = {}) {
     ),
     sendReviewReminders: step("remind", script.reminded ?? 0),
     runCheckpointNotices: step("checkpoints", script.notices ?? NO_NOTICES),
+    lapseRateRequests: step("rate-requests", script.rateRequests ?? 0),
     deleteOrphanProofFiles: step("orphans", script.orphans ?? []),
     deleteProofObjects: async (paths) => {
       calls.push("delete:" + paths.join(","));
@@ -86,6 +88,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "delete:u1/a.webp,u2/b.webp",
     "campaign-orphans",
@@ -95,6 +98,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     releaseFailed: 0,
     reminded: 3,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 2,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -112,6 +116,7 @@ test("nothing due is a 200 with zeros", async () => {
     releaseFailed: 0,
     reminded: 0,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -131,6 +136,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "delete:u1/a.webp",
     "campaign-orphans",
@@ -140,6 +146,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     releaseFailed: null,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 1,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -160,6 +167,7 @@ test("a failing reminder step does not stop the orphan step", async () => {
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "campaign-orphans",
   ]);
@@ -168,6 +176,7 @@ test("a failing reminder step does not stop the orphan step", async () => {
     releaseFailed: 0,
     reminded: null,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -188,6 +197,7 @@ test("a failing orphan step answers 500 after the money steps ran", async () => 
     releaseFailed: 0,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: null,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -207,6 +217,7 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "campaign-orphans",
   ]);
@@ -215,6 +226,7 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     releaseFailed: 2,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -230,6 +242,7 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
     releaseFailed: 0,
     reminded: 0,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -277,6 +290,7 @@ test("files are deleted from storage only after their rows were removed, and onl
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "campaign-orphans",
   ]);
@@ -294,6 +308,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "delete:u1/secret-name.webp,u2/other.webp",
     "campaign-orphans",
@@ -303,6 +318,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     releaseFailed: 0,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
+    rateRequestsLapsed: 0,
     orphans: 2,
     proofObjectsFailed: 2,
     campaignOrphans: 0,
@@ -320,6 +336,7 @@ test("the checkpoint step runs after the reminders, and its counts are reported"
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "campaign-orphans",
   ]);
@@ -337,6 +354,7 @@ test("a failing checkpoint step does not stop the others, and answers 500", asyn
     "release",
     "remind",
     "checkpoints",
+    "rate-requests",
     "orphans",
     "delete:u1/a.webp",
     "campaign-orphans",
@@ -405,4 +423,39 @@ test("the proof step still runs when the campaign step would fail, and the other
   assert.equal(result.campaignOrphans, 1);
   assert.ok(proofFails.calls.includes("campaign-delete:y.jpg"));
   assert.equal(cronStatus(result), 500);
+});
+
+test("the rate request step runs after the checkpoints, and its count is reported", async () => {
+  const { deps, calls } = fakes({ rateRequests: 3 });
+  const result = await runReviewDeadlines(deps);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "rate-requests",
+    "orphans",
+    "campaign-orphans",
+  ]);
+  assert.equal(result.rateRequestsLapsed, 3);
+  assert.equal(cronStatus(result), 200);
+});
+
+test("a failing rate request step does not stop the others, and answers 500", async () => {
+  const { deps, calls } = fakes({
+    rateRequests: new Error("rate requests failed (XX000)"),
+    orphans: ["u1/a.webp"],
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.deepEqual(calls, [
+    "release",
+    "remind",
+    "checkpoints",
+    "rate-requests",
+    "orphans",
+    "delete:u1/a.webp",
+    "campaign-orphans",
+  ]);
+  assert.equal(result.rateRequestsLapsed, null);
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["rate request lapse failed Error"]);
 });
