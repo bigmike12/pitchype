@@ -24,6 +24,7 @@ import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { PLATFORM_RULES } from "@/lib/creator-profile";
 import {
   HUB_SOCIAL_LABELS,
+  flowSections,
   HUB_THEMES,
   linkIcon,
   type LinkIcon as LinkIconName,
@@ -33,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 import { BrandMark } from "./brand-logos";
 import { isBrandName } from "./brand-marks";
-import { HypeBox } from "./hype-box";
+import { HypeButton } from "./hype-button";
 import type { HubLinkData, HubPageData, HubSocial } from "./types";
 
 type Mode = "public" | "preview";
@@ -232,22 +233,14 @@ export function HubPage({
     "--hub-accent-text": accent.buttonText,
   } as CSSProperties;
 
-  const sections = data.sections.map((section) => {
+  const sections = flowSections(data.sections).map((section) => {
     switch (section) {
+      // Drawn elsewhere: socials under the bio, Hype as the floating button.
       case "socials":
-        // Under the bio, in the header.
+      case "hype":
         return null;
       case "links":
         return <Links key={section} links={data.links} mode={mode} />;
-      case "hype":
-        return data.hypeEnabled ? (
-          <HypeBox
-            key={section}
-            displayName={data.displayName}
-            handle={data.handle}
-            mode={mode}
-          />
-        ) : null;
       case "work_with_me":
         return data.marketplacePublished ? (
           <WorkWithMe key={section} handle={data.handle} mode={mode} />
@@ -266,7 +259,13 @@ export function HubPage({
       )}
       style={style}
     >
-      <div className="mx-auto flex w-full max-w-[30rem] flex-col gap-6 px-5 pb-10">
+      <div
+        className={cn(
+          "mx-auto flex w-full max-w-[30rem] flex-col gap-6 px-5",
+          // Room for the floating Hype button under the last thing on the page.
+          data.hypeEnabled ? "pb-28" : "pb-10",
+        )}
+      >
         <header className="flex flex-col items-center text-center">
           <div
             aria-hidden="true"
@@ -335,6 +334,13 @@ export function HubPage({
           {footer}
         </footer>
       </div>
+      {data.hypeEnabled && (
+        <HypeButton
+          displayName={data.displayName}
+          handle={data.handle}
+          mode={mode}
+        />
+      )}
     </div>
   );
 }

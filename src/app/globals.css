@@ -757,3 +757,24 @@
   --hub-radius: 0.25rem;
   background: var(--hub-bg);
 }
+
+/* The Hype checkout dialog on a hub page (hype-launcher.tsx): a dim backdrop,
+   and a short slide up when motion is welcome. */
+.hub-hype-dialog::backdrop {
+  background: rgb(14 14 16 / 0.5);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hub-hype-dialog[open] {
+    transition:
+      transform 0.3s ease-out,
+      opacity 0.3s ease-out;
+  }
+
+  @starting-style {
+    .hub-hype-dialog[open] {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+}

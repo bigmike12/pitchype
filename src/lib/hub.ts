@@ -299,6 +299,15 @@ export function checkSections(list: string[]): HubSection[] | null {
   return list as HubSection[];
 }
 
+/**
+ * The sections drawn down the page, in the creator's order. Socials sit under
+ * the bio and Hype is a floating button (design 2026-12-03 §5), so neither is
+ * part of the flow; both stay in the stored list as on/off switches.
+ */
+export function flowSections(sections: HubSection[]): HubSection[] {
+  return sections.filter((s) => s !== "hype" && s !== "socials");
+}
+
 // Contrast ------------------------------------------------------------------------
 
 function luminance(hex: string): number {

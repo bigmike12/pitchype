@@ -6,6 +6,7 @@ import {
   checkHubLink,
   checkSections,
   checkSocialUrl,
+  flowSections,
   contrastRatio,
   HUB_ACCENTS,
   HUB_SECTIONS,
@@ -165,4 +166,12 @@ test("every hub theme colours its headings with the theme's ink", () => {
     assert.ok(block, `.hub-theme-${themeName} is defined`);
     assert.match(block, /--heading:\s*var\(--hub-ink\);/, themeName);
   }
+});
+
+test("flowSections keeps the creator's order without hype and socials", () => {
+  assert.deepEqual(
+    flowSections(["socials", "hype", "links", "supporters", "work_with_me"]),
+    ["links", "supporters", "work_with_me"],
+  );
+  assert.deepEqual(flowSections(["hype"]), []);
 });
