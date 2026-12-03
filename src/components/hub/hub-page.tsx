@@ -298,12 +298,12 @@ export function HubPage({
             priority={mode === "public"}
             className="-mt-12 size-24 rounded-full border-4 border-(--hub-bg)"
           />
-          <h1 className="mt-4 text-display-md break-words">
+          <h1 className="mt-4 text-display-md wrap-anywhere">
             {data.displayName}
           </h1>
           <p className="mt-1 text-sm text-(--hub-muted)">@{data.handle}</p>
           {data.bio && (
-            <p className="mt-3 max-w-prose text-base leading-relaxed break-words">
+            <p className="mt-3 max-w-prose text-base leading-relaxed wrap-anywhere">
               {data.bio}
             </p>
           )}
