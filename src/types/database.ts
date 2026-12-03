@@ -3778,6 +3778,10 @@ export type Database = {
         Returns: string
       }
       mark_notifications_read: { Args: { ids?: string[] }; Returns: number }
+      move_rate_line: {
+        Args: { dir: string; line: string }
+        Returns: undefined
+      }
       my_applications: { Args: never; Returns: Json }
       my_blocks: { Args: never; Returns: Json }
       my_conversations: { Args: never; Returns: Json }

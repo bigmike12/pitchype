@@ -48,7 +48,8 @@ export type RateLineInput = {
   note: string | null;
 };
 
-type RateLineField = "platform" | "kind" | "price" | "turnaround" | "note";
+export type RateLineField =
+  "platform" | "kind" | "price" | "turnaround" | "note";
 
 function parsePriceKobo(raw: string): { kobo: number } | { error: string } {
   const cleaned = raw.replace(/[₦,\s]/g, "").replace(/^ngn/i, "");

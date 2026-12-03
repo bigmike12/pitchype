@@ -21,6 +21,11 @@ import {
   listOwnSamples,
   type OwnCreatorProfile,
 } from "@/lib/db/creators";
+import {
+  listOwnCardPlatforms,
+  listOwnRateLines,
+  type OwnRateLine,
+} from "@/lib/db/rate-card";
 import { listOwnVerificationRequests } from "@/lib/db/verification";
 import { KOBO_PER_NAIRA } from "@/lib/money";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
@@ -30,6 +35,7 @@ import { setIndexingAction, setPublishedAction } from "./actions";
 import { CoverForm } from "./cover-form";
 import { PhotoForm } from "./photo-form";
 import { PlatformCard } from "./platform-card";
+import { RateCardManager } from "./rate-card-manager";
 import { SamplesManager } from "./samples-manager";
 import {
   HeaderSkeleton,
@@ -50,6 +56,7 @@ export default function ProfilePage() {
               <PanelSkeleton lines={2} />
               <PanelSkeleton lines={4} />
               <PanelSkeleton lines={3} />
+              <PanelSkeleton lines={3} />
             </div>
           </PageLoading>
         }
@@ -68,7 +75,11 @@ async function ProfileEditor() {
     listNiches(),
   ]);
   if (!profile) redirect("/onboarding");
-  const samples = await listOwnSamples(user.id, profile.mediaKey);
+  const [samples, rateLines, cardPlatforms] = await Promise.all([
+    listOwnSamples(user.id, profile.mediaKey),
+    listOwnRateLines(user.id),
+    listOwnCardPlatforms(user.id),
+  ]);
   const now = new Date();
 
   return (
@@ -96,6 +107,7 @@ async function ProfileEditor() {
         <Section id="about" title="About you">
           <AboutForm
             niches={niches}
+            cardStartingRate={cardStartingRate(rateLines)}
             initial={{
               displayName: profile.displayName,
               bio: profile.bio ?? "",
@@ -109,6 +121,14 @@ async function ProfileEditor() {
                 : "",
             }}
           />
+        </Section>
+
+        <Section
+          id="rate-card"
+          title="Rate card"
+          lead="Your prices for what you offer. Brands tap a price on your page to send you a request; you choose whether to accept it, and nothing is paid until you do."
+        >
+          <RateCardManager lines={rateLines} platforms={cardPlatforms} />
         </Section>
 
         <Section
@@ -146,6 +166,13 @@ async function ProfileEditor() {
       </div>
     </>
   );
+}
+
+/** The cheapest price switched on, as the starting-rate field shows it. */
+function cardStartingRate(lines: OwnRateLine[]): string | null {
+  const prices = lines.filter((l) => l.active).map((l) => l.priceKobo);
+  if (prices.length === 0) return null;
+  return (Math.min(...prices) / KOBO_PER_NAIRA).toLocaleString("en-NG");
 }
 
 /** One part of the editor; `id` is the anchor the home checklist links to. */
