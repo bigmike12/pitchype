@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(45);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Bayo has a published hub; Chidi's hub is off; Efe is hidden by an admin;
@@ -52,6 +52,15 @@ select is(public.hub_page('bayo-cooks') ->> 'theme', 'porcelain', 'the default t
 select is(public.hub_page('bayo-cooks') -> 'sections', '["socials", "links", "hype", "work_with_me"]'::jsonb,
   'the default sections, in order');
 select is((public.hub_page('bayo-cooks') ->> 'hypeEnabled')::boolean, false, 'Hype is off by default');
+select ok(public.hub_page('bayo-cooks') ? 'cover', 'the page has a cover field');
+reset role;
+update public.influencer_profiles set cover_version = 3 where slug = 'bayo-cooks';
+select is(public.hub_page('bayo-cooks') -> 'cover' ->> 'mediaKey',
+  (select media_key::text from public.influencer_profiles where slug = 'bayo-cooks'),
+  'the cover carries the media key it lives under');
+set local role anon;
+select is((public.hub_page('bayo-cooks') -> 'cover' ->> 'coverVersion')::int, 3,
+  'and the cover version');
 select ok(public.hub_page('bayo-cooks') -> 'socials' @> '[{"platform": "instagram", "handle": "bayocooks"}]',
   'a platform shown on the hub is listed');
 select ok(not (public.hub_page('bayo-cooks')::text like '%bayo.secret%'),

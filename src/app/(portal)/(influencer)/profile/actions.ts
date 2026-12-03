@@ -299,6 +299,7 @@ export async function uploadCoverAction(
         logFailure("old cover delete", error),
       );
     }
+    await refreshHubOf(user.id);
   } catch (error) {
     logFailure("cover", error);
     return { status: "error", message: SAVE_FAILED };
@@ -315,6 +316,7 @@ export async function removeCoverAction(): Promise<void> {
   await deleteCover(profile.mediaKey, profile.coverVersion).catch((error) =>
     logFailure("cover delete", error),
   );
+  await refreshHubOf(user.id);
   refresh();
 }
 

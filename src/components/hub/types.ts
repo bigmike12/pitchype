@@ -28,6 +28,8 @@ export type HubPageData = {
   displayName: string;
   bio: string | null;
   photoUrl: string | null;
+  /** The marketplace profile's cover; null shows the accent gradient. */
+  coverUrl: string | null;
   theme: HubThemeName;
   accent: HubAccent;
   sections: HubSection[];

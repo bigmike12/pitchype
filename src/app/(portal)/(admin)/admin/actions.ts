@@ -149,6 +149,7 @@ export async function removeReportedCoverAction(form: FormData): Promise<void> {
   const images = await getCreatorImages(creatorId);
   const removed = await clearCover(creatorId, reason);
   if (removed !== null && images) await deleteCover(images.mediaKey, removed);
+  await refreshHubOf(creatorId);
   refresh();
 }
 

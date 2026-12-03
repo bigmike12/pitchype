@@ -16,7 +16,7 @@ import {
   type HubSocialPlatform,
   type HubThemeName,
 } from "@/lib/hub";
-import { profilePhotoUrl } from "@/lib/storage";
+import { coverUrl, profilePhotoUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
@@ -52,6 +52,7 @@ type HubPageRow = {
   displayName: string;
   bio: string | null;
   photo: { mediaKey: string; photoVersion: number | null };
+  cover: { mediaKey: string; coverVersion: number | null };
   theme: string;
   accent: string;
   sections: string[];
@@ -72,6 +73,7 @@ function toHubPageData(
     displayName: row.displayName,
     bio: row.bio,
     photoUrl: profilePhotoUrl(row.photo.mediaKey, row.photo.photoVersion),
+    coverUrl: coverUrl(row.cover.mediaKey, row.cover.coverVersion),
     theme: HUB_THEME_NAMES.find((t) => t === row.theme) ?? "porcelain",
     accent: HUB_ACCENTS.find((a) => a === row.accent) ?? "violet",
     sections: checkSections(row.sections) ?? [],
@@ -147,6 +149,8 @@ export type MyHub = {
   displayName: string;
   bio: string | null;
   photoUrl: string | null;
+  /** The marketplace profile's cover, which the hub's header shows. */
+  coverUrl: string | null;
   published: boolean;
   theme: HubThemeName;
   accent: HubAccent;
@@ -167,7 +171,7 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     supabase
       .from("influencer_profiles")
       .select(
-        "slug, handle_change_available, display_name, bio, media_key, photo_version, published, hub_published, hub_theme, hub_accent, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
+        "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, published, hub_published, hub_theme, hub_accent, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
       )
       .eq("user_id", userId)
       .maybeSingle(),
@@ -200,6 +204,7 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     displayName: row.display_name,
     bio: row.bio,
     photoUrl: profilePhotoUrl(row.media_key, row.photo_version),
+    coverUrl: coverUrl(row.media_key, row.cover_version),
     published: row.hub_published,
     theme: row.hub_theme,
     accent: row.hub_accent,

@@ -102,6 +102,7 @@ export function HubEditor({ hub }: { hub: MyHub }) {
     displayName: hub.displayName,
     bio: hub.bio,
     photoUrl: hub.photoUrl,
+    coverUrl: hub.coverUrl,
     theme,
     accent,
     sections: enabledSections,
