@@ -9,6 +9,7 @@ import { ProfileSkeleton } from "@/components/creators/profile-skeleton";
 import { ReportForm } from "@/components/creators/report-form";
 import { ShareProfileButton } from "@/components/creators/share-profile-button";
 import { RateCardList } from "@/components/rate-card/rate-card-list";
+import { RequestPanel } from "@/components/rate-card/request-panel";
 import { buttonVariants } from "@/components/ui/button";
 import { getSignedInUser } from "@/lib/auth";
 import { PLATFORM_RULES } from "@/lib/creator-profile";
@@ -200,12 +201,26 @@ async function Profile({
         samples={samples}
         rateCard={
           rateLines.length > 0 ? (
-            <RateCardList
-              lines={rateLines}
-              handle={creator.slug}
-              tone="site"
-              highlightId={selectedLine}
-            />
+            <>
+              <RateCardList
+                lines={rateLines}
+                handle={creator.slug}
+                tone="site"
+                highlightId={selectedLine}
+              />
+              {!isOwner && (
+                <RequestPanel
+                  creator={{
+                    handle: creator.slug,
+                    displayName: creator.displayName,
+                  }}
+                  lines={rateLines}
+                  selectedLineId={selectedLine}
+                  viewer={viewer}
+                  profilePath={returnTo}
+                />
+              )}
+            </>
           ) : undefined
         }
         actions={actions}

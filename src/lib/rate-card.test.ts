@@ -4,6 +4,8 @@ import { test } from "node:test";
 import type { FieldErrors, Parsed } from "./form-data.ts";
 import {
   deliverByFor,
+  expiresInWords,
+  hirePaymentState,
   lineSummary,
   parseRateLine,
   parseRateRequest,
@@ -190,4 +192,61 @@ test("a line reads as the platform and the kind, pluralised by quantity", () => 
     lineSummary({ platform: "youtube", kind: "short", quantity: 1 }),
     "1 YouTube Short",
   );
+});
+
+// What the request pages say ---------------------------------------------------------
+
+const at = (iso: string) => new Date(iso);
+
+test("expiresInWords counts whole days, then hours, then says it has expired", () => {
+  const now = at("2026-12-10T12:00:00Z");
+  assert.equal(
+    expiresInWords(at("2026-12-15T12:00:00Z"), now),
+    "Expires in 5 days",
+  );
+  assert.equal(
+    expiresInWords(at("2026-12-14T14:00:00Z"), now),
+    "Expires in 5 days",
+  );
+  assert.equal(
+    expiresInWords(at("2026-12-11T18:00:00Z"), now),
+    "Expires in 2 days",
+  );
+  assert.equal(
+    expiresInWords(at("2026-12-11T12:00:00Z"), now),
+    "Expires in 24 hours",
+  );
+  assert.equal(
+    expiresInWords(at("2026-12-10T13:00:00Z"), now),
+    "Expires in 1 hour",
+  );
+  assert.equal(
+    expiresInWords(at("2026-12-10T12:00:01Z"), now),
+    "Expires in 1 hour",
+  );
+  assert.equal(expiresInWords(at("2026-12-10T12:00:00Z"), now), "Expired");
+  assert.equal(expiresInWords(at("2026-12-09T12:00:00Z"), now), "Expired");
+});
+
+test("hirePaymentState says whether the brand can still pay", () => {
+  const now = at("2026-12-10T12:00:00Z");
+  const open = { status: "awaiting_payment", payBy: "2026-12-11T12:00:00Z" };
+  assert.deepEqual(hirePaymentState(open, now), {
+    kind: "pay",
+    payBy: "2026-12-11T12:00:00Z",
+  });
+  // Still stored as awaiting payment, but the 48 hours have run out.
+  assert.deepEqual(
+    hirePaymentState({ ...open, payBy: "2026-12-10T11:59:59Z" }, now),
+    { kind: "ended" },
+  );
+  assert.deepEqual(hirePaymentState({ ...open, status: "cancelled" }, now), {
+    kind: "cancelled",
+  });
+  for (const status of ["funded", "in_progress", "submitted", "accepted"]) {
+    assert.deepEqual(hirePaymentState({ ...open, status }, now), {
+      kind: "paid",
+    });
+  }
+  assert.deepEqual(hirePaymentState(null, now), { kind: "unknown" });
 });

@@ -158,7 +158,7 @@ export type RateRequestInput = {
   brief: string;
 };
 
-type RateRequestField = "line" | "quantity" | "brief";
+export type RateRequestField = "line" | "quantity" | "brief";
 
 export function parseRateRequest(
   form: FormData,
@@ -228,4 +228,40 @@ export function lineSummary(line: {
     return `${PLATFORM_RULES[line.platform].label} ${kindLabel(line.kind)}`;
   }
   return deliverableText({ ...line, quantity: line.quantity });
+}
+
+// What the request pages say ---------------------------------------------------------
+
+/** "Expires in 5 days" (rounded up), then hours in the last day, then "Expired". */
+export function expiresInWords(expiresAt: Date, now: Date): string {
+  const ms = expiresAt.getTime() - now.getTime();
+  if (ms <= 0) return "Expired";
+  const hours = Math.ceil(ms / (60 * 60 * 1000));
+  if (hours <= 24)
+    return `Expires in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+  return `Expires in ${Math.ceil(hours / 24)} days`;
+}
+
+export type HirePayment =
+  | { kind: "pay"; payBy: string }
+  | { kind: "ended" }
+  | { kind: "cancelled" }
+  | { kind: "paid" }
+  | { kind: "unknown" };
+
+/**
+ * Whether the brand can still pay for the hire an accepted request made. The
+ * stored status can lag the 48-hour deadline (the daily job cancels it), so
+ * `awaiting_payment` past `payBy` counts as ended here, as the hire page does.
+ */
+export function hirePaymentState(
+  hire: { status: string; payBy: string } | null,
+  now: Date,
+): HirePayment {
+  if (!hire) return { kind: "unknown" };
+  if (hire.status === "cancelled") return { kind: "cancelled" };
+  if (hire.status !== "awaiting_payment") return { kind: "paid" };
+  return new Date(hire.payBy).getTime() > now.getTime()
+    ? { kind: "pay", payBy: hire.payBy }
+    : { kind: "ended" };
 }

@@ -90,16 +90,19 @@ test("messages exist for every problem", () => {
   );
 });
 
-// handle_is_reserved() in the handles migration holds the same list between
-// $reserved_handles$ markers; keep the two equal.
+// handle_is_reserved() holds the same list between $reserved_handles$ markers,
+// in the newest migration that defines it; keep the two equal.
 test("the database's reserved list equals RESERVED_HANDLES", () => {
-  const migration = readFileSync(
-    new URL(
-      "../../supabase/migrations/20261207100000_handles.sql",
-      import.meta.url,
-    ),
-    "utf8",
-  );
+  const dir = new URL("../../supabase/migrations/", import.meta.url);
+  const newest = readdirSync(dir)
+    .filter((name) => name.endsWith(".sql"))
+    .filter((name) =>
+      readFileSync(new URL(name, dir), "utf8").includes("$reserved_handles$"),
+    )
+    .sort()
+    .at(-1);
+  assert.ok(newest, "a migration has a $reserved_handles$ block");
+  const migration = readFileSync(new URL(newest, dir), "utf8");
   const match = migration.match(
     /\$reserved_handles\$([\s\S]*?)\$reserved_handles\$/,
   );

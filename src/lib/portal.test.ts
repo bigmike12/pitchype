@@ -18,6 +18,7 @@ test("each role gets its own links", () => {
       ["/home", "Home"],
       ["/business/board", "Hiring board"],
       ["/business/campaigns", "Campaigns"],
+      ["/business/requests", "Requests"],
       ["/business/creators", "Find creators"],
       ["/inbox", "Inbox"],
       ["/business/wallet", "Wallet"],
@@ -30,6 +31,7 @@ test("each role gets its own links", () => {
       ["/home", "Home"],
       ["/campaigns", "Campaigns"],
       ["/applications", "Your work"],
+      ["/requests", "Requests"],
       ["/inbox", "Inbox"],
       ["/my-page", "My page"],
       ["/hypes", "Hypes"],
@@ -166,7 +168,7 @@ test("the sidebar groups links under captions, keeping their order", () => {
       g.items.map((i) => i.label),
     ]),
     [
-      ["Work", ["Home", "Campaigns", "Your work", "Inbox"]],
+      ["Work", ["Home", "Campaigns", "Your work", "Requests", "Inbox"]],
       ["Creator Hub", ["My page", "Hypes"]],
       ["Money", ["Wallet"]],
       ["You", ["Your profile"]],
@@ -176,7 +178,7 @@ test("the sidebar groups links under captions, keeping their order", () => {
   assert.deepEqual(
     navGroups(navFor("business")).map((g) => [g.group, g.items.length]),
     [
-      ["Hiring", 5],
+      ["Hiring", 6],
       ["Money", 1],
       ["Help", 1],
     ],

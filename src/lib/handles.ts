@@ -64,6 +64,7 @@ export const RESERVED_HANDLES: readonly string[] = [
   "privacy",
   "profile",
   "r",
+  "requests",
   "reset-password",
   "robots",
   "security",

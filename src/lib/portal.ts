@@ -9,6 +9,7 @@ export type NavIcon =
   | "campaigns"
   | "creators"
   | "applications"
+  | "requests"
   | "board"
   | "profile"
   | "inbox"
@@ -93,6 +94,12 @@ const NAV: Record<PortalRole, NavItem[]> = {
       group: "Hiring",
     },
     {
+      href: "/business/requests",
+      label: "Requests",
+      icon: "requests",
+      group: "Hiring",
+    },
+    {
       href: "/business/creators",
       label: "Find creators",
       icon: "creators",
@@ -122,6 +129,7 @@ const NAV: Record<PortalRole, NavItem[]> = {
       group: "Work",
       under: ["/jobs"],
     },
+    { href: "/requests", label: "Requests", icon: "requests", group: "Work" },
     { href: "/inbox", label: "Inbox", icon: "inbox", group: "Work" },
     { href: "/my-page", label: "My page", icon: "hub", group: "Creator Hub" },
     { href: "/hypes", label: "Hypes", icon: "hypes", group: "Creator Hub" },
