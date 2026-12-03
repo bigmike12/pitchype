@@ -69,6 +69,8 @@ export async function listOwnCampaigns(
       "id, title, status, price_kobo, payment_model, cpc_kobo, places, applications_close_on, review_note, removed_reason, updated_at",
     )
     .eq("business_id", businessId)
+    // Orders from a creator's rate card are hires, not campaigns to manage.
+    .eq("source", "campaign")
     .order("updated_at", { ascending: false })
     .limit(200);
   if (error) throw new Error(`campaigns lookup failed (${error.code})`);

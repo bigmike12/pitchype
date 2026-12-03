@@ -467,6 +467,7 @@ export type Database = {
           published_at: string | null
           removed_reason: string | null
           review_note: string | null
+          source: string
           states: unknown[]
           status: Database["public"]["Enums"]["campaign_status"]
           submitted_at: string | null
@@ -502,6 +503,7 @@ export type Database = {
           published_at?: string | null
           removed_reason?: string | null
           review_note?: string | null
+          source?: string
           states?: unknown[]
           status?: Database["public"]["Enums"]["campaign_status"]
           submitted_at?: string | null
@@ -537,6 +539,7 @@ export type Database = {
           published_at?: string | null
           removed_reason?: string | null
           review_note?: string | null
+          source?: string
           states?: unknown[]
           status?: Database["public"]["Enums"]["campaign_status"]
           submitted_at?: string | null
@@ -3256,6 +3259,7 @@ export type Database = {
     Functions: {
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
+      accept_rate_request: { Args: { request: string }; Returns: string }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
       add_dispute_statement: {
