@@ -956,12 +956,28 @@ validated; everything below waits for switching them on.
 - [ ] Early release has an admin off switch, Hype itself doesn't: an admin
       stops a creator's Hypes only by hiding their profile. Add a switch if
       repeat chargebacks make it needed.
-- [ ] **Next: a rate card on the Hub** (owner's request, 2026-12-03): public
-      on the Hub, fixed default prices, a way for a business to hire from a
-      line. Needs its own brainstorm: which deliverables and fields, how a
-      hire starts from a line, and how it relates to `starting_rate_kobo`,
-      creator-proposed prices and per-click rates. The "Work with me" card is
-      where it attaches.
+- [x] **A rate card on the Hub and profile** (built 2026-12-03; design
+      `docs/superpowers/specs/2026-12-03-rate-card-design.md`). Money is
+      untouched: an accepted request becomes a normal hire waiting for
+      payment. Deploy note: migrations `20261207101700` to `20261207102300`
+      must ship with the code (the Hub, profile and requests pages call the new
+      functions).
+- [ ] Rate card: the Paystack / escrow category question (compliance flag in
+      CLAUDE.md §6.4) covers orders from a rate card too; nothing changes
+      there, but say so when you ask.
+- [ ] Rate card: the hire's pay page says an unpaid hire "lapses and the place
+      goes back on offer"; for a rate-card order there is no place to offer.
+      Give `hire_lapsed` and the pay page their own words for `source =
+      'rate_card'`.
+- [ ] Rate card: the sidebar's Requests links show no count of waiting
+      requests (the bell and the page do). Add a badge if creators miss them.
+- [ ] Rate card: saving the About form while a card exists doesn't ignore the
+      typed starting rate on the server (the trigger overwrites it on the next
+      line change, and the field is read-only in the UI). Guard it in
+      `saveAboutAction` if it ever matters.
+- [ ] Rate card ideas left out: "brands I won't work with", bundles (a price
+      for several lines together), counter-offers on a request, a creator
+      editing a pending request's quantity, and per-click lines.
 - [ ] Hub ideas left out of the 2026-12-03 redesign: a work gallery from the
       portfolio samples, a verified badge, link thumbnails, and a way to open
       the Hype checkout without JavaScript.

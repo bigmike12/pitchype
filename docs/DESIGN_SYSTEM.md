@@ -570,6 +570,24 @@ the need before adding it (CLAUDE.md §2).
     4.5:1 for button text, 3:1 against the page, and theme text to 7:1 (muted
     4.5:1). No free colour picker or font choice, and no Hub-only cover: the
     cover is the profile's. Fonts stay Bricolage Grotesque and Inter.
+  - **Rate card** (`rate-card-list.tsx`, one component for the Hub and the
+    public profile, `tone="hub"` or `"site"`): a list of rows, one per active
+    line: the platform mark (`BrandMark` on the Hub, `PlatformIcon` on the
+    profile), the line ("Instagram reel") in semibold, then the turnaround and
+    the optional note in muted text, and at the right the price (tabular
+    figures) over a small Request button. On the Hub a row reads only the
+    `--hub-*` tokens (`--hub-card`, `--hub-hairline`, `--hub-radius`, the
+    accent for the button); on the profile it is a `panel` with a normal
+    button. The line a visitor arrived on (`?line=`) gets a violet ring. In
+    the editor's preview (`mode="preview"`) the button is an inert picture.
+  - **Request panel** (`request-panel.tsx`, `request-form.tsx`, on
+    `/creators/<handle>` under the card, id `request`): a `panel` card titled
+    "Request from <first name>". Signed out it shows the picked line and the
+    sign-up and sign-in links; for a creator or admin one line of muted text;
+    for a business a form: radio rows for the lines, a quantity select (1–5),
+    a brief textarea with a live `n/2000` count, and a quiet total (price ×
+    quantity, our 5% fee, the total if accepted). Refusals appear as words
+    under the field or above the button, never a toast.
   - **Fixed:** the layout, the header, sizes and motion (hover lifts 1px under
     `motion-safe`). The editor's preview renders the same component with
     `mode="preview"`, where nothing navigates or submits and the Hype pill is
