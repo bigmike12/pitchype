@@ -2,6 +2,7 @@
 // with the photo turned into a URL by the server. The public page gets it
 // from src/lib/db/hub.ts; the editor builds it from the form's unsaved values.
 
+import type { DeliverableKind } from "@/lib/campaign";
 import type { Platform } from "@/lib/creator-profile";
 import type {
   HubAccent,
@@ -21,6 +22,16 @@ export type HubLinkData = {
   featured: boolean;
 };
 
+/** One priced line of a creator's rate card, as public_rate_card() returns it. */
+export type RateLineData = {
+  id: string;
+  platform: Platform;
+  kind: DeliverableKind;
+  priceKobo: number;
+  turnaroundDays: number;
+  note: string | null;
+};
+
 export type HubSupporter = { name: string; message: string | null };
 
 export type HubPageData = {
@@ -35,6 +46,8 @@ export type HubPageData = {
   sections: HubSection[];
   socials: HubSocial[];
   links: HubLinkData[];
+  /** Active rate card lines; empty unless the creator is listed on the marketplace. */
+  rateCard: RateLineData[];
   hypeEnabled: boolean;
   marketplacePublished: boolean;
   allowIndexing: boolean;

@@ -21,6 +21,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
+import { RateCardList } from "@/components/rate-card/rate-card-list";
 import { PLATFORM_RULES } from "@/lib/creator-profile";
 import {
   HUB_SOCIAL_LABELS,
@@ -167,6 +168,26 @@ function Links({ links, mode }: { links: HubLinkData[]; mode: Mode }) {
   );
 }
 
+function RateCard({ data, mode }: { data: HubPageData; mode: Mode }) {
+  // Brands can only send a request to a creator who is listed on the marketplace.
+  if (data.rateCard.length === 0 || !data.marketplacePublished) return null;
+  return (
+    <section aria-labelledby="hub-rate-card-title">
+      <h2 id="hub-rate-card-title" className="text-lg font-semibold">
+        Rate card
+      </h2>
+      <div className="mt-3">
+        <RateCardList
+          lines={data.rateCard}
+          handle={data.handle}
+          tone="hub"
+          mode={mode}
+        />
+      </div>
+    </section>
+  );
+}
+
 function WorkWithMe({ handle, mode }: { handle: string; mode: Mode }) {
   return (
     <section
@@ -241,6 +262,8 @@ export function HubPage({
         return null;
       case "links":
         return <Links key={section} links={data.links} mode={mode} />;
+      case "rate_card":
+        return <RateCard key={section} data={data} mode={mode} />;
       case "work_with_me":
         return data.marketplacePublished ? (
           <WorkWithMe key={section} handle={data.handle} mode={mode} />

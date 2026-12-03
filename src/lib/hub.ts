@@ -9,6 +9,7 @@ import { findContactDetails } from "./contact-details.ts";
 export const HUB_SECTIONS = [
   "socials",
   "links",
+  "rate_card",
   "hype",
   "work_with_me",
   "supporters",
@@ -18,6 +19,7 @@ export type HubSection = (typeof HUB_SECTIONS)[number];
 export const HUB_SECTION_LABELS: Record<HubSection, string> = {
   socials: "Socials",
   links: "Links",
+  rate_card: "Rate card",
   hype: "Hype",
   work_with_me: "Work with me",
   supporters: "Supporters",

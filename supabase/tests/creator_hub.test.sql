@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(45);
+select plan(52);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Bayo has a published hub; Chidi's hub is off; Efe is hidden by an admin;
@@ -49,8 +49,8 @@ select is(public.hub_page('nobody-here'), null, 'an unknown handle reads as noth
 select is(public.hub_page('bayo-cooks') ->> 'handle', 'bayo-cooks', 'the page carries the handle');
 select is(public.hub_page('bayo-cooks') ->> 'displayName', 'Bayo Cooks', 'and the display name');
 select is(public.hub_page('bayo-cooks') ->> 'theme', 'porcelain', 'the default theme is porcelain');
-select is(public.hub_page('bayo-cooks') -> 'sections', '["socials", "links", "hype", "work_with_me"]'::jsonb,
-  'the default sections, in order');
+select is(public.hub_page('bayo-cooks') -> 'sections', '["socials", "links", "rate_card", "hype", "work_with_me"]'::jsonb,
+  'the default sections, in order, with the rate card after the links');
 select is((public.hub_page('bayo-cooks') ->> 'hypeEnabled')::boolean, false, 'Hype is off by default');
 select ok(public.hub_page('bayo-cooks') ? 'cover', 'the page has a cover field');
 reset role;
@@ -179,6 +179,37 @@ select lives_ok($$ select public.save_hub_links('[
 reset role;
 select is((select title from public.hub_links where id = '22222222-0000-0000-0000-000000000001'), 'Chidi''s',
   'Chidi''s link is untouched');
+
+-- The rate card on the page (migration 20261207102200) ----------------------------
+select ok(public.hub_sections_valid(array['links', 'rate_card']), 'rate_card is a known section');
+select is((select column_default from information_schema.columns
+            where table_schema = 'public' and table_name = 'influencer_profiles' and column_name = 'hub_sections'),
+  '''{socials,links,rate_card,hype,work_with_me}''::text[]', 'new pages start with the rate card on');
+
+-- Bayo has no lines yet, then three (one switched off), but his marketplace
+-- profile is not published: the card shows only for a listed creator.
+set local role anon;
+set local request.jwt.claims = '{}';
+select is(public.hub_page('bayo-cooks') -> 'rateCard', '[]'::jsonb, 'no lines is an empty card');
+reset role;
+insert into public.rate_card_lines (user_id, platform, kind, price_kobo, turnaround_days, note, position, active) values
+  ('00000000-0000-0000-0000-00000000b002', 'instagram', 'reel', 4000000, 5, 'One reshoot', 1, true),
+  ('00000000-0000-0000-0000-00000000b002', 'instagram', 'post', 2500000, 7, null, 2, false),
+  ('00000000-0000-0000-0000-00000000b002', 'tiktok', 'video', 6000000, 3, null, 3, true);
+set local role anon;
+select is(public.hub_page('bayo-cooks') -> 'rateCard', '[]'::jsonb,
+  'lines of a creator who is not listed in the marketplace are not shown');
+reset role;
+update public.influencer_profiles set niches = '{food-and-drinks}', published = true
+ where user_id = '00000000-0000-0000-0000-00000000b002';
+set local role anon;
+select is(jsonb_array_length(public.hub_page('bayo-cooks') -> 'rateCard'), 2,
+  'once listed, the active lines show and the switched-off one does not');
+select is((public.hub_page('bayo-cooks') -> 'rateCard' -> 0) - 'id',
+  '{"platform": "instagram", "kind": "reel", "priceKobo": 4000000, "turnaroundDays": 5, "note": "One reshoot"}'::jsonb,
+  'a line carries platform, kind, price, days and note, in position order');
+select is(public.hub_page('bayo-cooks') -> 'rateCard' -> 1 ->> 'kind', 'video', 'and the next line follows');
+reset role;
 
 -- The admin ------------------------------------------------------------------------------
 set local role authenticated;

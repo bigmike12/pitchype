@@ -62,7 +62,7 @@ export function RateCardManager({
                   <p className="mt-0.5 text-sm text-muted">
                     {line.turnaroundDays}{" "}
                     {line.turnaroundDays === 1 ? "day" : "days"} to deliver
-                    {line.note && `, ${line.note}`}
+                    {line.note && ` · ${line.note}`}
                   </p>
                   <p
                     className={

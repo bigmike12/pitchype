@@ -11,7 +11,7 @@ import { PasswordField } from "@/components/ui/password-field";
 
 import { loginAction, type LoginState } from "./actions";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(
     loginAction,
     { status: "idle" },
@@ -19,6 +19,7 @@ export function LoginForm() {
 
   return (
     <form action={formAction} className="space-y-5">
+      {next && <input type="hidden" name="next" value={next} />}
       <TextField
         label="Email address"
         name="email"

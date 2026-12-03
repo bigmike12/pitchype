@@ -38,11 +38,14 @@ const ROLES = [
 export function SignUpForm({
   initialRole,
   initialHandle,
+  next,
 }: {
   /** From the "I'm a business / creator" links and the audience pages: the account type is already chosen. */
   initialRole?: SignupRole;
   /** From the hub's claim page: the handle the visitor already checked. */
   initialHandle?: string;
+  /** From a creator's rate card line: where a new business ends up after onboarding. */
+  next?: string;
 }) {
   const [state, formAction, pending] = useActionState<SignUpState, FormData>(
     signUpAction,
@@ -87,6 +90,7 @@ export function SignUpForm({
         }
       }}
     >
+      {next && <input type="hidden" name="next" value={next} />}
       {initialRole ? (
         <>
           {/* A plain hidden field, so the role is submitted even before

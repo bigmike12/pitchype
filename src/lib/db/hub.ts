@@ -5,7 +5,8 @@
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 
 import type { HubPageData, HubSocial } from "@/components/hub/types";
-import type { Platform } from "@/lib/creator-profile";
+import type { DeliverableKind } from "@/lib/campaign";
+import { isPlatform, type Platform } from "@/lib/creator-profile";
 import {
   checkSections,
   HUB_ACCENTS,
@@ -58,6 +59,7 @@ type HubPageRow = {
   sections: string[];
   socials: HubSocial[];
   links: HubPageData["links"];
+  rateCard?: HubPageData["rateCard"];
   hypeEnabled: boolean;
   marketplacePublished: boolean;
   allowIndexing: boolean;
@@ -79,6 +81,8 @@ function toHubPageData(
     sections: checkSections(row.sections) ?? [],
     socials: row.socials,
     links: row.links,
+    // A page cached before the card existed has no field: an empty card.
+    rateCard: row.rateCard ?? [],
     hypeEnabled: row.hypeEnabled,
     marketplacePublished: row.marketplacePublished,
     allowIndexing: row.allowIndexing,
@@ -161,13 +165,15 @@ export type MyHub = {
   updatedAt: string;
   hiddenReason: string | null;
   links: HubPageData["links"];
+  /** The creator's switched-on lines, for the editor's preview. */
+  rateCard: HubPageData["rateCard"];
   platforms: MyHubPlatform[];
   socialLinks: { platform: HubSocialPlatform; url: string }[];
 };
 
 export async function getMyHub(userId: string): Promise<MyHub | null> {
   const supabase = await createSessionClient();
-  const [profile, links, platforms, socials] = await Promise.all([
+  const [profile, links, platforms, socials, rateLines] = await Promise.all([
     supabase
       .from("influencer_profiles")
       .select(
@@ -189,8 +195,14 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
       .from("hub_social_links")
       .select("platform, url")
       .eq("user_id", userId),
+    supabase
+      .from("rate_card_lines")
+      .select("id, platform, kind, price_kobo, turnaround_days, note")
+      .eq("user_id", userId)
+      .eq("active", true)
+      .order("position"),
   ]);
-  for (const result of [profile, links, platforms, socials]) {
+  for (const result of [profile, links, platforms, socials, rateLines]) {
     if (result.error) {
       throw new Error(`hub editor lookup failed (${result.error.code})`);
     }
@@ -217,6 +229,20 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     updatedAt: row.updated_at,
     hiddenReason: row.hidden_reason,
     links: links.data ?? [],
+    rateCard: (rateLines.data ?? []).flatMap((line) =>
+      isPlatform(line.platform)
+        ? [
+            {
+              id: line.id,
+              platform: line.platform,
+              kind: line.kind as DeliverableKind,
+              priceKobo: Number(line.price_kobo),
+              turnaroundDays: line.turnaround_days,
+              note: line.note,
+            },
+          ]
+        : [],
+    ),
     platforms: platformRows.map((p) => ({
       platform: p.platform,
       handle: p.handle,

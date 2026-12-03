@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { AuthAlternative, AuthHeading } from "@/components/shells/auth-shell";
 import { signupRoleFromParam } from "@/lib/credentials";
+import { safeNext } from "@/lib/redirect";
 
 import { SignUpForm } from "./signup-form";
 
@@ -33,10 +34,11 @@ async function FormWithRole({
 }: {
   searchParams: PageProps<"/signup">["searchParams"];
 }) {
-  const { role, handle } = await searchParams;
+  const { role, handle, next } = await searchParams;
   return (
     <SignUpForm
       initialRole={signupRoleFromParam(role)}
+      next={safeNext(typeof next === "string" ? next : undefined) ?? undefined}
       initialHandle={
         typeof handle === "string" ? handle.slice(0, 31) : undefined
       }

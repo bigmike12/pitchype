@@ -3,6 +3,7 @@
 
 import "server-only";
 
+import type { RateLineData } from "@/components/hub/types";
 import type { DeliverableKind } from "@/lib/campaign";
 import { isPlatform, type Platform } from "@/lib/creator-profile";
 import { MAX_RATE_LINES, type RateLineInput } from "@/lib/rate-card";
@@ -192,4 +193,19 @@ export async function moveRateLine(
     dir: direction,
   });
   if (error) throw new Error(`rate line move failed (${error.code})`);
+}
+
+/**
+ * A listed creator's switched-on lines, in order, for their public profile
+ * (public_rate_card()); empty for a handle that isn't listed, whatever the
+ * reason, so the page never hints that it exists.
+ */
+export async function getPublicRateCard(slug: string): Promise<RateLineData[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("public_rate_card", { h: slug });
+  if (error) throw new Error(`rate card lookup failed (${error.code})`);
+  if (!Array.isArray(data)) return [];
+  return (data as unknown as RateLineData[]).filter((line) =>
+    isPlatform(line.platform),
+  );
 }

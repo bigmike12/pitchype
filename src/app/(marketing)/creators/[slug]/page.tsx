@@ -8,6 +8,7 @@ import { CreatorProfileView } from "@/components/creators/creator-profile-view";
 import { ProfileSkeleton } from "@/components/creators/profile-skeleton";
 import { ReportForm } from "@/components/creators/report-form";
 import { ShareProfileButton } from "@/components/creators/share-profile-button";
+import { RateCardList } from "@/components/rate-card/rate-card-list";
 import { buttonVariants } from "@/components/ui/button";
 import { getSignedInUser } from "@/lib/auth";
 import { PLATFORM_RULES } from "@/lib/creator-profile";
@@ -18,7 +19,9 @@ import {
   listNiches,
   type CreatorPage,
 } from "@/lib/db/creators";
+import { getPublicRateCard } from "@/lib/db/rate-card";
 import { stateLabel } from "@/lib/profile";
+import { isUuid } from "@/lib/form-data";
 import { SITE_URL } from "@/lib/site";
 
 type Params = Promise<{ slug: string }>;
@@ -66,7 +69,15 @@ function describe(creator: CreatorPage, niches: string[]) {
   return `${creator.displayName} is a ${niches.join(", ").toLowerCase()} creator in ${creator.city}, ${stateLabel(creator.state)}, on ${platforms}. See their profile on Pitchype.`;
 }
 
-export default function CreatorProfilePage({ params }: { params: Params }) {
+type SearchParams = Promise<{ line?: string | string[] }>;
+
+export default function CreatorProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   return (
     <main id="main" className="container-page pt-6 pb-16 sm:pt-8 lg:pb-24">
       <nav aria-label="Breadcrumb" className="mb-4 text-sm">
@@ -75,13 +86,19 @@ export default function CreatorProfilePage({ params }: { params: Params }) {
         </Link>
       </nav>
       <Suspense fallback={<ProfileSkeleton />}>
-        <Profile params={params} />
+        <Profile params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Profile({ params }: { params: Params }) {
+async function Profile({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   const { slug } = await params;
   const creator = await getListedCreator(slug);
   if (!creator) {
@@ -89,11 +106,22 @@ async function Profile({ params }: { params: Params }) {
     if (target) permanentRedirect(`/creators/${target}`);
     notFound();
   }
-  const [niches, samples, viewer] = await Promise.all([
+  const [niches, samples, viewer, rateLines, { line }] = await Promise.all([
     nicheNames(creator),
     getCreatorPortfolio(creator.slug, creator.mediaKey),
     getSignedInUser(),
+    getPublicRateCard(creator.slug),
+    searchParams,
   ]);
+  // The line a visitor arrived on from a Request link, if it is on the card.
+  const selectedLine =
+    typeof line === "string" &&
+    isUuid(line) &&
+    rateLines.some((l) => l.id === line)
+      ? line
+      : undefined;
+  // Where a signed-out brand returns to after signing in or up.
+  const returnTo = `/creators/${creator.slug}${selectedLine ? `?line=${selectedLine}` : ""}${selectedLine ? "#request" : ""}`;
   const first = creator.displayName.split(/\s+/)[0];
   const pageUrl = `${SITE_URL}/creators/${creator.slug}`;
   const isOwner = creator.isSelf;
@@ -130,7 +158,10 @@ async function Profile({ params }: { params: Params }) {
     actions = (
       <>
         {share}
-        <Link href="/signup?role=business" className={buttonVariants()}>
+        <Link
+          href={`/signup?role=business&next=${encodeURIComponent(returnTo)}`}
+          className={buttonVariants()}
+        >
           Work with {first}
         </Link>
       </>
@@ -143,16 +174,20 @@ async function Profile({ params }: { params: Params }) {
           posts and their starting rate, and can message them. You pay into
           escrow, and {first} is paid once you approve the work.
         </p>
-        <Link
-          href="/signup?role=business"
-          className={buttonVariants({
-            variant: "secondary",
-            size: "sm",
-            className: "mt-4",
-          })}
-        >
-          Create a business account
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link
+            href={`/signup?role=business&next=${encodeURIComponent(returnTo)}`}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
+            Create a business account
+          </Link>
+          <Link
+            href={`/login?next=${encodeURIComponent(returnTo)}`}
+            className="link text-sm font-medium"
+          >
+            Log in
+          </Link>
+        </div>
       </div>
     );
   }
@@ -163,6 +198,16 @@ async function Profile({ params }: { params: Params }) {
         creator={creator}
         nicheNames={niches}
         samples={samples}
+        rateCard={
+          rateLines.length > 0 ? (
+            <RateCardList
+              lines={rateLines}
+              handle={creator.slug}
+              tone="site"
+              highlightId={selectedLine}
+            />
+          ) : undefined
+        }
         actions={actions}
         aside={aside}
       >

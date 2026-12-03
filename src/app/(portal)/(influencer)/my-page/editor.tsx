@@ -156,6 +156,7 @@ export function HubEditor({ hub }: { hub: MyHub }) {
         url: link.url,
         featured: link.featured,
       })),
+    rateCard: hub.rateCard,
     hypeEnabled: enabledSections.includes("hype"),
     marketplacePublished: hub.marketplacePublished,
     allowIndexing: hub.allowIndexing,
@@ -313,7 +314,8 @@ export function HubEditor({ hub }: { hub: MyHub }) {
             <p className="text-sm text-muted">
               Turn sections on or off and set the order of the ones down your
               page. Hype shows as a button fans can tap anywhere on your page;
-              “Work with me” shows while your marketplace profile is published.
+              “Rate card” (the prices you set on your public profile) and “Work
+              with me” show while your marketplace profile is published.
             </p>
             <ul className="mt-3 divide-y divide-hairline">
               {sections.map((row, index) =>

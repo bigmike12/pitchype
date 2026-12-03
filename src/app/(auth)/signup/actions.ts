@@ -12,6 +12,7 @@ import {
   type HandleAvailability,
 } from "@/lib/handles";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { rememberNext } from "@/lib/return-to";
 
 export type SignUpState = FormState<"email" | "password" | "role" | "handle">;
 
@@ -76,6 +77,10 @@ export async function signUpAction(
   if (!result.ok) {
     return { status: "error", message: MESSAGES[result.reason], values };
   }
+  // A brand that came from a creator's rate card finishes onboarding on
+  // that creator's page (the end of onboarding reads this once).
+  if (role === "business")
+    await rememberNext(form.get("next")?.toString() ?? "");
   return { status: "success", values: { email } };
 }
 

@@ -9,6 +9,7 @@ import {
   flowSections,
   contrastRatio,
   HUB_ACCENTS,
+  HUB_SECTION_LABELS,
   HUB_SECTIONS,
   HUB_THEMES,
   linkIcon,
@@ -97,7 +98,16 @@ test("sections are a distinct list of known sections", () => {
   assert.equal(checkSections(["links", "links"]), null);
   assert.equal(checkSections(["links", "shop"]), null);
   assert.deepEqual(checkSections([]), []);
-  assert.equal(HUB_SECTIONS.length, 5);
+  assert.equal(HUB_SECTIONS.length, 6);
+  assert.deepEqual(checkSections(["links", "rate_card"]), [
+    "links",
+    "rate_card",
+  ]);
+  assert.equal(
+    HUB_SECTIONS.indexOf("rate_card"),
+    HUB_SECTIONS.indexOf("links") + 1,
+  );
+  assert.equal(HUB_SECTION_LABELS.rate_card, "Rate card");
 });
 
 test("contrastRatio matches WCAG's figures", () => {
