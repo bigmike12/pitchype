@@ -45,12 +45,53 @@ type EditableLink = {
 
 type SectionRow = { section: HubSection; on: boolean };
 
+// Sections whose place on the page is fixed (design 2026-12-03 §5): they're
+// only switched on or off here, and saved in the list as before.
+const FIXED_SECTION_LABELS: Partial<Record<HubSection, string>> = {
+  socials: "Social icons (under your bio)",
+  hype: "Hype button (bottom-right of your page)",
+};
+
+/** The index of the next movable row from `index` in direction `step`. */
+function nextMovable(rows: SectionRow[], index: number, step: 1 | -1) {
+  for (let i = index + step; i >= 0 && i < rows.length; i += step) {
+    if (!(rows[i].section in FIXED_SECTION_LABELS)) return i;
+  }
+  return -1;
+}
+
 function initialSections(saved: HubSection[]): SectionRow[] {
   const rest = HUB_SECTIONS.filter((s) => !saved.includes(s));
   return [
     ...saved.map((section) => ({ section, on: true })),
     ...rest.map((section) => ({ section, on: false })),
   ];
+}
+
+function toggle(rows: SectionRow[], index: number, on: boolean): SectionRow[] {
+  return rows.map((r, i) => (i === index ? { ...r, on } : r));
+}
+
+function SectionSwitch({
+  row,
+  label,
+  onChange,
+}: {
+  row: SectionRow;
+  label: string;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <label className="flex flex-1 items-center gap-3">
+      <input
+        type="checkbox"
+        checked={row.on}
+        onChange={(event) => onChange(event.target.checked)}
+        className="size-5 accent-brand-violet"
+      />
+      <span className="font-medium text-ink">{label}</span>
+    </label>
+  );
 }
 
 function move<T>(list: T[], from: number, to: number): T[] {
@@ -196,7 +237,7 @@ export function HubEditor({ hub }: { hub: MyHub }) {
               </span>
             </label>
             <p className="mt-4 text-sm text-muted">
-              Your photo, name and bio come from your profile.{" "}
+              Your photo, cover, name and bio come from your profile.{" "}
               <a href="/profile" className="link">
                 Edit your profile
               </a>
@@ -270,58 +311,65 @@ export function HubEditor({ hub }: { hub: MyHub }) {
 
           <SectionCard title="Sections" id="hub-sections" padded>
             <p className="text-sm text-muted">
-              Turn sections on or off and set their order. “Hype” lets fans send
-              you tips; “Work with me” shows while your marketplace profile is
-              published.
+              Turn sections on or off and set the order of the ones down your
+              page. Hype shows as a button fans can tap anywhere on your page;
+              “Work with me” shows while your marketplace profile is published.
             </p>
-            <ol className="mt-3 divide-y divide-hairline">
-              {sections.map((row, index) => (
-                <li key={row.section} className="flex items-center gap-3 py-2">
-                  <label className="flex flex-1 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={row.on}
-                      onChange={(event) =>
-                        setSections((current) =>
-                          current.map((r, i) =>
-                            i === index
-                              ? { ...r, on: event.target.checked }
-                              : r,
-                          ),
-                        )
+            <ul className="mt-3 divide-y divide-hairline">
+              {sections.map((row, index) =>
+                row.section in FIXED_SECTION_LABELS ? (
+                  <li key={row.section} className="py-2">
+                    <SectionSwitch
+                      row={row}
+                      label={FIXED_SECTION_LABELS[row.section]!}
+                      onChange={(on) =>
+                        setSections((c) => toggle(c, index, on))
                       }
-                      className="size-5 accent-brand-violet"
                     />
-                    <span className="font-medium text-ink">
-                      {HUB_SECTION_LABELS[row.section]}
-                    </span>
-                  </label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Move ${HUB_SECTION_LABELS[row.section]} up`}
-                    disabled={index === 0}
-                    onClick={() =>
-                      setSections((c) => move(c, index, index - 1))
-                    }
+                  </li>
+                ) : null,
+              )}
+            </ul>
+            <ol className="mt-1 divide-y divide-hairline border-t border-hairline">
+              {sections.map((row, index) => {
+                if (row.section in FIXED_SECTION_LABELS) return null;
+                const up = nextMovable(sections, index, -1);
+                const down = nextMovable(sections, index, 1);
+                return (
+                  <li
+                    key={row.section}
+                    className="flex items-center gap-3 py-2"
                   >
-                    <ArrowUp aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Move ${HUB_SECTION_LABELS[row.section]} down`}
-                    disabled={index === sections.length - 1}
-                    onClick={() =>
-                      setSections((c) => move(c, index, index + 1))
-                    }
-                  >
-                    <ArrowDown aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
+                    <SectionSwitch
+                      row={row}
+                      label={HUB_SECTION_LABELS[row.section]}
+                      onChange={(on) =>
+                        setSections((c) => toggle(c, index, on))
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Move ${HUB_SECTION_LABELS[row.section]} up`}
+                      disabled={up === -1}
+                      onClick={() => setSections((c) => move(c, index, up))}
+                    >
+                      <ArrowUp aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Move ${HUB_SECTION_LABELS[row.section]} down`}
+                      disabled={down === -1}
+                      onClick={() => setSections((c) => move(c, index, down))}
+                    >
+                      <ArrowDown aria-hidden="true" />
+                    </Button>
+                  </li>
+                );
+              })}
             </ol>
           </SectionCard>
 
