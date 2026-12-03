@@ -85,6 +85,11 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   feedback_shipped: "always",
   hype_reversed: "always",
   hype_debt_cleared: "always",
+  // Someone is waiting on an answer, or on being told the answer.
+  rate_request_received: "always",
+  rate_request_accepted: "always",
+  rate_request_declined: "always",
+  rate_request_lapsed: "always",
 };
 
 export function wantsEmail(

@@ -875,3 +875,80 @@ test("clearing the debt reopens withdrawals", () => {
     },
   );
 });
+
+const REQUEST = {
+  request_id: "r1",
+  name: "Tolu Eats",
+  line: "2 Instagram reels",
+  total_kobo: 8_000_000,
+};
+
+test("a rate request tells the creator who wants what, what they'd earn, and leads to their requests", () => {
+  assert.deepEqual(
+    describeNotification(row("rate_request_received", REQUEST), "influencer"),
+    {
+      title: "Tolu Eats requested 2 Instagram reels",
+      body: "You’d earn ₦80,000 before our fee. Answer within 5 days.",
+      href: "/requests",
+    },
+  );
+});
+
+test("an accepted request leads the brand to the hire, where it pays", () => {
+  assert.deepEqual(
+    describeNotification(
+      row("rate_request_accepted", { ...REQUEST, engagement_id: "e1" }),
+      "business",
+    ),
+    {
+      title: "Tolu Eats accepted your request for 2 Instagram reels",
+      body: "Pay within 48 hours to start the work.",
+      href: "/business/engagements/e1",
+    },
+  );
+});
+
+test("a declined request carries the creator's reason when there is one", () => {
+  const withReason = describeNotification(
+    row("rate_request_declined", { ...REQUEST, reason: "Fully booked" }),
+    "business",
+  );
+  assert.equal(
+    withReason?.title,
+    "Tolu Eats declined your request for 2 Instagram reels",
+  );
+  assert.equal(withReason?.body, "Fully booked");
+  assert.equal(withReason?.href, "/business/requests");
+  const without = describeNotification(
+    row("rate_request_declined", REQUEST),
+    "business",
+  );
+  assert.equal(without?.body, null);
+});
+
+test("a lapsed request says so and sends the brand back to its requests", () => {
+  assert.deepEqual(
+    describeNotification(row("rate_request_lapsed", REQUEST), "business"),
+    {
+      title: "Tolu Eats didn’t answer your request for 2 Instagram reels",
+      body: "It lapsed after 5 days. You can send another.",
+      href: "/business/requests",
+    },
+  );
+});
+
+test("rate request notifications cope with missing facts", () => {
+  for (const kind of [
+    "rate_request_received",
+    "rate_request_accepted",
+    "rate_request_declined",
+    "rate_request_lapsed",
+  ]) {
+    const view = describeNotification(row(kind), "business");
+    assert.ok(view, kind);
+    assert.ok(
+      !/undefined|null|NaN/.test(`${view.title} ${view.body ?? ""}`),
+      kind,
+    );
+  }
+});

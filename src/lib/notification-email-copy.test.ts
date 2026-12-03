@@ -65,6 +65,9 @@ const TYPICAL = {
   message: "Love the recipes!",
   takenKobo: 30_000,
   debtKobo: 65_000,
+  request_id: "r1",
+  line: "2 Instagram reels",
+  total_kobo: 8_000_000,
 };
 
 const all = (copy: EmailCopy) => emailText(copy);
@@ -281,4 +284,48 @@ test("a reversed Hype email says what was taken, what's owed and that withdrawal
     words,
     /You owe ₦650\. Withdrawals are paused until it’s cleared\./,
   );
+});
+
+test("a rate request email tells the creator what they'd earn and to answer within 5 days", () => {
+  const copy = describeEmail(
+    row("rate_request_received", TYPICAL),
+    "influencer",
+  );
+  assert.ok(copy);
+  const words = emailText(copy);
+  assert.match(words, /Tolu Eats/);
+  assert.match(words, /2 Instagram reels/);
+  assert.match(words, /₦80,000/);
+  assert.match(words, /5 days/);
+  assert.equal(copy.href, "/requests");
+});
+
+test("an accepted request email gives the brand 48 hours and the total with our fee, in naira", () => {
+  const copy = describeEmail(row("rate_request_accepted", TYPICAL), "business");
+  assert.ok(copy);
+  const words = emailText(copy);
+  assert.match(words, /48 hours/);
+  assert.match(words, /₦84,000/);
+  assert.ok(!/8000000|8400000/.test(words), "no raw kobo");
+});
+
+test("a declined request email quotes the reason only when there is one", () => {
+  const withReason = describeEmail(
+    row("rate_request_declined", { ...TYPICAL, reason: "Fully booked" }),
+    "business",
+  );
+  assert.match(emailText(withReason!), /Fully booked/);
+  const without = describeEmail(
+    row("rate_request_declined", { ...TYPICAL, reason: undefined }),
+    "business",
+  );
+  assert.ok(!without!.blocks.some((b) => b.type === "quote"));
+});
+
+test("a lapsed request email is plain and invites another request", () => {
+  const words = emailText(
+    describeEmail(row("rate_request_lapsed", TYPICAL), "business")!,
+  );
+  assert.match(words, /didn’t answer/);
+  assert.match(words, /another/);
 });

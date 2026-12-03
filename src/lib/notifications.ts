@@ -79,6 +79,7 @@ export function describeNotification(
   const campaignId = text(d.campaign_id);
   const note = text(d.note);
   const engagementId = text(d.engagement_id);
+  const requestLine = text(d.line) ?? "a service";
 
   // Where each side sees a hire; the business and creator pages differ.
   const businessHire = engagementId
@@ -426,6 +427,32 @@ export function describeNotification(
         title: "You’re all clear",
         body: "Withdrawals are open again.",
         href: "/wallet",
+      };
+    case "rate_request_received": {
+      const price = kobo(d.total_kobo);
+      return {
+        title: `${name} requested ${requestLine}`,
+        body: `${price === null ? "You’d earn the price on your card" : `You’d earn ${formatNaira(price)}`} before our fee. Answer within 5 days.`,
+        href: "/requests",
+      };
+    }
+    case "rate_request_accepted":
+      return {
+        title: `${name} accepted your request for ${requestLine}`,
+        body: "Pay within 48 hours to start the work.",
+        href: engagementId ? businessHire : "/business/requests",
+      };
+    case "rate_request_declined":
+      return {
+        title: `${name} declined your request for ${requestLine}`,
+        body: text(d.reason),
+        href: "/business/requests",
+      };
+    case "rate_request_lapsed":
+      return {
+        title: `${name} didn’t answer your request for ${requestLine}`,
+        body: "It lapsed after 5 days. You can send another.",
+        href: "/business/requests",
       };
     case "identity_needs_review":
       return {

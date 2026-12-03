@@ -4411,6 +4411,10 @@ export type Database = {
         | "hype_received"
         | "hype_reversed"
         | "hype_debt_cleared"
+        | "rate_request_received"
+        | "rate_request_accepted"
+        | "rate_request_declined"
+        | "rate_request_lapsed"
       payment_model: "fixed" | "per_click"
       report_reason:
         | "inappropriate_photo"
@@ -4675,6 +4679,10 @@ export const Constants = {
         "hype_received",
         "hype_reversed",
         "hype_debt_cleared",
+        "rate_request_received",
+        "rate_request_accepted",
+        "rate_request_declined",
+        "rate_request_lapsed",
       ],
       payment_model: ["fixed", "per_click"],
       report_reason: [
