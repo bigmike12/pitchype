@@ -2576,6 +2576,63 @@ export type Database = {
           },
         ]
       }
+      rate_card_lines: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          note: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          position: number
+          price_kobo: number
+          turnaround_days: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          note?: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          position: number
+          price_kobo: number
+          turnaround_days?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["deliverable_kind"]
+          note?: string | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          position?: number
+          price_kobo?: number
+          turnaround_days?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rate_card_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "rate_card_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       rate_limit_hits: {
         Row: {
           hit_at: string
@@ -3730,6 +3787,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      public_rate_card: { Args: { h: string }; Returns: Json }
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
