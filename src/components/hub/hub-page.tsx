@@ -1,33 +1,38 @@
-// A creator's hub page (design §7.2): photo, name, handle and bio, then the
-// creator's sections in their order. The public page at pitchype.me/<handle>
-// and the editor's live preview render this same component; in "preview"
-// nothing navigates or submits. Colours come only from the theme's --hub-*
-// variables (globals.css) and the accent from src/lib/hub.ts.
+// A creator's hub page (designs 2026-12-02 §7.2 and 2026-12-03 §5): a header
+// of the cover (or a gradient of the accent) with the round photo over its
+// edge, the name, handle, bio and coloured social icons, then the creator's
+// sections in their order. The public page at pitchype.me/<handle> and the
+// editor's live preview render this same component; in "preview" nothing
+// navigates or submits. Colours come only from the theme's --hub-* variables
+// (globals.css), the accent from src/lib/hub.ts and, for the social icons, the
+// brands' own colours (brand-marks.ts). No text sits on the cover or the
+// gradient, so the theme's tested contrast holds everywhere.
 
 import {
+  ArrowUpRight,
   Calendar,
-  Globe,
   Headphones,
   Link as LinkIcon,
   Newspaper,
   ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
-import { PlatformIcon } from "@/components/creators/platform-icon";
-import { PLATFORM_RULES, type Platform } from "@/lib/creator-profile";
+import { PLATFORM_RULES } from "@/lib/creator-profile";
 import {
   HUB_SOCIAL_LABELS,
   HUB_THEMES,
   linkIcon,
-  type HubSocialPlatform,
   type LinkIcon as LinkIconName,
 } from "@/lib/hub";
 import { HUB_URL, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
+import { BrandMark } from "./brand-logos";
+import { isBrandName } from "./brand-marks";
 import { HypeBox } from "./hype-box";
 import type { HubLinkData, HubPageData, HubSocial } from "./types";
 
@@ -41,21 +46,18 @@ const LUCIDE_ICONS: Partial<Record<LinkIconName, LucideIcon>> = {
   link: LinkIcon,
 };
 
-const SOCIAL_ICONS: Partial<Record<HubSocialPlatform, LucideIcon>> = {
-  website: Globe,
-  spotify: Headphones,
-};
-
-function isMarketplacePlatform(platform: string): platform is Platform {
-  return platform in PLATFORM_RULES;
-}
-
-function Icon({ name, className }: { name: LinkIconName; className?: string }) {
-  if (isMarketplacePlatform(name)) {
-    return <PlatformIcon platform={name} className={className} />;
-  }
+/** A link row's icon: the brand's mark, or a line icon in a hairline circle. */
+function LinkMark({ name }: { name: LinkIconName }) {
+  if (isBrandName(name)) return <BrandMark name={name} size="small" />;
   const Lucide = LUCIDE_ICONS[name] ?? LinkIcon;
-  return <Lucide aria-hidden="true" className={cn("shrink-0", className)} />;
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-(--hub-link-border)"
+    >
+      <Lucide className="size-4" />
+    </span>
+  );
 }
 
 /** An <a> on the public page; inert text in the editor's preview. */
@@ -65,20 +67,28 @@ function Target({
   className,
   children,
   external,
+  label,
 }: {
   mode: Mode;
   href: string;
   className: string;
   children: ReactNode;
   external?: boolean;
+  /** The accessible name when the content is only an icon. */
+  label?: string;
 }) {
   if (mode === "preview") {
-    return <span className={className}>{children}</span>;
+    return (
+      <span className={className} aria-label={label} role={label && "img"}>
+        {children}
+      </span>
+    );
   }
   return (
     <a
       href={href}
       className={className}
+      aria-label={label}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {children}
@@ -97,25 +107,19 @@ function socialTarget(social: HubSocial): { href: string; label: string } {
 function Socials({ socials, mode }: { socials: HubSocial[]; mode: Mode }) {
   if (socials.length === 0) return null;
   return (
-    <ul aria-label="Socials" className="flex flex-wrap justify-center gap-2">
+    <ul aria-label="Socials" className="flex flex-wrap justify-center gap-3">
       {socials.map((social) => {
         const { href, label } = socialTarget(social);
-        const LucideSocial =
-          "url" in social ? SOCIAL_ICONS[social.platform] : undefined;
         return (
           <li key={social.platform}>
             <Target
               mode={mode}
               href={href}
               external
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-(--hub-link-border) bg-(--hub-link-bg) px-3.5 text-sm font-medium text-(--hub-link-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
+              label={label}
+              className="block rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--hub-ink) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
             >
-              {"handle" in social ? (
-                <PlatformIcon platform={social.platform} />
-              ) : LucideSocial ? (
-                <LucideSocial aria-hidden="true" className="size-4 shrink-0" />
-              ) : null}
-              {label}
+              <BrandMark name={social.platform} size="tile" />
             </Target>
           </li>
         );
@@ -130,24 +134,32 @@ function Links({ links, mode }: { links: HubLinkData[]; mode: Mode }) {
     <ul aria-label="Links" className="space-y-3">
       {links.map((link) => (
         <li key={link.id}>
-          <Target
-            mode={mode}
-            // Through /l/<id>, which counts the click and redirects.
-            href={`/l/${link.id}`}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-(--hub-radius) border border-(--hub-link-border) bg-(--hub-link-bg) px-4 text-(--hub-link-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px",
-              link.featured
-                ? "min-h-16 py-4 text-lg font-semibold"
-                : "min-h-13 py-3 font-medium",
-            )}
-          >
-            <Icon name={linkIcon(link.url)} className="size-5" />
-            <span className="min-w-0 flex-1 text-center break-words">
-              {link.title}
-            </span>
-            {/* Balances the icon so the title sits in the middle. */}
-            <span aria-hidden="true" className="size-5 shrink-0" />
-          </Target>
+          {link.featured ? (
+            <Target
+              mode={mode}
+              // Through /l/<id>, which counts the click and redirects.
+              href={`/l/${link.id}`}
+              className="flex min-h-28 w-full items-center gap-4 rounded-[min(var(--hub-radius),1.75rem)] bg-(--hub-accent) px-5 py-5 text-(--hub-accent-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
+            >
+              <span className="min-w-0 flex-1 text-xl leading-snug font-semibold break-words">
+                {link.title}
+              </span>
+              <ArrowUpRight aria-hidden="true" className="size-6 shrink-0" />
+            </Target>
+          ) : (
+            <Target
+              mode={mode}
+              href={`/l/${link.id}`}
+              className="flex min-h-14 w-full items-center gap-3 rounded-(--hub-radius) border border-(--hub-link-border) bg-(--hub-link-bg) px-3 py-2.5 font-medium text-(--hub-link-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
+            >
+              <LinkMark name={linkIcon(link.url)} />
+              <span className="min-w-0 flex-1 text-center break-words">
+                {link.title}
+              </span>
+              {/* Balances the icon so the title sits in the middle. */}
+              <span aria-hidden="true" className="size-7 shrink-0" />
+            </Target>
+          )}
         </li>
       ))}
     </ul>
@@ -223,7 +235,8 @@ export function HubPage({
   const sections = data.sections.map((section) => {
     switch (section) {
       case "socials":
-        return <Socials key={section} socials={data.socials} mode={mode} />;
+        // Under the bio, in the header.
+        return null;
       case "links":
         return <Links key={section} links={data.links} mode={mode} />;
       case "hype":
@@ -253,21 +266,52 @@ export function HubPage({
       )}
       style={style}
     >
-      <div className="mx-auto flex w-full max-w-[30rem] flex-col gap-6 px-5 pt-12 pb-10">
+      <div className="mx-auto flex w-full max-w-[30rem] flex-col gap-6 px-5 pb-10">
         <header className="flex flex-col items-center text-center">
+          <div
+            aria-hidden="true"
+            className="relative -mx-5 h-72 self-stretch overflow-hidden rounded-b-[2rem]"
+            style={
+              data.coverUrl
+                ? undefined
+                : {
+                    background:
+                      "linear-gradient(160deg, color-mix(in oklab, var(--hub-accent) 75%, var(--hub-bg)), var(--hub-accent) 50%, color-mix(in oklab, var(--hub-accent) 35%, var(--hub-bg)))",
+                  }
+            }
+          >
+            {data.coverUrl && (
+              <Image
+                src={data.coverUrl}
+                alt=""
+                fill
+                unoptimized
+                priority={mode === "public"}
+                sizes="(min-width: 30rem) 30rem, 100vw"
+                className="object-cover [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
+              />
+            )}
+          </div>
           <CreatorPhoto
             name={data.displayName}
             url={data.photoUrl}
             sizes="6rem"
             priority={mode === "public"}
-            className="size-24 rounded-full border-4 border-(--hub-card)"
+            className="-mt-12 size-24 rounded-full border-4 border-(--hub-bg)"
           />
-          <h1 className="mt-4 text-display-md">{data.displayName}</h1>
+          <h1 className="mt-4 text-display-md break-words">
+            {data.displayName}
+          </h1>
           <p className="mt-1 text-sm text-(--hub-muted)">@{data.handle}</p>
           {data.bio && (
-            <p className="mt-3 max-w-prose text-base leading-relaxed">
+            <p className="mt-3 max-w-prose text-base leading-relaxed break-words">
               {data.bio}
             </p>
+          )}
+          {data.sections.includes("socials") && (
+            <div className="mt-5">
+              <Socials socials={data.socials} mode={mode} />
+            </div>
           )}
         </header>
         {sections}
@@ -275,7 +319,7 @@ export function HubPage({
           <Target
             mode={mode}
             href={HUB_URL}
-            className="font-medium underline underline-offset-4"
+            className="inline-flex h-9 items-center rounded-full border border-(--hub-hairline) px-4 font-medium text-(--hub-ink)"
           >
             Made with Pitchype
           </Target>
