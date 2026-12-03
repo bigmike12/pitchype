@@ -956,6 +956,19 @@ validated; everything below waits for switching them on.
 - [ ] Early release has an admin off switch, Hype itself doesn't: an admin
       stops a creator's Hypes only by hiding their profile. Add a switch if
       repeat chargebacks make it needed.
+- [ ] **Next: a rate card on the Hub** (owner's request, 2026-12-03): public
+      on the Hub, fixed default prices, a way for a business to hire from a
+      line. Needs its own brainstorm: which deliverables and fields, how a
+      hire starts from a line, and how it relates to `starting_rate_kobo`,
+      creator-proposed prices and per-click rates. The "Work with me" card is
+      where it attaches.
+- [ ] Hub ideas left out of the 2026-12-03 redesign: a work gallery from the
+      portfolio samples, a verified badge, link thumbnails, and a way to open
+      the Hype checkout without JavaScript.
+- [ ] **You: look at the redesigned Hub** at 390px on a real phone (the
+      header, the coloured icons, the floating Hype button and its sheet).
+      Brand marks are Simple Icons 16.39.0 (CC0) in
+      `src/components/hub/brand-marks.ts`.
 
 ## Done
 

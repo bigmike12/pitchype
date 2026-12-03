@@ -524,33 +524,56 @@ the need before adding it (CLAUDE.md §2).
   forms can keep `action={formAction}`.
 
 - **Creator Hub** (`pitchype.me/<handle>`, `src/components/hub/hub-page.tsx`;
-  design `docs/superpowers/specs/2026-12-02-creator-hub-design.md` §7): a
-  creator's own page, so it is the one place the look is theirs to choose, and
-  only within presets. A centred column up to 30rem on the theme's background
-  (full width on phones): a round 96px photo with a card-coloured ring, the
-  name in `text-display-md`, `@handle` and the bio, then the creator's
-  sections in their order (socials as pills, links as full-width rows with an
-  icon from the link's site and the title centred, the featured one taller
-  and bolder, the Hype box and "Work with me" as cards with an accent button,
-  supporters as cards), and "Made with Pitchype" at the foot.
+  designs `docs/superpowers/specs/2026-12-02-creator-hub-design.md` §7 and
+  `2026-12-03-hub-redesign-design.md`): a creator's own page, so it is the one
+  place the look is theirs to choose, and only within presets. A centred
+  column up to 30rem on the theme's background (full width on phones):
+  - **Header:** an 18rem band at the top with rounded bottom corners: the
+    marketplace profile's cover, fading out at the bottom (`mask-image`), or,
+    with no cover, a gradient of the accent blended with the page colour
+    (`color-mix`). The round 96px photo overlaps its bottom edge with a ring
+    in the page colour; the name (`text-display-md`), `@handle` and bio sit
+    below it in the theme's ink. **No text ever sits on the cover or the
+    gradient**, so contrast always comes from the tested theme pairs.
+  - **Social icons:** a centred, wrapping row of 44px round tiles under the
+    bio, each the brand's mark in its own colours (`BrandMark`,
+    `src/components/hub/brand-logos.tsx`; marks and colours in
+    `brand-marks.ts`, Simple Icons, CC0). **The brand colours are the one
+    documented exception to "no new hex in components"**: they live only in
+    `brand-marks.ts`. Black tiles get a hairline ring so they show on
+    Midnight; "website" is an accent tile with a globe. Each tile's link is
+    named by the platform (`aria-label`).
+  - **Links:** 56px rows with a 28px brand tile (or a line icon in a hairline
+    circle) at the left and the title centred; the featured link is a big
+    accent card (`--hub-accent` / `--hub-accent-text`, radius capped at
+    1.75rem) with the title left and an arrow. "Work with me" and supporters
+    are cards; "Made with Pitchype" is an outline pill at the foot.
+  - **Hype:** while on, a 48px accent pill ("Hype", a heart) fixed at the
+    bottom-right (safe-area aware), above the page; it opens the checkout in
+    a native `<dialog>` (`hype-launcher.tsx`): a bottom sheet with a rounded
+    top on phones (up to 90dvh, scrolls inside), a centred card up to 26rem
+    from `sm`, a dim ink backdrop, an 8px slide-up under `motion-safe` only.
+    Esc, the close button and a backdrop click close it. The page keeps
+    `pb-28` so the pill never covers the end of it.
   - **Four themes** (`hub_theme`): Porcelain (the site's canvas, white cards),
     Aurora (pastel gradient, frosted pill-shaped cards), Midnight (ink page,
     raised dark cards), Bold (an orange page with ink link blocks and
     square-ish corners). Each is a `.hub-theme-<name>` class in `globals.css`
     setting `--hub-bg`, `--hub-ink`, `--hub-muted`, `--hub-card`,
     `--hub-hairline`, `--hub-link-*` and `--hub-radius`; components read only
-    those.
+    those (and the brand tiles above).
   - **Eight accents** (`hub_accent`: violet, coral, lime, ocean, rose, amber,
     forest and ink, shown as "Mono"): the button colour and its text, set as
     `--hub-accent` and `--hub-accent-text` from `HUB_THEMES` in
     `src/lib/hub.ts`, a shade per theme (deep on the light themes, bright on
     Midnight, very dark on Bold). `src/lib/hub.test.ts` holds every pair to
     4.5:1 for button text, 3:1 against the page, and theme text to 7:1 (muted
-    4.5:1). No free colour picker, photo background or font choice: fonts stay
-    Bricolage Grotesque and Inter.
-  - **Fixed:** the layout, the order of the header, sizes and motion (hover
-    lifts 1px under `motion-safe`). The editor's preview renders the same
-    component with `mode="preview"`, where nothing navigates or submits.
+    4.5:1). No free colour picker or font choice, and no Hub-only cover: the
+    cover is the profile's. Fonts stay Bricolage Grotesque and Inter.
+  - **Fixed:** the layout, the header, sizes and motion (hover lifts 1px under
+    `motion-safe`). The editor's preview renders the same component with
+    `mode="preview"`, where nothing navigates or submits and the Hype pill is
+    an inert picture stuck to the bottom of the preview frame.
 
 ## Inspiration, not copying
 
