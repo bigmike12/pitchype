@@ -4,13 +4,14 @@
 // 400 ms after typing stops. Used on sign-up, the hub's claim page and the
 // editor's handle change. The server checks again when the form is sent.
 
+import { CircleCheck, CircleX } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { checkHandleAction } from "@/app/(auth)/signup/actions";
 import { describedBy, FieldLabel } from "@/components/ui/field";
 import {
   checkHandleShape,
-  HANDLE_MESSAGES,
+  handleProblemMessage,
   normaliseHandle,
   type HandleAvailability,
 } from "@/lib/handles";
@@ -28,6 +29,7 @@ export function HandleField({
   error,
   hint = "Your page’s address. Letters, numbers and single hyphens.",
   required,
+  onAvailableChange,
 }: {
   name?: string;
   label?: string;
@@ -36,6 +38,8 @@ export function HandleField({
   error?: string;
   hint?: string;
   required?: boolean;
+  /** Told the handle once the database says it's free, and null otherwise. */
+  onAvailableChange?: (handle: string | null) => void;
 }) {
   const [value, setValue] = useState(defaultValue);
   // The database's answer, kept with the handle it was for.
@@ -78,11 +82,16 @@ export function HandleField({
     };
   }, [handle, needsCheck]);
 
+  const availableHandle = answer === "available" ? handle : null;
+  useEffect(() => {
+    onAvailableChange?.(availableHandle);
+  }, [availableHandle, onAvailableChange]);
+
   const shownError =
     !edited && error
       ? error
       : answer && answer !== "available" && answer !== "checking"
-        ? HANDLE_MESSAGES[answer]
+        ? handleProblemMessage(handle, answer)
         : undefined;
   const id = name;
 
@@ -92,7 +101,11 @@ export function HandleField({
       <div
         className={cn(
           "mt-2 flex h-12 items-center rounded-control border bg-surface shadow-[0_1px_2px_rgb(14_14_16/0.04)] focus-within:border-ink focus-within:shadow-[0_0_0_4px_rgb(91_61_245/0.12)] motion-safe:transition-[border-color,box-shadow]",
-          shownError ? "border-danger" : "border-field",
+          shownError
+            ? "border-danger"
+            : answer === "available"
+              ? "border-success"
+              : "border-field",
         )}
       >
         <span aria-hidden="true" className="pl-4 text-base text-muted">
@@ -116,6 +129,18 @@ export function HandleField({
           aria-describedby={describedBy(id, hint, shownError)}
           className="h-full min-w-0 flex-1 rounded-r-control bg-transparent pr-4 text-base text-ink placeholder:text-muted focus-visible:outline-none"
         />
+        {/* The words below say the same thing; the mark is for a glance. */}
+        {shownError ? (
+          <CircleX
+            aria-hidden="true"
+            className="mr-4 size-5 shrink-0 text-danger"
+          />
+        ) : answer === "available" ? (
+          <CircleCheck
+            aria-hidden="true"
+            className="mr-4 size-5 shrink-0 text-success"
+          />
+        ) : null}
       </div>
       <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted">
         {hint}
@@ -129,7 +154,7 @@ export function HandleField({
         ) : answer === "checking" ? (
           <span className="text-muted">Checking…</span>
         ) : answer === "available" ? (
-          <span className="font-medium text-brand-green">
+          <span className="font-medium text-success">
             {HUB_DOMAIN}/{normaliseHandle(value)} is yours if you want it.
           </span>
         ) : null}

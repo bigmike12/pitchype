@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   checkHandleShape,
   HANDLE_MESSAGES,
+  handleProblemMessage,
   isHubAddress,
   normaliseHandle,
   RESERVED_HANDLES,
@@ -140,4 +141,37 @@ test("isHubAddress takes any slug a profile can already have, not only new handl
   ]) {
     assert.equal(isHubAddress(bad), false, bad);
   }
+});
+
+test("an invalid handle is told why, not just the rule", () => {
+  assert.equal(
+    handleProblemMessage("bigmike-", "invalid"),
+    "A handle can’t end with a hyphen.",
+  );
+  assert.equal(
+    handleProblemMessage("-bigmike", "invalid"),
+    "A handle can’t start with a hyphen.",
+  );
+  assert.equal(
+    handleProblemMessage("big--mike", "invalid"),
+    "Use one hyphen at a time, not two in a row.",
+  );
+  assert.equal(
+    handleProblemMessage("ab", "invalid"),
+    "Use at least 3 characters.",
+  );
+  assert.equal(
+    handleProblemMessage("a".repeat(31), "invalid"),
+    "Use 30 characters or fewer.",
+  );
+  assert.equal(
+    handleProblemMessage("big mike!", "invalid"),
+    "Use only letters, numbers and hyphens, with no spaces or symbols.",
+  );
+  // Other answers keep their words.
+  assert.equal(
+    handleProblemMessage("admin", "reserved"),
+    HANDLE_MESSAGES.reserved,
+  );
+  assert.equal(handleProblemMessage("ada", "taken"), HANDLE_MESSAGES.taken);
 });

@@ -3,7 +3,7 @@
 import { text, type FieldErrors, type Parsed } from "./form-data.ts";
 import {
   checkHandleShape,
-  HANDLE_MESSAGES,
+  handleProblemMessage,
   normaliseHandle,
 } from "./handles.ts";
 
@@ -29,6 +29,16 @@ export function signupRoleFromParam(
   value: string | string[] | undefined,
 ): SignupRole | undefined {
   return typeof value === "string" && isSignupRole(value) ? value : undefined;
+}
+
+// A creator chooses their handle on a screen of its own and moves on to the
+// email and password only once it has been checked free. A business, or a
+// visitor who hasn't picked a side yet, sees the account fields at once.
+export function signupStep(
+  role: string | undefined,
+  confirmedHandle: string | null,
+): "handle" | "account" {
+  return role === "influencer" && !confirmedHandle ? "handle" : "account";
 }
 
 function emailProblem(email: string): string | null {
@@ -80,7 +90,7 @@ export function parseSignUpForm(form: FormData): Parsed<
       errors.handle = "Choose your handle.";
     } else {
       const problem = checkHandleShape(handle);
-      if (problem) errors.handle = HANDLE_MESSAGES[problem];
+      if (problem) errors.handle = handleProblemMessage(handle, problem);
     }
   }
 

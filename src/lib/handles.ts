@@ -101,6 +101,28 @@ export const HANDLE_MESSAGES: Record<
   invalid: "Use 3–30 letters, numbers or single hyphens.",
 };
 
+/**
+ * The words for a handle's problem. An invalid handle is told which rule it
+ * broke, since "3–30 letters, numbers or single hyphens" doesn't say why
+ * "bigmike-" fails. Taken and reserved keep their fixed words.
+ */
+export function handleProblemMessage(
+  handle: string,
+  problem: Exclude<HandleAvailability, "available">,
+): string {
+  if (problem !== "invalid") return HANDLE_MESSAGES[problem];
+  if (handle.length < MIN_LENGTH) return "Use at least 3 characters.";
+  if (handle.length > MAX_LENGTH) return "Use 30 characters or fewer.";
+  if (!/^[a-z0-9-]+$/.test(handle)) {
+    return "Use only letters, numbers and hyphens, with no spaces or symbols.";
+  }
+  if (handle.startsWith("-")) return "A handle can’t start with a hyphen.";
+  if (handle.endsWith("-")) return "A handle can’t end with a hyphen.";
+  if (handle.includes("--"))
+    return "Use one hyphen at a time, not two in a row.";
+  return HANDLE_MESSAGES.invalid;
+}
+
 export function normaliseHandle(raw: string): string {
   return raw.trim().replace(/^@/, "").toLowerCase();
 }

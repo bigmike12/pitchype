@@ -33,6 +33,8 @@
   /* Borders of inputs and pills: 3:1 against white, canvas and soft. */
   --color-field: #85858d;
   --color-danger: #b3261e;
+  /* Good news in a field: the border, tick and words when a handle is free. 5:1 on white. */
+  --color-success: #15803d;
 
   /* Brand. Coral is the mark; the pastels are fills (ink text only);
      violet is the one saturated accent (gradient text, progress, glows). */

@@ -16,6 +16,7 @@ import { text, type FormState } from "@/lib/form-data";
 import {
   checkHandleShape,
   HANDLE_MESSAGES,
+  handleProblemMessage,
   normaliseHandle,
 } from "@/lib/handles";
 import {
@@ -190,7 +191,7 @@ export async function saveHandleAction(
   if (shape) {
     return {
       status: "error",
-      errors: { handle: HANDLE_MESSAGES[shape] },
+      errors: { handle: handleProblemMessage(handle, shape) },
       values: { handle },
     };
   }

@@ -7,6 +7,7 @@ import {
   parseNewPasswordForm,
   parseSignUpForm,
   signupRoleFromParam,
+  signupStep,
 } from "./credentials.ts";
 
 function form(fields: Record<string, string>): FormData {
@@ -100,7 +101,7 @@ test("a reserved or badly shaped handle is refused with words", () => {
   if (!bad.ok) {
     assert.equal(
       bad.errors.handle,
-      "Use 3–30 letters, numbers or single hyphens.",
+      "Use only letters, numbers and hyphens, with no spaces or symbols.",
     );
   }
 });
@@ -201,4 +202,12 @@ test("signupRoleFromParam accepts only a single, exact role", () => {
   ]) {
     assert.equal(signupRoleFromParam(value), undefined, String(value));
   }
+});
+
+test("a creator picks a handle before the email and password; a business doesn't", () => {
+  assert.equal(signupStep("influencer", null), "handle");
+  assert.equal(signupStep("influencer", "ada"), "account");
+  assert.equal(signupStep("business", null), "account");
+  // No type picked yet: the picker shows with the account fields, as before.
+  assert.equal(signupStep(undefined, null), "account");
 });
