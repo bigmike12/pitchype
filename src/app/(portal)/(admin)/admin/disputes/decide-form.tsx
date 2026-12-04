@@ -79,7 +79,7 @@ export function DecideForm({
         placeholder="Choose an outcome"
         options={SETTLE_OUTCOMES}
         value={outcome}
-        onChange={(event) => setOutcome(event.target.value)}
+        onValueChange={setOutcome}
         error={state.errors?.outcome}
       />
       {outcome === "split" && (

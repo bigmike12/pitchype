@@ -2,9 +2,10 @@
 // control on the site (auth, onboarding, profiles, campaigns). Labels are always visible;
 // hints and errors are wired to the control for screen readers.
 
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { SelectInput } from "@/components/ui/select-input";
 import { cn } from "@/lib/utils";
 
 const controlClass =
@@ -161,6 +162,27 @@ export function TextField({
   );
 }
 
+/**
+ * Classes for a Radix select's trigger: the same field look as the other
+ * controls, with the chevron at the field's size (smaller in filter toolbars).
+ */
+export function selectClasses({
+  error,
+  icon,
+  compact,
+}: {
+  error?: string;
+  icon?: boolean;
+  /** 44px (36px from 1024px) instead of 48px, for filter toolbars. */
+  compact?: boolean;
+}) {
+  return cn(
+    controlClasses({ error, icon, trailing: true, compact }),
+    "flex",
+    !compact && "[&>svg]:size-5 [&>svg]:text-ink",
+  );
+}
+
 export function SelectField({
   label,
   name,
@@ -172,13 +194,22 @@ export function SelectField({
   icon,
   compact,
   className,
-  ...select
+  defaultValue,
+  value,
+  onValueChange,
+  required,
 }: FieldProps & {
   options: { value: string; label: string }[];
   placeholder: string;
   /** A smaller label and control, for filter toolbars. */
   compact?: boolean;
-} & Omit<ComponentProps<"select">, "name" | "id" | "children">) {
+  defaultValue?: string;
+  /** Controlled: the chosen value, and what to do when it changes. */
+  value?: string;
+  onValueChange?: (value: string) => void;
+  required?: boolean;
+  className?: string;
+}) {
   return (
     <div className={className}>
       <FieldLabel htmlFor={id} compact={compact}>
@@ -186,42 +217,22 @@ export function SelectField({
       </FieldLabel>
       <div className={compact ? "relative mt-1.5" : "relative mt-2"}>
         {icon && <FieldIcon icon={icon} />}
-        <select
-          // React resets a form after its action succeeds, and a select
-          // resets to the option that was selected when it first mounted,
-          // not to the latest defaultValue. Remounting when the default
-          // changes keeps it on what was just saved instead of quietly
-          // showing (and later resubmitting) the old value.
-          key={String(select.defaultValue ?? "")}
+        <SelectInput
+          // A select keeps the choice it started with, so remount when the
+          // default changes. After a save or a failed submit it then shows
+          // what the server returned, not an old value that would be sent again.
+          key={String(defaultValue ?? "")}
           id={id}
           name={name}
+          options={options}
+          placeholder={placeholder}
+          defaultValue={defaultValue}
+          value={value}
+          onValueChange={onValueChange}
+          required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, hint, error)}
-          // Our own chevron, so selects line up with text fields.
-          className={cn(
-            controlClasses({
-              error,
-              icon: Boolean(icon),
-              trailing: true,
-              compact,
-            }),
-            "appearance-none",
-          )}
-          {...select}
-        >
-          <option value="">{placeholder}</option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute top-1/2 -translate-y-1/2",
-            compact ? "right-2.5 size-4 text-muted" : "right-4 size-5 text-ink",
-          )}
+          className={selectClasses({ error, icon: Boolean(icon), compact })}
         />
       </div>
       <FieldMessages id={id} hint={hint} error={error} />
