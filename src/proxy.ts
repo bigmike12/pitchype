@@ -19,6 +19,7 @@ const SIGNED_IN_ONLY = [
   "/jobs",
   "/wallet",
   "/feedback",
+  "/ratings",
 ];
 // Pages that make no sense once signed in.
 const SIGNED_OUT_ONLY = ["/login", "/signup", "/forgot-password"];
@@ -79,6 +80,7 @@ export const config = {
     "/wallet",
     "/wallet/:path*",
     "/feedback",
+    "/ratings",
     "/creators",
     "/creators/:path*",
     "/login",

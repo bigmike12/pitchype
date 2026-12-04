@@ -138,6 +138,20 @@ const REFUSAL_TEXT = {
     "You’ve already asked for a recheck. We’ll let you know when it’s done.",
   recheck_too_soon:
     "You can ask for another recheck a week after the last one.",
+  // Hire ratings
+  not_party: "This isn’t your hire.",
+  not_rateable: "This hire can’t be rated.",
+  rating_closed: "Ratings for this hire are closed.",
+  rating_contact_details: "Keep contact details out of ratings.",
+  reply_closed: "Replies can be changed for 7 days.",
+  report_open: "You’ve already reported this rating.",
+  rating_not_revealed:
+    "This rating isn’t visible yet. Only a revealed rating can be removed.",
+  // Not raised as P0001: replying to, reporting, hiding or unhiding a rating
+  // the caller can't act on answers P0002, which db/ratings.ts maps here.
+  no_such_rating: "We couldn’t find that rating.",
+  // Also P0002: dismissing a rating report that isn't open any more.
+  no_such_report: "That report is already closed.",
   // Feedback requests
   feedback_invalid:
     "Check the request: a title of 3 to 120 characters and details of 10 to 2,000.",

@@ -60,6 +60,15 @@ test("only known codes count as refusals", () => {
     "not_checked",
     "recheck_open",
     "recheck_too_soon",
+    "not_party",
+    "not_rateable",
+    "rating_closed",
+    "rating_contact_details",
+    "reply_closed",
+    "report_open",
+    "no_such_rating",
+    "rating_not_revealed",
+    "no_such_report",
   ]) {
     assert.equal(isRefusal(code), true, code);
   }
@@ -75,4 +84,28 @@ test("the fee notice refusal tells the business what to tick", () => {
 test("an escrow that does not match the price points to the money trail", () => {
   assert.equal(isRefusal("escrow_mismatch"), true);
   assert.match(refusalText("escrow_mismatch"), /money trail/);
+});
+
+test("rating refusals say what went wrong", () => {
+  assert.equal(refusalText("not_party"), "This isn’t your hire.");
+  assert.equal(refusalText("not_rateable"), "This hire can’t be rated.");
+  assert.equal(
+    refusalText("rating_closed"),
+    "Ratings for this hire are closed.",
+  );
+  assert.equal(
+    refusalText("rating_contact_details"),
+    "Keep contact details out of ratings.",
+  );
+  assert.equal(
+    refusalText("reply_closed"),
+    "Replies can be changed for 7 days.",
+  );
+  assert.equal(
+    refusalText("report_open"),
+    "You’ve already reported this rating.",
+  );
+  assert.equal(refusalText("no_such_rating"), "We couldn’t find that rating.");
+  assert.match(refusalText("rating_not_revealed"), /revealed/);
+  assert.equal(refusalText("no_such_report"), "That report is already closed.");
 });

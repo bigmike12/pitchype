@@ -33,6 +33,7 @@ import {
   type Platform,
 } from "@/lib/creator-profile";
 import { isNigerianState, type NigerianState } from "@/lib/profile";
+import { parseRatingSummary, type RatingSummary } from "@/lib/ratings";
 import {
   createAnonServerClient,
   createSessionClient,
@@ -347,6 +348,8 @@ export type CampaignListing = {
   businessName: string;
   businessCity: string;
   businessState: NigerianState;
+  /** For creators, admins and the owner; null for anyone else or if malformed. */
+  businessRating: RatingSummary | null;
   niches: string[];
   states: NigerianState[];
   verifiedOnly: boolean;
@@ -584,6 +587,7 @@ function toListing(value: Json): CampaignListing | null {
     businessName: str(value.business_name) ?? "",
     businessCity: str(value.business_city) ?? "",
     businessState: (str(value.business_state) ?? "Lagos") as NigerianState,
+    businessRating: parseRatingSummary(value.business_rating),
     niches: list(value.niches).filter(
       (n): n is string => typeof n === "string",
     ),

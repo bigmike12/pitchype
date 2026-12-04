@@ -28,6 +28,12 @@ import {
   storeScreenshots,
   TOO_MANY_SCREENSHOTS,
 } from "@/lib/proof-upload";
+import {
+  deleteHireRatingFromForm,
+  rateHireFromForm,
+  type DeleteHireRatingState,
+  type RateHireState,
+} from "@/lib/rate-hire";
 import { refusalText } from "@/lib/refusals";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -282,6 +288,28 @@ export async function openDisputeAction(
   const state = await openDisputeFromForm(user.id, form);
   if (state.status === "success") sendEmailsAfterResponse();
   return state;
+}
+
+/**
+ * The creator rates the business on a finished job, or changes their rating
+ * while it is still hidden. The database checks it's this creator's job and
+ * that rating is open.
+ */
+export async function rateHireAction(
+  _previous: RateHireState,
+  form: FormData,
+): Promise<RateHireState> {
+  await requireRole("influencer");
+  return rateHireFromForm(form);
+}
+
+/** The creator removes their rating while it is still hidden. */
+export async function deleteHireRatingAction(
+  _previous: DeleteHireRatingState,
+  form: FormData,
+): Promise<DeleteHireRatingState> {
+  await requireRole("influencer");
+  return deleteHireRatingFromForm(form);
 }
 
 /** What a kickoff or checkpoint action returns: errors per field, or a message. */

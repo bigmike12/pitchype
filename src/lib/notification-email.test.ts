@@ -82,6 +82,7 @@ test("money and deadline kinds always send", () => {
     "audience_flagged",
     "audience_cleared",
     "audience_recheck_done",
+    "rating_hidden",
   ];
   for (const kind of always) {
     assert.equal(wantsEmail(kind, ALL_OFF), true, kind);
@@ -99,6 +100,9 @@ test("switches control their group", () => {
       "kickoff_done",
       "checkpoint_done",
       "checkpoint_late",
+      "rating_requested",
+      "rating_revealed",
+      "rating_reply",
     ],
     campaigns: ["campaign_approved", "campaign_sent_back"],
     messages: ["new_message"],

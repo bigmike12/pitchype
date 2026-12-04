@@ -27,6 +27,11 @@ import {
 } from "@/lib/audience";
 import { isPlatform } from "@/lib/creator-profile";
 import { recordAudienceCheck, setAudienceCutoff } from "@/lib/db/audience";
+import {
+  dismissRatingReport,
+  hideRating,
+  unhideRating,
+} from "@/lib/db/ratings";
 import { reviewVerification, type ReviewOutcome } from "@/lib/db/verification";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, type FormState } from "@/lib/form-data";
@@ -428,6 +433,119 @@ export async function standingDecisionAction(
   sendEmailsAfterResponse();
   refresh();
   return { status: "success", message: "Done." };
+}
+
+// Ratings --------------------------------------------------------------------------------
+// Hiding and unhiding need a reason of 3 to 500 characters (both people on the
+// hire see a hiding's reason); dismissing a report takes an optional note.
+
+export type RatingDecisionState = FormState<"reason" | "note">;
+
+/** What hiding or unhiding a rating no longer in that state (no_such_rating) says. */
+const RATING_ALREADY_DONE = "It may already be hidden or shown.";
+
+/** The reason as typed, trimmed, or null when it isn't 3 to 500 characters. */
+function ratingReason(form: FormData): string | null {
+  const reason = text(form, "reason").trim();
+  const length = [...reason].length;
+  return length >= 3 && length <= 500 ? reason : null;
+}
+
+/** Hides a revealed rating (and its reply) and closes its open reports. */
+export async function hideRatingAction(
+  _previous: RatingDecisionState,
+  form: FormData,
+): Promise<RatingDecisionState> {
+  await requireRole("admin");
+  const ratingId = text(form, "ratingId");
+  const values = { reason: text(form, "reason") };
+  if (!UUID.test(ratingId)) {
+    return { status: "error", message: refusalText("no_such_rating"), values };
+  }
+  const reason = ratingReason(form);
+  if (!reason) {
+    return {
+      status: "error",
+      errors: { reason: "Write 3 to 500 characters." },
+      values,
+    };
+  }
+  const result = await hideRating(ratingId, reason);
+  // Not refreshed on a refusal, so the row (and this message) stays put.
+  if (!result.ok) {
+    return {
+      status: "error",
+      message:
+        result.reason === "no_such_rating"
+          ? RATING_ALREADY_DONE
+          : refusalText(result.reason),
+      values,
+    };
+  }
+  sendEmailsAfterResponse();
+  refresh();
+  return { status: "success", message: "Rating hidden. Both people are told." };
+}
+
+/** Shows a hidden rating again. Nobody is told; the reason is kept on record. */
+export async function unhideRatingAction(
+  _previous: RatingDecisionState,
+  form: FormData,
+): Promise<RatingDecisionState> {
+  await requireRole("admin");
+  const ratingId = text(form, "ratingId");
+  const values = { reason: text(form, "reason") };
+  if (!UUID.test(ratingId)) {
+    return { status: "error", message: refusalText("no_such_rating"), values };
+  }
+  const reason = ratingReason(form);
+  if (!reason) {
+    return {
+      status: "error",
+      errors: { reason: "Write 3 to 500 characters." },
+      values,
+    };
+  }
+  const result = await unhideRating(ratingId, reason);
+  if (!result.ok) {
+    return {
+      status: "error",
+      message:
+        result.reason === "no_such_rating"
+          ? RATING_ALREADY_DONE
+          : refusalText(result.reason),
+      values,
+    };
+  }
+  refresh();
+  return { status: "success", message: "Rating shown again." };
+}
+
+/** Closes a report without hiding the rating. Nobody is told. */
+export async function dismissRatingReportAction(
+  _previous: RatingDecisionState,
+  form: FormData,
+): Promise<RatingDecisionState> {
+  await requireRole("admin");
+  const reportId = text(form, "reportId");
+  const values = { note: text(form, "note") };
+  const note = values.note.trim();
+  if (!UUID.test(reportId)) {
+    return { status: "error", message: refusalText("no_such_report"), values };
+  }
+  if ([...note].length > 500) {
+    return {
+      status: "error",
+      errors: { note: "Keep the note to 500 characters or fewer." },
+      values,
+    };
+  }
+  const result = await dismissRatingReport(reportId, note === "" ? null : note);
+  if (!result.ok) {
+    return { status: "error", message: refusalText(result.reason), values };
+  }
+  refresh();
+  return { status: "success", message: "Report closed." };
 }
 
 // Home page creators -------------------------------------------------------------------

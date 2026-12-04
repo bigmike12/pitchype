@@ -933,6 +933,59 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       request", but a later check can also answer one; correct the wording
       when the item above about `write_audience_check` is fixed.
 
+## 19. Hire ratings (2026-11-28)
+
+Design `docs/superpowers/specs/2026-11-28-hire-ratings-design.md`; how it
+works in CLAUDE.md §5 "Ratings".
+
+- [ ] A rating hidden before the reveal (possible until migration
+      `20261205100700`, which refuses it) and unhidden after the reveal is
+      never announced: the reveal marked it as told without a notice. Send a
+      `rating_revealed` on unhide if that ever matters.
+- [ ] Check ratings on a real phone. Headless Chrome at 390px and 1280px
+      (2026-11-29, throwaway database) covered rating, editing, removing and
+      the reveal on both hire pages, the reply under "From you", the creator
+      profile, the creator campaign page and board card, `/ratings` (reply,
+      change, contact-detail refusal, report) and the admin rating reports
+      (dismiss, hide, unhide, "It may already be hidden or shown."). Not
+      covered: the email copy as received, keyboard-only use of `/ratings`.
+- [ ] Star-only ratings (no comment) are listed with the others so the list
+      matches the count; if lists of bare stars read as noise, collapse them
+      into a line ("and 4 more without a comment").
+- [ ] The rate offer has no "dismiss": it is an optional panel and the
+      reminder is sent once. Add a client-side dismiss if people ask.
+- [x] `rating_revealed` links to the hire page, where the rated person reads
+      the rating; replying and reporting are on `/ratings`, so the revealed
+      view links there under the rating received ("Reply or report on your
+      Ratings page", 2026-11-29). Point the notice itself at `/ratings` if
+      people still look for the reply box on the hire page.
+- [ ] Rating hides and unhides write `moderation_events` against the author
+      without naming the rating; add a reference (or a `rating_id` column) if
+      an admin needs to trace one back.
+- [ ] A dismissed report's note is stored (`rating_reports.resolution_note`)
+      but no page shows it yet.
+- [ ] Businesses have no profile page, so on the admin rating reports a
+      business's name links to its money trail (`/admin/money/ledger?person=`).
+- [ ] The business doesn't see its own rating on its campaign pages; it sees
+      it on `/ratings`.
+- [ ] `countAdminAttention` reads the whole open rating-report list to count
+      it; add a count-only function when the queues grow.
+- [ ] On the admin rating reports a creator's name links to the public
+      `/creators/{slug}`, which may 404 for a hidden or unpublished creator.
+- [ ] "Recently hidden" on the admin reports shows the latest 50 with no
+      paging (`list_hidden_ratings` already takes `page_offset`).
+- [ ] The admin branch of `hire_rating_state` (`AdminHireRatings`, both sides,
+      hidden or not) has no screen yet; a candidate is
+      `/admin/money/engagements/[id]`.
+- [ ] `report_rating` has no limit after a dismissal: a person can report the
+      same rating again straight away. Consider one report per rating per
+      reporter, or a cooldown.
+- [ ] `rating_summary` gives `raters` below 3 (the count only, no stars or
+      comments) to the browser through `campaign_card`; it could give it only
+      from 3.
+- [ ] Deploy order: push migrations `20261204100000`–`20261205100800` before
+      the app deploy (the hire pages throw if `hire_rating_state` is missing).
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

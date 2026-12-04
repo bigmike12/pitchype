@@ -16,6 +16,7 @@ import {
   listNiches,
   type CreatorPage,
 } from "@/lib/db/creators";
+import { getCreatorRatings } from "@/lib/db/ratings";
 import { stateLabel } from "@/lib/profile";
 import { SITE_URL } from "@/lib/site";
 
@@ -85,10 +86,14 @@ async function Profile({ params }: { params: Params }) {
   const { slug } = await params;
   const creator = await getListedCreator(slug);
   if (!creator) notFound();
-  const [niches, samples, viewer] = await Promise.all([
+  // Ratings, like the details, are for businesses and admins only; the
+  // database refuses anyone else, so they aren't asked for.
+  const ratingsFor = creator.detailsVisible ? creator.userId : null;
+  const [niches, samples, viewer, ratings] = await Promise.all([
     nicheNames(creator),
     getCreatorPortfolio(creator.slug, creator.mediaKey),
     getSignedInUser(),
+    ratingsFor ? getCreatorRatings(ratingsFor) : undefined,
   ]);
   const first = creator.displayName.split(/\s+/)[0];
   const pageUrl = `${SITE_URL}/creators/${creator.slug}`;
@@ -161,6 +166,7 @@ async function Profile({ params }: { params: Params }) {
         samples={samples}
         actions={actions}
         aside={aside}
+        ratings={ratings}
       >
         <div className="max-w-xl">
           <ReportForm slug={creator.slug} />

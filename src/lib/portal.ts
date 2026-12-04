@@ -26,6 +26,7 @@ export type NavIcon =
   | "ledger"
   | "reconciliation"
   | "feedback"
+  | "ratings"
   | "homepage";
 
 /** What waits on an admin, one count per admin link that shows one. */
@@ -103,6 +104,7 @@ const NAV: Record<PortalRole, NavItem[]> = {
       icon: "wallet",
       group: "Money",
     },
+    { href: "/ratings", label: "Ratings", icon: "ratings", group: "You" },
     { href: "/feedback", label: "Feedback", icon: "feedback", group: "Help" },
   ],
   influencer: [
@@ -123,6 +125,7 @@ const NAV: Record<PortalRole, NavItem[]> = {
     { href: "/inbox", label: "Inbox", icon: "inbox", group: "Work" },
     { href: "/wallet", label: "Wallet", icon: "wallet", group: "Money" },
     { href: "/profile", label: "Your profile", icon: "profile", group: "You" },
+    { href: "/ratings", label: "Ratings", icon: "ratings", group: "You" },
     { href: "/feedback", label: "Feedback", icon: "feedback", group: "Help" },
   ],
   admin: [

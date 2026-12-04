@@ -523,6 +523,35 @@ export function describeNotification(
         body: recheckResult(d.state),
         href: audienceHref(d.platform),
       };
+    // Hire ratings: each leads to the reader's own page for the hire.
+    case "rating_requested":
+      return {
+        title:
+          role === "business"
+            ? `Rate your work with ${text(d.name) ?? "the creator"}`
+            : `Rate ${text(d.name) ?? "the business"}`,
+        body: "Ratings stay hidden until you both rate or 14 days pass.",
+        href: role === "business" ? businessHire : creatorJob,
+      };
+    case "rating_revealed":
+      return {
+        title: "You have a new rating",
+        body: null,
+        href: role === "business" ? businessHire : creatorJob,
+      };
+    case "rating_reply":
+      return {
+        title: `${name} replied to your rating`,
+        body: null,
+        href: role === "business" ? businessHire : creatorJob,
+      };
+    // Both people on the hire get this; it never says whose rating it was.
+    case "rating_hidden":
+      return {
+        title: `A rating on one of your ${role === "business" ? "hires" : "jobs"} was removed`,
+        body: text(d.reason),
+        href: role === "business" ? businessHire : creatorJob,
+      };
     default:
       return null;
   }

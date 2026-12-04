@@ -1345,6 +1345,89 @@ export type Database = {
           },
         ]
       }
+      hire_ratings: {
+        Row: {
+          comment: string | null
+          created_at: string
+          engagement_id: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
+          id: string
+          rated_id: string
+          rater_id: string
+          rater_role: Database["public"]["Enums"]["user_role"]
+          replied_at: string | null
+          reply: string | null
+          reveal_notified_at: string | null
+          stars: number
+          updated_at: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          engagement_id: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          rated_id: string
+          rater_id: string
+          rater_role: Database["public"]["Enums"]["user_role"]
+          replied_at?: string | null
+          reply?: string | null
+          reveal_notified_at?: string | null
+          stars: number
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          engagement_id?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          rated_id?: string
+          rater_id?: string
+          rater_role?: Database["public"]["Enums"]["user_role"]
+          replied_at?: string | null
+          reply?: string | null
+          reveal_notified_at?: string | null
+          stars?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hire_ratings_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rated_id_fkey"
+            columns: ["rated_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       home_creator_picks: {
         Row: {
           picked_at: string
@@ -2450,6 +2533,86 @@ export type Database = {
         }
         Relationships: []
       }
+      rating_reports: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id: string
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          rating_id?: string
+          reason?: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rating_reports_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "hire_ratings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "rating_voices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ratings_launch: {
+        Row: {
+          id: boolean
+          launched_at: string
+        }
+        Insert: {
+          id?: boolean
+          launched_at?: string
+        }
+        Update: {
+          id?: boolean
+          launched_at?: string
+        }
+        Relationships: []
+      }
       reconciliation_runs: {
         Row: {
           difference_kobo: number
@@ -2963,6 +3126,42 @@ export type Database = {
           },
         ]
       }
+      rating_voices: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          engagement_id: string | null
+          id: string | null
+          rated_id: string | null
+          rater_id: string | null
+          rater_role: Database["public"]["Enums"]["user_role"] | null
+          reply: string | null
+          stars: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hire_ratings_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rated_id_fkey"
+            columns: ["rated_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       abandon_stale_identity_checks: { Args: never; Returns: number }
@@ -3152,6 +3351,14 @@ export type Database = {
           post_url: string
         }[]
       }
+      creator_rating_summaries: {
+        Args: { creators: string[] }
+        Returns: {
+          average: number
+          raters: number
+          user_id: string
+        }[]
+      }
       creator_wallet_summary: {
         Args: { person: string }
         Returns: {
@@ -3200,6 +3407,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       deliverable_kind_allowed: {
@@ -3215,6 +3423,10 @@ export type Database = {
       }
       destination_host: { Args: { url: string }; Returns: string }
       director_verified: { Args: { person: string }; Returns: boolean }
+      dismiss_rating_report: {
+        Args: { note?: string; report: string }
+        Returns: undefined
+      }
       discard_campaign_upload: {
         Args: { file_id: string; owner: string }
         Returns: string
@@ -3307,7 +3519,18 @@ export type Database = {
         Args: { reason: string; sample: string }
         Returns: undefined
       }
+      hide_rating: {
+        Args: { rating: string; reason: string }
+        Returns: undefined
+      }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_rateable: {
+        Args: { engagement: string; person: string }
+        Returns: string
+      }
+      hire_rating_closes_at: { Args: { engagement: string }; Returns: string }
+      hire_rating_revealed: { Args: { engagement: string }; Returns: boolean }
+      hire_rating_state: { Args: { engagement: string }; Returns: Json }
       home_creators: {
         Args: never
         Returns: {
@@ -3390,6 +3613,42 @@ export type Database = {
           user_id: string
         }[]
       }
+      list_business_ratings: {
+        Args: { business: string }
+        Returns: {
+          comment: string
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
+      list_creator_ratings: {
+        Args: { creator: string }
+        Returns: {
+          comment: string
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
+      list_hidden_ratings: {
+        Args: { page_offset?: number; page_size?: number }
+        Returns: {
+          comment: string
+          engagement_id: string
+          hidden_at: string
+          hidden_reason: string
+          rated_name: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
       list_open_campaigns: {
         Args: {
           niche_slug?: string
@@ -3402,6 +3661,28 @@ export type Database = {
         Returns: {
           campaign: Json
           total_count: number
+        }[]
+      }
+      list_rating_reports: {
+        Args: never
+        Returns: {
+          comment: string
+          engagement_id: string
+          note: string
+          rated_id: string
+          rated_name: string
+          rated_role: Database["public"]["Enums"]["user_role"]
+          rated_slug: string
+          rater_id: string
+          rater_name: string
+          rater_slug: string
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reply: string
+          report_id: string
+          reported_at: string
+          reporter_id: string
+          stars: number
         }[]
       }
       list_verified_platforms: {
@@ -3502,6 +3783,28 @@ export type Database = {
           verified_follower_count: number
         }[]
       }
+      own_rating_summary: {
+        Args: never
+        Returns: {
+          average: number
+          raters: number
+        }[]
+      }
+      own_received_ratings: {
+        Args: never
+        Returns: {
+          comment: string
+          engagement_id: string
+          hidden: boolean
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          replied_at: string
+          reply: string
+          reply_editable: boolean
+          stars: number
+        }[]
+      }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
@@ -3528,6 +3831,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      rate_hire: {
+        Args: { comment?: string; engagement: string; stars: number }
+        Returns: string
+      }
+      rating_summary: { Args: { rated: string }; Returns: Json }
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
@@ -3636,6 +3944,10 @@ export type Database = {
           released: number
         }[]
       }
+      reply_to_rating: {
+        Args: { body: string; rating: string }
+        Returns: undefined
+      }
       remove_campaign_attachment: {
         Args: { attachment: string; reason: string; what: string }
         Returns: string
@@ -3655,6 +3967,14 @@ export type Database = {
           reason_code: Database["public"]["Enums"]["report_reason"]
         }
         Returns: undefined
+      }
+      report_rating: {
+        Args: {
+          note?: string
+          rating: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+        }
+        Returns: string
       }
       request_audience_recheck: {
         Args: { on_platform: Database["public"]["Enums"]["social_platform"] }
@@ -3702,6 +4022,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: Json
       }
+      run_rating_reveals: { Args: never; Returns: number }
       save_bank_account: {
         Args: {
           account_name: string
@@ -3945,6 +4266,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["campaign_status"]
       }
       unblock_user: { Args: { other: string }; Returns: undefined }
+      unhide_rating: {
+        Args: { rating: string; reason: string }
+        Returns: undefined
+      }
       unmark_feedback_duplicate: {
         Args: { request_id: string }
         Returns: undefined
@@ -4057,6 +4382,8 @@ export type Database = {
         | "appeal_declined"
         | "portfolio_sample_hidden"
         | "cover_removed"
+        | "rating_hidden"
+        | "rating_unhidden"
         | "campaign_attachment_removed"
       notification_kind:
         | "application_received"
@@ -4109,8 +4436,13 @@ export type Database = {
         | "audience_flagged"
         | "audience_cleared"
         | "audience_recheck_done"
+        | "rating_requested"
+        | "rating_revealed"
+        | "rating_reply"
+        | "rating_hidden"
         | "campaign_attachment_removed"
       payment_model: "fixed" | "per_click"
+      rating_report_reason: "abusive" | "untrue" | "contact_details" | "other"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -4300,6 +4632,8 @@ export const Constants = {
         "appeal_declined",
         "portfolio_sample_hidden",
         "cover_removed",
+        "rating_hidden",
+        "rating_unhidden",
         "campaign_attachment_removed",
       ],
       notification_kind: [
@@ -4353,9 +4687,14 @@ export const Constants = {
         "audience_flagged",
         "audience_cleared",
         "audience_recheck_done",
+        "rating_requested",
+        "rating_revealed",
+        "rating_reply",
+        "rating_hidden",
         "campaign_attachment_removed",
       ],
       payment_model: ["fixed", "per_click"],
+      rating_report_reason: ["abusive", "untrue", "contact_details", "other"],
       report_reason: [
         "inappropriate_photo",
         "impersonation",

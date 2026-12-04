@@ -10,6 +10,9 @@
 //   - Checkpoint notices (reminders, overdue notices, warnings) are one more
 //     step after the review reminders. They only send notices and write the
 //     checkpoint trail: no money, no status, no review deadline.
+//   - Rating reveals come after the checkpoint notices: they tell each rated
+//     person once that a rating revealed by time (14 days after settling) is
+//     visible, and mark it told. Notices only, nothing else changes.
 //   - The steps run in order and one failing never stops the others: the
 //     release (money) comes first, and orphan clean-up is last because
 //     nothing depends on it (proof files, then campaign files). (A reminder
@@ -44,6 +47,7 @@ export type ReviewDeadlineDeps = {
   }>;
   sendReviewReminders: () => Promise<number>;
   runCheckpointNotices: () => Promise<CheckpointNoticeCounts>;
+  runRatingReveals: () => Promise<number>;
   deleteOrphanProofFiles: () => Promise<string[]>;
   deleteProofObjects: (paths: string[]) => Promise<void>;
   deleteOrphanCampaignFiles: () => Promise<string[]>;
@@ -58,6 +62,8 @@ export type ReviewDeadlinesResult = {
   reminded: number | null;
   /** Checkpoint reminders, overdue notices and warnings sent; null when the step failed. */
   checkpointNotices: CheckpointNoticeCounts | null;
+  /** People told a rating they received is now visible; null when the step failed. */
+  ratingReveals: number | null;
   orphans: number | null;
   /** Orphan files that couldn't be deleted from storage this run. */
   proofObjectsFailed: number;
@@ -71,12 +77,14 @@ export type ReviewDeadlinesResult = {
 async function realDeps(): Promise<ReviewDeadlineDeps> {
   const submissions = await import("./db/submissions.ts");
   const checkpoints = await import("./db/checkpoints.ts");
+  const ratings = await import("./db/ratings.ts");
   const campaignFiles = await import("./db/campaign-files.ts");
   const storage = await import("./storage.ts");
   return {
     releaseOverdueSubmissions: submissions.releaseOverdueSubmissions,
     sendReviewReminders: submissions.sendReviewReminders,
     runCheckpointNotices: checkpoints.runCheckpointNotices,
+    runRatingReveals: ratings.runRatingReveals,
     deleteOrphanProofFiles: submissions.deleteOrphanProofFiles,
     deleteProofObjects: storage.deleteProofObjects,
     deleteOrphanCampaignFiles: campaignFiles.deleteOrphanCampaignFiles,
@@ -106,6 +114,7 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.reminded === null ||
     result.checkpointNotices === null ||
     result.checkpointNotices.failed > 0 ||
+    result.ratingReveals === null ||
     result.orphans === null ||
     result.proofObjectsFailed > 0 ||
     result.campaignOrphans === null ||
@@ -138,6 +147,10 @@ export async function runReviewDeadlines(
       checkpointNotices.failed,
     );
   }
+  const ratingReveals = await attempt(
+    "rating reveals failed",
+    d.runRatingReveals,
+  );
   const orphanPaths = await attempt(
     "orphan proof files failed",
     d.deleteOrphanProofFiles,
@@ -171,6 +184,7 @@ export async function runReviewDeadlines(
     releaseFailed: release?.failed ?? null,
     reminded,
     checkpointNotices,
+    ratingReveals,
     orphans: orphanPaths ? orphanPaths.length : null,
     proofObjectsFailed,
     campaignOrphans: campaignPaths ? campaignPaths.length : null,
