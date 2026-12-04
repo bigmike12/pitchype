@@ -329,3 +329,33 @@ test("a lapsed request email is plain and invites another request", () => {
   assert.match(words, /didn’t answer/);
   assert.match(words, /another/);
 });
+
+test("a rate-card order's lapse and cancel emails never talk about applying or applicants", () => {
+  const facts = { ...TYPICAL, rate_card: true };
+  const words = (kind: string, role: (typeof ROLES)[number], extra = {}) => {
+    const copy = describeEmail(row(kind, { ...facts, ...extra }), role);
+    return copy ? emailText(copy) : "";
+  };
+  const business = words("hire_lapsed", "business");
+  const creator = words("hire_lapsed", "influencer");
+  assert.match(business, /new request/i);
+  assert.match(creator, /new request/i);
+  assert.doesNotMatch(business, /place is open|applies again|applicants/i);
+  assert.doesNotMatch(creator, /apply again|campaign page/i);
+  assert.equal(
+    describeEmail(row("hire_lapsed", facts), "influencer")?.href,
+    "/requests",
+  );
+  assert.doesNotMatch(
+    words("funded_hire_cancelled", "business"),
+    /applicants/i,
+  );
+  assert.doesNotMatch(
+    words("engagement_settled", "business", {
+      status: "refunded",
+      outcome: "refund_creator_fault",
+      settled_by: "influencer",
+    }),
+    /applicants/i,
+  );
+});

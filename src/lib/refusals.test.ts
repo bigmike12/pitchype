@@ -94,6 +94,7 @@ test("the rate card request refusals have words", () => {
     "line_unavailable",
     "request_open",
     "too_many_requests",
+    "request_limit_reached",
     "quantity_invalid",
     "brief_invalid",
     "reason_invalid",

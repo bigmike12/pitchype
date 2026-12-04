@@ -755,6 +755,10 @@ validated; everything below waits for switching them on.
       everyone unverified once checks are on.
 - [ ] Payouts requested while checks were off wait for a screening once they
       are on: screen those creators again from the payouts page.
+- [ ] Rate card: a brand's hire through a rate card is made by the creator's
+      accept, so `screenBeforeHire` (first hire approval) never runs for it.
+      Before switching screening on, call it in `sendRateRequestAction` and
+      refuse on `hold`, as `approveAction` does for a campaign hire.
 
 ### You (owner tasks)
 
@@ -965,10 +969,10 @@ validated; everything below waits for switching them on.
 - [ ] Rate card: the Paystack / escrow category question (compliance flag in
       CLAUDE.md §6.4) covers orders from a rate card too; nothing changes
       there, but say so when you ask.
-- [ ] Rate card: the hire's pay page says an unpaid hire "lapses and the place
-      goes back on offer"; for a rate-card order there is no place to offer.
-      Give `hire_lapsed` and the pay page their own words for `source =
-      'rate_card'`.
+- [x] Rate card: the lapse notices, the pay page and the cancel emails had
+      words for a campaign hire ("the place is open again", "apply again");
+      fixed in the final review (2026-12-03), with the Hiring board and the
+      hire's breadcrumbs.
 - [ ] Rate card: the sidebar's Requests links show no count of waiting
       requests (the bell and the page do). Add a badge if creators miss them.
 - [ ] Rate card: saving the About form while a card exists doesn't ignore the

@@ -952,3 +952,23 @@ test("rate request notifications cope with missing facts", () => {
     );
   }
 });
+
+test("a lapsed rate-card order sends the brand to ask again and the creator to their requests", () => {
+  const facts = {
+    ...campaign,
+    engagement_id: "e1",
+    name: "Someone",
+    rate_card: true,
+  };
+  const forBusiness = describeNotification(
+    row("hire_lapsed", facts),
+    "business",
+  );
+  const forCreator = describeNotification(
+    row("hire_lapsed", facts),
+    "influencer",
+  );
+  assert.match(forBusiness?.body ?? "", /new request/);
+  assert.doesNotMatch(forBusiness?.body ?? "", /place is open/);
+  assert.equal(forCreator?.href, "/requests");
+});

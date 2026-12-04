@@ -233,6 +233,33 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See the campaign",
       };
     case "hire_lapsed":
+      // An order from a rate card has no open place to go back to: the brand
+      // asks again, and the creator has no campaign page to open.
+      if (d.rate_card === true) {
+        return business
+          ? {
+              subject: `Your hire of ${name} for ${quoted} lapsed`,
+              blocks: [
+                p(
+                  `You accepted ${name}’s request for ${quoted}, but it wasn’t paid within 48 hours, so the order has lapsed.`,
+                ),
+                p(`Still keen? Send a new request from ${name}’s profile.`),
+              ],
+              button: "Open the hire",
+            }
+          : {
+              subject: `${name}’s hire for ${theirs} lapsed`,
+              blocks: [
+                p(
+                  `${name} didn’t pay for ${theirs} within 48 hours, so the order has lapsed. No work is due.`,
+                ),
+                p(
+                  "They can send you a new request if they still want it, and it will wait on your requests page.",
+                ),
+              ],
+              button: "See your requests",
+            };
+      }
       return business
         ? {
             subject: `Your hire of ${name} for ${quoted} lapsed`,
@@ -297,7 +324,9 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
                 `${name} has withdrawn from your paid hire for ${quoted} before starting work.`,
               ),
               p(
-                "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Your applicants are still there if you’d like to hire someone else.",
+                d.rate_card === true
+                  ? "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Want to try again? Send a new request from their profile, or ask another creator."
+                  : "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Your applicants are still there if you’d like to hire someone else.",
               ),
             ],
             button: "See the hire",
@@ -1058,7 +1087,9 @@ function settledCopy(
           p(`${name} has withdrawn from ${which} after starting the work.`),
           ...moneyBlock,
           p(
-            "Your applicants are still there if you’d like to hire someone else.",
+            d.rate_card === true
+              ? "Want to try again? Send a new request from their profile, or ask another creator."
+              : "Your applicants are still there if you’d like to hire someone else.",
           ),
         ],
         button: "See the hire",

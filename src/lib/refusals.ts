@@ -161,6 +161,8 @@ const REFUSAL_TEXT = {
   request_open: "You already have a request waiting for this creator.",
   too_many_requests:
     "You have 5 requests waiting for an answer. Wait for some to be answered, or withdraw one.",
+  request_limit_reached:
+    "You’ve sent a lot of requests today. Wait until tomorrow before asking this creator again, or someone new.",
   quantity_invalid: "Ask for 1 to 5.",
   brief_invalid:
     "Write a brief of 20 to 2,000 characters, with no phone numbers, emails or links to other apps.",

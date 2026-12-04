@@ -205,7 +205,7 @@ reset role;
 select is(pg_temp.count_of(pg_temp.creator(1), 'engagement_settled'), 1, 'settling notifies the creator, once');
 select is(pg_temp.count_of('00000000-0000-0000-0000-0000000ce001', 'engagement_settled'), 4,
   'and the business, once per settled hire');
-select is((select data - 'name' - 'campaign_id' - 'campaign_title' - 'engagement_id' from public.notifications
+select is((select data - 'name' - 'campaign_id' - 'campaign_title' - 'engagement_id' - 'rate_card' from public.notifications
             where user_id = pg_temp.creator(1) and kind = 'engagement_settled'),
   '{"outcome": "release", "status": "accepted", "settled_by": "admin", "released_kobo": 5000000, "refunded_kobo": 0, "creator_net_kobo": 4750000, "creator_fee_kobo": 250000}'::jsonb,
   'a release says the outcome, the status, what left escrow, the fee, and what the creator''s wallet got');

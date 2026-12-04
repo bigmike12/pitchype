@@ -265,3 +265,33 @@ export function hirePaymentState(
     ? { kind: "pay", payBy: hire.payBy }
     : { kind: "ended" };
 }
+
+/**
+ * The links on a brand's hire pages. A rate-card order sits on a hidden
+ * campaign with one application, so its breadcrumbs and "back" button lead to
+ * the brand's requests instead.
+ */
+export function businessHireLinks(
+  campaign: { id: string; title: string },
+  fromRateCard: boolean,
+): {
+  crumbs: { href: string; label: string }[];
+  back: { href: string; label: string };
+} {
+  const board = { href: "/business/board", label: "Hiring board" };
+  if (fromRateCard) {
+    return {
+      crumbs: [board, { href: "/business/requests", label: "Requests" }],
+      back: { href: "/business/requests", label: "Back to requests" },
+    };
+  }
+  const applications = `/business/campaigns/${campaign.id}/applications`;
+  return {
+    crumbs: [
+      board,
+      { href: `/business/campaigns/${campaign.id}`, label: campaign.title },
+      { href: applications, label: "Applications" },
+    ],
+    back: { href: applications, label: "Back to applications" },
+  };
+}

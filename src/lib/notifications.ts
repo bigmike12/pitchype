@@ -150,10 +150,15 @@ export function describeNotification(
         href: creatorCampaign,
       };
     case "hire_lapsed": {
+      // An order from a rate card has no open place to go back to: the brand
+      // asks again, and the creator has no campaign page to open.
+      const fromCard = d.rate_card === true;
       return role === "business"
         ? {
             title: `Your hire of ${name} for ${quoted} lapsed`,
-            body: "It wasn’t paid within 48 hours, so the place is open again.",
+            body: fromCard
+              ? "It wasn’t paid within 48 hours. Send a new request if you still want it."
+              : "It wasn’t paid within 48 hours, so the place is open again.",
             href: engagementId
               ? `/business/engagements/${engagementId}/pay`
               : applicants,
@@ -161,7 +166,7 @@ export function describeNotification(
         : {
             title: `${name}’s hire for ${theirs} lapsed`,
             body: "They didn’t pay within 48 hours, so no work is due.",
-            href: creatorCampaign,
+            href: fromCard ? "/requests" : creatorCampaign,
           };
     }
     case "hire_funded":

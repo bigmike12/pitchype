@@ -28,6 +28,21 @@ export async function lapseRateRequests(): Promise<number> {
   return typeof data === "number" ? data : 0;
 }
 
+/**
+ * Whether a campaign is the hidden one behind a rate-card order. Asked by its
+ * owner (row level security shows a business only its own campaigns).
+ */
+export async function isRateCardOrder(campaignId: string): Promise<boolean> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("campaigns")
+    .select("source")
+    .eq("id", campaignId)
+    .maybeSingle();
+  if (error) throw new Error(`campaign lookup failed (${error.code})`);
+  return data?.source === "rate_card";
+}
+
 // A creator's own card ----------------------------------------------------------------
 // Written with the creator's session under row level security: the policies on
 // rate_card_lines let a creator touch only their own lines.

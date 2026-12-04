@@ -5,6 +5,7 @@ import type { FieldErrors, Parsed } from "./form-data.ts";
 import {
   deliverByFor,
   expiresInWords,
+  businessHireLinks,
   hirePaymentState,
   lineSummary,
   parseRateLine,
@@ -249,4 +250,26 @@ test("hirePaymentState says whether the brand can still pay", () => {
     });
   }
   assert.deepEqual(hirePaymentState(null, now), { kind: "unknown" });
+});
+
+test("a rate-card order's links lead to the requests, not to a campaign it hides", () => {
+  const campaign = { id: "k1", title: "Zobo week" };
+  const normal = businessHireLinks(campaign, false);
+  assert.deepEqual(normal.crumbs, [
+    { href: "/business/board", label: "Hiring board" },
+    { href: "/business/campaigns/k1", label: "Zobo week" },
+    { href: "/business/campaigns/k1/applications", label: "Applications" },
+  ]);
+  assert.equal(normal.back.href, "/business/campaigns/k1/applications");
+  assert.equal(normal.back.label, "Back to applications");
+
+  const order = businessHireLinks(campaign, true);
+  assert.deepEqual(order.crumbs, [
+    { href: "/business/board", label: "Hiring board" },
+    { href: "/business/requests", label: "Requests" },
+  ]);
+  assert.deepEqual(order.back, {
+    href: "/business/requests",
+    label: "Back to requests",
+  });
 });
