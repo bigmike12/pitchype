@@ -137,8 +137,11 @@ export function RateCardManager({
 
       {platforms.length === 0 ? (
         <p className="text-sm text-muted">
-          Add an account under Platforms below first. Each price is for one of
-          your accounts.
+          Add an account on the{" "}
+          <a href="#accounts" className="link">
+            Platforms tab
+          </a>{" "}
+          first. Each price is for one of your accounts.
         </p>
       ) : open.length > 0 ? (
         <div

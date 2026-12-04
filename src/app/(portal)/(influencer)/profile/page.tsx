@@ -35,12 +35,14 @@ import { setIndexingAction, setPublishedAction } from "./actions";
 import { CoverForm } from "./cover-form";
 import { PhotoForm } from "./photo-form";
 import { PlatformCard } from "./platform-card";
+import { ProfileTabs, type ProfileTab } from "./profile-tabs";
 import { RateCardManager } from "./rate-card-manager";
 import { SamplesManager } from "./samples-manager";
 import {
   HeaderSkeleton,
   PageLoading,
   PanelSkeleton,
+  Skeleton,
 } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Your public profile" };
@@ -52,6 +54,7 @@ export default function ProfilePage() {
         fallback={
           <PageLoading label="Loading your profile…">
             <HeaderSkeleton />
+            <Skeleton className="h-11 w-full max-w-md rounded-control" />
             <div className="space-y-4">
               <PanelSkeleton lines={2} />
               <PanelSkeleton lines={4} />
@@ -82,47 +85,52 @@ async function ProfileEditor() {
   ]);
   const now = new Date();
 
-  return (
-    <>
-      <PageHeader
-        title="Your public profile"
-        lead="This is what businesses see in the creator directory."
-      />
+  const tabs: ProfileTab[] = [
+    {
+      value: "details",
+      label: "Details",
+      anchors: ["photo", "cover", "about"],
+      content: (
+        <>
+          <Section id="photo" title="Photo">
+            <PhotoForm name={profile.displayName} photoUrl={profile.photoUrl} />
+          </Section>
 
-      <Visibility profile={profile} />
+          <Section
+            id="cover"
+            title="Cover"
+            lead="The wide picture across the top of your page. Anyone can see it."
+          >
+            <CoverForm coverUrl={profile.coverUrl} />
+          </Section>
 
-      <div className="mt-8 space-y-6">
-        <Section id="photo" title="Photo">
-          <PhotoForm name={profile.displayName} photoUrl={profile.photoUrl} />
-        </Section>
-
-        <Section
-          id="cover"
-          title="Cover"
-          lead="The wide picture across the top of your page. Anyone can see it."
-        >
-          <CoverForm coverUrl={profile.coverUrl} />
-        </Section>
-
-        <Section id="about" title="About you">
-          <AboutForm
-            niches={niches}
-            cardStartingRate={cardStartingRate(rateLines)}
-            initial={{
-              displayName: profile.displayName,
-              bio: profile.bio ?? "",
-              niches: profile.niches.join(","),
-              state: profile.state,
-              city: profile.city,
-              startingRate: profile.startingRateKobo
-                ? (profile.startingRateKobo / KOBO_PER_NAIRA).toLocaleString(
-                    "en-NG",
-                  )
-                : "",
-            }}
-          />
-        </Section>
-
+          <Section id="about" title="About you">
+            <AboutForm
+              niches={niches}
+              cardStartingRate={cardStartingRate(rateLines)}
+              initial={{
+                displayName: profile.displayName,
+                bio: profile.bio ?? "",
+                niches: profile.niches.join(","),
+                state: profile.state,
+                city: profile.city,
+                startingRate: profile.startingRateKobo
+                  ? (profile.startingRateKobo / KOBO_PER_NAIRA).toLocaleString(
+                      "en-NG",
+                    )
+                  : "",
+              }}
+            />
+          </Section>
+        </>
+      ),
+    },
+    {
+      value: "rates",
+      label: "Rate card",
+      count: rateLines.filter((line) => line.active).length,
+      anchors: ["rate-card"],
+      content: (
         <Section
           id="rate-card"
           title="Rate card"
@@ -130,7 +138,14 @@ async function ProfileEditor() {
         >
           <RateCardManager lines={rateLines} platforms={cardPlatforms} />
         </Section>
-
+      ),
+    },
+    {
+      value: "work",
+      label: "Your work",
+      count: samples.length,
+      anchors: ["samples"],
+      content: (
         <Section
           id="samples"
           title="Your work"
@@ -138,7 +153,14 @@ async function ProfileEditor() {
         >
           <SamplesManager samples={samples} />
         </Section>
-
+      ),
+    },
+    {
+      value: "accounts",
+      label: "Platforms",
+      count: profile.platforms.length,
+      anchors: ["platforms"],
+      content: (
         <Section
           id="platforms"
           title="Platforms"
@@ -163,6 +185,27 @@ async function ProfileEditor() {
             })}
           </ul>
         </Section>
+      ),
+    },
+    {
+      value: "sharing",
+      label: "Sharing",
+      anchors: ["sharing"],
+      content: <Sharing profile={profile} />,
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="Your public profile"
+        lead="This is what businesses see in the creator directory."
+      />
+
+      <VisibilityStatus profile={profile} />
+
+      <div className="mt-4">
+        <ProfileTabs tabs={tabs} />
       </div>
     </>
   );
@@ -201,16 +244,25 @@ function Section({
   );
 }
 
-function Visibility({ profile }: { profile: OwnCreatorProfile }) {
+/** Whether the profile shows in the directory right now. */
+function isListed(profile: OwnCreatorProfile): boolean {
   const problems = publishProblems({
     niches: profile.niches,
     platformCount: profile.platforms.length,
   });
-  const listed =
-    profile.published && !profile.hiddenReason && problems.length === 0;
+  return profile.published && !profile.hiddenReason && problems.length === 0;
+}
+
+/** Publish status and the publish button: above the tabs, so it's always in view. */
+function VisibilityStatus({ profile }: { profile: OwnCreatorProfile }) {
+  const problems = publishProblems({
+    niches: profile.niches,
+    platformCount: profile.platforms.length,
+  });
+  const listed = isListed(profile);
 
   return (
-    <section aria-label="Visibility" className="space-y-3">
+    <section aria-label="Visibility">
       {profile.hiddenReason ? (
         <Callout tone="danger" icon={EyeOff} title="Hidden by Pitchype">
           <p>
@@ -272,8 +324,17 @@ function Visibility({ profile }: { profile: OwnCreatorProfile }) {
           )}
         </Callout>
       )}
+    </section>
+  );
+}
 
-      {listed && profile.slug && (
+/** The public link to share, and whether search engines may show the page. */
+function Sharing({ profile }: { profile: OwnCreatorProfile }) {
+  const listed = isListed(profile);
+
+  return (
+    <section id="sharing" aria-label="Sharing" className="space-y-3">
+      {listed && profile.slug ? (
         <div className="flex flex-col gap-3 rounded-card panel p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="min-w-0">
             <p className="font-semibold text-ink">Your public page</p>
@@ -290,6 +351,11 @@ function Visibility({ profile }: { profile: OwnCreatorProfile }) {
             label="Share your page"
           />
         </div>
+      ) : (
+        <p className="rounded-card panel p-4 text-sm sm:p-5">
+          Your public page link appears here once your profile is published and
+          listed.
+        </p>
       )}
 
       <form
