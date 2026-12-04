@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh, revalidateTag, updateTag } from "next/cache";
+import { after } from "next/server";
 
 import { requireRole } from "@/lib/auth";
 import { isPlatform } from "@/lib/creator-profile";
@@ -30,6 +31,7 @@ import {
   HUB_THEME_NAMES,
   type HubSocialPlatform,
 } from "@/lib/hub";
+import { refreshLinkThumbnails } from "@/lib/link-thumbnails";
 
 const SAVE_FAILED =
   "We couldn’t save that just now. Please try again in a minute.";
@@ -164,6 +166,13 @@ export async function saveHubAction(
     return { ok: false, message: SAVE_FAILED };
   }
   if (hub.handle) updateTag(hubTag(hub.handle));
+  // Link pictures are fetched once the response has gone, so saving stays
+  // quick; the page is refreshed again when they're stored.
+  const handle = hub.handle;
+  after(async () => {
+    const changed = await refreshLinkThumbnails(user.id);
+    if (changed && handle) revalidateTag(hubTag(handle), { expire: 0 });
+  });
   refresh();
   return { ok: true };
 }

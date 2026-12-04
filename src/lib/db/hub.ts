@@ -17,7 +17,7 @@ import {
   type HubSocialPlatform,
   type HubThemeName,
 } from "@/lib/hub";
-import { coverUrl, profilePhotoUrl } from "@/lib/storage";
+import { coverUrl, linkThumbnailUrl, profilePhotoUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
@@ -58,7 +58,14 @@ type HubPageRow = {
   accent: string;
   sections: string[];
   socials: HubSocial[];
-  links: HubPageData["links"];
+  links: {
+    id: string;
+    title: string;
+    url: string;
+    featured: boolean;
+    // Missing on a page cached before thumbnails existed.
+    thumbnailVersion?: number | null;
+  }[];
   rateCard?: HubPageData["rateCard"];
   hypeEnabled: boolean;
   marketplacePublished: boolean;
@@ -80,7 +87,15 @@ function toHubPageData(
     accent: HUB_ACCENTS.find((a) => a === row.accent) ?? "violet",
     sections: checkSections(row.sections) ?? [],
     socials: row.socials,
-    links: row.links,
+    links: row.links.map((link) => ({
+      id: link.id,
+      title: link.title,
+      url: link.url,
+      featured: link.featured,
+      thumbnailUrl: link.thumbnailVersion
+        ? linkThumbnailUrl(row.photo.mediaKey, link.id, link.thumbnailVersion)
+        : null,
+    })),
     // A page cached before the card existed has no field: an empty card.
     rateCard: row.rateCard ?? [],
     hypeEnabled: row.hypeEnabled,
@@ -173,36 +188,46 @@ export type MyHub = {
 
 export async function getMyHub(userId: string): Promise<MyHub | null> {
   const supabase = await createSessionClient();
-  const [profile, links, platforms, socials, rateLines] = await Promise.all([
-    supabase
-      .from("influencer_profiles")
-      .select(
-        "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, published, hub_published, hub_theme, hub_accent, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
-      )
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabase
-      .from("hub_links")
-      .select("id, title, url, featured")
-      .eq("user_id", userId)
-      .order("position"),
-    supabase
-      .from("influencer_platforms")
-      .select("platform, handle, show_on_hub")
-      .eq("user_id", userId)
-      .order("platform"),
-    supabase
-      .from("hub_social_links")
-      .select("platform, url")
-      .eq("user_id", userId),
-    supabase
-      .from("rate_card_lines")
-      .select("id, platform, kind, price_kobo, turnaround_days, note")
-      .eq("user_id", userId)
-      .eq("active", true)
-      .order("position"),
-  ]);
-  for (const result of [profile, links, platforms, socials, rateLines]) {
+  const [profile, links, platforms, socials, rateLines, thumbnails] =
+    await Promise.all([
+      supabase
+        .from("influencer_profiles")
+        .select(
+          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, published, hub_published, hub_theme, hub_accent, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
+        )
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("hub_links")
+        .select("id, title, url, featured")
+        .eq("user_id", userId)
+        .order("position"),
+      supabase
+        .from("influencer_platforms")
+        .select("platform, handle, show_on_hub")
+        .eq("user_id", userId)
+        .order("platform"),
+      supabase
+        .from("hub_social_links")
+        .select("platform, url")
+        .eq("user_id", userId),
+      supabase
+        .from("rate_card_lines")
+        .select("id, platform, kind, price_kobo, turnaround_days, note")
+        .eq("user_id", userId)
+        .eq("active", true)
+        .order("position"),
+      // Row level security keeps this to the creator's own links.
+      supabase.from("hub_link_thumbnails").select("link_id, url, version"),
+    ]);
+  for (const result of [
+    profile,
+    links,
+    platforms,
+    socials,
+    rateLines,
+    thumbnails,
+  ]) {
     if (result.error) {
       throw new Error(`hub editor lookup failed (${result.error.code})`);
     }
@@ -228,7 +253,17 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     allowIndexing: row.allow_indexing,
     updatedAt: row.updated_at,
     hiddenReason: row.hidden_reason,
-    links: links.data ?? [],
+    links: (links.data ?? []).map((link) => {
+      const thumbnail = thumbnails.data?.find(
+        (t) => t.link_id === link.id && t.url === link.url,
+      );
+      return {
+        ...link,
+        thumbnailUrl: thumbnail?.version
+          ? linkThumbnailUrl(row.media_key, link.id, thumbnail.version)
+          : null,
+      };
+    }),
     rateCard: (rateLines.data ?? []).flatMap((line) =>
       isPlatform(line.platform)
         ? [
@@ -393,4 +428,59 @@ export async function getMyHubStats(): Promise<HubStats> {
   const { data, error } = await supabase.rpc("hub_stats");
   if (error) throw new Error(`hub stats failed (${error.code})`);
   return data as unknown as HubStats;
+}
+
+// Link thumbnails (src/lib/link-thumbnails.ts) -------------------------------------
+// The server's job, so it runs with the secret key: creators can't write
+// hub_link_thumbnails (migration 20261208100000).
+
+export type LinkThumbnailState = {
+  linkId: string;
+  url: string;
+  mediaKey: string;
+  /** The address the recorded picture was made for; null if never looked at. */
+  thumbnailUrl: string | null;
+  version: number | null;
+  checkedAt: string | null;
+};
+
+/** Every link of one creator, with the picture recorded for it so far. */
+export async function getLinkThumbnailState(
+  userId: string,
+): Promise<LinkThumbnailState[]> {
+  const { data, error } = await createAdminClient().rpc(
+    "hub_link_thumbnail_state",
+    { creator: userId },
+  );
+  if (error) throw new Error(`link thumbnail lookup failed (${error.code})`);
+  return data.map((row) => ({
+    linkId: row.link_id,
+    url: row.url,
+    mediaKey: row.media_key,
+    thumbnailUrl: row.thumbnail_url,
+    version: row.version,
+    checkedAt: row.checked_at,
+  }));
+}
+
+/**
+ * Records what was found for a link at an address (a version, or null for
+ * nothing). "stale" when the link is gone or its address changed meanwhile;
+ * otherwise the version it replaced, if any.
+ */
+export async function recordLinkThumbnail(
+  linkId: string,
+  url: string,
+  version: number | null,
+): Promise<{ result: "stale" } | { result: "saved"; previous: number | null }> {
+  const { data, error } = await createAdminClient().rpc(
+    "set_hub_link_thumbnail",
+    // null is "looked, found nothing"; the generated type can't say so.
+    { link: linkId, for_url: url, new_version: version as number },
+  );
+  if (error) throw new Error(`link thumbnail save failed (${error.code})`);
+  const answer = data as { result: string; previous?: number | null };
+  return answer.result === "saved"
+    ? { result: "saved", previous: answer.previous ?? null }
+    : { result: "stale" };
 }

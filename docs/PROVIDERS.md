@@ -54,6 +54,12 @@ only the result is stored, in the public `profile-photos` bucket:
 - cover (since 2026-11-23): 1600×900 WebP, `<media key>/cover-<version>.webp`
 - work sample (since 2026-11-23): longest side 1200px, shape kept,
   `<media key>/sample-<sample id>-<version>.webp`
+- Hub link thumbnail (since 2026-12-04): longest side 800px, shape kept,
+  `<media key>/link-<link id>-<version>.webp`. Made by our server from the
+  picture a link's page names for sharing (or a YouTube video's fixed
+  thumbnail address, `i.ytimg.com`), fetched with plain `node:https`
+  (`src/lib/link-fetch.ts`), not a provider. `deleteOtherLinkThumbnails`
+  lists the folder (`storage.list`) to remove pictures of deleted links.
 
 The folder is the creator's `influencer_profiles.media_key`, a random id that
 is not their user id, so public image addresses don't reveal user ids (since

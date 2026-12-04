@@ -549,7 +549,11 @@ the need before adding it (CLAUDE.md §2).
   - **Links:** 56px rows with a 28px brand tile (or a line icon in a hairline
     circle) at the left and the title centred; the featured link is a big
     accent card (`--hub-accent` / `--hub-accent-text`, radius capped at
-    1.75rem) with the title left and an arrow. "Work with me" and supporters
+    1.75rem) with the title left and an arrow. A link with a picture
+    (`thumbnailUrl`) shows it as a 40px rounded square in place of the icon;
+    on the featured card it is a full-width band (1.91:1, the shape sharing
+    pictures are made in) above the title. Decorative (`alt=""`): the title
+    names the link. "Work with me" and supporters
     are cards; "Made with Pitchype" is an outline pill at the foot.
   - **Hype:** while on, a 48px accent pill ("Hype", a heart) fixed at the
     bottom-right (safe-area aware), above the page; it opens the checkout in

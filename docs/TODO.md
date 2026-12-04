@@ -985,6 +985,11 @@ validated; everything below waits for switching them on.
 - [ ] Hub ideas left out of the 2026-12-03 redesign: a work gallery from the
       portfolio samples, a verified badge, link thumbnails, and a way to open
       the Hype checkout without JavaScript.
+- [ ] Link thumbnails (2026-12-04): TikTok pages give servers no preview
+  picture, so TikTok links keep their icon; a connected account (API) would
+  be the way. When a creator removes their last link, its picture file stays
+  in storage until they add a link again (the clean-up finds their folder
+  through their links). A creator can't hide one link's picture yet.
 - [ ] **You: look at the redesigned Hub** at 390px on a real phone (the
       header, the coloured icons, the floating Hype button and its sheet).
       Brand marks are Simple Icons 16.39.0 (CC0) in

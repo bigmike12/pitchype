@@ -155,6 +155,11 @@ export function HubEditor({ hub }: { hub: MyHub }) {
         title: link.title.trim(),
         url: link.url,
         featured: link.featured,
+        // The saved picture, while the address is still the one it was for.
+        thumbnailUrl:
+          hub.links.find(
+            (saved) => saved.id === link.id && saved.url === link.url,
+          )?.thumbnailUrl ?? null,
       })),
     rateCard: hub.rateCard,
     hypeEnabled: enabledSections.includes("hype"),
@@ -388,6 +393,10 @@ export function HubEditor({ hub }: { hub: MyHub }) {
                 Add the places you want fans to go: videos, a shop, a podcast.
               </p>
             )}
+            <p className="mb-4 text-sm text-muted">
+              If a link’s page has a preview picture (YouTube videos always do),
+              it shows beside the link a few seconds after you save.
+            </p>
             <ol className="space-y-4">
               {links.map((link, index) => (
                 <li

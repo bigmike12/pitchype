@@ -10,12 +10,13 @@ export const PHOTO_SIZE = 512;
 export const COVER_WIDTH = 1600;
 export const COVER_HEIGHT = 900;
 export const SAMPLE_EDGE = 1200;
+export const THUMBNAIL_EDGE = 800;
 
 // The profile-photos bucket refuses objects over 1MB
 // (20261109133550_create_profile_photos_bucket.sql).
 export const MAX_STORED_BYTES = 1024 * 1024;
 
-export type ImageKind = "photo" | "cover" | "sample";
+export type ImageKind = "photo" | "cover" | "sample" | "thumbnail";
 
 const RESIZE: Record<ImageKind, ResizeOptions> = {
   photo: {
@@ -34,6 +35,13 @@ const RESIZE: Record<ImageKind, ResizeOptions> = {
   sample: {
     width: SAMPLE_EDGE,
     height: SAMPLE_EDGE,
+    fit: "inside",
+    withoutEnlargement: true,
+  },
+  // A Hub link's picture: shape kept, cropped on the page.
+  thumbnail: {
+    width: THUMBNAIL_EDGE,
+    height: THUMBNAIL_EDGE,
     fit: "inside",
     withoutEnlargement: true,
   },

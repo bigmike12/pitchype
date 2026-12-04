@@ -1321,6 +1321,35 @@ export type Database = {
           },
         ]
       }
+      hub_link_thumbnails: {
+        Row: {
+          checked_at: string
+          link_id: string
+          url: string
+          version: number | null
+        }
+        Insert: {
+          checked_at?: string
+          link_id: string
+          url: string
+          version?: number | null
+        }
+        Update: {
+          checked_at?: string
+          link_id?: string
+          url?: string
+          version?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_link_thumbnails_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: true
+            referencedRelation: "hub_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hub_links: {
         Row: {
           created_at: string
@@ -3660,6 +3689,17 @@ export type Database = {
           state: string
         }[]
       }
+      hub_link_thumbnail_state: {
+        Args: { creator: string }
+        Returns: {
+          checked_at: string
+          link_id: string
+          media_key: string
+          thumbnail_url: string
+          url: string
+          version: number
+        }[]
+      }
       hub_page: { Args: { h: string }; Returns: Json }
       hub_sections_valid: { Args: { sections: string[] }; Returns: boolean }
       hub_stats: { Args: never; Returns: Json }
@@ -4222,6 +4262,10 @@ export type Database = {
       set_home_creator_picks: {
         Args: { creator_slugs: string[] }
         Returns: undefined
+      }
+      set_hub_link_thumbnail: {
+        Args: { for_url: string; link: string; new_version: number }
+        Returns: Json
       }
       set_hype_hidden: {
         Args: { hidden: boolean; hype: string }

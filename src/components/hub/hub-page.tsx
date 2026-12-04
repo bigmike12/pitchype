@@ -141,12 +141,31 @@ function Links({ links, mode }: { links: HubLinkData[]; mode: Mode }) {
               mode={mode}
               // Through /l/<id>, which counts the click and redirects.
               href={`/l/${link.id}`}
-              className="flex min-h-28 w-full items-center gap-4 rounded-[min(var(--hub-radius),1.75rem)] bg-(--hub-accent) px-5 py-5 text-(--hub-accent-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
+              className="block w-full overflow-hidden rounded-[min(var(--hub-radius),1.75rem)] bg-(--hub-accent) text-(--hub-accent-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
             >
-              <span className="min-w-0 flex-1 text-xl leading-snug font-semibold break-words">
-                {link.title}
+              {link.thumbnailUrl && (
+                <span className="relative block aspect-[1.91/1] w-full">
+                  <Image
+                    src={link.thumbnailUrl}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="(min-width: 30rem) 30rem, 100vw"
+                    className="object-cover"
+                  />
+                </span>
+              )}
+              <span
+                className={cn(
+                  "flex w-full items-center gap-4 px-5",
+                  link.thumbnailUrl ? "py-4" : "min-h-28 py-5",
+                )}
+              >
+                <span className="min-w-0 flex-1 text-xl leading-snug font-semibold break-words">
+                  {link.title}
+                </span>
+                <ArrowUpRight aria-hidden="true" className="size-6 shrink-0" />
               </span>
-              <ArrowUpRight aria-hidden="true" className="size-6 shrink-0" />
             </Target>
           ) : (
             <Target
@@ -154,12 +173,29 @@ function Links({ links, mode }: { links: HubLinkData[]; mode: Mode }) {
               href={`/l/${link.id}`}
               className="flex min-h-14 w-full items-center gap-3 rounded-(--hub-radius) border border-(--hub-link-border) bg-(--hub-link-bg) px-3 py-2.5 font-medium text-(--hub-link-text) motion-safe:transition-transform motion-safe:hover:-translate-y-px"
             >
-              <LinkMark name={linkIcon(link.url)} />
+              {link.thumbnailUrl ? (
+                <Image
+                  src={link.thumbnailUrl}
+                  alt=""
+                  width={40}
+                  height={40}
+                  unoptimized
+                  className="size-10 shrink-0 rounded-[min(var(--hub-radius),0.625rem)] object-cover"
+                />
+              ) : (
+                <LinkMark name={linkIcon(link.url)} />
+              )}
               <span className="min-w-0 flex-1 text-center break-words">
                 {link.title}
               </span>
-              {/* Balances the icon so the title sits in the middle. */}
-              <span aria-hidden="true" className="size-7 shrink-0" />
+              {/* Balances the picture or icon so the title sits in the middle. */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "shrink-0",
+                  link.thumbnailUrl ? "size-10" : "size-7",
+                )}
+              />
             </Target>
           )}
         </li>

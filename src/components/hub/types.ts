@@ -20,6 +20,8 @@ export type HubLinkData = {
   title: string;
   url: string;
   featured: boolean;
+  /** The picture from the link's page (or YouTube video); null when none. */
+  thumbnailUrl: string | null;
 };
 
 /** One priced line of a creator's rate card, as public_rate_card() returns it. */
