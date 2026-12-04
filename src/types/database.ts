@@ -1767,6 +1767,10 @@ export type Database = {
           hidden_at: string | null
           hidden_reason: string | null
           hub_accent: Database["public"]["Enums"]["hub_accent"]
+          hub_colour_background: string | null
+          hub_colour_button: string | null
+          hub_colour_button_text: string | null
+          hub_colour_text: string | null
           hub_published: boolean
           hub_sections: string[]
           hub_theme: Database["public"]["Enums"]["hub_theme"]
@@ -1795,6 +1799,10 @@ export type Database = {
           hidden_at?: string | null
           hidden_reason?: string | null
           hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_colour_background?: string | null
+          hub_colour_button?: string | null
+          hub_colour_button_text?: string | null
+          hub_colour_text?: string | null
           hub_published?: boolean
           hub_sections?: string[]
           hub_theme?: Database["public"]["Enums"]["hub_theme"]
@@ -1823,6 +1831,10 @@ export type Database = {
           hidden_at?: string | null
           hidden_reason?: string | null
           hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_colour_background?: string | null
+          hub_colour_button?: string | null
+          hub_colour_button_text?: string | null
+          hub_colour_text?: string | null
           hub_published?: boolean
           hub_sections?: string[]
           hub_theme?: Database["public"]["Enums"]["hub_theme"]

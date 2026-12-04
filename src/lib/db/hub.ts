@@ -13,6 +13,7 @@ import {
   HUB_SOCIAL_PLATFORMS,
   HUB_THEME_NAMES,
   type HubAccent,
+  type HubColours,
   type HubSection,
   type HubSocialPlatform,
   type HubThemeName,
@@ -56,6 +57,8 @@ type HubPageRow = {
   cover: { mediaKey: string; coverVersion: number | null };
   theme: string;
   accent: string;
+  // Missing on a page cached before custom colours existed.
+  colours?: HubColours | null;
   sections: string[];
   socials: HubSocial[];
   links: {
@@ -85,6 +88,7 @@ function toHubPageData(
     coverUrl: coverUrl(row.cover.mediaKey, row.cover.coverVersion),
     theme: HUB_THEME_NAMES.find((t) => t === row.theme) ?? "porcelain",
     accent: HUB_ACCENTS.find((a) => a === row.accent) ?? "violet",
+    colours: row.colours ?? null,
     sections: checkSections(row.sections) ?? [],
     socials: row.socials,
     links: row.links.map((link) => ({
@@ -173,6 +177,7 @@ export type MyHub = {
   published: boolean;
   theme: HubThemeName;
   accent: HubAccent;
+  colours: HubColours | null;
   sections: HubSection[];
   hypeEnabled: boolean;
   marketplacePublished: boolean;
@@ -193,7 +198,7 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
       supabase
         .from("influencer_profiles")
         .select(
-          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, published, hub_published, hub_theme, hub_accent, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
+          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, published, hub_published, hub_theme, hub_accent, hub_colour_background, hub_colour_text, hub_colour_button, hub_colour_button_text, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
         )
         .eq("user_id", userId)
         .maybeSingle(),
@@ -245,6 +250,18 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     published: row.hub_published,
     theme: row.hub_theme,
     accent: row.hub_accent,
+    colours:
+      row.hub_colour_background &&
+      row.hub_colour_text &&
+      row.hub_colour_button &&
+      row.hub_colour_button_text
+        ? {
+            background: row.hub_colour_background,
+            text: row.hub_colour_text,
+            button: row.hub_colour_button,
+            buttonText: row.hub_colour_button_text,
+          }
+        : null,
     sections: checkSections(row.hub_sections) ?? [],
     hypeEnabled: row.hype_enabled,
     // Listed on the marketplace: published, with a platform, not hidden.
@@ -295,6 +312,7 @@ export type HubSettings = {
   published: boolean;
   theme: HubThemeName;
   accent: HubAccent;
+  colours: HubColours | null;
   sections: HubSection[];
   hypeEnabled: boolean;
 };
@@ -345,6 +363,10 @@ export async function saveMyHub(userId: string, input: HubSave): Promise<void> {
       hub_published: input.published,
       hub_theme: input.theme,
       hub_accent: input.accent,
+      hub_colour_background: input.colours?.background ?? null,
+      hub_colour_text: input.colours?.text ?? null,
+      hub_colour_button: input.colours?.button ?? null,
+      hub_colour_button_text: input.colours?.buttonText ?? null,
       hub_sections: input.sections,
       hype_enabled: input.hypeEnabled,
     })

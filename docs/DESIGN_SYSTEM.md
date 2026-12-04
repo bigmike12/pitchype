@@ -575,8 +575,19 @@ the need before adding it (CLAUDE.md §2).
     `src/lib/hub.ts`, a shade per theme (deep on the light themes, bright on
     Midnight, very dark on Bold). `src/lib/hub.test.ts` holds every pair to
     4.5:1 for button text, 3:1 against the page, and theme text to 7:1 (muted
-    4.5:1). No free colour picker or font choice, and no Hub-only cover: the
-    cover is the profile's. Fonts stay Bricolage Grotesque and Inter.
+    4.5:1). No font choice, and no Hub-only cover: the cover is the
+    profile's. Fonts stay Bricolage Grotesque and Inter.
+  - **Own colours** (since 2026-12-04, the one place a user picks colours
+    freely): background, text, buttons and button text, over the theme,
+    which still sets the shape. `hubColourVariables()` sets the `--hub-*`
+    variables on the page's root: links and the featured card fill with the
+    button colour, cards and lines are the text colour mixed 7% and 20% into
+    the background (`color-mix`), and secondary text is the text colour
+    itself so it stays as readable as the rest. Text and button text must
+    reach 4.5:1 against what they sit on; the editor says so as they pick and
+    offers white or black (`readableTextOn()`, which with pure black always
+    reaches 4.58:1). The editor's picker is a native `<input type="color">`
+    beside a hex box.
   - **Rate card** (`rate-card-list.tsx`, one component for the Hub and the
     public profile, `tone="hub"` or `"site"`): a list of rows, one per active
     line: the platform mark (`BrandMark` on the Hub, `PlatformIcon` on the

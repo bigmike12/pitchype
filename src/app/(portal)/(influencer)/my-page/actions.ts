@@ -21,10 +21,12 @@ import {
   normaliseHandle,
 } from "@/lib/handles";
 import {
+  checkHubColours,
   checkHubLink,
   checkSections,
   checkSocialUrl,
   HUB_ACCENTS,
+  HUB_COLOUR_MESSAGES,
   HUB_LINK_MESSAGES,
   HUB_SOCIAL_LABELS,
   HUB_SOCIAL_PLATFORMS,
@@ -44,6 +46,7 @@ export type HubSaveResult =
       /** Problems with single links, by their place in the list. */
       linkErrors?: Record<number, string>;
       socialErrors?: Partial<Record<HubSocialPlatform, string>>;
+      colourError?: string;
     };
 
 /** The editor's unsaved state, as the browser sends it. Checked here. */
@@ -51,6 +54,13 @@ export type HubSaveInput = {
   published: boolean;
   theme: string;
   accent: string;
+  /** The creator's own colours, or null for the theme's. */
+  colours: {
+    background: string;
+    text: string;
+    button: string;
+    buttonText: string;
+  } | null;
   sections: string[];
   links: { id?: string; title: string; url: string; featured: boolean }[];
   platformsOnHub: Record<string, boolean>;
@@ -74,6 +84,20 @@ export async function saveHubAction(
     : null;
   if (!theme || !accent || !sections || typeof input.published !== "boolean") {
     return { ok: false, message: SAVE_FAILED };
+  }
+  let colours: HubSave["colours"] = null;
+  if (input.colours !== null) {
+    const checked = checkHubColours({
+      background: String(input.colours?.background ?? ""),
+      text: String(input.colours?.text ?? ""),
+      button: String(input.colours?.button ?? ""),
+      buttonText: String(input.colours?.buttonText ?? ""),
+    });
+    if (!checked.ok) {
+      const message = HUB_COLOUR_MESSAGES[checked.error];
+      return { ok: false, message, colourError: message };
+    }
+    colours = checked.value;
   }
   if (input.published && !hub.handle) {
     return {
@@ -152,6 +176,7 @@ export async function saveHubAction(
       published: input.published,
       theme,
       accent,
+      colours,
       sections,
       hypeEnabled: sections.includes("hype"),
       links,

@@ -325,3 +325,92 @@ export function contrastRatio(fg: string, bg: string): number {
   const [light, dark] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
 }
+
+// Custom colours (since 2026-12-04) -------------------------------------------------
+// A creator may replace their theme's colours with four of their own. The
+// theme still sets the shape (pill or card links). Text and button text must
+// stay readable: 4.5:1, the WCAG AA level for body text.
+
+export type HubColours = {
+  background: string;
+  text: string;
+  button: string;
+  buttonText: string;
+};
+
+export const HUB_COLOUR_LABELS: Record<keyof HubColours, string> = {
+  background: "Background",
+  text: "Text",
+  button: "Buttons",
+  buttonText: "Button text",
+};
+
+export const MIN_COLOUR_CONTRAST = 4.5;
+
+const HEX = /^#[0-9a-f]{6}$/;
+
+export type HubColourProblem = "format" | "text_contrast" | "button_contrast";
+
+export const HUB_COLOUR_MESSAGES: Record<HubColourProblem, string> = {
+  format: "Pick each colour again: one of them isn’t a colour we can read.",
+  text_contrast:
+    "Your text is hard to read on that background. Pick a lighter or darker text colour.",
+  button_contrast:
+    "Button text is hard to read on that button colour. Pick a lighter or darker button text.",
+};
+
+export function checkHubColours(
+  input: HubColours,
+): { ok: true; value: HubColours } | { ok: false; error: HubColourProblem } {
+  const value = {
+    background: input.background.toLowerCase(),
+    text: input.text.toLowerCase(),
+    button: input.button.toLowerCase(),
+    buttonText: input.buttonText.toLowerCase(),
+  };
+  if (!Object.values(value).every((colour) => HEX.test(colour))) {
+    return { ok: false, error: "format" };
+  }
+  if (contrastRatio(value.text, value.background) < MIN_COLOUR_CONTRAST) {
+    return { ok: false, error: "text_contrast" };
+  }
+  if (contrastRatio(value.buttonText, value.button) < MIN_COLOUR_CONTRAST) {
+    return { ok: false, error: "button_contrast" };
+  }
+  return { ok: true, value };
+}
+
+/** White or black, whichever reads better on `colour`. */
+export function readableTextOn(colour: string): string {
+  const white = "#ffffff";
+  // Pure black, not our ink: with white it guarantees 4.58:1 on any colour.
+  const ink = "#000000";
+  return contrastRatio(white, colour) >= contrastRatio(ink, colour)
+    ? white
+    : ink;
+}
+
+/**
+ * The page's --hub-* variables for custom colours, set on the page's root
+ * over the theme's own. Cards and lines are the text colour mixed faintly
+ * into the background; secondary text is the text colour itself, so it is
+ * as readable as the rest.
+ */
+export function hubColourVariables(
+  colours: HubColours,
+): Record<string, string> {
+  return {
+    "--hub-bg": colours.background,
+    "--hub-ink": colours.text,
+    "--heading": colours.text,
+    "--hub-muted": colours.text,
+    "--hub-card": `color-mix(in oklab, ${colours.text} 7%, ${colours.background})`,
+    "--hub-hairline": `color-mix(in oklab, ${colours.text} 20%, ${colours.background})`,
+    "--hub-link-bg": colours.button,
+    "--hub-link-text": colours.buttonText,
+    "--hub-link-border": colours.button,
+    "--hub-accent": colours.button,
+    "--hub-accent-text": colours.buttonText,
+    background: colours.background,
+  };
+}

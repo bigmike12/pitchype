@@ -17,8 +17,13 @@ import { SectionCard } from "@/components/ui/section-card";
 import { PLATFORM_RULES } from "@/lib/creator-profile";
 import type { MyHub } from "@/lib/db/hub";
 import {
+  checkHubColours,
+  contrastRatio,
   HUB_ACCENT_LABELS,
   HUB_ACCENTS,
+  HUB_COLOUR_LABELS,
+  MIN_COLOUR_CONTRAST,
+  readableTextOn,
   HUB_SECTION_LABELS,
   HUB_SECTIONS,
   HUB_SOCIAL_LABELS,
@@ -26,6 +31,7 @@ import {
   HUB_THEME_NAMES,
   HUB_THEMES,
   type HubAccent,
+  type HubColours,
   type HubSection,
   type HubSocialPlatform,
   type HubThemeName,
@@ -102,12 +108,75 @@ function move<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+/** A colour picker beside a hex box; either one sets the colour. */
+function ColourField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-medium text-ink">
+        {label}
+      </label>
+      <div className="mt-1.5 flex h-11 items-center gap-2 rounded-control border border-field bg-surface pr-3 pl-1.5 focus-within:border-ink">
+        <input
+          type="color"
+          aria-label={`${label}: pick a colour`}
+          // The picker needs a full #rrggbb; while the box is half-typed it
+          // keeps showing black.
+          value={HEX_COLOUR.test(value) ? value.toLowerCase() : "#000000"}
+          onChange={(event) => onChange(event.target.value)}
+          className="size-8 shrink-0 cursor-pointer rounded-[0.5rem] border border-hairline bg-transparent p-0 [&::-moz-color-swatch]:rounded-[0.4rem] [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-[0.4rem] [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+        />
+        <input
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value.trim())}
+          maxLength={7}
+          spellCheck={false}
+          autoComplete="off"
+          aria-invalid={HEX_COLOUR.test(value) ? undefined : true}
+          className="h-full min-w-0 flex-1 bg-transparent font-mono text-sm text-ink uppercase focus-visible:outline-none"
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A theme's own colours, as the starting point for custom ones. */
+function themeColours(theme: HubThemeName, accent: HubAccent): HubColours {
+  const t = HUB_THEMES[theme];
+  return {
+    background: t.backgrounds[0],
+    text: t.ink,
+    button: t.accents[accent].accent,
+    buttonText: t.accents[accent].buttonText,
+  };
+}
+
 let newKey = 0;
 
 export function HubEditor({ hub }: { hub: MyHub }) {
   const [published, setPublished] = useState(hub.published);
   const [theme, setTheme] = useState<HubThemeName>(hub.theme);
   const [accent, setAccent] = useState<HubAccent>(hub.accent);
+  const [ownColours, setOwnColours] = useState(hub.colours !== null);
+  const [colours, setColours] = useState<HubColours>(
+    () => hub.colours ?? themeColours(hub.theme, hub.accent),
+  );
+  const setColour = (key: keyof HubColours, value: string) =>
+    setColours((current) => ({ ...current, [key]: value }));
+  const coloursCheck = checkHubColours(colours);
+  const allHex = Object.values(colours).every((c) => HEX_COLOUR.test(c));
   const [sections, setSections] = useState<SectionRow[]>(() =>
     initialSections(hub.sections),
   );
@@ -146,6 +215,8 @@ export function HubEditor({ hub }: { hub: MyHub }) {
     coverUrl: hub.coverUrl,
     theme,
     accent,
+    // Only readable colours reach the preview, like the saved page.
+    colours: ownColours && coloursCheck.ok ? coloursCheck.value : null,
     sections: enabledSections,
     socials,
     links: links
@@ -177,6 +248,7 @@ export function HubEditor({ hub }: { hub: MyHub }) {
           published,
           theme,
           accent,
+          colours: ownColours ? colours : null,
           sections: enabledSections,
           links: links.map(({ id, title, url, featured }) => ({
             ...(id ? { id } : {}),
@@ -283,36 +355,163 @@ export function HubEditor({ hub }: { hub: MyHub }) {
               </div>
             </fieldset>
             <fieldset className="mt-5">
-              <legend className="font-semibold text-ink">Button colour</legend>
+              <legend className="font-semibold text-ink">Colours</legend>
               <div className="mt-3 flex flex-wrap gap-2">
-                {HUB_ACCENTS.map((name) => (
+                {(
+                  [
+                    [false, "The theme’s colours"],
+                    [true, "My own colours"],
+                  ] as const
+                ).map(([own, label]) => (
                   <label
-                    key={name}
+                    key={label}
                     className={cn(
-                      "flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-violet",
-                      accent === name ? "border-ink" : "border-hairline-strong",
+                      "flex cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-violet",
+                      ownColours === own
+                        ? "border-ink bg-ink text-white"
+                        : "border-hairline-strong",
                     )}
                   >
                     <input
                       type="radio"
-                      name="hub-accent"
-                      value={name}
-                      checked={accent === name}
-                      onChange={() => setAccent(name)}
+                      name="hub-colour-mode"
+                      checked={ownColours === own}
+                      onChange={() => {
+                        // Starting fresh: begin from what the page shows now.
+                        if (own && !hub.colours && !ownColours) {
+                          setColours(themeColours(theme, accent));
+                        }
+                        setOwnColours(own);
+                      }}
                       className="sr-only"
                     />
-                    <span
-                      aria-hidden="true"
-                      className="size-6 rounded-full"
-                      style={{
-                        background: HUB_THEMES[theme].accents[name].accent,
-                      }}
-                    />
-                    {HUB_ACCENT_LABELS[name]}
+                    {label}
                   </label>
                 ))}
               </div>
             </fieldset>
+            {!ownColours ? (
+              <fieldset className="mt-5">
+                <legend className="font-semibold text-ink">
+                  Button colour
+                </legend>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {HUB_ACCENTS.map((name) => (
+                    <label
+                      key={name}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-violet",
+                        accent === name
+                          ? "border-ink"
+                          : "border-hairline-strong",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="hub-accent"
+                        value={name}
+                        checked={accent === name}
+                        onChange={() => setAccent(name)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="size-6 rounded-full"
+                        style={{
+                          background: HUB_THEMES[theme].accents[name].accent,
+                        }}
+                      />
+                      {HUB_ACCENT_LABELS[name]}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : (
+              <div className="mt-5">
+                <p className="text-sm text-muted">
+                  Your theme still sets the shape of your links; these colours
+                  replace its own.
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {(Object.keys(HUB_COLOUR_LABELS) as (keyof HubColours)[]).map(
+                    (key) => (
+                      <ColourField
+                        key={key}
+                        id={`hub-colour-${key}`}
+                        label={HUB_COLOUR_LABELS[key]}
+                        value={colours[key]}
+                        onChange={(value) => setColour(key, value)}
+                      />
+                    ),
+                  )}
+                </div>
+                <div aria-live="polite" className="mt-3 space-y-2 text-sm">
+                  {!allHex ? (
+                    <p className="font-medium text-danger">
+                      Use a colour like #1D3FD1: a # and six letters or numbers.
+                    </p>
+                  ) : (
+                    <>
+                      {contrastRatio(colours.text, colours.background) <
+                        MIN_COLOUR_CONTRAST && (
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-danger">
+                          Your text is hard to read on that background.
+                          <button
+                            type="button"
+                            className="link text-ink"
+                            onClick={() =>
+                              setColour(
+                                "text",
+                                readableTextOn(colours.background),
+                              )
+                            }
+                          >
+                            Use{" "}
+                            {readableTextOn(colours.background) === "#ffffff"
+                              ? "white"
+                              : "black"}{" "}
+                            text
+                          </button>
+                        </p>
+                      )}
+                      {contrastRatio(colours.buttonText, colours.button) <
+                        MIN_COLOUR_CONTRAST && (
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-danger">
+                          Button text is hard to read on that button colour.
+                          <button
+                            type="button"
+                            className="link text-ink"
+                            onClick={() =>
+                              setColour(
+                                "buttonText",
+                                readableTextOn(colours.button),
+                              )
+                            }
+                          >
+                            Use{" "}
+                            {readableTextOn(colours.button) === "#ffffff"
+                              ? "white"
+                              : "black"}{" "}
+                            button text
+                          </button>
+                        </p>
+                      )}
+                      {coloursCheck.ok && (
+                        <p className="text-muted">
+                          Easy to read. The preview shows your page with these
+                          colours.
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {result && !result.ok && result.colourError && (
+                    <p className="font-medium text-danger">
+                      {result.colourError}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
           </SectionCard>
 
           <SectionCard title="Sections" id="hub-sections" padded>

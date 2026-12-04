@@ -6,6 +6,7 @@ import type { DeliverableKind } from "@/lib/campaign";
 import type { Platform } from "@/lib/creator-profile";
 import type {
   HubAccent,
+  HubColours,
   HubSection,
   HubSocialPlatform,
   HubThemeName,
@@ -45,6 +46,8 @@ export type HubPageData = {
   coverUrl: string | null;
   theme: HubThemeName;
   accent: HubAccent;
+  /** The creator's own colours over the theme's; null uses the theme's. */
+  colours: HubColours | null;
   sections: HubSection[];
   socials: HubSocial[];
   links: HubLinkData[];

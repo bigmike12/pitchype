@@ -27,6 +27,7 @@ import {
   HUB_SOCIAL_LABELS,
   flowSections,
   HUB_THEMES,
+  hubColourVariables,
   linkIcon,
   type LinkIcon as LinkIconName,
 } from "@/lib/hub";
@@ -285,10 +286,15 @@ export function HubPage({
   footer?: ReactNode;
 }) {
   const accent = HUB_THEMES[data.theme].accents[data.accent];
-  const style = {
-    "--hub-accent": accent.accent,
-    "--hub-accent-text": accent.buttonText,
-  } as CSSProperties;
+  // The creator's own colours, when set, replace the theme's.
+  const style = (
+    data.colours
+      ? hubColourVariables(data.colours)
+      : {
+          "--hub-accent": accent.accent,
+          "--hub-accent-text": accent.buttonText,
+        }
+  ) as CSSProperties;
 
   const sections = flowSections(data.sections).map((section) => {
     switch (section) {
