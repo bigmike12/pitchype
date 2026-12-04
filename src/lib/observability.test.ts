@@ -62,6 +62,26 @@ test("sends one $exception event to the default US host, with no person profile"
   assert.equal(properties.where, "POST /api/webhooks/paystack");
 });
 
+// Next.js runs onRequestError inside the request's prerender in development,
+// where reading the clock is itself an error ("blocking-prerender-current-time")
+// that buried the error being reported. PostHog stamps the event on arrival.
+test("never reads the clock", async () => {
+  const RealDate = globalThis.Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) throw new Error("clock read during report");
+      super(...(args as [number]));
+    }
+  } as DateConstructor;
+  try {
+    await reportServerError(new Error("boom"), "GET /my-page");
+  } finally {
+    globalThis.Date = RealDate;
+  }
+  assert.equal(calls.length, 1);
+  assert.equal("timestamp" in calls[0].body, false);
+});
+
 test("honours POSTHOG_HOST and drops a trailing slash", async () => {
   process.env.POSTHOG_HOST = "https://eu.i.posthog.com/";
   await reportServerError(new Error("boom"), "GET /x");

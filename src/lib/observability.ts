@@ -80,7 +80,10 @@ export async function reportServerError(
     // One fixed id: the errors are not about any one person, and PostHog
     // should not build a person profile from them.
     distinct_id: "server",
-    timestamp: new Date().toISOString(),
+    // No timestamp: PostHog stamps the event when it arrives, which is right
+    // away, and Next.js runs onRequestError inside the request's prerender in
+    // development, where reading the clock is itself an error that hides the
+    // one being reported.
     properties: {
       $process_person_profile: false,
       $exception_type: name,
