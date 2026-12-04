@@ -21,6 +21,7 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatCard } from "@/components/ui/stat-card";
+import { effectiveVerification } from "@/lib/audience";
 import {
   FOLLOWER_RANGE_LABELS,
   PLATFORM_RULES,
@@ -28,6 +29,7 @@ import {
   verificationView,
 } from "@/lib/creator-profile";
 import { listMyApplications } from "@/lib/db/applications";
+import { listOwnAudience } from "@/lib/db/audience";
 import { listOpenCampaigns } from "@/lib/db/campaigns";
 import {
   getOwnCreatorProfile,
@@ -52,16 +54,25 @@ const SHOWN_CAMPAIGNS = 3;
  * qualify for. Every figure and task comes from their own records.
  */
 export async function CreatorHome({ userId }: { userId: string }) {
-  const [profile, requests, niches, open, applications, wallet, balanceKobo] =
-    await Promise.all([
-      getOwnCreatorProfile(userId),
-      listOwnVerificationRequests(userId),
-      listNiches(),
-      listOpenCampaigns({ qualifiedOnly: true, page: 1 }),
-      listMyApplications(),
-      getCreatorWalletSummary(userId),
-      getWalletBalance(userId, "creator_wallet"),
-    ]);
+  const [
+    profile,
+    requests,
+    audiences,
+    niches,
+    open,
+    applications,
+    wallet,
+    balanceKobo,
+  ] = await Promise.all([
+    getOwnCreatorProfile(userId),
+    listOwnVerificationRequests(userId),
+    listOwnAudience(),
+    listNiches(),
+    listOpenCampaigns({ qualifiedOnly: true, page: 1 }),
+    listMyApplications(),
+    getCreatorWalletSummary(userId),
+    getWalletBalance(userId, "creator_wallet"),
+  ]);
   if (!profile) redirect("/onboarding");
 
   const waitingApplications = applications.filter(
@@ -80,7 +91,11 @@ export async function CreatorHome({ userId }: { userId: string }) {
   const now = new Date();
   const platforms = profile.platforms.map((p) => ({
     ...p,
-    verified: verificationView(requests, p.platform, p.handle, now).verified,
+    // The count everyone else sees, which a newer check may have updated.
+    verified: effectiveVerification(
+      verificationView(requests, p.platform, p.handle, now),
+      audiences.find((a) => a.platform === p.platform) ?? null,
+    ).verified,
   }));
   const unverified = platforms.find((p) => !p.verified);
   const campaigns = open.campaigns.slice(0, SHOWN_CAMPAIGNS);

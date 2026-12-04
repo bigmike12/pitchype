@@ -253,6 +253,17 @@ async function Campaign({
                   {campaign.problems.map((p, i) => (
                     <li key={i}>
                       {problemText(p, { nicheNames, states: campaign.states })}
+                      {p.code === "low_views" && (
+                        <>
+                          {" "}
+                          <Link
+                            href={`/profile#audience-${p.platform}`}
+                            className="link"
+                          >
+                            Request a recheck
+                          </Link>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -311,6 +322,7 @@ async function Campaign({
               <RequirementList
                 platforms={campaign.platforms}
                 verifiedOnly={campaign.verifiedOnly}
+                viewsFitOnly={campaign.viewsFitOnly}
                 nicheNames={nicheNames}
                 states={campaign.states}
                 problems={isCreator ? campaign.problems : undefined}

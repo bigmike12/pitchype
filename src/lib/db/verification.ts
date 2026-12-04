@@ -126,18 +126,39 @@ export async function listVerificationQueue(): Promise<
   });
 }
 
+/**
+ * done: saved. not_waiting: someone else reviewed it first, or the creator
+ * changed the handle. not_verified and invalid_figures come only with recent
+ * views: the handle wasn't the creator's verified one when the check was
+ * written, or the database refused the figures. Every outcome but done saves
+ * nothing, not even the verification (it's one transaction).
+ */
+export type ReviewOutcome =
+  "done" | "not_waiting" | "not_verified" | "invalid_figures";
+
 export async function reviewVerification(
   requestId: string,
-  decision: { approve: true; followerCount: number } | { approve: false },
-): Promise<"done" | "not_waiting"> {
+  decision:
+    | { approve: true; followerCount: number; recentViews?: number[] }
+    | { approve: false },
+): Promise<ReviewOutcome> {
   const supabase = await createSessionClient();
   const { error } = await supabase.rpc("review_handle_verification", {
     request_id: requestId,
     approve: decision.approve,
     follower_count: decision.approve ? decision.followerCount : undefined,
+    // No views (or none typed) means no check: the views are optional so
+    // verifying isn't slowed down.
+    recent_views:
+      decision.approve && decision.recentViews?.length
+        ? decision.recentViews
+        : undefined,
   });
   if (!error) return "done";
-  // Someone else reviewed it first, or the creator changed the handle.
   if (error.code === "P0002") return "not_waiting";
+  if (error.code === "P0001" && error.message === "not_verified") {
+    return "not_verified";
+  }
+  if (error.code === "22023") return "invalid_figures";
   throw new Error(`verification review failed (${error.code})`);
 }

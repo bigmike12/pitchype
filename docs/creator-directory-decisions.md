@@ -115,3 +115,43 @@ Owner decisions; design and reasons in
 - **Sharing:** each profile has a Share button (the phone's share sheet, or
   copy the link) and its own share image. Turning off search indexing doesn't
   stop sharing.
+
+## 6. Audience check (2026-11-27)
+
+Owner decisions and my calls; design and reasons in
+`docs/superpowers/specs/2026-11-27-audience-check-design.md` (piece 1 of 4).
+How it works is in CLAUDE.md §5, "Audience check".
+
+- **Why:** a follower count alone can't tell a real audience from a bought
+  one. Views on recent posts can: a creator whose posts reach about 3% of
+  their followers looks very different from one whose followers watch.
+- **Where the numbers come from:** an admin records them by hand now, from
+  the creator's public profile, only on verified handles. Connected accounts
+  (TikTok first, then YouTube and Instagram, through each platform's
+  official login, built by us) replace that later; scraping stays ruled out
+  (section 1). Clicks per 1,000 followers on settled pay-per-click hires come
+  last.
+- **What is checked:** the views of up to 10 recent posts from the last 90
+  days, of one format per platform (TikTok videos, Instagram Reels, YouTube
+  long videos, X posts), and the follower count seen. The **median** counts,
+  so one viral post can't hide a dead account. Fewer than 5 posts is "not
+  enough recent posts", never a flag. No likes, comments or engagement rate.
+- **The flag:** "Views are low for this audience size", when the median is
+  below the platform's cut-off (a share of followers). Cut-offs are per
+  platform and set by an admin from real checks; until one is set, nothing
+  on that platform is flagged. We show a gap; we never say "fake" or
+  "bought".
+- **Who sees it:** businesses and admins (profile, Find creators cards,
+  applications) and the creator themself, with the reason in plain words.
+  Never the public directory, share images or search engines: a public label
+  could do real harm.
+- **A check follows the platform and handle,** not one verification:
+  re-verifying the same handle brings the latest check back, so it is never
+  a way to shed a flag. A newer check's follower count becomes the verified
+  count, even if that lowers the creator's range.
+- **Filter and requirement:** businesses can hide flagged creators, and a
+  campaign can require "views fit the audience" (off by default). Only an
+  actual flag excludes; creators with no figures, or too few posts, stay in.
+- **Recheck:** a creator can ask for a recheck of a checked platform, one open
+  request per platform and one per 7 days. The admin's next check answers
+  it, and the creator is told either way.

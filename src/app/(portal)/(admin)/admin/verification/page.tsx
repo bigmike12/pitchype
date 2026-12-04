@@ -16,14 +16,27 @@ import {
   listVerificationQueue,
   type VerificationQueueItem,
 } from "@/lib/db/verification";
-import { pageOf, pagedHref, parsePage } from "@/lib/paging";
+import { pageOf, parsePage } from "@/lib/paging";
 
 import { QUEUE_PAGE_SIZE, QueueCard } from "../queue";
 import { ReviewForm } from "../review-form";
+import { AudienceSections, VERIFIED_PLATFORMS_ANCHOR } from "./audience";
 
 export const metadata: Metadata = { title: "Verification" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/**
+ * The page's URL with both pagers' pages: `page` for the handles to verify,
+ * `checks` for the verified platforms. Each pager keeps the other's page.
+ */
+function verificationHref(page: number, checks: number): string {
+  const query = new URLSearchParams();
+  if (page > 1) query.set("page", String(page));
+  if (checks > 1) query.set("checks", String(checks));
+  const text = query.toString();
+  return text ? `/admin/verification?${text}` : "/admin/verification";
+}
 
 export default function VerificationPage({
   searchParams,
@@ -45,6 +58,20 @@ export default function VerificationPage({
       >
         <Verification searchParams={searchParams} />
       </Suspense>
+      <Suspense
+        fallback={
+          <PageLoading
+            label="Loading audience checks…"
+            className="mt-6 space-y-6"
+          >
+            <PanelSkeleton lines={4} />
+            <PanelSkeleton lines={4} />
+            <PanelSkeleton lines={6} />
+          </PageLoading>
+        }
+      >
+        <Audience searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }
@@ -55,25 +82,42 @@ async function Verification({ searchParams }: { searchParams: SearchParams }) {
     listVerificationQueue(),
     searchParams,
   ]);
+  const checks = parsePage(query.checks);
 
   return (
     <>
       <PageHeader
         title="Verification"
-        lead="Creators asking for a Verified badge on a handle. Oldest first."
+        lead="Creators asking for a Verified badge on a handle, and the view figures on verified handles. Oldest first."
       />
       <QueueCard
         id="queue-title"
         title="Handles to verify"
-        note="Open the profile, check the code is in the bio, and note the follower count you see."
+        note="Open the profile, check the code is in the bio, and note the follower count you see. Add the recent views too if you can."
         empty="Nothing waiting."
         paged={pageOf(queue, parsePage(query.page), QUEUE_PAGE_SIZE)}
         noun={["handle", "handles"]}
-        hrefFor={(page) => pagedHref("/admin/verification", {}, page)}
+        hrefFor={(page) => verificationHref(page, checks)}
       >
         {(item) => <VerificationItem key={item.id} item={item} />}
       </QueueCard>
     </>
+  );
+}
+
+async function Audience({ searchParams }: { searchParams: SearchParams }) {
+  await requireRole("admin");
+  const query = await searchParams;
+  // parsePage turns anything but a whole number from 1 into 1, so NaN never
+  // reaches the database's offset.
+  const page = parsePage(query.page);
+  return (
+    <AudienceSections
+      checksPage={parsePage(query.checks)}
+      checksHref={(checks) =>
+        `${verificationHref(page, checks)}#${VERIFIED_PLATFORMS_ANCHOR}`
+      }
+    />
   );
 }
 
@@ -126,6 +170,7 @@ function VerificationItem({ item }: { item: VerificationQueueItem }) {
       )}
       <ReviewForm
         requestId={item.id}
+        platform={item.platform}
         movesBadge={Boolean(item.verifiedElsewhere)}
       />
     </li>

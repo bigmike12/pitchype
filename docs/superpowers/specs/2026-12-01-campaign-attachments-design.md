@@ -59,7 +59,7 @@ is usually worse than the original. This feature lets a business attach what it 
   onward so it sorts after both, whichever merges first.
 - **Separate issue, found while checking, not part of this work:** `main` has
   `20261204100000_home_creator_picks.sql` and #42 has `20261204100000_audience_checks.sql`, the same
-  version. #42 needs renumbering before it merges.
+  version. Resolved: #42's is now `20261204095900_audience_checks.sql`.
 
 ## 4. What gets built
 

@@ -162,12 +162,14 @@ type Requirement = { key: string; text: string; met: boolean | null };
 export function RequirementList({
   platforms,
   verifiedOnly,
+  viewsFitOnly,
   nicheNames,
   states,
   problems,
 }: {
   platforms: { platform: Platform; minFollowers: FollowerRange | null }[];
   verifiedOnly: boolean;
+  viewsFitOnly: boolean;
   nicheNames: string[];
   states: NigerianState[];
   problems?: Problem[];
@@ -184,7 +186,11 @@ export function RequirementList({
         : `A ${label} account`;
       return {
         key: p.platform,
-        text: verifiedOnly ? `${followers}, verified` : followers,
+        text: [
+          followers,
+          ...(verifiedOnly ? ["verified"] : []),
+          ...(viewsFitOnly ? ["views fit audience"] : []),
+        ].join(", "),
         met: checking ? !failsOn(p.platform) : null,
         icon: verifiedOnly ? (
           <BadgeCheck className="size-4" aria-hidden="true" />

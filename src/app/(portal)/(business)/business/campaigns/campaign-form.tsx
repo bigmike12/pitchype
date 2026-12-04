@@ -546,6 +546,25 @@ export function CampaignForm({
                 </span>
               </label>
 
+              <label className="flex cursor-pointer items-start gap-3 rounded-card bg-canvas ring-1 ring-hairline p-4">
+                <input
+                  type="checkbox"
+                  name="viewsFitOnly"
+                  defaultChecked={campaign?.viewsFitOnly}
+                  className="mt-1 size-5 accent-ink"
+                />
+                <span>
+                  <span className="block font-semibold text-ink">
+                    Only creators whose views fit their audience
+                  </span>
+                  <span className="mt-0.5 block text-sm text-muted">
+                    Creators we’ve checked whose recent posts get low views for
+                    their follower count can’t apply. Creators we haven’t
+                    checked yet still can.
+                  </span>
+                </span>
+              </label>
+
               <fieldset
                 aria-describedby={
                   errors.niches ? "niches-error" : "niches-hint"
@@ -1140,6 +1159,7 @@ type Snapshot = {
   /** "Instagram: 10K–50K followers or more" for each platform with a minimum. */
   followers: string[];
   verifiedOnly: boolean;
+  viewsFitOnly: boolean;
   destinationUrl: string;
   applicationsCloseOn: string;
   postFrom: string;
@@ -1155,6 +1175,7 @@ const EMPTY_SNAPSHOT: Snapshot = {
   brief: "",
   followers: [],
   verifiedOnly: false,
+  viewsFitOnly: false,
   destinationUrl: "",
   applicationsCloseOn: "",
   postFrom: "",
@@ -1182,6 +1203,7 @@ function readSnapshot(data: FormData): Snapshot {
     brief: text("brief"),
     followers,
     verifiedOnly: data.get("verifiedOnly") === "on",
+    viewsFitOnly: data.get("viewsFitOnly") === "on",
     destinationUrl: text("destination_url"),
     applicationsCloseOn: text("applicationsCloseOn"),
     postFrom: text("postFrom"),
@@ -1264,6 +1286,7 @@ function Review({
       : "anywhere we operate",
     ...snapshot.followers,
     ...(snapshot.verifiedOnly ? ["verified creators only"] : []),
+    ...(snapshot.viewsFitOnly ? ["views fit their audience"] : []),
   ].join("; ");
   const day = (value: string) => (value ? formatDay(value) : "Not set");
   const lines: [string, string][] = [

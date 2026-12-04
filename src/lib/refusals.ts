@@ -131,6 +131,13 @@ const REFUSAL_TEXT = {
   check_not_in_review: "This check isn’t waiting for a decision.",
   no_such_screening: "We couldn’t find that screening.",
   screening_not_pending: "This screening has already been decided.",
+  // Audience checks
+  not_verified: "Verify this account first.",
+  not_checked: "We haven’t checked this account’s views yet.",
+  recheck_open:
+    "You’ve already asked for a recheck. We’ll let you know when it’s done.",
+  recheck_too_soon:
+    "You can ask for another recheck a week after the last one.",
   // Feedback requests
   feedback_invalid:
     "Check the request: a title of 3 to 120 characters and details of 10 to 2,000.",

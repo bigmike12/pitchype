@@ -58,6 +58,9 @@ const TYPICAL = {
   number: 12,
   kind: "creator_nin",
   reason: "selfie_mismatch",
+  median_views: 260,
+  follower_count: 7394,
+  state: "low_views",
 };
 
 const all = (copy: EmailCopy) => emailText(copy);
@@ -243,4 +246,87 @@ test("no emoji anywhere in the copy", () => {
 test("a subject that starts with the fallback title is capitalised", () => {
   const copy = describeEmail(row("campaign_approved", {}), "business")!;
   assert.match(copy.subject, /^Your campaign/);
+});
+
+test("audience emails stay neutral and point to a recheck", () => {
+  for (const kind of [
+    "audience_flagged",
+    "audience_cleared",
+    "audience_recheck_done",
+  ]) {
+    for (const extra of [
+      {},
+      { reason: "cutoff" },
+      { state: "not_enough_posts" },
+    ]) {
+      const copy = describeEmail(
+        row(kind, { ...TYPICAL, ...extra }),
+        "influencer",
+      )!;
+      assert.doesNotMatch(all(copy), /fake|bought|fraud/i, kind);
+      // Straight to the platform's figures on the profile.
+      assert.equal(copy.href, "/profile#audience-instagram");
+    }
+  }
+  const flagged = all(
+    describeEmail(row("audience_flagged", TYPICAL), "influencer")!,
+  );
+  assert.match(flagged, /median of 260 views/);
+  assert.match(flagged, /7,394 followers/);
+  assert.match(flagged, /recheck/);
+  const stillLow = all(
+    describeEmail(row("audience_recheck_done", TYPICAL), "influencer")!,
+  );
+  assert.match(stillLow, /still low/);
+});
+
+test("a flag email never promises a recheck the creator may not have yet", () => {
+  const checked = describeEmail(
+    row("audience_flagged", TYPICAL),
+    "influencer",
+  )!;
+  assert.equal(checked.button, "See your figures");
+  assert.match(all(checked), /We looked at your recent Instagram posts/);
+
+  // A cut-off change looked at nobody's posts.
+  const cutoff = describeEmail(
+    row("audience_flagged", { ...TYPICAL, reason: "cutoff" }),
+    "influencer",
+  )!;
+  assert.equal(cutoff.button, "See your figures");
+  assert.doesNotMatch(all(cutoff), /we looked/i);
+  assert.match(all(cutoff), /latest check/);
+  assert.match(all(cutoff), /median of 260 views/);
+});
+
+test("a cleared email says why the note went", () => {
+  const cleared = (data: Record<string, unknown>) =>
+    describeEmail(row("audience_cleared", data), "influencer")!;
+  const fits = cleared({ platform: "instagram", state: "fits" });
+  assert.equal(fits.subject, "Your Instagram views now fit your audience size");
+
+  const few = cleared({ platform: "instagram", state: "not_enough_posts" });
+  assert.equal(
+    few.subject,
+    "We couldn’t find enough recent Instagram posts to check your views",
+  );
+  assert.doesNotMatch(all(few), /now fit|in line with/);
+  assert.match(all(few), /for now/);
+
+  const cutoff = cleared({
+    platform: "instagram",
+    state: "fits",
+    reason: "cutoff",
+  });
+  assert.equal(
+    cutoff.subject,
+    "The note about low views on your Instagram posts no longer applies",
+  );
+  assert.doesNotMatch(all(cutoff), /we looked|again|in line with/i);
+
+  // A notice from before the state was recorded keeps today's words.
+  assert.equal(
+    cleared({ platform: "instagram" }).subject,
+    "Your Instagram views now fit your audience size",
+  );
 });

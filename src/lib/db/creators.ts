@@ -10,6 +10,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 
+import { parseAudience } from "@/lib/audience";
 import {
   DIRECTORY_PAGE_SIZE,
   isFollowerRange,
@@ -95,6 +96,9 @@ export async function searchCreators(
     max_rate_kobo: filters.maxRateNaira
       ? filters.maxRateNaira * KOBO_PER_NAIRA
       : undefined,
+    // Only ever set for businesses and admins (parseDirectoryFilters); the
+    // database refuses it for anyone else.
+    hide_low_views: filters.hideLowViews,
     page_size: DIRECTORY_PAGE_SIZE,
     page_offset: (filters.page - 1) * DIRECTORY_PAGE_SIZE,
     search: filters.search,
@@ -330,6 +334,7 @@ export function toPlatformListings(value: Json): PlatformListing[] {
             ? p.verified_follower_count
             : null,
         verifiedAt: typeof p.verified_at === "string" ? p.verified_at : null,
+        audience: parseAudience(p.audience),
       },
     ];
   });
