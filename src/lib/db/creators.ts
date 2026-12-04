@@ -7,7 +7,7 @@
 // what keeps those fields from visitors. A creator's own profile is read and
 // written with their session, under row level security.
 
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 
 import { parseAudience } from "@/lib/audience";
@@ -121,6 +121,101 @@ export async function searchCreators(
     })),
     total: data[0]?.total_count ?? 0,
   };
+}
+
+// The landing page's hero creators ---------------------------------------------------
+
+/** The cache tag for the hero's creators; admin changes to the picks refresh it. */
+export const HOME_CREATORS_TAG = "home-creators";
+
+export type HeroCreator = {
+  slug: string;
+  displayName: string;
+  photoUrl: string | null;
+  state: NigerianState;
+  city: string;
+  niches: string[];
+  platforms: PlatformListing[];
+  /** Chosen by an admin, rather than filling an empty place. */
+  picked: boolean;
+};
+
+/**
+ * The hero's four creators: an admin's picks in order, then the directory's
+ * "verified first" for the rest (home_creators()). The database shapes it
+ * for a signed-out visitor, so there is never a rate or handle in it. Cached
+ * for up to an hour, refreshed straight away when an admin changes the picks.
+ */
+export async function listHeroCreators(): Promise<HeroCreator[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(HOME_CREATORS_TAG);
+  const { data, error } = await createAnonServerClient().rpc("home_creators");
+  if (error) throw new Error(`hero creators lookup failed (${error.code})`);
+  return data.map((row) => ({
+    slug: row.slug,
+    displayName: row.display_name,
+    photoUrl: profilePhotoUrl(row.media_key, row.photo_version ?? null),
+    state: row.state as NigerianState,
+    city: row.city,
+    niches: row.niches,
+    platforms: toPlatformListings(row.platforms),
+    picked: row.picked,
+  }));
+}
+
+export type HomeCreatorPick = {
+  slug: string;
+  displayName: string;
+  city: string;
+  photoUrl: string | null;
+};
+
+/** The admins' picks, in order, whether or not they show right now. Admins only (RLS). */
+export async function listHomeCreatorPicks(): Promise<HomeCreatorPick[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("home_creator_picks")
+    .select(
+      "position, influencer_profiles!home_creator_picks_user_id_fkey (slug, display_name, city, media_key, photo_version)",
+    )
+    .order("position");
+  if (error)
+    throw new Error(`home creator picks lookup failed (${error.code})`);
+  return data.flatMap((row) => {
+    const p = row.influencer_profiles;
+    // Only a published profile has a slug, and only a listed one can be picked.
+    if (!p?.slug) return [];
+    return [
+      {
+        slug: p.slug,
+        displayName: p.display_name,
+        city: p.city,
+        photoUrl: profilePhotoUrl(p.media_key, p.photo_version ?? null),
+      },
+    ];
+  });
+}
+
+const PICK_REFUSALS = [
+  "too_many_picks",
+  "duplicate_pick",
+  "creator_not_eligible",
+] as const;
+export type PickRefusal = (typeof PICK_REFUSALS)[number];
+
+/** Replaces the picks with these creators, in order. The database checks the admin. */
+export async function setHomeCreatorPicks(
+  slugs: string[],
+): Promise<{ ok: true } | { ok: false; code: PickRefusal }> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("set_home_creator_picks", {
+    creator_slugs: slugs,
+  });
+  if (!error) return { ok: true };
+  const code = PICK_REFUSALS.find((refusal) => refusal === error.message);
+  if (code) return { ok: false, code };
+  throw new Error(`home creator picks update failed (${error.code})`);
 }
 
 /** One listed creator, or null. Memoised per request (metadata + page). */

@@ -1,4 +1,4 @@
--- Fixes from the final review of the audience check (20261204100000 to
+-- Fixes from the final review of the audience check (20261204095900 to
 -- 20261204100400; design: docs/superpowers/specs/2026-11-27-audience-check-design.md).
 --
 -- Invariants this migration protects:
@@ -274,7 +274,7 @@ begin
     raise exception 'a cut-off is from 1 to 10000 basis points' using errcode = '22023';
   end if;
 
-  -- Every platform has a row from 20261204100000; a platform added to the
+  -- Every platform has a row from 20261204095900; a platform added to the
   -- enum later gets one here.
   insert into public.audience_cutoffs (platform) values (on_platform)
   on conflict (platform) do nothing;
@@ -495,7 +495,7 @@ $$;
 
 revoke all on function public.audience_recheck_live(uuid, public.social_platform, text, timestamptz)
   from public, anon, authenticated, service_role;
--- write_audience_check keeps no grant to any role (20261204100000); restate it.
+-- write_audience_check keeps no grant to any role (20261204095900); restate it.
 revoke all on function public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid)
   from public, anon, authenticated, service_role;
 

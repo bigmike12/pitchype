@@ -324,6 +324,134 @@ export function checkDestinationUrl(
   return { url: url.href };
 }
 
+export const MAX_ATTACHMENT_LINKS = 5;
+export const MAX_CAMPAIGN_IMAGES = 3;
+const MAX_ATTACHMENT_URL_LENGTH = 500;
+const MAX_ATTACHMENT_LABEL_LENGTH = 60;
+
+// Where a business may point creators for a brief, a folder or a video. File
+// sharing, video and social sites only: no chat apps, so a link can't be a way
+// to take the deal off Pitchype.
+export const ATTACHMENT_LINK_HOSTS: readonly string[] = [
+  "drive.google.com",
+  "docs.google.com",
+  "dropbox.com",
+  "onedrive.live.com",
+  "1drv.ms",
+  "sharepoint.com",
+  "icloud.com",
+  "wetransfer.com",
+  "we.tl",
+  "youtube.com",
+  "youtu.be",
+  "vimeo.com",
+  "tiktok.com",
+  "instagram.com",
+  "facebook.com",
+  "fb.watch",
+  "x.com",
+  "twitter.com",
+];
+
+export type AttachmentLink = { url: string; label: string | null };
+
+/** Equal to an allowed domain or a subdomain of it, never a substring match. */
+function attachmentHostAllowed(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return ATTACHMENT_LINK_HOSTS.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+}
+
+/**
+ * The links a business attaches to a campaign, read from the paired
+ * `attachmentUrl` / `attachmentLabel` fields. Rows with no link are skipped.
+ * The database checks https, length and label size again.
+ */
+export function parseAttachmentLinks(
+  form: FormData,
+): { ok: true; links: AttachmentLink[] } | { ok: false; error: string } {
+  const urls = form.getAll("attachmentUrl");
+  const labels = form.getAll("attachmentLabel");
+  const links: AttachmentLink[] = [];
+
+  for (let i = 0; i < urls.length; i++) {
+    const rawUrl = typeof urls[i] === "string" ? urls[i].toString().trim() : "";
+    if (rawUrl === "") continue;
+    const rawLabel =
+      typeof labels[i] === "string" ? labels[i].toString().trim() : "";
+
+    if (rawUrl.length > MAX_ATTACHMENT_URL_LENGTH) {
+      return {
+        ok: false,
+        error: `Use a link of ${MAX_ATTACHMENT_URL_LENGTH} characters or fewer.`,
+      };
+    }
+    let url: URL;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return { ok: false, error: "Enter a full link, starting with https://" };
+    }
+    if (url.protocol !== "https:") {
+      return { ok: false, error: "Use a secure link, starting with https://" };
+    }
+    if (!attachmentHostAllowed(url.hostname)) {
+      return {
+        ok: false,
+        error:
+          "Use a link from Google Drive, Dropbox, YouTube or a similar site.",
+      };
+    }
+    if (url.href.length > MAX_ATTACHMENT_URL_LENGTH) {
+      return {
+        ok: false,
+        error: `Use a link of ${MAX_ATTACHMENT_URL_LENGTH} characters or fewer.`,
+      };
+    }
+    if (rawLabel.length > MAX_ATTACHMENT_LABEL_LENGTH) {
+      return {
+        ok: false,
+        error: `Use a label of ${MAX_ATTACHMENT_LABEL_LENGTH} characters or fewer.`,
+      };
+    }
+    const problem = contactProblem(rawLabel) ?? contactProblem(url.href);
+    if (problem) return { ok: false, error: problem };
+
+    links.push({ url: url.href, label: rawLabel === "" ? null : rawLabel });
+  }
+
+  if (links.length > MAX_ATTACHMENT_LINKS) {
+    return { ok: false, error: `Add up to ${MAX_ATTACHMENT_LINKS} links.` };
+  }
+  return { ok: true, links };
+}
+
+/** "1 PDF, 2 images, 2 links", or "" when nothing is attached. */
+export function attachmentSummary(counts: {
+  pdf: number;
+  images: number;
+  links: number;
+}): string {
+  const parts = [
+    counts.pdf > 0 ? "1 PDF" : null,
+    counts.images > 0
+      ? `${counts.images} ${counts.images === 1 ? "image" : "images"}`
+      : null,
+    counts.links > 0
+      ? `${counts.links} ${counts.links === 1 ? "link" : "links"}`
+      : null,
+  ];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** "1.8 MB", or "640 KB" under a megabyte. */
+export function formatFileSize(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** How many clicks a creator's budget pays for. */
 export function maxClicks(budgetKobo: number, cpcKobo: number): number {
   return Math.floor(budgetKobo / cpcKobo);
@@ -551,7 +679,8 @@ export type CampaignField =
   | "endsOn"
   | "checkpointInterval"
   | "checkpointEvidence"
-  | "finalRequirements";
+  | "finalRequirements"
+  | "attachments";
 
 const tidy = (raw: string) => raw.trim().replace(/[ \t]+/g, " ");
 

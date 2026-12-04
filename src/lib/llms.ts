@@ -21,7 +21,8 @@ const PAGES: { label: string; path: string; about: string }[] = [
   {
     label: "Home",
     path: "/",
-    about: "What Pitchype is, who it is for and how a job works.",
+    about:
+      "What Pitchype is and how the payment is held until the work is done.",
   },
   {
     label: "For businesses",
@@ -39,6 +40,11 @@ const PAGES: { label: string; path: string; about: string }[] = [
     path: "/how-escrow-works",
     about:
       "How a payment is held until the work is approved, the fees, and what happens when a job is cancelled or disputed.",
+  },
+  {
+    label: "Pricing",
+    path: "/pricing",
+    about: "Fees for businesses and creators, with a worked example.",
   },
   {
     label: "Find creators",

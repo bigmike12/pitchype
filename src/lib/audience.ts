@@ -1,7 +1,7 @@
 // Audience checks: the words for a platform's view figures and its flag, and
 // the parsers for the admin's check and cut-off forms. The flag itself is
 // decided in the database (creator_platform_status, migration
-// 20261204100000); this file only words it. No framework imports, so it can
+// 20261204095900); this file only words it. No framework imports, so it can
 // be unit-tested. Design: docs/superpowers/specs/2026-11-27-audience-check-design.md.
 //
 // Wording never says "fake", "bought" or "fraud": we can show a gap between

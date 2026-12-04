@@ -2,7 +2,7 @@
 // follower count and recent views, sets each platform's cut-off, and answers
 // creators' recheck requests. Everything is written by database functions,
 // which check who may do what and decide the flag (migrations
-// 20261204100000 to 20261204100500).
+// 20261204095900 to 20261204100500).
 
 import {
   isAudienceState,

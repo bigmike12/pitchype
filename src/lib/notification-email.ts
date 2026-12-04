@@ -73,6 +73,7 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   profile_hidden: "always",
   portfolio_sample_hidden: "always",
   cover_removed: "always",
+  campaign_attachment_removed: "always",
   profile_restored: "always",
   appeal_answered: "always",
   identity_verified: "always",

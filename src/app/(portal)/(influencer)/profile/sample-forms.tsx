@@ -17,13 +17,13 @@ import {
   PLATFORMS,
   type Platform,
 } from "@/lib/creator-profile";
+import { shrinkForUpload } from "@/lib/shrink-image";
 
 import {
   addSampleAction,
   updateSampleAction,
   type SampleState,
 } from "./actions";
-import { shrinkForUpload } from "./shrink-image";
 
 // Above the server's 1200px edge, small enough for slow connections.
 const MAX_EDGE = 1600;

@@ -135,8 +135,16 @@ Details: README, "Deploy to Vercel".
 
 Decisions: `docs/campaign-spec-decisions.md`.
 
-- [ ] Campaign images: none for now. Later, one product photo reusing the
-      profile photo pipeline; a business logo is the cheaper first image.
+- [x] Campaign images and attachments (2026-12-01): links, a PDF brief and up
+      to 3 images (design
+      `docs/superpowers/specs/2026-12-01-campaign-attachments-design.md`).
+      A business logo or cover image is still not built.
+- [ ] Campaign attachments, deferred: PDF text and images are not scanned for
+      contact details, so admin review is the only check. Scripts in AcroForm
+      field actions, RichMedia and XFA are not stripped from PDFs.
+- [ ] Campaign attachments, deploying: apply migrations `20261206100000` to
+      `20261206100300`; the first creates the private `campaign-files` bucket.
+      Check the `review-deadlines` job answer shows `campaignOrphans`.
 - [x] Pay-per-click campaigns (design
       `docs/superpowers/specs/2026-11-18-pay-per-click-design.md`, goal
       2026-11-30). Part 1 done 2026-11-19: per-click terms, tracked links,
@@ -880,7 +888,7 @@ validated; everything below waits for switching them on.
 Piece 1 (admin checks, the flag, the filter, recheck, the campaign switch) is
 built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
 
-- [ ] **You:** push migrations `20261204100000` to `20261204100400` to the
+- [ ] **You:** push migrations `20261204095900` to `20261204100400` to the
       hosted project after the PR merges (dry-run first).
 - [ ] **You:** set the first cut-offs on `/admin/verification` once a
       handful of creators per platform have been checked, from what real

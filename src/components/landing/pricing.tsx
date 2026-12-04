@@ -97,19 +97,19 @@ export function FeeReceipt({ receipt }: { receipt: Receipt }) {
   );
 }
 
+/** Both sides' receipts for the example job, and the notes under them. */
 export function Pricing() {
   return (
     <section
-      id="pricing"
-      aria-labelledby="pricing-title"
+      id="receipts"
+      aria-labelledby="receipts-title"
       className="container-page section-y"
     >
-      <h2 id="pricing-title" className="text-display-lg">
-        Simple, honest fees
+      <h2 id="receipts-title" className="text-display-lg">
+        A {formatNaira(job.agreedPriceKobo)} job, from both sides
       </h2>
       <p className="mt-4 max-w-[36rem] text-lg">
-        Fees only apply to jobs that are funded and paid. Here’s a{" "}
-        {formatNaira(job.agreedPriceKobo)} job, from both sides.
+        Fees only apply to jobs that are funded and paid.
       </p>
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignTimeline } from "@/components/campaigns/campaign-timeline";
 import { CheckpointList } from "@/components/checkpoints/checkpoint-list";
 import { CheckpointTrail } from "@/components/checkpoints/checkpoint-trail";
@@ -323,6 +324,10 @@ async function Job({ params }: { params: Params }) {
               today={lagosToday(now)}
             />
           </SectionCard>
+          <CampaignAttachmentsCard
+            campaignId={campaign.id}
+            campaignTitle={campaign.title}
+          />
           {checkpointRows.length > 0 && (
             <SectionCard id="checkpoints-title" title="Kickoff and checkpoints">
               <CheckpointList
