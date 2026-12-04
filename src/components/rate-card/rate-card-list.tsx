@@ -8,8 +8,10 @@ import Link from "next/link";
 
 import { BrandMark } from "@/components/hub/brand-logos";
 import type { RateLineData } from "@/components/hub/types";
+import { PlatformTabs } from "@/components/rate-card/platform-tabs";
 import { PlatformIcon } from "@/components/creators/platform-icon";
 import { buttonVariants } from "@/components/ui/button";
+import { PLATFORM_RULES, type Platform } from "@/lib/creator-profile";
 import { formatNaira } from "@/lib/money";
 import { lineSummary } from "@/lib/rate-card";
 import { SITE_URL } from "@/lib/site";
@@ -31,6 +33,60 @@ export function RateCardList({
   highlightId?: string;
 }) {
   if (lines.length === 0) return null;
+
+  // One tab per platform, in the order the creator set the card; a card for a
+  // single platform is just its list.
+  const platforms = [...new Set(lines.map((line) => line.platform))];
+  if (platforms.length > 1) {
+    const arrivedOn = lines.find((line) => line.id === highlightId)?.platform;
+    return (
+      <PlatformTabs
+        tone={tone}
+        defaultPlatform={arrivedOn ?? platforms[0]}
+        groups={platforms.map((platform: Platform) => {
+          const own = lines.filter((line) => line.platform === platform);
+          return {
+            platform,
+            label: PLATFORM_RULES[platform].label,
+            count: own.length,
+            panel: (
+              <RateLines
+                lines={own}
+                handle={handle}
+                tone={tone}
+                mode={mode}
+                highlightId={highlightId}
+              />
+            ),
+          };
+        })}
+      />
+    );
+  }
+  return (
+    <RateLines
+      lines={lines}
+      handle={handle}
+      tone={tone}
+      mode={mode}
+      highlightId={highlightId}
+    />
+  );
+}
+
+function RateLines({
+  lines,
+  handle,
+  tone,
+  mode,
+  highlightId,
+}: {
+  lines: RateLineData[];
+  handle: string;
+  tone: "hub" | "site";
+  mode: "public" | "preview";
+  highlightId?: string;
+}) {
   const hub = tone === "hub";
   return (
     <ul aria-label="Rate card" className="space-y-3">
