@@ -24,9 +24,11 @@ test("/for-business explains how to check a creator", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the landing page features creator checks", async ({ page }) => {
+// The landing page is a short front door now; the feature cards (this one
+// included) live on How escrow works.
+test("how escrow works features creator checks", async ({ page }) => {
   test.setTimeout(90_000); // first request compiles the page in dev mode
-  await page.goto("/");
+  await page.goto("/how-escrow-works");
   await expect(
     page
       .getByRole("main")
