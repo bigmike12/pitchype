@@ -7,6 +7,7 @@ import {
   parseNewPasswordForm,
   parseSignUpForm,
   signupRoleFromParam,
+  signupStep,
 } from "./credentials.ts";
 
 function form(fields: Record<string, string>): FormData {
@@ -30,15 +31,92 @@ test("sign-up accepts a business or creator and normalises the email", () => {
         email: "ada@example.com",
         password: "long enough",
         role: "business",
+        handle: null,
       },
     },
   );
   assert.equal(
     parseSignUpForm(
-      form({ email: "b@x.ng", password: "12345678", role: "influencer" }),
+      form({
+        email: "b@x.ng",
+        password: "12345678",
+        role: "influencer",
+        handle: "bee",
+      }),
     ).ok,
     true,
   );
+});
+
+test("a creator must choose a handle at sign-up", () => {
+  const missing = parseSignUpForm(
+    form({ email: "b@x.ng", password: "12345678", role: "influencer" }),
+  );
+  assert.equal(missing.ok, false);
+  if (!missing.ok) {
+    assert.ok(missing.errors.handle);
+    assert.equal(missing.values.role, "influencer");
+  }
+});
+
+test("a creator's handle is normalised", () => {
+  const result = parseSignUpForm(
+    form({
+      email: "b@x.ng",
+      password: "12345678",
+      role: "influencer",
+      handle: "@Ada-Eats",
+    }),
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) assert.equal(result.value.handle, "ada-eats");
+});
+
+test("a reserved or badly shaped handle is refused with words", () => {
+  const reserved = parseSignUpForm(
+    form({
+      email: "b@x.ng",
+      password: "12345678",
+      role: "influencer",
+      handle: "admin",
+    }),
+  );
+  assert.equal(reserved.ok, false);
+  if (!reserved.ok) {
+    assert.equal(
+      reserved.errors.handle,
+      "That handle isn't available. Try another.",
+    );
+    assert.equal(reserved.values.handle, "admin");
+  }
+  const bad = parseSignUpForm(
+    form({
+      email: "b@x.ng",
+      password: "12345678",
+      role: "influencer",
+      handle: "a_b",
+    }),
+  );
+  assert.equal(bad.ok, false);
+  if (!bad.ok) {
+    assert.equal(
+      bad.errors.handle,
+      "Use only letters, numbers and hyphens, with no spaces or symbols.",
+    );
+  }
+});
+
+test("a business's handle is ignored", () => {
+  const result = parseSignUpForm(
+    form({
+      email: "b@x.ng",
+      password: "12345678",
+      role: "business",
+      handle: "brightside",
+    }),
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) assert.equal(result.value.handle, null);
 });
 
 test("sign-up never lets someone choose admin or an unknown role", () => {
@@ -124,4 +202,12 @@ test("signupRoleFromParam accepts only a single, exact role", () => {
   ]) {
     assert.equal(signupRoleFromParam(value), undefined, String(value));
   }
+});
+
+test("a creator picks a handle before the email and password; a business doesn't", () => {
+  assert.equal(signupStep("influencer", null), "handle");
+  assert.equal(signupStep("influencer", "ada"), "account");
+  assert.equal(signupStep("business", null), "account");
+  // No type picked yet: the picker shows with the account fields, as before.
+  assert.equal(signupStep(undefined, null), "account");
 });

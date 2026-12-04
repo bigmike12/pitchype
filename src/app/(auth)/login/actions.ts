@@ -7,6 +7,7 @@ import { clientIp } from "@/lib/client-ip";
 import { parseLoginForm } from "@/lib/credentials";
 import type { FormState } from "@/lib/form-data";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { safeNext } from "@/lib/redirect";
 
 export type LoginState = FormState<"email" | "password">;
 
@@ -37,8 +38,10 @@ export async function loginAction(
 
   const result = await signIn(parsed.value);
   if (result.ok) {
-    // /home sends people who haven’t finished onboarding on to it.
-    redirect("/home");
+    // Back to where they were heading (a creator's rate card line), if that
+    // is a path on this site. /home sends people who haven’t finished
+    // onboarding on to it.
+    redirect(safeNext(form.get("next")?.toString()) ?? "/home");
   }
 
   const message = {

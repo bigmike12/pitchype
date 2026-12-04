@@ -11,9 +11,14 @@
 
 import { formatDay } from "./campaign.ts";
 import { formatDateTime } from "./creator-profile.ts";
+import { feeExample } from "./fees.ts";
 import { formatNaira } from "./money.ts";
 import {
   describeNotification,
+  hypeReceivedTitle,
+  hypeReversedBody,
+  hypeReversedTitle,
+  hypeShareLine,
   identityFailureLine,
   kobo,
   payoutAmount,
@@ -121,6 +126,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
   const note = text(d.note);
   const kickoff = d.kickoff === true;
   const what = kickoff ? "kickoff" : "checkpoint";
+  const requestLine = text(d.line) ?? "a service";
 
   switch (n.kind) {
     // Applications and hiring ---------------------------------------------
@@ -227,6 +233,33 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See the campaign",
       };
     case "hire_lapsed":
+      // An order from a rate card has no open place to go back to: the brand
+      // asks again, and the creator has no campaign page to open.
+      if (d.rate_card === true) {
+        return business
+          ? {
+              subject: `Your hire of ${name} for ${quoted} lapsed`,
+              blocks: [
+                p(
+                  `You accepted ${name}’s request for ${quoted}, but it wasn’t paid within 48 hours, so the order has lapsed.`,
+                ),
+                p(`Still keen? Send a new request from ${name}’s profile.`),
+              ],
+              button: "Open the hire",
+            }
+          : {
+              subject: `${name}’s hire for ${theirs} lapsed`,
+              blocks: [
+                p(
+                  `${name} didn’t pay for ${theirs} within 48 hours, so the order has lapsed. No work is due.`,
+                ),
+                p(
+                  "They can send you a new request if they still want it, and it will wait on your requests page.",
+                ),
+              ],
+              button: "See your requests",
+            };
+      }
       return business
         ? {
             subject: `Your hire of ${name} for ${quoted} lapsed`,
@@ -291,7 +324,9 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
                 `${name} has withdrawn from your paid hire for ${quoted} before starting work.`,
               ),
               p(
-                "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Your applicants are still there if you’d like to hire someone else.",
+                d.rate_card === true
+                  ? "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Want to try again? Send a new request from their profile, or ask another creator."
+                  : "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Your applicants are still there if you’d like to hire someone else.",
               ),
             ],
             button: "See the hire",
@@ -737,6 +772,110 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
       };
     }
 
+    // Hypes -----------------------------------------------------------------
+    case "hype_received": {
+      const share = hypeShareLine(d);
+      return {
+        subject: hypeReceivedTitle(d),
+        blocks: [
+          p("A fan just sent you a Hype from your Pitchype page. Nice one."),
+          ...quote("Their message", text(d.message)),
+          ...(share ? [p(share)] : []),
+        ],
+        button: "See your Hypes",
+      };
+    }
+    case "hype_reversed": {
+      const body = hypeReversedBody(d);
+      return {
+        subject: hypeReversedTitle(d),
+        blocks: [
+          p(
+            "The fan asked their bank to take the payment back, and the bank agreed, so the money went back to them.",
+          ),
+          ...(body ? [p(body)] : []),
+          p(
+            `New Hypes pay off what’s owed first as they clear. If you think this is wrong, write to us at ${CONTACT_EMAIL}.`,
+          ),
+        ],
+        button: "See your wallet",
+      };
+    }
+    case "hype_debt_cleared":
+      return {
+        subject: "You’re all clear",
+        blocks: [
+          p(
+            "What you owed from a reversed Hype is paid off. Withdrawals are open again.",
+          ),
+        ],
+        button: "See your wallet",
+      };
+
+    // Rate card requests ------------------------------------------------------
+    case "rate_request_received": {
+      const price = kobo(d.total_kobo);
+      return {
+        subject: `${name} requested ${requestLine}`,
+        blocks: [
+          p(`${name} would like to book ${requestLine} from your rate card.`),
+          ...(price === null
+            ? []
+            : [
+                p(
+                  `That’s ${formatNaira(price)} for you before our fee, paid into escrow before you start.`,
+                ),
+              ]),
+          p(
+            "Read their brief and accept or decline on your requests page. They’ve asked you directly, so there’s no pressure to say yes, but they’re waiting: it lapses after 5 days.",
+          ),
+        ],
+        button: "See the request",
+      };
+    }
+    case "rate_request_accepted": {
+      const price = kobo(d.total_kobo);
+      return {
+        subject: `${name} accepted your request for ${requestLine}`,
+        blocks: [
+          p(`Good news: ${name} accepted your request for ${requestLine}.`),
+          p(
+            price === null
+              ? "Pay within 48 hours and the work can start. Your payment is held in escrow until you accept the finished work."
+              : `Pay within 48 hours and the work can start. You’ll pay ${formatNaira(feeExample(price).businessPaysKobo)}: ${formatNaira(price)} for the work plus our 5% fee. Your payment is held in escrow until you accept the finished work.`,
+          ),
+        ],
+        button: "Pay now",
+      };
+    }
+    case "rate_request_declined":
+      return {
+        subject: `${name} declined your request for ${requestLine}`,
+        blocks: [
+          p(
+            `${name} can’t take your request for ${requestLine} this time. You haven’t been charged anything.`,
+          ),
+          ...quote(`From ${name}`, text(d.reason)),
+          p(
+            "You can look at other creators, or send a new request to someone else.",
+          ),
+        ],
+        button: "See your requests",
+      };
+    case "rate_request_lapsed":
+      return {
+        subject: `${name} didn’t answer your request for ${requestLine}`,
+        blocks: [
+          p(
+            `${name} didn’t answer your request for ${requestLine} within 5 days, so it has lapsed. You haven’t been charged anything.`,
+          ),
+          p(
+            "You’re free to send them another request, or look at other creators.",
+          ),
+        ],
+        button: "See your requests",
+      };
+
     // Chat ------------------------------------------------------------------
     case "new_message": {
       const count = typeof d.count === "number" && d.count > 1 ? d.count : 1;
@@ -948,7 +1087,9 @@ function settledCopy(
           p(`${name} has withdrawn from ${which} after starting the work.`),
           ...moneyBlock,
           p(
-            "Your applicants are still there if you’d like to hire someone else.",
+            d.rate_card === true
+              ? "Want to try again? Send a new request from their profile, or ask another creator."
+              : "Your applicants are still there if you’d like to hire someone else.",
           ),
         ],
         button: "See the hire",

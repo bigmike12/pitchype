@@ -13,6 +13,11 @@ export const LEDGER_EVENTS = [
   "payout_failed",
   "paystack_fee",
   "correction",
+  "hype_received",
+  "hype_cleared",
+  "hype_released_early",
+  "hype_reversed",
+  "hype_debt_paid",
 ] as const;
 
 export type LedgerEvent = (typeof LEDGER_EVENTS)[number];
@@ -45,8 +50,8 @@ function uuid(params: Params, name: string): string | null {
   return UUID.test(value) ? value.toLowerCase() : null;
 }
 
-function day(params: Params, name: string): string | null {
-  const value = first(params, name);
+/** A real calendar day, YYYY-MM-DD, or null. */
+export function calendarDay(value: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   // Rejects 2026-13-45 and 2026-02-30: the date must survive a round trip.
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -54,6 +59,10 @@ function day(params: Params, name: string): string | null {
     parsed.toISOString().slice(0, 10) === value
     ? value
     : null;
+}
+
+function day(params: Params, name: string): string | null {
+  return calendarDay(first(params, name));
 }
 
 export function parseLedgerFilter(params: Params): ParsedLedgerFilter {

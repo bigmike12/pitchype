@@ -24,7 +24,12 @@ afterEach(() => {
   console.error = realConsoleError;
 });
 
-const ALL_ON = { applications: true, campaigns: true, messages: true };
+const ALL_ON = {
+  applications: true,
+  campaigns: true,
+  messages: true,
+  hypes: true,
+};
 
 function due(overrides: {
   id?: string;
@@ -131,7 +136,12 @@ test("only switchable kinds say the email can be switched off", async () => {
 });
 
 test("an always-send kind ignores switched-off preferences", async () => {
-  const off = { applications: false, campaigns: false, messages: false };
+  const off = {
+    applications: false,
+    campaigns: false,
+    messages: false,
+    hypes: false,
+  };
   const { deps, sent } = fakes([due({ preferences: off })]);
   const result = await sendDueEmails(deps);
   assert.equal(sent.length, 1);
@@ -299,4 +309,22 @@ test("sendDueEmailsSafely swallows a claim failure", async () => {
   };
   await sendDueEmailsSafely(deps);
   assert.deepEqual(logged, ["send-emails: Error"]);
+});
+
+test("Hype email follows its own switch, but a reversed Hype always sends", async () => {
+  const preferences = { ...ALL_ON, hypes: false };
+  const received = due({
+    kind: "hype_received",
+    preferences,
+    data: { supporterName: "Ada", amountKobo: 100_000, netKobo: 95_000 },
+  });
+  const reversed = due({
+    kind: "hype_reversed",
+    preferences,
+    data: { amountKobo: 100_000, takenKobo: 95_000, debtKobo: 0 },
+  });
+  const { deps, sent } = fakes([received, reversed]);
+  await sendDueEmails(deps);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /reversed/);
 });

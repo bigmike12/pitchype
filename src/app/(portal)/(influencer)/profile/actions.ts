@@ -31,6 +31,7 @@ import {
   updateCreatorAbout,
   updateSample,
 } from "@/lib/db/creators";
+import { refreshHubOf } from "@/lib/db/hub";
 import { requestVerification, submitVerification } from "@/lib/db/verification";
 import { isUuid, text, type FormState } from "@/lib/form-data";
 import {
@@ -79,6 +80,7 @@ export async function saveAboutAction(
     logFailure("about", error);
     return { status: "error", message: SAVE_FAILED };
   }
+  await refreshHubOf(user.id);
   refresh();
   return { status: "success", message: "Saved." };
 }
@@ -99,6 +101,7 @@ export async function savePlatformAction(
     logFailure("platform", error);
     return { status: "error", message: SAVE_FAILED, values: valuesOf(form) };
   }
+  await refreshHubOf(user.id);
   refresh();
   // Show what was stored ("bayo.cooks"), not what was typed (a pasted link).
   return {
@@ -116,6 +119,7 @@ export async function removePlatformAction(form: FormData): Promise<void> {
   const platform = text(form, "platform");
   if (!isPlatform(platform)) return;
   await removePlatform(user.id, platform);
+  await refreshHubOf(user.id);
   refresh();
 }
 
@@ -161,6 +165,7 @@ export async function setPublishedAction(form: FormData): Promise<void> {
     }
   }
   await setCreatorPublished(user.id, publish);
+  await refreshHubOf(user.id);
   refresh();
 }
 
@@ -232,6 +237,7 @@ export async function uploadPhotoAction(
     logFailure("photo", error);
     return { status: "error", message: SAVE_FAILED };
   }
+  await refreshHubOf(user.id);
   refresh();
   return { status: "success", message: "Photo updated." };
 }
@@ -244,6 +250,7 @@ export async function removePhotoAction(): Promise<void> {
   await deleteProfilePhoto(profile.mediaKey, profile.photoVersion).catch(
     (error) => logFailure("photo delete", error),
   );
+  await refreshHubOf(user.id);
   refresh();
 }
 
@@ -292,6 +299,7 @@ export async function uploadCoverAction(
         logFailure("old cover delete", error),
       );
     }
+    await refreshHubOf(user.id);
   } catch (error) {
     logFailure("cover", error);
     return { status: "error", message: SAVE_FAILED };
@@ -308,6 +316,7 @@ export async function removeCoverAction(): Promise<void> {
   await deleteCover(profile.mediaKey, profile.coverVersion).catch((error) =>
     logFailure("cover delete", error),
   );
+  await refreshHubOf(user.id);
   refresh();
 }
 

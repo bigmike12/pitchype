@@ -9,6 +9,7 @@ export type NavIcon =
   | "campaigns"
   | "creators"
   | "applications"
+  | "requests"
   | "board"
   | "profile"
   | "inbox"
@@ -26,7 +27,9 @@ export type NavIcon =
   | "ledger"
   | "reconciliation"
   | "feedback"
-  | "homepage";
+  | "homepage"
+  | "hub"
+  | "hypes";
 
 /** What waits on an admin, one count per admin link that shows one. */
 export type AdminAttention = {
@@ -91,6 +94,12 @@ const NAV: Record<PortalRole, NavItem[]> = {
       group: "Hiring",
     },
     {
+      href: "/business/requests",
+      label: "Requests",
+      icon: "requests",
+      group: "Hiring",
+    },
+    {
       href: "/business/creators",
       label: "Find creators",
       icon: "creators",
@@ -120,7 +129,10 @@ const NAV: Record<PortalRole, NavItem[]> = {
       group: "Work",
       under: ["/jobs"],
     },
+    { href: "/requests", label: "Requests", icon: "requests", group: "Work" },
     { href: "/inbox", label: "Inbox", icon: "inbox", group: "Work" },
+    { href: "/my-page", label: "My page", icon: "hub", group: "Creator Hub" },
+    { href: "/hypes", label: "Hypes", icon: "hypes", group: "Creator Hub" },
     { href: "/wallet", label: "Wallet", icon: "wallet", group: "Money" },
     { href: "/profile", label: "Your profile", icon: "profile", group: "You" },
     { href: "/feedback", label: "Feedback", icon: "feedback", group: "Help" },

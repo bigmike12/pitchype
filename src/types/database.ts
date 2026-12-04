@@ -467,6 +467,7 @@ export type Database = {
           published_at: string | null
           removed_reason: string | null
           review_note: string | null
+          source: string
           states: unknown[]
           status: Database["public"]["Enums"]["campaign_status"]
           submitted_at: string | null
@@ -502,6 +503,7 @@ export type Database = {
           published_at?: string | null
           removed_reason?: string | null
           review_note?: string | null
+          source?: string
           states?: unknown[]
           status?: Database["public"]["Enums"]["campaign_status"]
           submitted_at?: string | null
@@ -537,6 +539,7 @@ export type Database = {
           published_at?: string | null
           removed_reason?: string | null
           review_note?: string | null
+          source?: string
           states?: unknown[]
           status?: Database["public"]["Enums"]["campaign_status"]
           submitted_at?: string | null
@@ -1045,6 +1048,11 @@ export type Database = {
           business_fee_bps: number
           created_at: string
           creator_fee_bps: number
+          hype_early_release_bps: number
+          hype_fee_bps: number
+          hype_hold_days: number
+          hype_max_kobo: number
+          hype_min_kobo: number
           id: string
           min_fee_kobo: number
           min_payout_kobo: number
@@ -1057,6 +1065,11 @@ export type Database = {
           business_fee_bps: number
           created_at?: string
           creator_fee_bps: number
+          hype_early_release_bps?: number
+          hype_fee_bps?: number
+          hype_hold_days?: number
+          hype_max_kobo?: number
+          hype_min_kobo?: number
           id?: string
           min_fee_kobo: number
           min_payout_kobo: number
@@ -1069,6 +1082,11 @@ export type Database = {
           business_fee_bps?: number
           created_at?: string
           creator_fee_bps?: number
+          hype_early_release_bps?: number
+          hype_fee_bps?: number
+          hype_hold_days?: number
+          hype_max_kobo?: number
+          hype_min_kobo?: number
           id?: string
           min_fee_kobo?: number
           min_payout_kobo?: number
@@ -1138,6 +1156,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      handle_reservations: {
+        Row: {
+          email: string
+          expires_at: string
+          handle: string
+        }
+        Insert: {
+          email: string
+          expires_at: string
+          handle: string
+        }
+        Update: {
+          email?: string
+          expires_at?: string
+          handle?: string
+        }
+        Relationships: []
       }
       hire_checkpoints: {
         Row: {
@@ -1230,6 +1266,226 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "listed_creators"
             referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      hub_daily_visits: {
+        Row: {
+          day: string
+          user_id: string
+          visitor_hash: string
+        }
+        Insert: {
+          day: string
+          user_id: string
+          visitor_hash: string
+        }
+        Update: {
+          day?: string
+          user_id?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_daily_visits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hub_link_clicks: {
+        Row: {
+          day: string
+          link_id: string
+          visitor_hash: string
+        }
+        Insert: {
+          day: string
+          link_id: string
+          visitor_hash: string
+        }
+        Update: {
+          day?: string
+          link_id?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_link_clicks_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "hub_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hub_links: {
+        Row: {
+          created_at: string
+          featured: boolean
+          id: string
+          position: number
+          title: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          featured?: boolean
+          id?: string
+          position: number
+          title: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          featured?: boolean
+          id?: string
+          position?: number
+          title?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "hub_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      hub_social_links: {
+        Row: {
+          platform: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          platform: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          platform?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_social_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "hub_social_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      hypes: {
+        Row: {
+          amount_kobo: number
+          anonymous: boolean
+          charge_kobo: number
+          clears_at: string | null
+          created_at: string
+          creator_id: string
+          disputed_at: string | null
+          email: string
+          fee_config_id: string
+          fee_kobo: number
+          hidden_from_supporters: boolean
+          id: string
+          message: string | null
+          net_kobo: number
+          paid_at: string | null
+          receipt_sent_at: string | null
+          reference: string
+          release_group_id: string | null
+          reversed_at: string | null
+          status: Database["public"]["Enums"]["hype_status"]
+          supporter_name: string | null
+          total_kobo: number
+        }
+        Insert: {
+          amount_kobo: number
+          anonymous: boolean
+          charge_kobo: number
+          clears_at?: string | null
+          created_at?: string
+          creator_id: string
+          disputed_at?: string | null
+          email: string
+          fee_config_id: string
+          fee_kobo: number
+          hidden_from_supporters?: boolean
+          id?: string
+          message?: string | null
+          net_kobo: number
+          paid_at?: string | null
+          receipt_sent_at?: string | null
+          reference: string
+          release_group_id?: string | null
+          reversed_at?: string | null
+          status?: Database["public"]["Enums"]["hype_status"]
+          supporter_name?: string | null
+          total_kobo: number
+        }
+        Update: {
+          amount_kobo?: number
+          anonymous?: boolean
+          charge_kobo?: number
+          clears_at?: string | null
+          created_at?: string
+          creator_id?: string
+          disputed_at?: string | null
+          email?: string
+          fee_config_id?: string
+          fee_kobo?: number
+          hidden_from_supporters?: boolean
+          id?: string
+          message?: string | null
+          net_kobo?: number
+          paid_at?: string | null
+          receipt_sent_at?: string | null
+          reference?: string
+          release_group_id?: string | null
+          reversed_at?: string | null
+          status?: Database["public"]["Enums"]["hype_status"]
+          supporter_name?: string | null
+          total_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hypes_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hypes_fee_config_id_fkey"
+            columns: ["fee_config_id"]
+            isOneToOne: false
+            referencedRelation: "fee_config"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1428,6 +1684,7 @@ export type Database = {
           followers_updated_at: string
           handle: string
           platform: Database["public"]["Enums"]["social_platform"]
+          show_on_hub: boolean
           updated_at: string
           user_id: string
         }
@@ -1437,6 +1694,7 @@ export type Database = {
           followers_updated_at?: string
           handle: string
           platform: Database["public"]["Enums"]["social_platform"]
+          show_on_hub?: boolean
           updated_at?: string
           user_id: string
         }
@@ -1446,6 +1704,7 @@ export type Database = {
           followers_updated_at?: string
           handle?: string
           platform?: Database["public"]["Enums"]["social_platform"]
+          show_on_hub?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -1474,8 +1733,17 @@ export type Database = {
           cover_version: number | null
           created_at: string
           display_name: string
+          handle_change_available: boolean
+          handle_change_used_at: string | null
           hidden_at: string | null
           hidden_reason: string | null
+          hub_accent: Database["public"]["Enums"]["hub_accent"]
+          hub_published: boolean
+          hub_sections: string[]
+          hub_theme: Database["public"]["Enums"]["hub_theme"]
+          hype_early_release_blocked_at: string | null
+          hype_early_release_blocked_reason: string | null
+          hype_enabled: boolean
           media_key: string
           niches: string[]
           photo_version: number | null
@@ -1493,8 +1761,17 @@ export type Database = {
           cover_version?: number | null
           created_at?: string
           display_name: string
+          handle_change_available?: boolean
+          handle_change_used_at?: string | null
           hidden_at?: string | null
           hidden_reason?: string | null
+          hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_published?: boolean
+          hub_sections?: string[]
+          hub_theme?: Database["public"]["Enums"]["hub_theme"]
+          hype_early_release_blocked_at?: string | null
+          hype_early_release_blocked_reason?: string | null
+          hype_enabled?: boolean
           media_key?: string
           niches?: string[]
           photo_version?: number | null
@@ -1512,8 +1789,17 @@ export type Database = {
           cover_version?: number | null
           created_at?: string
           display_name?: string
+          handle_change_available?: boolean
+          handle_change_used_at?: string | null
           hidden_at?: string | null
           hidden_reason?: string | null
+          hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_published?: boolean
+          hub_sections?: string[]
+          hub_theme?: Database["public"]["Enums"]["hub_theme"]
+          hype_early_release_blocked_at?: string | null
+          hype_early_release_blocked_reason?: string | null
+          hype_enabled?: boolean
           media_key?: string
           niches?: string[]
           photo_version?: number | null
@@ -1544,6 +1830,7 @@ export type Database = {
           event_type: string
           fee_config_id: string
           group_id: string
+          hype_id: string | null
           id: string
           owner_user_id: string | null
           payment_id: string | null
@@ -1560,6 +1847,7 @@ export type Database = {
           event_type: string
           fee_config_id: string
           group_id: string
+          hype_id?: string | null
           id?: string
           owner_user_id?: string | null
           payment_id?: string | null
@@ -1576,6 +1864,7 @@ export type Database = {
           event_type?: string
           fee_config_id?: string
           group_id?: string
+          hype_id?: string | null
           id?: string
           owner_user_id?: string | null
           payment_id?: string | null
@@ -1603,6 +1892,13 @@ export type Database = {
             columns: ["fee_config_id"]
             isOneToOne: false
             referencedRelation: "fee_config"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_hype_fk"
+            columns: ["hype_id"]
+            isOneToOne: false
+            referencedRelation: "hypes"
             referencedColumns: ["id"]
           },
           {
@@ -1848,18 +2144,21 @@ export type Database = {
         Row: {
           email_applications: boolean
           email_campaigns: boolean
+          email_hypes: boolean
           email_messages: boolean
           user_id: string
         }
         Insert: {
           email_applications?: boolean
           email_campaigns?: boolean
+          email_hypes?: boolean
           email_messages?: boolean
           user_id: string
         }
         Update: {
           email_applications?: boolean
           email_campaigns?: boolean
+          email_hypes?: boolean
           email_messages?: boolean
           user_id?: string
         }
@@ -2280,6 +2579,162 @@ export type Database = {
           },
         ]
       }
+      rate_card_lines: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          note: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          position: number
+          price_kobo: number
+          turnaround_days: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          note?: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          position: number
+          price_kobo: number
+          turnaround_days?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["deliverable_kind"]
+          note?: string | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          position?: number
+          price_kobo?: number
+          turnaround_days?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rate_card_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "rate_card_lines_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      rate_card_requests: {
+        Row: {
+          brief: string
+          business_id: string
+          campaign_id: string | null
+          created_at: string
+          creator_id: string
+          decided_at: string | null
+          decline_reason: string | null
+          engagement_id: string | null
+          expires_at: string
+          id: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          line_id: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          quantity: number
+          status: Database["public"]["Enums"]["rate_request_status"]
+          turnaround_days: number
+          unit_price_kobo: number
+          updated_at: string
+        }
+        Insert: {
+          brief: string
+          business_id: string
+          campaign_id?: string | null
+          created_at?: string
+          creator_id: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          engagement_id?: string | null
+          expires_at: string
+          id?: string
+          kind: Database["public"]["Enums"]["deliverable_kind"]
+          line_id?: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          quantity: number
+          status?: Database["public"]["Enums"]["rate_request_status"]
+          turnaround_days: number
+          unit_price_kobo: number
+          updated_at?: string
+        }
+        Update: {
+          brief?: string
+          business_id?: string
+          campaign_id?: string | null
+          created_at?: string
+          creator_id?: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          engagement_id?: string | null
+          expires_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["deliverable_kind"]
+          line_id?: string | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          quantity?: number
+          status?: Database["public"]["Enums"]["rate_request_status"]
+          turnaround_days?: number
+          unit_price_kobo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rate_card_requests_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_card_requests_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "rate_card_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limit_hits: {
         Row: {
           hit_at: string
@@ -2375,6 +2830,32 @@ export type Database = {
           },
           {
             foreignKeyName: "screenings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      slug_redirects: {
+        Row: {
+          created_at: string
+          old_slug: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          old_slug: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          old_slug?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slug_redirects_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
@@ -2776,7 +3257,9 @@ export type Database = {
       }
     }
     Functions: {
+      abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
+      accept_rate_request: { Args: { request: string }; Returns: string }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
       add_dispute_statement: {
@@ -2787,6 +3270,18 @@ export type Database = {
           links: string[]
         }
         Returns: string
+      }
+      admin_creator_debts: {
+        Args: never
+        Returns: {
+          blocked_at: string
+          blocked_reason: string
+          creator_id: string
+          debt_kobo: number
+          display_name: string
+          early_release_blocked: boolean
+          handle: string
+        }[]
       }
       admin_engagement_trail: { Args: { engagement: string }; Returns: Json }
       admin_feedback_requests: {
@@ -2808,6 +3303,11 @@ export type Database = {
           title: string
         }[]
       }
+      admin_hype_totals: {
+        Args: { from_at: string; to_at: string }
+        Returns: Json
+      }
+      admin_hype_trail: { Args: { hype: string }; Returns: Json }
       admin_ledger: {
         Args: {
           engagement: string
@@ -2820,7 +3320,22 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_list_hypes: {
+        Args: {
+          creator: string
+          from_at: string
+          page: number
+          reference: string
+          status: Database["public"]["Enums"]["hype_status"]
+          to_at: string
+        }
+        Returns: Json
+      }
       admin_platform_overview: { Args: never; Returns: Json }
+      admin_set_early_release_block: {
+        Args: { blocked: boolean; creator: string; reason: string }
+        Returns: undefined
+      }
       all_distinct: { Args: { items: string[] }; Returns: boolean }
       allow_identity_retry: {
         Args: { person: string; reason: string }
@@ -2879,6 +3394,7 @@ export type Database = {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
       }
+      change_handle_once: { Args: { new_handle: string }; Returns: string }
       check_standing: { Args: { person: string }; Returns: undefined }
       checkpoint_applicability: {
         Args: { due_on: string; started: string }
@@ -2892,6 +3408,7 @@ export type Database = {
           email: string
           email_applications: boolean
           email_campaigns: boolean
+          email_hypes: boolean
           email_messages: boolean
           id: string
           kind: string
@@ -2901,11 +3418,17 @@ export type Database = {
           role: string
         }[]
       }
+      claim_hype_receipt: { Args: { hype_reference: string }; Returns: Json }
       clean_note: { Args: { note: string }; Returns: string }
       clean_reason: { Args: { reason: string }; Returns: string }
       clear_cover: {
         Args: { creator: string; reason: string }
         Returns: number
+      }
+      clear_due_hypes: { Args: { person?: string }; Returns: number }
+      clear_hype_dispute: {
+        Args: { event_key: string; reference: string }
+        Returns: string
       }
       click_settles_at: { Args: { deliver_by: string }; Returns: string }
       click_window_end: { Args: { deliver_by: string }; Returns: string }
@@ -2953,8 +3476,12 @@ export type Database = {
       creator_wallet_summary: {
         Args: { person: string }
         Returns: {
+          debt_kobo: number
           earned_kobo: number
           fee_kobo: number
+          held_kobo: number
+          hypes_kobo: number
+          next_clear_at: string
           other_kobo: number
           payouts_kobo: number
         }[]
@@ -2965,6 +3492,11 @@ export type Database = {
           business_fee_bps: number
           created_at: string
           creator_fee_bps: number
+          hype_early_release_bps: number
+          hype_fee_bps: number
+          hype_hold_days: number
+          hype_max_kobo: number
+          hype_min_kobo: number
           id: string
           min_fee_kobo: number
           min_payout_kobo: number
@@ -2998,6 +3530,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      decline_rate_request: {
+        Args: { reason?: string; request: string }
+        Returns: undefined
+      }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       deliverable_kind_allowed: {
@@ -3018,6 +3554,7 @@ export type Database = {
         Returns: string
       }
       display_name_of: { Args: { person: string }; Returns: string }
+      early_release_preview: { Args: never; Returns: Json }
       edit_application: {
         Args: { application: string; note: string; proposed_price_kobo: number }
         Returns: undefined
@@ -3100,6 +3637,9 @@ export type Database = {
           user_id: string
         }[]
       }
+      handle_availability: { Args: { h: string }; Returns: string }
+      handle_in_use: { Args: { h: string }; Returns: boolean }
+      handle_is_reserved: { Args: { h: string }; Returns: boolean }
       held_places: { Args: { campaign: string }; Returns: number }
       hide_portfolio_sample: {
         Args: { reason: string; sample: string }
@@ -3120,6 +3660,36 @@ export type Database = {
           state: string
         }[]
       }
+      hub_page: { Args: { h: string }; Returns: Json }
+      hub_sections_valid: { Args: { sections: string[] }; Returns: boolean }
+      hub_stats: { Args: never; Returns: Json }
+      hub_supporters: {
+        Args: { h: string }
+        Returns: {
+          message: string
+          paid_at: string
+          supporter_name: string
+        }[]
+      }
+      hub_visible: {
+        Args: { p: Database["public"]["Tables"]["influencer_profiles"]["Row"] }
+        Returns: boolean
+      }
+      hype_amounts: {
+        Args: {
+          amount: number
+          cfg: Database["public"]["Tables"]["fee_config"]["Row"]
+        }
+        Returns: Record<string, unknown>
+      }
+      hype_charge: {
+        Args: {
+          amount: number
+          cfg: Database["public"]["Tables"]["fee_config"]["Row"]
+        }
+        Returns: number
+      }
+      hype_creator: { Args: { hype_reference: string }; Returns: Json }
       identity_attempt_state: {
         Args: { check_kind: string; person: string }
         Returns: Json
@@ -3159,6 +3729,8 @@ export type Database = {
       }
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
+      lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
+      lapse_rate_requests: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
       lift_suspension: {
@@ -3171,6 +3743,13 @@ export type Database = {
           link: Database["public"]["Tables"]["tracked_links"]["Row"]
         }
         Returns: Json
+      }
+      list_hub_handles: {
+        Args: never
+        Returns: {
+          handle: string
+          updated_at: string
+        }[]
       }
       list_open_campaigns: {
         Args: {
@@ -3194,7 +3773,15 @@ export type Database = {
         Args: { main_number: number; request_id: string }
         Returns: undefined
       }
+      mark_hype_disputed: {
+        Args: { event_key: string; reference: string }
+        Returns: string
+      }
       mark_notifications_read: { Args: { ids?: string[] }; Returns: number }
+      move_rate_line: {
+        Args: { dir: string; line: string }
+        Returns: undefined
+      }
       my_applications: { Args: never; Returns: Json }
       my_blocks: { Args: never; Returns: Json }
       my_conversations: { Args: never; Returns: Json }
@@ -3212,6 +3799,36 @@ export type Database = {
           title: string
         }[]
       }
+      my_hype_totals: {
+        Args: never
+        Returns: {
+          amount_kobo: number
+          hypes: number
+          net_kobo: number
+        }[]
+      }
+      my_hypes: {
+        Args: never
+        Returns: {
+          amount_kobo: number
+          anonymous: boolean
+          charge_kobo: number
+          clears_at: string
+          created_at: string
+          disputed_at: string
+          fee_kobo: number
+          hidden_from_supporters: boolean
+          id: string
+          message: string
+          net_kobo: number
+          paid_at: string
+          reference: string
+          reversed_at: string
+          status: Database["public"]["Enums"]["hype_status"]
+          supporter_name: string
+          total_kobo: number
+        }[]
+      }
       my_identity_checks: {
         Args: never
         Returns: {
@@ -3226,6 +3843,7 @@ export type Database = {
           status: string
         }[]
       }
+      my_rate_requests: { Args: never; Returns: Json }
       new_link_code: { Args: never; Returns: string }
       new_verification_code: { Args: never; Returns: string }
       non_delivery_dispute_at: {
@@ -3251,17 +3869,23 @@ export type Database = {
         }
         Returns: string
       }
+      pay_creator_debt: { Args: never; Returns: Json }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
       }
       payment_in_flight: { Args: { engagement: string }; Returns: boolean }
+      paystack_charge: {
+        Args: { charged: number; rate: Json }
+        Returns: number
+      }
       post_ledger_group: {
         Args: {
           actor: string
           config: string
           engagement: string
           event_type: string
+          hype?: string
           lines: Json
           payment: string
           payout: string
@@ -3276,6 +3900,15 @@ export type Database = {
           url: string
         }
         Returns: boolean
+      }
+      public_rate_card: { Args: { h: string }; Returns: Json }
+      rate_line_text: {
+        Args: {
+          of_kind: Database["public"]["Enums"]["deliverable_kind"]
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          qty: number
+        }
+        Returns: string
       }
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
@@ -3312,6 +3945,26 @@ export type Database = {
           file_ids: string[]
           links: string[]
           note: string
+        }
+        Returns: string
+      }
+      record_hub_link_click: {
+        Args: { link: string; visitor: string }
+        Returns: string
+      }
+      record_hub_view: {
+        Args: { h: string; visitor: string }
+        Returns: undefined
+      }
+      record_hype_payment: {
+        Args: {
+          currency: string
+          event_key: string
+          paid_at: string
+          paid_kobo: number
+          payload: Json
+          paystack_fee_kobo: number
+          reference: string
         }
         Returns: string
       }
@@ -3365,6 +4018,10 @@ export type Database = {
         Returns: undefined
       }
       relax_standing: { Args: { person: string }; Returns: undefined }
+      release_held_hypes_early: {
+        Args: { expected_held_kobo: number }
+        Returns: Json
+      }
       release_if_overdue: {
         Args: { e: Database["public"]["Tables"]["engagements"]["Row"] }
         Returns: boolean
@@ -3408,6 +4065,10 @@ export type Database = {
       }
       request_payout: { Args: { amount_kobo: number }; Returns: string }
       require_admin: { Args: never; Returns: string }
+      reserve_handle: {
+        Args: { for_email: string; h: string }
+        Returns: string
+      }
       resolve_campaign_report: {
         Args: { report_id: string }
         Returns: undefined
@@ -3415,6 +4076,15 @@ export type Database = {
       resolve_profile_report: {
         Args: { report_id: string }
         Returns: undefined
+      }
+      reverse_hype: {
+        Args: {
+          chargeback_fee_kobo: number
+          event_key: string
+          reference: string
+          refunded_kobo: number
+        }
+        Returns: Json
       }
       review_handle_verification: {
         Args: { approve: boolean; follower_count?: number; request_id: string }
@@ -3484,9 +4154,15 @@ export type Database = {
         Returns: string
       }
       save_email_preferences: {
-        Args: { applications: boolean; campaigns: boolean; messages: boolean }
+        Args: {
+          applications: boolean
+          campaigns: boolean
+          hypes?: boolean
+          messages: boolean
+        }
         Returns: undefined
       }
+      save_hub_links: { Args: { links: Json }; Returns: undefined }
       screening_facts: { Args: { person: string }; Returns: Json }
       screening_state: { Args: { person: string }; Returns: string }
       search_creators: {
@@ -3521,6 +4197,10 @@ export type Database = {
         Args: { body: string; conversation: string; dedupe: string }
         Returns: Json
       }
+      send_rate_request: {
+        Args: { brief: string; line: string; qty: number }
+        Returns: string
+      }
       send_review_reminders: { Args: never; Returns: number }
       set_application_rate: {
         Args: { application: string; rate_kobo: number }
@@ -3538,8 +4218,13 @@ export type Database = {
         Args: { new_status: string; note: string; request_id: string }
         Returns: undefined
       }
+      set_first_handle: { Args: { new_handle: string }; Returns: string }
       set_home_creator_picks: {
         Args: { creator_slugs: string[] }
+        Returns: undefined
+      }
+      set_hype_hidden: {
+        Args: { hidden: boolean; hype: string }
         Returns: undefined
       }
       set_identity_checks_required: {
@@ -3585,6 +4270,7 @@ export type Database = {
         Returns: undefined
       }
       ship_feedback: { Args: { main: string }; Returns: undefined }
+      slug_redirect_target: { Args: { old: string }; Returns: string }
       standing_problem: { Args: { person: string }; Returns: string }
       standing_review: { Args: never; Returns: Json }
       start_conversation: {
@@ -3592,6 +4278,17 @@ export type Database = {
         Returns: string
       }
       start_engagement: { Args: { engagement: string }; Returns: undefined }
+      start_hype: {
+        Args: {
+          amount: number
+          anonymous: boolean
+          creator: string
+          email: string
+          message: string
+          supporter_name: string
+        }
+        Returns: Json
+      }
       start_identity_check: {
         Args: { kind: string; legal_name: string }
         Returns: Json
@@ -3697,6 +4394,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: undefined
       }
+      withdraw_rate_request: { Args: { request: string }; Returns: undefined }
       write_checkpoint_evidence: {
         Args: {
           captured_on: string
@@ -3762,6 +4460,24 @@ export type Database = {
         | "cancelled"
         | "refunded"
       follower_range: "1k_5k" | "5k_10k" | "10k_50k" | "50k_100k" | "100k_plus"
+      hub_accent:
+        | "violet"
+        | "coral"
+        | "lime"
+        | "ocean"
+        | "rose"
+        | "amber"
+        | "forest"
+        | "ink"
+      hub_theme: "porcelain" | "aurora" | "midnight" | "bold"
+      hype_status:
+        | "started"
+        | "held"
+        | "cleared"
+        | "released_early"
+        | "reversed"
+        | "abandoned"
+        | "needs_review"
       moderation_event_kind:
         | "strike"
         | "strike_voided"
@@ -3819,7 +4535,20 @@ export type Database = {
         | "cover_removed"
         | "feedback_shipped"
         | "campaign_attachment_removed"
+        | "hype_received"
+        | "hype_reversed"
+        | "hype_debt_cleared"
+        | "rate_request_received"
+        | "rate_request_accepted"
+        | "rate_request_declined"
+        | "rate_request_lapsed"
       payment_model: "fixed" | "per_click"
+      rate_request_status:
+        | "pending"
+        | "accepted"
+        | "declined"
+        | "lapsed"
+        | "withdrawn"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -4002,6 +4731,26 @@ export const Constants = {
         "refunded",
       ],
       follower_range: ["1k_5k", "5k_10k", "10k_50k", "50k_100k", "100k_plus"],
+      hub_accent: [
+        "violet",
+        "coral",
+        "lime",
+        "ocean",
+        "rose",
+        "amber",
+        "forest",
+        "ink",
+      ],
+      hub_theme: ["porcelain", "aurora", "midnight", "bold"],
+      hype_status: [
+        "started",
+        "held",
+        "cleared",
+        "released_early",
+        "reversed",
+        "abandoned",
+        "needs_review",
+      ],
       moderation_event_kind: [
         "strike",
         "strike_voided",
@@ -4060,8 +4809,22 @@ export const Constants = {
         "cover_removed",
         "feedback_shipped",
         "campaign_attachment_removed",
+        "hype_received",
+        "hype_reversed",
+        "hype_debt_cleared",
+        "rate_request_received",
+        "rate_request_accepted",
+        "rate_request_declined",
+        "rate_request_lapsed",
       ],
       payment_model: ["fixed", "per_click"],
+      rate_request_status: [
+        "pending",
+        "accepted",
+        "declined",
+        "lapsed",
+        "withdrawn",
+      ],
       report_reason: [
         "inappropriate_photo",
         "impersonation",

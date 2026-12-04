@@ -33,6 +33,8 @@
   /* Borders of inputs and pills: 3:1 against white, canvas and soft. */
   --color-field: #85858d;
   --color-danger: #b3261e;
+  /* Good news in a field: the border, tick and words when a handle is free. 5:1 on white. */
+  --color-success: #15803d;
 
   /* Brand. Coral is the mark; the pastels are fills (ink text only);
      violet is the one saturated accent (gradient text, progress, glows). */
@@ -71,10 +73,22 @@
 
   --animate-float: float 9s ease-in-out infinite;
   --animate-float-slow: float 12s ease-in-out -3s infinite;
-  --animate-marquee: marquee var(--marquee-duration, 90s) linear infinite;
   --animate-aurora: aurora 40s ease-in-out infinite alternate;
   --animate-pulse-dot: pulse-dot 3.2s ease-out infinite;
   --animate-shimmer: shimmer 2.8s ease-in-out infinite;
+}
+
+/*
+ * Inline, so the utility carries the value itself: a lane's own
+ * --marquee-duration and --marquee-direction (reverse runs it the other way)
+ * then apply. A plain @theme value is resolved once on :root, where neither
+ * is set.
+ */
+@theme inline {
+  --animate-marquee: marquee var(--marquee-duration, 90s) linear infinite
+    var(--marquee-direction, normal);
+  --animate-marquee-y: marquee-y var(--marquee-duration, 90s) linear infinite
+    var(--marquee-direction, normal);
 }
 
 /* Keyframes live outside @theme so they are always emitted. */
@@ -104,6 +118,13 @@
 @keyframes marquee {
   to {
     transform: translateX(-50%);
+  }
+}
+
+/* The same loop, upwards: the track holds its cards twice. */
+@keyframes marquee-y {
+  to {
+    transform: translateY(-50%);
   }
 }
 
@@ -668,4 +689,113 @@
   border-radius: 999px;
   background: #fff;
   box-shadow: var(--shadow-card);
+}
+
+/* Creator Hub themes (pitchype.me/<handle>; docs/DESIGN_SYSTEM.md, "Creator
+   Hub"). Each theme sets the --hub-* variables the page reads; the accent and
+   its button text come from src/lib/hub.ts as inline variables, because they
+   change per theme. src/lib/hub.test.ts keeps these hex values equal to
+   HUB_THEMES and checks their contrast. */
+:root {
+  --hub-porcelain-ink: #0e0e10;
+  --hub-porcelain-muted: #5c5c64;
+  --hub-porcelain-card: #ffffff;
+  --hub-porcelain-hairline: #e6e6e1;
+
+  --hub-aurora-ink: #0e0e10;
+  --hub-aurora-muted: #55555f;
+  --hub-aurora-card: #fbfaff;
+  --hub-aurora-hairline: #ffffff;
+
+  --hub-midnight-ink: #f3f3f1;
+  --hub-midnight-muted: #a8a8b0;
+  --hub-midnight-card: #1c1c22;
+  --hub-midnight-hairline: #2c2c34;
+
+  --hub-bold-ink: #1a0d05;
+  --hub-bold-muted: #4a2614;
+  --hub-bold-card: #ffe6d6;
+  --hub-bold-hairline: #ffb98f;
+}
+
+.hub-theme-porcelain {
+  --hub-bg: #f8f8f6;
+  --hub-ink: var(--hub-porcelain-ink);
+  --heading: var(--hub-ink);
+  --hub-muted: var(--hub-porcelain-muted);
+  --hub-card: var(--hub-porcelain-card);
+  --hub-hairline: var(--hub-porcelain-hairline);
+  --hub-link-bg: var(--hub-card);
+  --hub-link-text: var(--hub-ink);
+  --hub-link-border: var(--hub-hairline);
+  --hub-radius: var(--radius-card);
+  background: var(--hub-bg);
+}
+
+.hub-theme-aurora {
+  --hub-bg: #f6f4ff;
+  --hub-ink: var(--hub-aurora-ink);
+  --heading: var(--hub-ink);
+  --hub-muted: var(--hub-aurora-muted);
+  --hub-card: var(--hub-aurora-card);
+  --hub-hairline: var(--hub-aurora-hairline);
+  --hub-link-bg: rgb(255 255 255 / 0.65);
+  --hub-link-text: var(--hub-ink);
+  --hub-link-border: var(--hub-hairline);
+  --hub-radius: 999px;
+  background:
+    radial-gradient(120% 80% at 10% 0%, #e6dfff 0%, transparent 60%),
+    radial-gradient(100% 70% at 100% 40%, #ffe2d4 0%, transparent 60%),
+    radial-gradient(100% 70% at 0% 100%, #d6f4e8 0%, transparent 60%),
+    var(--hub-bg);
+}
+
+.hub-theme-midnight {
+  --hub-bg: #0e0e10;
+  --hub-ink: var(--hub-midnight-ink);
+  --heading: var(--hub-ink);
+  --hub-muted: var(--hub-midnight-muted);
+  --hub-card: var(--hub-midnight-card);
+  --hub-hairline: var(--hub-midnight-hairline);
+  --hub-link-bg: var(--hub-card);
+  --hub-link-text: var(--hub-ink);
+  --hub-link-border: var(--hub-hairline);
+  --hub-radius: var(--radius-card);
+  background: var(--hub-bg);
+}
+
+.hub-theme-bold {
+  --hub-bg: #ff7a2f;
+  --hub-ink: var(--hub-bold-ink);
+  --heading: var(--hub-ink);
+  --hub-muted: var(--hub-bold-muted);
+  --hub-card: var(--hub-bold-card);
+  --hub-hairline: var(--hub-bold-hairline);
+  /* Links are dark blocks with page-coloured text (7.3:1). */
+  --hub-link-bg: var(--hub-ink);
+  --hub-link-text: var(--hub-bg);
+  --hub-link-border: var(--hub-ink);
+  --hub-radius: 0.25rem;
+  background: var(--hub-bg);
+}
+
+/* The Hype checkout dialog on a hub page (hype-launcher.tsx): a dim backdrop,
+   and a short slide up when motion is welcome. */
+.hub-hype-dialog::backdrop {
+  background: rgb(14 14 16 / 0.5);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hub-hype-dialog[open] {
+    transition:
+      transform 0.3s ease-out,
+      opacity 0.3s ease-out;
+  }
+
+  @starting-style {
+    .hub-hype-dialog[open] {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
 }

@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/lib/auth";
+import { payCreatorDebt, releaseHeldHypesEarly } from "@/lib/db/hypes";
+import { getCreatorWalletSummary } from "@/lib/db/money";
 import { requestPayout, saveBankAccount } from "@/lib/db/payouts";
 import { text, type FormState } from "@/lib/form-data";
 import {
@@ -20,6 +22,8 @@ import {
 } from "@/lib/money-limits";
 import { parsePayoutAmount } from "@/lib/payout-request";
 import { ensureScreened } from "@/lib/screening";
+import { debtOutstandingText } from "@/lib/hype-wallet";
+import { formatNaira } from "@/lib/money";
 import { refusalText } from "@/lib/refusals";
 
 // Bank account ---------------------------------------------------------------
@@ -184,6 +188,11 @@ export async function requestPayoutAction(
   const result = await requestPayout(amount.kobo);
   refresh();
   if (!result.ok) {
+    if (result.reason === "debt_outstanding") {
+      // Read with the secret-key client for the signed-in creator only.
+      const { debtKobo } = await getCreatorWalletSummary(user.id);
+      return { status: "error", message: debtOutstandingText(debtKobo) };
+    }
     return { status: "error", message: refusalText(result.reason) };
   }
   // The first payout request screens the creator for sanctions and PEP status.
@@ -201,5 +210,51 @@ export async function requestPayoutAction(
   return {
     status: "success",
     message: "Payout requested. You can follow it in the list below.",
+  };
+}
+
+// Hypes ----------------------------------------------------------------------
+
+export type HypeMoneyState = FormState<never>;
+
+/**
+ * Releases every held Hype now, less the early-release fee. The database
+ * works out the amounts at the current fee and clears any due Hypes first,
+ * and refuses if what's held is no longer the amount the page showed the
+ * creator before they confirmed (bound by the button).
+ */
+export async function releaseEarlyAction(
+  shownHeldKobo: number,
+): Promise<HypeMoneyState> {
+  await requireRole("influencer");
+  if (!Number.isSafeInteger(shownHeldKobo) || shownHeldKobo <= 0) {
+    return { status: "error", message: refusalText("amount_changed") };
+  }
+  const result = await releaseHeldHypesEarly(shownHeldKobo);
+  refresh();
+  if (!result.ok) {
+    return { status: "error", message: refusalText(result.reason) };
+  }
+  return {
+    status: "success",
+    message: `${formatNaira(result.value.releasedKobo)} is now in your balance.`,
+  };
+}
+
+/** Pays what the wallet can of a reversed Hype's debt. */
+export async function clearDebtAction(): Promise<HypeMoneyState> {
+  await requireRole("influencer");
+  const result = await payCreatorDebt();
+  refresh();
+  if (!result.ok) {
+    return { status: "error", message: refusalText(result.reason) };
+  }
+  const { paidKobo, debtKobo } = result.value;
+  return {
+    status: "success",
+    message:
+      debtKobo === 0
+        ? `Paid ${formatNaira(paidKobo)}. You don’t owe anything now.`
+        : `Paid ${formatNaira(paidKobo)}. You still owe ${formatNaira(debtKobo)}; the next Hype that clears pays it first.`,
   };
 }

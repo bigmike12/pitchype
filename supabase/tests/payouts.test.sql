@@ -521,12 +521,16 @@ select is((select count(*)::integer from (
   'every group sums to zero');
 select is((select sum(value::bigint) from jsonb_each_text(public.ledger_totals())), 0::numeric,
   'ledger totals sum to zero after every flow');
+-- With the Hype accounts (Creator Hub design §6.8): held Hype money is owed
+-- like a wallet; creator debt is owed to us, so it stands in for cash.
 select ok((select (t ->> 'paystack')::bigint
                   = -((t ->> 'escrow')::bigint + (t ->> 'business_wallet')::bigint + (t ->> 'creator_wallet')::bigint
+                      + coalesce((t ->> 'creator_wallet_held')::bigint, 0)
                       + (t ->> 'payout_in_flight')::bigint + (t ->> 'platform_revenue')::bigint)
                     - (t ->> 'paystack_fees')::bigint
+                    - coalesce((t ->> 'creator_debt')::bigint, 0)
              from public.ledger_totals() t),
-  'cash = escrow + wallets + payouts in flight + revenue − Paystack fees');
+  'cash = escrow + wallets + held + payouts in flight + revenue − Paystack fees − creator debt');
 select is((select count(*)::integer from (
   select owner_user_id from public.ledger_entries where account = 'creator_wallet'
    group by owner_user_id having sum(amount_kobo) > 0) w), 0, 'no creator wallet is overdrawn');

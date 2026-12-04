@@ -1,10 +1,10 @@
 // Which notification kinds are emailed, and which of them a person can switch
 // off. Email is a delivery channel off the notifications table (CLAUDE.md §8):
 // an email means you need to act, or money moved. Everything else can be
-// turned off in three groups. A kind missing here is never emailed, and a test
+// turned off in four groups. A kind missing here is never emailed, and a test
 // fails if describeNotification handles a kind that has no entry.
 
-export type EmailGroup = "applications" | "campaigns" | "messages";
+export type EmailGroup = "applications" | "campaigns" | "messages" | "hypes";
 
 /** "always" kinds are money or deadline emails and ignore the switches. */
 export type EmailPolicy = "always" | EmailGroup;
@@ -13,6 +13,8 @@ export type EmailPreferences = {
   applications: boolean;
   campaigns: boolean;
   messages: boolean;
+  /** Fans' Hypes (creators only); on unless switched off. */
+  hypes: boolean;
 };
 
 /**
@@ -23,6 +25,7 @@ export const DEFAULT_EMAIL_PREFERENCES: EmailPreferences = {
   applications: true,
   campaigns: true,
   messages: false,
+  hypes: true,
 };
 
 export const EMAIL_POLICY: Record<string, EmailPolicy> = {
@@ -41,6 +44,8 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   campaign_sent_back: "campaigns",
 
   new_message: "messages",
+
+  hype_received: "hypes",
 
   application_hired: "always",
   checkpoint_reminder: "always",
@@ -78,6 +83,13 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   identity_needs_review: "always",
   // The person asked to be told by sending the request, and it's rare.
   feedback_shipped: "always",
+  hype_reversed: "always",
+  hype_debt_cleared: "always",
+  // Someone is waiting on an answer, or on being told the answer.
+  rate_request_received: "always",
+  rate_request_accepted: "always",
+  rate_request_declined: "always",
+  rate_request_lapsed: "always",
 };
 
 export function wantsEmail(
@@ -96,5 +108,6 @@ export function parseEmailPreferences(form: FormData): EmailPreferences {
     applications: form.has("applications"),
     campaigns: form.has("campaigns"),
     messages: form.has("messages"),
+    hypes: form.has("hypes"),
   };
 }

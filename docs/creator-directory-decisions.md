@@ -41,6 +41,7 @@ in CLAUDE.md §12.
 - Signed out: display name, avatar, niches, city, platform icons, follower range
   (and since 2026-11-23 the bio, cover, work samples and track record; section 5).
 - Signed in as a business: also handles, starting rate, links to sample posts, and the contact/hire action.
+- **Exception (2026-12-03):** a creator who publishes a rate card has those prices public, on their Hub and on `/creators/<handle>`, for signed-out visitors too: the card exists to be seen, and a brand taps a line to request it. `public_rate_card()` returns lines only for a listed creator. The starting rate stays gated as above, and while a card has an active line it follows the cheapest one.
 - Gating the handles and rates gives businesses a reason to sign up. Gating the whole directory would make the site invisible to search and look empty at launch.
 - Every profile is hidden until the creator chooses to publish it (draft / published state).
 - Creators can opt out of search indexing (`noindex`) for their own page.

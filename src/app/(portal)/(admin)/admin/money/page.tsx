@@ -1,4 +1,10 @@
-import { Banknote, ReceiptText, Scale, ShieldCheck } from "lucide-react";
+import {
+  Banknote,
+  HandHeart,
+  ReceiptText,
+  Scale,
+  ShieldCheck,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -97,6 +103,18 @@ async function Money() {
           icon={Scale}
           tone="sun"
           href="/admin/money/reconciliation"
+        />
+      </div>
+
+      <h2 className="mt-8 mb-3 text-display-md">Fan payments</h2>
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard
+          label="Hypes"
+          value="Fan tips"
+          detail="Totals, holds, reversals and creator debt"
+          icon={HandHeart}
+          tone="rose"
+          href="/admin/money/hypes"
         />
       </div>
     </>

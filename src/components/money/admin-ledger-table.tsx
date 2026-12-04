@@ -22,10 +22,16 @@ function Amount({ kobo }: { kobo: number }) {
   );
 }
 
-function Hire({ id }: { id: string | null }) {
-  if (!id) return <span className="text-muted">None</span>;
+/** A link to the trail of the hire, or of the Hype, the line belongs to. */
+function Trail({ row }: { row: AdminLedgerRow }) {
+  const href = row.engagementId
+    ? `/admin/money/engagements/${row.engagementId}`
+    : row.hypeId
+      ? `/admin/money/hypes/${row.hypeId}`
+      : null;
+  if (!href) return <span className="text-muted">None</span>;
   return (
-    <Link href={`/admin/money/engagements/${id}`} className="link">
+    <Link href={href} className="link">
       Trail
     </Link>
   );
@@ -70,7 +76,7 @@ export function AdminLedgerTable({
                 </p>
               )}
               <p className="mt-1 text-sm">
-                <Hire id={row.engagementId} />
+                <Trail row={row} />
               </p>
             </li>
           ))}
@@ -129,7 +135,7 @@ export function AdminLedgerTable({
                     {row.ownerName ?? <span className="text-muted">None</span>}
                   </td>
                   <td className="px-4 py-3 first:pl-5 last:pr-5">
-                    <Hire id={row.engagementId} />
+                    <Trail row={row} />
                   </td>
                   <td className="px-4 py-3 first:pl-5 last:pr-5 text-right whitespace-nowrap">
                     <Amount kobo={row.amountKobo} />

@@ -44,10 +44,12 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { isRateCardOrder } from "@/lib/db/rate-card";
 import { listSubmissions } from "@/lib/db/submissions";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
 import { formatNaira } from "@/lib/money";
+import { businessHireLinks } from "@/lib/rate-card";
 import { CONTACT_EMAIL } from "@/lib/site";
 
 import { openDisputeAction } from "./actions";
@@ -138,7 +140,10 @@ async function Engagement({ params }: { params: Params }) {
     clickTiming,
   );
   const showReview = status.canReview && toReview !== undefined;
-  const applicationsHref = `/business/campaigns/${engagement.campaign.id}/applications`;
+  const links = businessHireLinks(
+    engagement.campaign,
+    await isRateCardOrder(engagement.campaign.id),
+  );
 
   const timeline = [
     { label: "Approved", at: engagement.approvedAt },
@@ -154,14 +159,7 @@ async function Engagement({ params }: { params: Params }) {
     <>
       <PageHeader
         title={engagement.creator.name}
-        crumbs={[
-          { href: "/business/board", label: "Hiring board" },
-          {
-            href: `/business/campaigns/${engagement.campaign.id}`,
-            label: engagement.campaign.title,
-          },
-          { href: applicationsHref, label: "Applications" },
-        ]}
+        crumbs={links.crumbs}
         lead={`Hired for “${engagement.campaign.title}”.`}
       />
 
@@ -190,10 +188,10 @@ async function Engagement({ params }: { params: Params }) {
                 </Link>
               ) : engagement.status === "awaiting_payment" ? (
                 <Link
-                  href={applicationsHref}
+                  href={links.back.href}
                   className={buttonVariants({ variant: "secondary" })}
                 >
-                  Back to applications
+                  {links.back.label}
                 </Link>
               ) : undefined
             }

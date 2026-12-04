@@ -8,6 +8,7 @@ import { saveMyEmailPreferences } from "@/lib/db/notification-emails";
 import { createProfile, updateProfile } from "@/lib/db/profiles";
 import type { FormState } from "@/lib/form-data";
 import { afterProfileSteps } from "@/lib/onboarding";
+import { takeNext } from "@/lib/return-to";
 import {
   parseEmailPreferences,
   type EmailPreferences,
@@ -50,6 +51,13 @@ export async function createProfileAction(
       error instanceof Error ? error.message : error,
     );
     return { status: "error", message: SAVE_FAILED, values: valuesOf(form) };
+  }
+  // A brand that signed up from a creator's rate card goes back to that
+  // creator's page (optional steps like identity can be done later from the
+  // account page).
+  if (user.role === "business") {
+    const returnTo = await takeNext();
+    if (returnTo) redirect(returnTo);
   }
   // Both carry on through onboarding: creators to their niches, businesses
   // to confirming their identity (or straight to the end while identity
@@ -97,7 +105,10 @@ export async function updateEmailPreferencesAction(
   // Admins have no bell and receive no notifications, so nothing to switch.
   if (user.role === "admin") redirect("/home");
 
-  const preferences = parseEmailPreferences(form);
+  const parsed = parseEmailPreferences(form);
+  // Only creators see the Hype switch; for anyone else it stays on, unused.
+  const preferences =
+    user.role === "influencer" ? parsed : { ...parsed, hypes: true };
   try {
     await saveMyEmailPreferences(preferences);
   } catch (error) {

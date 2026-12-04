@@ -59,16 +59,24 @@ export type OwnCampaignSummary = {
   updatedAt: string;
 };
 
+/**
+ * A business's campaigns, newest change first. Orders from a creator's rate
+ * card are hires, not campaigns to manage, so they are left out unless the
+ * caller is the hiring board, where they sit beside every other hire.
+ */
 export async function listOwnCampaigns(
   businessId: string,
+  { withOrders = false }: { withOrders?: boolean } = {},
 ): Promise<OwnCampaignSummary[]> {
   const supabase = await createSessionClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("campaigns")
     .select(
       "id, title, status, price_kobo, payment_model, cpc_kobo, places, applications_close_on, review_note, removed_reason, updated_at",
     )
-    .eq("business_id", businessId)
+    .eq("business_id", businessId);
+  if (!withOrders) query = query.eq("source", "campaign");
+  const { data, error } = await query
     .order("updated_at", { ascending: false })
     .limit(200);
   if (error) throw new Error(`campaigns lookup failed (${error.code})`);

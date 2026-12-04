@@ -180,7 +180,8 @@ export async function listHomeCreatorPicks(): Promise<HomeCreatorPick[]> {
     throw new Error(`home creator picks lookup failed (${error.code})`);
   return data.flatMap((row) => {
     const p = row.influencer_profiles;
-    // Only a published profile has a slug, and only a listed one can be picked.
+    // A pick must be listed when it is made (set_home_creator_picks), so it has a
+    // slug; skip the rare row without one rather than link nowhere.
     if (!p?.slug) return [];
     return [
       {
@@ -212,6 +213,20 @@ export async function setHomeCreatorPicks(
   const code = PICK_REFUSALS.find((refusal) => refusal === error.message);
   if (code) return { ok: false, code };
   throw new Error(`home creator picks update failed (${error.code})`);
+}
+
+/**
+ * Where an old address (a slug from before a handle change) leads now: the
+ * creator's current handle while they're visible, else null (then 404).
+ */
+export async function findSlugRedirect(slug: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,70}$/.test(slug)) return null;
+  const { data, error } = await createAnonServerClient().rpc(
+    "slug_redirect_target",
+    { old: slug },
+  );
+  if (error) throw new Error(`slug redirect lookup failed (${error.code})`);
+  return typeof data === "string" ? data : null;
 }
 
 /** One listed creator, or null. Memoised per request (metadata + page). */

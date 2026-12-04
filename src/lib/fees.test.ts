@@ -13,8 +13,16 @@ import {
   clickSettlement,
   creatorFee,
   faultRefund,
+  HYPE_EARLY_RELEASE_BPS,
+  HYPE_FEE_BPS,
+  HYPE_HOLD_DAYS,
+  HYPE_MAX_KOBO,
+  HYPE_MIN_KOBO,
+  earlyReleaseFee,
   feeExample,
   formatRate,
+  hypeAmounts,
+  hypeCharge,
   paystackCharge,
   pricePerCreatorWithin,
   transferFee,
@@ -321,4 +329,73 @@ test("per click: a settlement pays the clicks and returns the rest", () => {
     paystackChargeKobo: 95_406,
   });
   assert.equal(capped.releasedKobo, 5_000_000);
+});
+
+// Hypes (Creator Hub design §6.2) ---------------------------------------------------
+
+test("Hype constants match the owner's decisions", () => {
+  assert.equal(HYPE_FEE_BPS, 500);
+  assert.equal(HYPE_MIN_KOBO, 50_000);
+  assert.equal(HYPE_MAX_KOBO, 50_000_000);
+  assert.equal(HYPE_HOLD_DAYS, 7);
+  assert.equal(HYPE_EARLY_RELEASE_BPS, 300);
+});
+
+// S is the smallest whole-naira charge that covers Paystack's charge on A + S.
+function coversItself(amountKobo: number, chargeKobo: number): boolean {
+  return paystackCharge(amountKobo + chargeKobo) <= chargeKobo;
+}
+
+test("the fan's charge is the smallest whole naira that covers Paystack", () => {
+  for (const amount of [50_000, 100_000]) {
+    const charge = hypeCharge(amount);
+    assert.equal(charge % 100, 0, `${amount}: whole naira`);
+    assert.ok(coversItself(amount, charge), `${amount}: covers Paystack`);
+    assert.ok(
+      !coversItself(amount, charge - 100),
+      `${amount}: one naira less doesn't`,
+    );
+  }
+  assert.equal(hypeCharge(50_000), 900, "₦500 → ₦9, as in the design");
+  assert.equal(hypeCharge(100_000), 1_700, "₦1,000 → ₦17, as in the design");
+});
+
+test("the charge covers Paystack for every whole-naira Hype from ₦500 to ₦500,000", () => {
+  for (let amount = HYPE_MIN_KOBO; amount <= HYPE_MAX_KOBO; amount += 100) {
+    const charge = hypeCharge(amount);
+    if (!coversItself(amount, charge) || coversItself(amount, charge - 100)) {
+      assert.fail(
+        `₦${amount / 100}: charge ₦${charge / 100} is not the smallest that covers`,
+      );
+    }
+  }
+});
+
+test("Pitchype keeps 5% of the Hype, no minimum; the fan pays the Hype plus the charge", () => {
+  assert.deepEqual(hypeAmounts(50_000), {
+    amountKobo: 50_000,
+    chargeKobo: 900,
+    feeKobo: 2_500,
+    netKobo: 47_500,
+    totalKobo: 50_900,
+  });
+  const thousand = hypeAmounts(100_000);
+  assert.equal(thousand.feeKobo, 5_000);
+  assert.equal(thousand.netKobo, 95_000);
+  assert.equal(thousand.totalKobo, 101_700);
+});
+
+test("a Hype must be whole naira from ₦500 to ₦500,000", () => {
+  assert.throws(() => hypeAmounts(49_900));
+  assert.throws(() => hypeAmounts(50_000_100));
+  assert.throws(() => hypeAmounts(50_050));
+  assert.throws(() => hypeCharge(1.5));
+  assert.doesNotThrow(() => hypeAmounts(50_000_000));
+});
+
+test("releasing held Hypes early costs 3% of what's held", () => {
+  assert.equal(earlyReleaseFee(1_000_000), 30_000);
+  assert.equal(earlyReleaseFee(47_500), 1_425);
+  assert.equal(earlyReleaseFee(0), 0);
+  assert.throws(() => earlyReleaseFee(-1));
 });

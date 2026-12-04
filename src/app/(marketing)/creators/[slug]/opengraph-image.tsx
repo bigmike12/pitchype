@@ -1,7 +1,4 @@
-import { readFile } from "node:fs/promises";
-
 import { ImageResponse } from "next/og";
-import sharp from "sharp";
 
 import { PitchypeMark } from "@/components/brand/wordmark";
 import {
@@ -10,6 +7,7 @@ import {
   type PlatformListing,
 } from "@/lib/creator-profile";
 import { getListedCreator, listNiches } from "@/lib/db/creators";
+import { asPngDataUrl, ogFonts } from "@/lib/og-image";
 
 // The card a link to /creators/<slug> unfurls into (WhatsApp, X, LinkedIn,
 // Slack). Public facts only, whoever asks: name, place, niches, platforms
@@ -40,25 +38,6 @@ function initials(name: string) {
     .join("");
 }
 
-/**
- * Our images are WebP, which the renderer can't decode: fetch one and hand it
- * over as a PNG data URL, or null if it can't be had (the card still renders).
- */
-async function asPngDataUrl(url: string | null, width: number, height: number) {
-  if (!url) return null;
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return null;
-    const png = await sharp(Buffer.from(await response.arrayBuffer()))
-      .resize(width, height, { fit: "cover" })
-      .png()
-      .toBuffer();
-    return `data:image/png;base64,${png.toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
-
 function followers(p: PlatformListing) {
   if (p.verified && p.verifiedFollowerCount !== null) {
     return new Intl.NumberFormat("en-NG", {
@@ -69,29 +48,6 @@ function followers(p: PlatformListing) {
   return p.followerRange ? FOLLOWER_RANGE_LABELS[p.followerRange] : "";
 }
 
-async function fonts() {
-  const [display, text] = await Promise.all([
-    readFile(
-      new URL("./og-fonts/bricolage-grotesque-600.ttf", import.meta.url),
-    ),
-    readFile(new URL("./og-fonts/inter-500.ttf", import.meta.url)),
-  ]);
-  return [
-    {
-      name: "Bricolage Grotesque",
-      data: display,
-      weight: 600 as const,
-      style: "normal" as const,
-    },
-    {
-      name: "Inter",
-      data: text,
-      weight: 500 as const,
-      style: "normal" as const,
-    },
-  ];
-}
-
 export default async function CreatorOpengraphImage({
   params,
 }: {
@@ -100,7 +56,7 @@ export default async function CreatorOpengraphImage({
   const { slug } = await params;
   const [creator, loadedFonts] = await Promise.all([
     getListedCreator(slug),
-    fonts(),
+    ogFonts(),
   ]);
 
   // Unlisted or hidden: a plain Pitchype card rather than an error.

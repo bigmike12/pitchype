@@ -755,6 +755,10 @@ validated; everything below waits for switching them on.
       everyone unverified once checks are on.
 - [ ] Payouts requested while checks were off wait for a screening once they
       are on: screen those creators again from the payouts page.
+- [ ] Rate card: a brand's hire through a rate card is made by the creator's
+      accept, so `screenBeforeHire` (first hire approval) never runs for it.
+      Before switching screening on, call it in `sendRateRequestAction` and
+      refuse on `hold`, as `approveAction` does for a campaign hire.
 
 ### You (owner tasks)
 
@@ -882,6 +886,109 @@ validated; everything below waits for switching them on.
       add a notice if people ask for it.
 - [ ] Contact-form spam is held back by a honeypot and 5 sends per IP per
       hour; revisit (e.g. a CAPTCHA) only if spam gets through.
+
+## 18. Creator Hub and Hypes (2026-12-02)
+
+- [ ] **Claude/owner: confirm Paystack's dispute events in test mode before
+      Hypes go live** (owner of the check: whoever has Paystack dashboard
+      access). Paystack's docs don't document the dispute webhook payload; the
+      code (`confirmHypeDispute` in `src/lib/payments.ts`) assumes, from the
+      Dispute API docs and third-party samples:
+      - events `charge.dispute.create`, `charge.dispute.remind`,
+        `charge.dispute.resolve`, each with `data.id` = the dispute id;
+      - `GET /dispute/:id` answers `status` (`resolved` once decided),
+        `resolution` (`merchant-accepted` or `declined`; `auto-accepted` when
+        Paystack accepts after 16 hours), `refund_amount` in kobo, `currency`
+        and `transaction.reference`;
+      - a lost dispute is any resolution other than `declined` with a refund
+        above zero.
+      Check each, and whether `declined` really means Pitchype kept the money.
+- [ ] **Paystack's chargeback fee isn't booked.** Nothing says how it's taken
+      (CLAUDE.md §6.4 says ₦2,500 each). `reverse_hype()` accepts a fee, but
+      the webhook passes 0, so a fee taken from the balance shows up as a
+      reconciliation difference. Once the test above shows where the fee
+      appears, pass it in.
+- [ ] **You: confirm the partial-chargeback rule** (decided by Claude in the
+      final review, 2026-12-03, migration `20261207101600`): when a lost
+      dispute refunds the fan less than they paid, the creator gives back what
+      was refunded, up to their share, and Pitchype keeps its fee and charge.
+      The alternative is pro rata (the creator gives back refund × share ÷
+      paid). One function to change (`reverse_hype()`).
+- [ ] **You: decide how long fans' emails are kept** (on `hypes`, for
+      receipts and chargeback evidence) and say so in the privacy policy. The
+      spec doesn't say.
+- [ ] Minor gaps from the final review, none blocking: the early-release
+      block reason allows 3–500 characters in the form but 2–200 in the
+      table (a long reason shows the admin an error page); `approve_payout()`
+      doesn't look at creator debt, so a payout requested before a chargeback
+      still goes out (show debt on `/admin/money/payouts` at least); the Hype
+      return page thanks a fan who refreshes after a `needs_review` result;
+      clearing failures don't fail the daily money-checks job; no record of
+      which admin blocked early release; "7-day" is hard-coded in the wallet
+      copy; the Hypes overview is on `/hypes`, not My page (spec §8);
+      `reserve_handle()` drops an earlier reservation before the new pick
+      wins; `needs_review` Hypes aren't counted on `/admin/money` itself; a
+      malformed hub address (`/%E0`) is a 500, not the 404; disputed Hypes
+      still show among supporters until reversed.
+- [ ] **Manual check owed:** pay a Hype with a Paystack test card in a real
+      browser (headless Chrome is stopped by Paystack's Cloudflare check), and
+      confirm the return page thanks you, the row is `held`, a replayed
+      webhook is a duplicate and the receipt email arrives once.
+- [ ] **You: ask Paystack whether fan tips fit our merchant category** and
+      our account's terms, alongside the escrow question (CLAUDE.md §6.4
+      compliance flag). Hypes hold fans' money for creators for 7 days, the
+      same kind of question as escrow. Don't switch Hypes on for real money
+      before the answer.
+- [ ] **You: set up `pitchype.me`.** Buy or confirm the domain, add it to the
+      same Vercel project, point its DNS at Vercel, and set
+      `HUB_HOST=pitchype.me` and `NEXT_PUBLIC_HUB_URL=https://pitchype.me` in
+      the production environment (docs/PROVIDERS.md, "Second domain"). Until
+      `HUB_HOST` is set, Hub pages are off and the editor's public link has
+      nowhere to go.
+- [ ] **You: look at the 8 accent colours** on each of the 4 themes (the
+      My page preview shows them). They pass the contrast tests in
+      `src/lib/hub.test.ts`; whether they look right is your call. Change the
+      hexes in `HUB_THEMES` (`src/lib/hub.ts`), and the test tells you if a
+      new one is too faint.
+- [ ] `scripts/money-race.mjs` scenario 11 ("unknown reference, bad amounts")
+      still expects `mismatch` for an over- or underpaid card payment; since
+      `20261130100000` (2026-11-26) an overpayment funds and credits the
+      extra, and an underpayment is stranded. Update the scenario's expected
+      outcomes; the code is right.
+- [ ] `supabase/tests/clicks.test.sql` tests 35–36 depend on today's Lagos
+      date and fail at some times of day (on `main` too). Pin the dates.
+- [ ] Early release has an admin off switch, Hype itself doesn't: an admin
+      stops a creator's Hypes only by hiding their profile. Add a switch if
+      repeat chargebacks make it needed.
+- [x] **A rate card on the Hub and profile** (built 2026-12-03; design
+      `docs/superpowers/specs/2026-12-03-rate-card-design.md`). Money is
+      untouched: an accepted request becomes a normal hire waiting for
+      payment. Deploy note: migrations `20261207101700` to `20261207102300`
+      must ship with the code (the Hub, profile and requests pages call the new
+      functions).
+- [ ] Rate card: the Paystack / escrow category question (compliance flag in
+      CLAUDE.md §6.4) covers orders from a rate card too; nothing changes
+      there, but say so when you ask.
+- [x] Rate card: the lapse notices, the pay page and the cancel emails had
+      words for a campaign hire ("the place is open again", "apply again");
+      fixed in the final review (2026-12-03), with the Hiring board and the
+      hire's breadcrumbs.
+- [ ] Rate card: the sidebar's Requests links show no count of waiting
+      requests (the bell and the page do). Add a badge if creators miss them.
+- [ ] Rate card: saving the About form while a card exists doesn't ignore the
+      typed starting rate on the server (the trigger overwrites it on the next
+      line change, and the field is read-only in the UI). Guard it in
+      `saveAboutAction` if it ever matters.
+- [ ] Rate card ideas left out: "brands I won't work with", bundles (a price
+      for several lines together), counter-offers on a request, a creator
+      editing a pending request's quantity, and per-click lines.
+- [ ] Hub ideas left out of the 2026-12-03 redesign: a work gallery from the
+      portfolio samples, a verified badge, link thumbnails, and a way to open
+      the Hype checkout without JavaScript.
+- [ ] **You: look at the redesigned Hub** at 390px on a real phone (the
+      header, the coloured icons, the floating Hype button and its sheet).
+      Brand marks are Simple Icons 16.39.0 (CC0) in
+      `src/components/hub/brand-marks.ts`.
 
 ## Done
 

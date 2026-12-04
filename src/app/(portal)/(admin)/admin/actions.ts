@@ -11,6 +11,7 @@ import {
   setHomeCreatorPicks,
   setPhotoVersion,
 } from "@/lib/db/creators";
+import { refreshHubOf } from "@/lib/db/hub";
 import {
   clearCover,
   getCreatorImages,
@@ -104,6 +105,7 @@ export async function removeReportedPhotoAction(form: FormData): Promise<void> {
     await setPhotoVersion(creatorId, null);
     await deleteProfilePhoto(images.mediaKey, images.photoVersion);
   }
+  await refreshHubOf(creatorId);
   await resolveReport(reportId);
   refresh();
 }
@@ -147,6 +149,7 @@ export async function removeReportedCoverAction(form: FormData): Promise<void> {
   const images = await getCreatorImages(creatorId);
   const removed = await clearCover(creatorId, reason);
   if (removed !== null && images) await deleteCover(images.mediaKey, removed);
+  await refreshHubOf(creatorId);
   refresh();
 }
 
@@ -165,6 +168,7 @@ export async function hideReportedCreatorAction(form: FormData): Promise<void> {
     return;
   }
   await setCreatorHidden(creatorId, reason);
+  await refreshHubOf(creatorId);
   sendEmailsAfterResponse();
   await resolveReport(reportId);
   refresh();
@@ -175,6 +179,7 @@ export async function unhideCreatorAction(form: FormData): Promise<void> {
   const creatorId = text(form, "creatorId");
   if (!UUID.test(creatorId)) return;
   await setCreatorHidden(creatorId, null);
+  await refreshHubOf(creatorId);
   sendEmailsAfterResponse();
   refresh();
 }
