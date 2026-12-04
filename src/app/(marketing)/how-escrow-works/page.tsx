@@ -6,6 +6,7 @@ import { ClayTile, type Tone } from "@/components/brand/stickers";
 import { AudienceCta } from "@/components/landing/audience-cta";
 import { AudienceHero } from "@/components/landing/audience-hero";
 import { Faq, type FaqItem } from "@/components/landing/faq";
+import { Features } from "@/components/landing/features";
 import {
   BUSINESS_RECEIPT,
   CREATOR_RECEIPT,
@@ -164,6 +165,10 @@ export default function HowEscrowWorksPage() {
           </span>
         </p>
       </section>
+
+      {/* What each step looks like in the product (moved from the home page,
+          2026-11-29). */}
+      <Features />
 
       <section
         id="fees"

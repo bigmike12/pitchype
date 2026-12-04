@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 
 import { AudienceSplit } from "@/components/landing/audience-split";
-import { CreatorsBand } from "@/components/landing/creators-band";
 import { Faq } from "@/components/landing/faq";
-import { Features } from "@/components/landing/features";
+import { FeeLine } from "@/components/landing/fee-line";
 import { GetStarted } from "@/components/landing/get-started";
 import { Hero } from "@/components/landing/hero";
-import { HowItWorks } from "@/components/landing/how-it-works";
-import { Pricing } from "@/components/landing/pricing";
-import { WhyPitchype } from "@/components/landing/why-pitchype";
+import { Workflow } from "@/components/landing/workflow";
 import { HOME_FAQ } from "@/lib/faq";
 import {
   SITE_DESCRIPTION,
@@ -56,16 +53,17 @@ const structuredData = {
   ],
 };
 
+// A front door, not a manual (2026-11-29): one headline over the search and
+// real creators, then how a job runs, step by step (2026-11-30), then a path
+// to each side. The detail lives on the audience
+// pages, /pricing and /how-escrow-works.
 export default function HomePage() {
   return (
     <main id="main">
       <Hero />
-      <CreatorsBand />
-      <WhyPitchype />
+      <Workflow />
       <AudienceSplit />
-      <HowItWorks />
-      <Features />
-      <Pricing />
+      <FeeLine />
       <Faq />
       <GetStarted />
       <script

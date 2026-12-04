@@ -199,6 +199,31 @@ test("admin notes and message previews are quoted with a label", () => {
   assert.ok(!bare.blocks.some((b) => b.type === "quote"));
 });
 
+test("a removed attachment says what went, why, and that the rest is unchanged", () => {
+  const copy = describeEmail(
+    row("campaign_attachment_removed", {
+      campaign_id: "c1",
+      campaign_title: "Summer launch",
+      what: "link",
+      label: "Mood board",
+      note: "Leads to a shop elsewhere",
+    }),
+    "business",
+  )!;
+  assert.equal(copy.subject, "We removed an attachment from your campaign");
+  assert.equal(copy.button, "See your campaign");
+  assert.equal(copy.href, "/business/campaigns/c1");
+  const text = all(copy);
+  assert.match(text, /Mood board/);
+  assert.match(text, /Summer launch/);
+  assert.match(text, /rest of your campaign is unchanged/);
+  const quote = copy.blocks.find((b) => b.type === "quote");
+  assert.equal(
+    quote?.type === "quote" ? quote.text : null,
+    "Leads to a shop elsewhere",
+  );
+});
+
 test("chat emails steer the deal back onto Pitchype", () => {
   assert.match(
     all(describeEmail(row("new_message", TYPICAL), "influencer")!),

@@ -14,7 +14,7 @@ import { Avatar, Chip, ProductFragment } from "@/components/brand/fragments";
 import { ClayTile, type Tone } from "@/components/brand/stickers";
 import type { FaqItem } from "@/components/landing/faq";
 import { CREATOR_RECEIPT, FeeReceipt } from "@/components/landing/pricing";
-import type { ComparisonRow } from "@/components/landing/why-pitchype";
+import type { ComparisonRow } from "@/components/landing/comparison-table";
 import { MIN_PRICE_NAIRA } from "@/lib/campaign";
 import {
   INFLUENCER_FEE_BPS,

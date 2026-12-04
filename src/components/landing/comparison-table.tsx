@@ -2,50 +2,6 @@ import { Check, X } from "lucide-react";
 
 import { PitchypeMark } from "@/components/brand/wordmark";
 
-// "The usual way" against Pitchype, for both sides. Only claims about how
-// Pitchype works as decided in CLAUDE.md (escrow, locked prices, 7-day
-// auto-release, reasons for denials, admin-reviewed disputes); the usual way
-// describes common practice, never a named platform's fees.
-const ROWS = [
-  {
-    topic: "Getting paid before you’re famous",
-    usual:
-      "Platform creator funds set follower and view targets first, and aren’t open in every country.",
-    pitchype:
-      "No follower minimum to join. Businesses pay for the work, not the follower count.",
-  },
-  {
-    topic: "Finding each other",
-    usual: "Cold DMs, agencies and friends of friends.",
-    pitchype:
-      "A directory you can filter by niche, platform, state, followers and rate, and campaigns creators apply to.",
-  },
-  {
-    topic: "Agreeing the price",
-    usual: "Back and forth in DMs, and the price can move after work starts.",
-    pitchype:
-      "The price is on the campaign or in the application, and it’s locked once the job is paid for.",
-  },
-  {
-    topic: "Paying and getting paid",
-    usual: "Pay upfront and hope, or post first and chase the money.",
-    pitchype:
-      "The business pays into escrow before work starts. The creator is paid once the work is approved, or automatically if the business doesn’t respond within 7 days.",
-  },
-  {
-    topic: "Approving the work",
-    usual: "Screenshots lost in chats and no clear yes or no.",
-    pitchype:
-      "Proof goes in one place. Businesses approve it, or say exactly what to fix.",
-  },
-  {
-    topic: "When something goes wrong",
-    usual: "You’re on your own.",
-    pitchype:
-      "The money stays held while Pitchype reviews the dispute and decides who gets it.",
-  },
-];
-
 export type ComparisonRow = { topic: string; usual: string; pitchype: string };
 
 /** "The usual way" against Pitchype, one row per topic. */
@@ -104,29 +60,5 @@ export function ComparisonTable({ rows }: { rows: ComparisonRow[] }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-export function WhyPitchype() {
-  return (
-    <section
-      id="why"
-      aria-labelledby="why-title"
-      className="container-page section-y"
-    >
-      <div className="max-w-3xl">
-        <h2 id="why-title" className="text-display-lg">
-          Followers aren’t a paycheck.{" "}
-          <span className="text-gradient">Agreed work gets paid.</span>
-        </h2>
-        <p className="mt-4 max-w-[40rem] text-lg">
-          Social platforms help people build audiences, but they don’t make sure
-          anyone is paid for a job. Pitchype covers what usually goes wrong: the
-          price, the payment and the approval.
-        </p>
-      </div>
-
-      <ComparisonTable rows={ROWS} />
-    </section>
   );
 }

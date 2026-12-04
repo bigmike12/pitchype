@@ -1,6 +1,7 @@
 // The daily review-deadline job (Stage 7; CLAUDE.md §6 rule 9): release
 // submitted work the business didn't review within 7 days, remind businesses
-// before the deadline, and clear proof uploads that were never attached.
+// before the deadline, and clear proof uploads and campaign files that were
+// never attached.
 //
 // Invariants:
 //   - Safe to run twice or late: each database function only acts on what is
@@ -11,13 +12,14 @@
 //     checkpoint trail: no money, no status, no review deadline.
 //   - The steps run in order and one failing never stops the others: the
 //     release (money) comes first, and orphan clean-up is last because
-//     nothing depends on it. (A reminder is never sent for work already past
-//     its deadline because the reminders query itself excludes deadlines in
-//     the past, not because of the order.)
+//     nothing depends on it (proof files, then campaign files). (A reminder
+//     is never sent for work already past its deadline because the reminders
+//     query itself excludes deadlines in the past, not because of the order.)
 //   - Orphan clean-up has two parts: the database rows go first and hand back
-//     their paths, then the files are deleted from the work-proof bucket. A
-//     file that can't be deleted is not retried (its row is already gone) but
-//     is reported, so someone can clear it by hand.
+//     their paths, then the files are deleted from the work-proof bucket (or,
+//     for campaign files, the campaign-files bucket). A file that can't be
+//     deleted is not retried (its row is already gone) but is reported, so
+//     someone can clear it by hand.
 //   - Any failed step makes the cron answer 500 so the scheduler's log shows
 //     it, and so does any hire the release step couldn't settle (each is
 //     rolled back on its own, the rest are still released, and the next run
@@ -44,6 +46,8 @@ export type ReviewDeadlineDeps = {
   runCheckpointNotices: () => Promise<CheckpointNoticeCounts>;
   deleteOrphanProofFiles: () => Promise<string[]>;
   deleteProofObjects: (paths: string[]) => Promise<void>;
+  deleteOrphanCampaignFiles: () => Promise<string[]>;
+  deleteCampaignObjects: (paths: string[]) => Promise<void>;
 };
 
 /** Each count, or null when that step failed. */
@@ -57,12 +61,17 @@ export type ReviewDeadlinesResult = {
   orphans: number | null;
   /** Orphan files that couldn't be deleted from storage this run. */
   proofObjectsFailed: number;
+  /** Unattached campaign files removed (rows and abandoned uploads); null when the step failed. */
+  campaignOrphans: number | null;
+  /** Campaign files that couldn't be deleted from storage this run. */
+  campaignObjectsFailed: number;
 };
 
 // Imported lazily because it loads the Supabase clients, which node tests cannot.
 async function realDeps(): Promise<ReviewDeadlineDeps> {
   const submissions = await import("./db/submissions.ts");
   const checkpoints = await import("./db/checkpoints.ts");
+  const campaignFiles = await import("./db/campaign-files.ts");
   const storage = await import("./storage.ts");
   return {
     releaseOverdueSubmissions: submissions.releaseOverdueSubmissions,
@@ -70,6 +79,8 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
     runCheckpointNotices: checkpoints.runCheckpointNotices,
     deleteOrphanProofFiles: submissions.deleteOrphanProofFiles,
     deleteProofObjects: storage.deleteProofObjects,
+    deleteOrphanCampaignFiles: campaignFiles.deleteOrphanCampaignFiles,
+    deleteCampaignObjects: storage.deleteCampaignObjects,
   };
 }
 
@@ -96,7 +107,9 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.checkpointNotices === null ||
     result.checkpointNotices.failed > 0 ||
     result.orphans === null ||
-    result.proofObjectsFailed > 0;
+    result.proofObjectsFailed > 0 ||
+    result.campaignOrphans === null ||
+    result.campaignObjectsFailed > 0;
   return failed ? 500 : 200;
 }
 
@@ -139,6 +152,20 @@ export async function runReviewDeadlines(
       console.error("proof file delete failed for", proofObjectsFailed);
     }
   }
+  const campaignPaths = await attempt(
+    "orphan campaign files failed",
+    d.deleteOrphanCampaignFiles,
+  );
+  let campaignObjectsFailed = 0;
+  if (campaignPaths && campaignPaths.length > 0) {
+    try {
+      await d.deleteCampaignObjects(campaignPaths);
+    } catch {
+      // The count only: storage errors can name paths.
+      campaignObjectsFailed = campaignPaths.length;
+      console.error("campaign file delete failed for", campaignObjectsFailed);
+    }
+  }
   return {
     released: release?.released ?? null,
     releaseFailed: release?.failed ?? null,
@@ -146,5 +173,7 @@ export async function runReviewDeadlines(
     checkpointNotices,
     orphans: orphanPaths ? orphanPaths.length : null,
     proofObjectsFailed,
+    campaignOrphans: campaignPaths ? campaignPaths.length : null,
+    campaignObjectsFailed,
   };
 }

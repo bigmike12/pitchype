@@ -183,38 +183,3 @@ export function StepList({ steps }: { steps: Step[] }) {
     </ol>
   );
 }
-
-export function HowItWorks() {
-  return (
-    <section
-      id="how-it-works"
-      aria-labelledby="how-it-works-title"
-      className="container-page section-y"
-    >
-      <h2 id="how-it-works-title" className="text-display-lg">
-        How it works
-      </h2>
-      <p className="mt-4 mb-8 max-w-[36rem] text-lg">
-        Four steps on each side, from the first post to a paid job.
-      </p>
-      <div className="space-y-14">
-        <div role="group" aria-labelledby="how-business-title">
-          <p id="how-business-title" className="text-display-md">
-            For businesses
-          </p>
-          <div className="mt-6">
-            <StepList steps={BUSINESS_STEPS} />
-          </div>
-        </div>
-        <div role="group" aria-labelledby="how-creator-title">
-          <p id="how-creator-title" className="text-display-md">
-            For creators
-          </p>
-          <div className="mt-6">
-            <StepList steps={CREATOR_STEPS} />
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}

@@ -1,4 +1,4 @@
--- Cut-offs and flag notices for audience checks (20261204100000; design:
+-- Cut-offs and flag notices for audience checks (20261204095900; design:
 -- docs/superpowers/specs/2026-11-27-audience-check-design.md §5.2, §5.7).
 --
 -- Invariants this migration protects:
@@ -22,7 +22,7 @@ alter type public.notification_kind add value 'audience_cleared';
 alter type public.notification_kind add value 'audience_recheck_done';
 
 -- Writing a check, now telling the creator when their flag changes --------------
--- Same signature and checks as 20261204100000; the state before the check is
+-- Same signature and checks as 20261204095900; the state before the check is
 -- read from creator_audience, the state after from the new figures.
 
 create or replace function public.write_audience_check(
@@ -139,7 +139,7 @@ begin
     raise exception 'a cut-off is from 1 to 10000 basis points' using errcode = '22023';
   end if;
 
-  -- Every platform has a row from 20261204100000; a platform added to the
+  -- Every platform has a row from 20261204095900; a platform added to the
   -- enum later gets one here.
   insert into public.audience_cutoffs (platform) values (on_platform)
   on conflict (platform) do nothing;
@@ -185,7 +185,7 @@ begin
 end;
 $$;
 
--- write_audience_check keeps no grant to any role (20261204100000); restate it.
+-- write_audience_check keeps no grant to any role (20261204095900); restate it.
 revoke all on function public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid)
   from public, anon, authenticated, service_role;
 

@@ -1,4 +1,4 @@
--- Recheck requests for audience checks (20261204100000, 20261204100100;
+-- Recheck requests for audience checks (20261204095900, 20261204100100;
 -- design: docs/superpowers/specs/2026-11-27-audience-check-design.md §5.1, §5.5).
 --
 -- Invariants this migration protects:
@@ -410,7 +410,7 @@ end;
 $$;
 
 -- Reviewing a verification, now in the one lock order -------------------------------
--- Same signature, checks, errors and behaviour as 20261204100000. It takes
+-- Same signature, checks, errors and behaviour as 20261204095900. It takes
 -- the locks in invariant 5's order: the cut-off row (for share), the
 -- creator's platform row, then the verification request. Inside
 -- write_audience_check the cut-off and platform rows are already this
@@ -501,7 +501,7 @@ $$;
 
 -- Function grants -------------------------------------------------------------------
 
--- write_audience_check keeps no grant to any role (20261204100000); restate it.
+-- write_audience_check keeps no grant to any role (20261204095900); restate it.
 revoke all on function public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid)
   from public, anon, authenticated, service_role;
 revoke all on function public.influencer_platforms_close_rechecks() from public, anon, authenticated;

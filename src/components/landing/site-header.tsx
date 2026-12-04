@@ -7,13 +7,13 @@ import { HeaderCta } from "./header-cta";
 import { MobileMenu, type NavLink } from "./mobile-menu";
 import { Wordmark } from "@/components/brand/wordmark";
 
-// Root-relative anchors so the same header works on /privacy and /terms.
+// Pages, not home-page anchors: the home page is short (2026-11-29) and the
+// detail lives on these.
 const NAV_LINKS: NavLink[] = [
-  { href: "/#why", label: "Why Pitchype" },
   { href: CREATOR_PAGE, label: "For creators" },
   { href: BUSINESS_PAGE, label: "For businesses" },
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/how-escrow-works", label: "How it works" },
+  { href: "/pricing", label: "Pricing" },
 ];
 
 export function SiteHeader() {

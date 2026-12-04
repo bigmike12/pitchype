@@ -29,6 +29,7 @@ test("lists the public pages and the sitemap", () => {
     "/for-business",
     "/for-creators",
     "/how-escrow-works",
+    "/pricing",
     "/creators",
     "/contact",
     "/sitemap.xml",

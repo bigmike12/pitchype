@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Work on a new branch `audience-check` (via superpowers:using-git-worktrees); `main` has the owner's uncommitted changes, leave them alone.
-- Schema changes only as new migrations, timestamps `20261204100000` onward, one per DB task. Never edit an applied migration. When replacing a function or view, start from its **latest** definition (named in each task).
+- Schema changes only as new migrations, timestamps `20261204095900` onward, one per DB task. Never edit an applied migration. When replacing a function or view, start from its **latest** definition (named in each task).
 - Every new table: RLS on, default deny; no role may insert/update/delete directly; writes only through `security definer` functions with `set search_path = ''`.
 - Refusals raise `errcode 'P0001'` with the code as the message and are added to `src/lib/refusals.ts` with words; permission failures raise `'42501'`; bad arguments `'22023'`.
 - Wording never says "fake", "bought" or "fraud". The flag line is exactly **"Views are low for this audience size"**.
@@ -38,7 +38,7 @@
 ### Task 1: Audience checks, the state rule and the effective follower count
 
 **Files:**
-- Create: `supabase/migrations/20261204100000_audience_checks.sql`
+- Create: `supabase/migrations/20261204095900_audience_checks.sql`
 - Test: `supabase/tests/audience_checks.test.sql`
 
 **Interfaces:**

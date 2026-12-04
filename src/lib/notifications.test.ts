@@ -122,6 +122,7 @@ test("missing facts never show 'undefined'", () => {
     "profile_restored",
     "portfolio_sample_hidden",
     "cover_removed",
+    "campaign_attachment_removed",
     "appeal_answered",
     "hire_funded",
     "work_started",
@@ -650,6 +651,22 @@ test("a taken-down sample and a removed cover say why, and link to the editor", 
   assert.equal(cover?.title, "We removed your cover picture");
   assert.equal(cover?.body, "Shows a phone number");
   assert.equal(cover?.href, "/profile#cover");
+});
+
+test("a removed attachment names the campaign, says why, and links to it", () => {
+  const d = describeNotification(
+    row("campaign_attachment_removed", {
+      campaign_id: "c1",
+      campaign_title: "Zobo week",
+      what: "pdf",
+      label: "brief.pdf",
+      note: "Shows a phone number",
+    }),
+    "business",
+  );
+  assert.equal(d?.title, "We removed an attachment from “Zobo week”");
+  assert.equal(d?.body, "Shows a phone number");
+  assert.equal(d?.href, "/business/campaigns/c1");
 });
 
 test("a confirmed identity says so and links to the account page", () => {

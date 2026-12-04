@@ -1,4 +1,4 @@
--- Proves the audience checks from 20261204100000_audience_checks: the median
+-- Proves the audience checks from 20261204095900_audience_checks: the median
 -- and state rules, who may record a check, that a check belongs to the
 -- creator's verified handle, that the newer of a check and a verification
 -- gives the follower count, and that checks are append-only.

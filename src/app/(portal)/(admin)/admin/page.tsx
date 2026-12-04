@@ -6,6 +6,7 @@ import {
   Building2,
   Coins,
   EyeOff,
+  PanelTop,
   Flag,
   MessageSquarePlus,
   Gavel,
@@ -36,6 +37,7 @@ import { countIdentityAttention } from "@/lib/db/identity";
 import { getStandingReview } from "@/lib/db/moderation";
 import { countEscrowEngagements } from "@/lib/db/money";
 import { countPayoutsAwaitingApproval } from "@/lib/db/payouts";
+import { listHomeCreatorPicks } from "@/lib/db/creators";
 import { countNewFeedback } from "@/lib/db/feedback";
 import { listHiddenCreators, listOpenReports } from "@/lib/db/reports";
 import { listVerificationQueue } from "@/lib/db/verification";
@@ -83,6 +85,7 @@ async function Overview() {
     identity,
     overview,
     newFeedback,
+    homePicks,
   ] = await Promise.all([
     getStandingReview(),
     listCampaignsForReview(),
@@ -96,6 +99,7 @@ async function Overview() {
     countIdentityAttention(),
     getPlatformOverview(),
     countNewFeedback(),
+    listHomeCreatorPicks(),
   ]);
   const testMode = isPaymentTestMode();
   const modeNote = testMode ? " · Test mode" : "";
@@ -249,6 +253,20 @@ async function Overview() {
           icon={Gavel}
           tone="rose"
           href="/admin/disputes"
+        />
+      </div>
+
+      <h2 className="mt-6 mb-3 text-[0.9375rem] font-semibold text-ink">
+        Site
+      </h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <StatCard
+          label="Home page creators"
+          value={`${homePicks.length} of 4`}
+          detail="Picked by an admin; the rest fill themselves"
+          icon={PanelTop}
+          tone="sky"
+          href="/admin/home-creators"
         />
       </div>
     </>

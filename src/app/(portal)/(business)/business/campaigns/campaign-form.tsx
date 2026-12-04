@@ -75,12 +75,14 @@ import {
   type FollowerRange,
   type Platform,
 } from "@/lib/creator-profile";
+import type { CampaignAttachments } from "@/lib/db/campaign-files";
 import type { Niche } from "@/lib/db/creators";
 import { formatNaira, KOBO_PER_NAIRA } from "@/lib/money";
 import { NIGERIAN_STATES, stateLabel, type NigerianState } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 import { saveCampaignAction, type CampaignFormState } from "./actions";
+import { AttachmentsField } from "./attachments-field";
 import { TimelineFields } from "./timeline-fields";
 
 /** The four steps, in order: a short name for the progress bar. */
@@ -91,6 +93,7 @@ const FIELD_STEP: Record<string, number> = {
   title: 0,
   brief: 0,
   guidelines: 0,
+  attachments: 0,
   deliverables: 1,
   minFollowers: 1,
   niches: 1,
@@ -142,6 +145,7 @@ export function CampaignForm({
   niches,
   today,
   campaign,
+  attachments = null,
   trusted = false,
 }: {
   niches: Niche[];
@@ -150,6 +154,8 @@ export function CampaignForm({
   trusted?: boolean;
   /** The draft being edited; omitted for a new campaign. */
   campaign?: CampaignInput & { id: string };
+  /** What the draft already has attached; null for a new campaign. */
+  attachments?: CampaignAttachments | null;
 }) {
   const [state, formAction, pending] = useActionState<
     CampaignFormState,
@@ -193,8 +199,11 @@ export function CampaignForm({
   const [blocked, setBlocked] = useState<string[]>(
     campaign?.blockedChannels ?? [],
   );
+  // A file still uploading holds the save; "1 PDF, 2 links" or "" otherwise.
+  const [uploading, setUploading] = useState(false);
+  const [attached, setAttached] = useState("");
   const perClick = paymentModel === "per_click";
-  const reviewed = perClick || !trusted;
+  const reviewed = perClick || !trusted || attached !== "";
 
   // Steps: the current one shows; the others stay in the form (so a save sends
   // every field), hidden.
@@ -299,6 +308,8 @@ export function CampaignForm({
           next();
           return;
         }
+        // A file still on its way would be left off the draft.
+        if (uploading) return;
         const data = new FormData(event.currentTarget);
         startTransition(() => formAction(data));
       }}
@@ -349,7 +360,7 @@ export function CampaignForm({
                   minLength={20}
                   rows={6}
                   maxLength={BRIEF_MAX}
-                  hint="What you’re promoting, who it’s for, and what a great post looks like."
+                  hint="What you’re promoting, who it’s for, and what a great post looks like. If you attach a PDF brief, a short summary here is enough."
                   defaultValue={values.brief ?? campaign?.brief}
                   error={errors.brief}
                 />
@@ -364,6 +375,12 @@ export function CampaignForm({
                   error={errors.guidelines}
                 />
               </div>
+              <AttachmentsField
+                initial={attachments}
+                error={errors.attachments}
+                onBusyChange={setUploading}
+                onSummaryChange={setAttached}
+              />
             </div>
           </BuilderStep>
 
@@ -870,6 +887,7 @@ export function CampaignForm({
                 .filter((n) => chosenNiches.includes(n.slug))
                 .map((n) => n.name)}
               states={where === "states" ? states : []}
+              attachments={attached}
             />
             <Callout
               tone={reviewed ? "attention" : "success"}
@@ -884,14 +902,28 @@ export function CampaignForm({
               {reviewed
                 ? perClick
                   ? "Every pay-per-click campaign is checked, to confirm the link is yours. Usually within a working day."
-                  : "We check a business’s first campaign, usually within a working day."
+                  : attached !== ""
+                    ? "Campaigns with attachments are checked by our team before they go live, usually within a working day."
+                    : "We check a business’s first campaign, usually within a working day."
                 : "Save the draft, check who qualifies, then publish."}{" "}
               Saving keeps it as a draft; nothing is published yet.
             </Callout>
-            <div className="mt-6 space-y-4">
-              <Button type="submit" size="lg" disabled={pending}>
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button
+                type="submit"
+                size="lg"
+                disabled={pending || uploading}
+                aria-describedby="save-wait"
+              >
                 {pending ? "Saving…" : "Save draft"}
               </Button>
+              <p
+                id="save-wait"
+                className="text-sm text-muted"
+                aria-live="polite"
+              >
+                {uploading ? "Wait for your files to finish uploading." : ""}
+              </p>
             </div>
           </BuilderStep>
 
@@ -927,6 +959,7 @@ export function CampaignForm({
             cpc={cpc}
             places={places}
             reviewed={reviewed}
+            attachments={attached}
           />
         </aside>
       </div>
@@ -1217,6 +1250,7 @@ function Review({
   places,
   nicheNames,
   states,
+  attachments,
 }: {
   snapshot: Snapshot;
   rows: Row[];
@@ -1226,6 +1260,8 @@ function Review({
   places: string;
   nicheNames: string[];
   states: string[];
+  /** "1 PDF, 2 images, 2 links", or "" when nothing is attached. */
+  attachments: string;
 }) {
   const posts = rows.flatMap((r) =>
     isPlatform(r.platform) && isDeliverableKind(r.platform, r.kind)
@@ -1256,6 +1292,12 @@ function Review({
   const lines: [string, string][] = [
     ["Title", snapshot.title || "Not set"],
     ["Brief", snapshot.brief ? truncate(snapshot.brief, 160) : "Not set"],
+    [
+      "Attachments",
+      attachments
+        ? `${attachments}. Our team checks them before the campaign goes live.`
+        : "None",
+    ],
     ["Each creator posts", posts.join(", ") || "Nothing yet"],
     ["Who can apply", who],
     ["Pay", pay],
@@ -1309,12 +1351,14 @@ function CampaignSoFar({
   cpc,
   places,
   reviewed,
+  attachments,
 }: {
   paymentModel: PaymentModel;
   price: string;
   cpc: string;
   places: string;
   reviewed: boolean;
+  attachments: string;
 }) {
   const naira = Number(price.replace(/[₦,\s]/g, ""));
   const count = Number(places);
@@ -1359,6 +1403,10 @@ function CampaignSoFar({
           <dd className="text-ink tabular-nums">
             {Number.isInteger(count) && count >= 1 ? count : "Not set"}
           </dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted">Attachments</dt>
+          <dd className="text-right text-ink">{attachments || "None"}</dd>
         </div>
       </dl>
       <div className="mt-4 border-t border-hairline pt-4">
