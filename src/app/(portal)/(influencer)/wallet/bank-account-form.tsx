@@ -78,7 +78,7 @@ export function BankAccountForm({
         placeholder="Choose your bank"
         required
         value={bankCode}
-        onChange={(event) => setBankCode(event.target.value)}
+        onValueChange={setBankCode}
         options={banks.map((bank) => ({ value: bank.code, label: bank.name }))}
       />
       <TextField

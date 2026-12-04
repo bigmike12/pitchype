@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { filterHref, type ActiveFilter } from "@/components/ui/filter-bar";
+import { SelectInput } from "@/components/ui/select-input";
 import {
   DIRECTORY_SORT_LABELS,
   DIRECTORY_SORTS,
@@ -271,37 +272,23 @@ export function DirectoryFilters({
               </Button>
             </FilterSheet>
             <SubmitOnChange>
-              <label className="flex items-center gap-2 text-sm text-muted">
-                <span className="max-sm:sr-only">Sort</span>
-                <span className="relative">
-                  <select
-                    name="sort"
-                    defaultValue={filters.sort}
-                    key={filters.sort}
-                    className="h-11 appearance-none rounded-control border border-hairline-strong bg-surface pr-8 pl-3 text-sm font-semibold text-ink shadow-card lg:h-9"
-                  >
-                    {DIRECTORY_SORTS.map((sort) => (
-                      <option key={sort} value={sort}>
-                        {DIRECTORY_SORT_LABELS[sort]}
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 16 16"
-                    className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted"
-                  >
-                    <path
-                      d="m4 6 4 4 4-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-              </label>
+              <div className="flex items-center gap-2 text-sm text-muted">
+                <label htmlFor="directory-sort" className="max-sm:sr-only">
+                  Sort
+                </label>
+                <SelectInput
+                  id="directory-sort"
+                  name="sort"
+                  defaultValue={filters.sort}
+                  // Remount when the sort changes, as the form selects do.
+                  key={filters.sort}
+                  options={DIRECTORY_SORTS.map((sort) => ({
+                    value: sort,
+                    label: DIRECTORY_SORT_LABELS[sort],
+                  }))}
+                  className="flex h-11 w-44 items-center justify-between gap-2 rounded-control border border-hairline-strong bg-surface pr-3 pl-3 text-sm font-semibold text-ink shadow-card lg:h-9"
+                />
+              </div>
             </SubmitOnChange>
           </div>
         </div>

@@ -45,10 +45,14 @@ function SelectContent({
   children,
   position = "popper",
   sideOffset = 8,
+  container,
   ...props
-}: ComponentProps<typeof SelectPrimitive.Content>) {
+}: ComponentProps<typeof SelectPrimitive.Content> & {
+  /** Where the list is drawn. A list opened inside a native <dialog> must be drawn inside it, or the browser's top layer hides it. */
+  container?: HTMLElement;
+}) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Content
         data-slot="select-content"
         position={position}
