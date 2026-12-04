@@ -73,10 +73,22 @@
 
   --animate-float: float 9s ease-in-out infinite;
   --animate-float-slow: float 12s ease-in-out -3s infinite;
-  --animate-marquee: marquee var(--marquee-duration, 90s) linear infinite;
   --animate-aurora: aurora 40s ease-in-out infinite alternate;
   --animate-pulse-dot: pulse-dot 3.2s ease-out infinite;
   --animate-shimmer: shimmer 2.8s ease-in-out infinite;
+}
+
+/*
+ * Inline, so the utility carries the value itself: a lane's own
+ * --marquee-duration and --marquee-direction (reverse runs it the other way)
+ * then apply. A plain @theme value is resolved once on :root, where neither
+ * is set.
+ */
+@theme inline {
+  --animate-marquee: marquee var(--marquee-duration, 90s) linear infinite
+    var(--marquee-direction, normal);
+  --animate-marquee-y: marquee-y var(--marquee-duration, 90s) linear infinite
+    var(--marquee-direction, normal);
 }
 
 /* Keyframes live outside @theme so they are always emitted. */
@@ -106,6 +118,13 @@
 @keyframes marquee {
   to {
     transform: translateX(-50%);
+  }
+}
+
+/* The same loop, upwards: the track holds its cards twice. */
+@keyframes marquee-y {
+  to {
+    transform: translateY(-50%);
   }
 }
 

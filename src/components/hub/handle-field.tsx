@@ -5,7 +5,7 @@
 // editor's handle change. The server checks again when the form is sent.
 
 import { CircleCheck, CircleX } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { checkHandleAction } from "@/app/(auth)/signup/actions";
 import { describedBy, FieldLabel } from "@/components/ui/field";
@@ -30,6 +30,7 @@ export function HandleField({
   hint = "Your page’s address. Letters, numbers and single hyphens.",
   required,
   onAvailableChange,
+  action,
 }: {
   name?: string;
   label?: string;
@@ -40,6 +41,8 @@ export function HandleField({
   required?: boolean;
   /** Told the handle once the database says it's free, and null otherwise. */
   onAvailableChange?: (handle: string | null) => void;
+  /** A button beside the box from `sm` up (under it on phones). */
+  action?: ReactNode;
 }) {
   const [value, setValue] = useState(defaultValue);
   // The database's answer, kept with the handle it was for.
@@ -98,49 +101,52 @@ export function HandleField({
   return (
     <div>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div
-        className={cn(
-          "mt-2 flex h-12 items-center rounded-control border bg-surface shadow-[0_1px_2px_rgb(14_14_16/0.04)] focus-within:border-ink focus-within:shadow-[0_0_0_4px_rgb(91_61_245/0.12)] motion-safe:transition-[border-color,box-shadow]",
-          shownError
-            ? "border-danger"
-            : answer === "available"
-              ? "border-success"
-              : "border-field",
-        )}
-      >
-        <span aria-hidden="true" className="pl-4 text-base text-muted">
-          {HUB_DOMAIN}/
-        </span>
-        <input
-          id={id}
-          name={name}
-          value={value}
-          onChange={(event) => {
-            setEdited(true);
-            setValue(event.target.value);
-          }}
-          required={required}
-          maxLength={31}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          autoComplete="off"
-          aria-invalid={shownError ? true : undefined}
-          aria-describedby={describedBy(id, hint, shownError)}
-          className="h-full min-w-0 flex-1 rounded-r-control bg-transparent pr-4 text-base text-ink placeholder:text-muted focus-visible:outline-none"
-        />
-        {/* The words below say the same thing; the mark is for a glance. */}
-        {shownError ? (
-          <CircleX
-            aria-hidden="true"
-            className="mr-4 size-5 shrink-0 text-danger"
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+        <div
+          className={cn(
+            "flex h-12 min-w-0 sm:flex-1 items-center rounded-control border bg-surface shadow-[0_1px_2px_rgb(14_14_16/0.04)] focus-within:border-ink focus-within:shadow-[0_0_0_4px_rgb(91_61_245/0.12)] motion-safe:transition-[border-color,box-shadow]",
+            shownError
+              ? "border-danger"
+              : answer === "available"
+                ? "border-success"
+                : "border-field",
+          )}
+        >
+          <span aria-hidden="true" className="pl-4 text-base text-muted">
+            {HUB_DOMAIN}/
+          </span>
+          <input
+            id={id}
+            name={name}
+            value={value}
+            onChange={(event) => {
+              setEdited(true);
+              setValue(event.target.value);
+            }}
+            required={required}
+            maxLength={31}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={shownError ? true : undefined}
+            aria-describedby={describedBy(id, hint, shownError)}
+            className="h-full min-w-0 flex-1 rounded-r-control bg-transparent pr-4 text-left text-base text-ink placeholder:text-muted focus-visible:outline-none"
           />
-        ) : answer === "available" ? (
-          <CircleCheck
-            aria-hidden="true"
-            className="mr-4 size-5 shrink-0 text-success"
-          />
-        ) : null}
+          {/* The words below say the same thing; the mark is for a glance. */}
+          {shownError ? (
+            <CircleX
+              aria-hidden="true"
+              className="mr-4 size-5 shrink-0 text-danger"
+            />
+          ) : answer === "available" ? (
+            <CircleCheck
+              aria-hidden="true"
+              className="mr-4 size-5 shrink-0 text-success"
+            />
+          ) : null}
+        </div>
+        {action}
       </div>
       <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted">
         {hint}

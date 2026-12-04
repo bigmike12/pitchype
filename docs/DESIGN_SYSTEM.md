@@ -151,6 +151,7 @@ no-preference`; with reduced motion the page is complete and still.
 | `enter` | Rise 8px, fade in, a touch of focus (0.7s, ease-out-expo). Stagger 50–60ms with `style={{ "--delay": "60ms" }}` | Hero lines, auth and onboarding content, the portal's `<main>` |
 | `motion-safe:animate-aurora` | Very slow drift (40s) of the aurora's colour fields | Hero, auth panel, closing band |
 | `motion-safe:animate-marquee` | Endless, slow (90s) horizontal scroll; pause on hover; with reduced motion the row wraps instead | The niches and kinds-of-work rows |
+| `motion-safe:animate-marquee-y` | The same loop, upwards. Both read `--marquee-duration` and `--marquee-direction` (`reverse` runs a lane the other way) from the element, because they are `@theme inline`. The track holds its items twice, with padding (not a gap) between the copies, so sliding by half has no seam | The Hub claim page's card lanes |
 | `motion-safe:animate-float` | A 4px bob with a tilt (9s) | Stickers |
 | `motion-safe:animate-pulse-dot` | A violet ring pulsing out | The "Early access" dot |
 | `beam` | A faint light round a card's edge (14s a lap) | Hero window |
@@ -590,6 +591,16 @@ the need before adding it (CLAUDE.md §2).
     a brief textarea with a live `n/2000` count, and a quiet total (price ×
     quantity, our 5% fee, the total if accepted). Refusals appear as words
     under the field or above the button, never a toast.
+  - **Claim page** (`pitchype.me/`, `src/app/hub/page.tsx`): the aurora
+    theme in two halves. Left: the wordmark and "Log in", the heading
+    (`text-display-lg`; the left half is centred on phones), one paragraph and the handle box with "Claim it"
+    beside it (`HandleField`'s `action`; under it on phones). Right
+    (`showcase.tsx`): two lanes of sample Hub cards drawn in HTML/CSS with
+    fictional data (a page, a week's views, posts, the rate card, a Hype, top
+    links, supporters, a brand's request) and one `role="img"` label for the
+    lot. From `md` they're columns, the left drifting down and the right up,
+    faded top and bottom; on phones they're two rows under the form moving
+    opposite ways. 55s a loop, paused on hover; still with reduced motion.
   - **Fixed:** the layout, the header, sizes and motion (hover lifts 1px under
     `motion-safe`). The editor's preview renders the same component with
     `mode="preview"`, where nothing navigates or submits and the Hype pill is
