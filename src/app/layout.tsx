@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
+import { Toaster } from "@/components/ui/sonner";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_HANDLE } from "@/lib/site";
 
 import { bricolage, inter } from "./fonts";
@@ -45,7 +46,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
     >
       {/* Each route group ((marketing), (auth), (app)) brings its own chrome. */}
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }
