@@ -11,6 +11,7 @@ import { HOME_FAQ } from "./faq.ts";
 import { BUSINESS_PAGE, CREATOR_PAGE } from "./signup-link.ts";
 import {
   CONTACT_EMAIL,
+  HUB_URL,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_URL,
@@ -76,7 +77,11 @@ export function buildLlmsTxt(): string {
     "",
     "## Creator profiles",
     "",
-    `Each listed creator has a public page at ${SITE_URL}/creators/{slug} with their name, location, niches, bio, platforms with follower ranges, and samples of their work. Handles, links to their social accounts and rates are shown only to signed-in businesses. Every public profile is in the [sitemap](${SITE_URL}/sitemap.xml).`,
+    `Each listed creator has a public page at ${SITE_URL}/creators/{slug} with their name, location, niches, bio, platforms with follower ranges, and samples of their work. On this profile, handles and links to their social accounts are shown only to signed-in businesses. A creator who publishes a rate card makes those prices public. Every public profile is in the [sitemap](${SITE_URL}/sitemap.xml).`,
+    "",
+    "## Creator pages",
+    "",
+    `Creators also have their own link-in-bio page at ${HUB_URL}/{handle}: their links, social profiles and, if they choose, a rate card and a way for fans to send a tip (a Hype). The pages are listed in the [creator pages sitemap](${HUB_URL}/sitemap.xml), and [${HUB_URL}/llms.txt](${HUB_URL}/llms.txt) describes them.`,
     "",
     "## Frequently asked questions",
     "",
@@ -86,6 +91,33 @@ export function buildLlmsTxt(): string {
       answer,
       "",
     ]),
+    "## Contact",
+    "",
+    `- Email: ${CONTACT_EMAIL}`,
+    ...SOCIAL_PROFILES.map(({ label, url }) => `- ${label}: ${url}`),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * The text served at pitchype.me/llms.txt: what the creator pages are, for
+ * assistants that land on the hub domain. Says only what the pages show.
+ */
+export function buildHubLlmsTxt(): string {
+  const lines = [
+    "# Pitchype Creator Hub",
+    "",
+    `> Each creator on ${SITE_NAME} can have a public link-in-bio page at ${HUB_URL}/{handle}: one address for their links and social profiles, and optionally their prices and a way for fans to send a tip.`,
+    "",
+    "A page shows the creator's name, handle and bio, their social profiles, and the links they chose to share. If they list prices, it shows a rate card of fixed prices per platform and kind of post. If they turn it on, fans can send a Hype, a one-off tip, without an account. A creator can opt out of search engines, and then their page is left out of the sitemap and marked not to be indexed.",
+    "",
+    "## Pages",
+    "",
+    `- [Creator pages sitemap](${HUB_URL}/sitemap.xml): every published page that allows indexing.`,
+    `- [Get your own page](${HUB_URL}/): choose a handle and sign up.`,
+    `- [About ${SITE_NAME}](${SITE_URL}/): the marketplace where businesses hire creators and pay through escrow.`,
+    `- [${SITE_NAME} site summary for assistants](${SITE_URL}/llms.txt)`,
+    "",
     "## Contact",
     "",
     `- Email: ${CONTACT_EMAIL}`,

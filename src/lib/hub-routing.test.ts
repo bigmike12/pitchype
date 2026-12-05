@@ -16,6 +16,7 @@ test("hub paths are rewritten on the hub host, in order", () => {
       ["/", "/hub"],
       ["/robots.txt", "/hub/robots"],
       ["/sitemap.xml", "/hub/sitemap"],
+      ["/llms.txt", "/hub/llms.txt"],
       ["/hype/return", "/hub/hype/return"],
       ["/l/:id", "/hub/l/:id"],
       ["/api/hub/:path*", "/api/hub/:path*"],

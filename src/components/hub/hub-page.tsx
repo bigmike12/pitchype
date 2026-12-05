@@ -27,15 +27,14 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { RateCardList } from "@/components/rate-card/rate-card-list";
-import { PLATFORM_RULES } from "@/lib/creator-profile";
 import {
-  HUB_SOCIAL_LABELS,
   flowSections,
   HUB_THEMES,
   hubColourVariables,
   linkIcon,
   type LinkIcon as LinkIconName,
 } from "@/lib/hub";
+import { socialTarget } from "@/lib/hub-seo";
 import { HUB_URL, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -102,14 +101,6 @@ function Target({
       {children}
     </a>
   );
-}
-
-function socialTarget(social: HubSocial): { href: string; label: string } {
-  if ("handle" in social) {
-    const rules = PLATFORM_RULES[social.platform];
-    return { href: rules.profileUrl(social.handle), label: rules.label };
-  }
-  return { href: social.url, label: HUB_SOCIAL_LABELS[social.platform] };
 }
 
 function Socials({ socials, mode }: { socials: HubSocial[]; mode: Mode }) {
