@@ -43,6 +43,8 @@ export function hubRewrites(hubHost: string): { beforeFiles: Rewrite[] } {
       onHub("/", "/hub"),
       onHub("/robots.txt", "/hub/robots"),
       onHub("/sitemap.xml", "/hub/sitemap"),
+      // A folder with a dot, so no handle (handles have no dots) can share it.
+      onHub("/llms.txt", "/hub/llms.txt"),
       onHub("/hype/return", "/hub/hype/return"),
       onHub("/l/:id", "/hub/l/:id"),
       onHub("/api/hub/:path*", "/api/hub/:path*"),

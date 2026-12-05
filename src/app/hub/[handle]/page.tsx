@@ -8,12 +8,10 @@ import { ViewBeacon } from "@/components/hub/view-beacon";
 import { findSlugRedirect } from "@/lib/db/creators";
 import { getHubPage } from "@/lib/db/hub";
 import { isHubAddress, normaliseHandle } from "@/lib/handles";
+import { hubDescription, hubJsonLd, jsonLdScript } from "@/lib/hub-seo";
 import { HUB_URL } from "@/lib/site";
 
 type Params = PageProps<"/hub/[handle]">["params"];
-
-// Search results show about 155 characters of a description.
-const DESCRIPTION_LENGTH = 155;
 
 /**
  * The visible hub for this address, after following an old handle to the
@@ -39,10 +37,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const data = await hubOr404(params);
   const title = `${data.displayName} (@${data.handle}) · Pitchype`;
-  const description =
-    data.bio && data.bio.length > DESCRIPTION_LENGTH
-      ? `${data.bio.slice(0, DESCRIPTION_LENGTH - 1).trimEnd()}…`
-      : (data.bio ?? `${data.displayName} on Pitchype.`);
+  const description = hubDescription(data);
   const url = `${HUB_URL}/${data.handle}`;
   return {
     title: { absolute: title },
@@ -58,6 +53,15 @@ export default async function HubHandlePage({ params }: { params: Params }) {
   const data = await hubOr404(params);
   return (
     <main id="main">
+      {data.allowIndexing && (
+        <script
+          type="application/ld+json"
+          // Our own data, with "<" escaped (jsonLdScript), as the tag needs.
+          dangerouslySetInnerHTML={{
+            __html: jsonLdScript(hubJsonLd(data, `${HUB_URL}/${data.handle}`)),
+          }}
+        />
+      )}
       <HubPage data={data} mode="public" />
       <HubQr url={`${HUB_URL}/${data.handle}`} />
       <ViewBeacon handle={data.handle} />

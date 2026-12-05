@@ -729,6 +729,8 @@ Portal rebuild (2026-11-16, the dashboard-kit look):
 - [ ] **Error reference codes.** The `500` pages show the error's `digest`, and the server log and PostHog carry the same value. If support starts getting these, add a way to search PostHog by it.
 - [ ] **Errors after a page has started streaming still answer HTTP 200** (a Next.js limit). The error pages add `noindex` themselves; nothing else to do unless Search Console shows them indexed.
 - [ ] `/llms.txt` lists the five public pages and the home FAQ. If the audience pages' FAQs or the escrow page's questions should be in it too, move them into `src/lib/` the way the home FAQ was (`faq.ts`).
+- [ ] **After the first deploy of the share cards, check them.** Run `https://pitchype.com/` and one creator's `https://pitchype.me/<handle>` through a link-preview checker (Facebook Sharing Debugger, X Card Validator, LinkedIn Post Inspector) and confirm the card loads at 1200×630. Run one creator page through Google's Rich Results Test (ProfilePage). Checked so far only on the dev server: the creator card with and without a picture, the claim card and the home card all render. The creator page's card address in production comes from Next's metadata base, read from Next's source, not from a production build.
+- [ ] **After the deploy, check `https://pitchype.me/llms.txt` starts with `# Pitchype Creator Hub`.** On the hub host it's a rewrite (`src/lib/hub-routing.ts`); a dev server started before that rule was added keeps serving the marketplace text until restarted.
 
 ## 14. Identity verification with Dojah (2026-11-23)
 

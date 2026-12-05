@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { hypeReceipt } from "./hype-receipt.ts";
+import { SITE_URL } from "./site.ts";
 
 const HYPE = {
   creatorName: "Ada Test",
@@ -38,6 +39,12 @@ test("an anonymous fan is greeted plainly", () => {
     "https://pitchype.me",
   );
   assert.ok(text.includes("Hi there,"));
+});
+
+test("the receipt's picture comes from the main site, not the Hub domain", () => {
+  const { html } = hypeReceipt(HYPE, "https://pitchype.me");
+  assert.ok(html.includes(`src="${SITE_URL}/email/header.jpg"`));
+  assert.ok(!html.includes('src="https://pitchype.me/'));
 });
 
 test("a fan has no account, so there are no account settings to point to", () => {

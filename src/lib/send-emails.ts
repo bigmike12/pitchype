@@ -93,6 +93,7 @@ async function handleRow(
 
   const { subject, html, text } = renderEmail(copy, {
     siteUrl: d.siteUrl,
+    assetUrl: d.siteUrl,
     role,
     name: row.name,
     switchable: EMAIL_POLICY[notification.kind] !== "always",
