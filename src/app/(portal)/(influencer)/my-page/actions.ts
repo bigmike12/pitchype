@@ -9,7 +9,9 @@ import {
   changeHandleOnce,
   getMyHub,
   hubTag,
+  refreshHubOf,
   saveMyHub,
+  setHubBackgroundVersion,
   setFirstHandle,
   type HubSave,
 } from "@/lib/db/hub";
@@ -34,6 +36,9 @@ import {
   type HubSocialPlatform,
 } from "@/lib/hub";
 import { refreshLinkThumbnails } from "@/lib/link-thumbnails";
+import { nextImageVersion, processImage } from "@/lib/profile-photo";
+import { createRateLimiter } from "@/lib/rate-limit";
+import { deleteHubBackground, saveHubBackground } from "@/lib/storage";
 
 const SAVE_FAILED =
   "We couldn’t save that just now. Please try again in a minute.";
@@ -254,4 +259,95 @@ export async function saveHandleAction(
   updateTag(hubTag(handle));
   refresh();
   return { status: "success", values: { handle } };
+}
+
+// Hub background ------------------------------------------------------------------------
+
+export type BackgroundState = FormState<"background">;
+
+const isBackgroundUploadRateLimited = createRateLimiter({
+  name: "hub-background-upload",
+  maxAttempts: 20,
+  windowMs: 10 * 60 * 1000,
+});
+
+const BACKGROUND_PROBLEMS = {
+  too_large: "That picture is over 5MB. Choose a smaller one.",
+  unsupported: "Use a JPEG, PNG or WebP picture.",
+  unreadable: "We couldn’t read that picture. Try another one.",
+} as const;
+
+/** The tall picture at the top of the creator's Hub, already cropped to 4:5. */
+export async function uploadHubBackgroundAction(
+  _previous: BackgroundState,
+  form: FormData,
+): Promise<BackgroundState> {
+  const user = await requireRole("influencer");
+  const file = form.get("background");
+  if (!(file instanceof File) || file.size === 0) {
+    return {
+      status: "error",
+      errors: { background: "Choose a picture first." },
+    };
+  }
+  if (await isBackgroundUploadRateLimited(user.id)) {
+    return {
+      status: "error",
+      errors: {
+        background:
+          "That’s a lot of uploads. Wait a few minutes, then try again.",
+      },
+    };
+  }
+
+  // Checked, stripped of metadata and re-encoded whatever the browser sent.
+  const result = await processImage(
+    new Uint8Array(await file.arrayBuffer()),
+    "hub_background",
+  );
+  if (!result.ok) {
+    return {
+      status: "error",
+      errors: { background: BACKGROUND_PROBLEMS[result.reason] },
+    };
+  }
+
+  try {
+    const hub = await getMyHub(user.id);
+    if (!hub) return { status: "error", message: SAVE_FAILED };
+    const previous = hub.hubBackgroundVersion;
+    const next = nextImageVersion(previous);
+    await saveHubBackground(hub.mediaKey, next, result.webp);
+    await setHubBackgroundVersion(user.id, next);
+    if (previous !== null) {
+      await deleteHubBackground(hub.mediaKey, previous).catch((error) =>
+        logBackgroundFailure("old background delete", error),
+      );
+    }
+    await refreshHubOf(user.id);
+  } catch (error) {
+    logBackgroundFailure("background", error);
+    return { status: "error", message: SAVE_FAILED };
+  }
+  refresh();
+  return { status: "success", message: "Background updated." };
+}
+
+export async function removeHubBackgroundAction(): Promise<void> {
+  const user = await requireRole("influencer");
+  const hub = await getMyHub(user.id);
+  if (hub?.hubBackgroundVersion == null) return;
+  await setHubBackgroundVersion(user.id, null);
+  await deleteHubBackground(hub.mediaKey, hub.hubBackgroundVersion).catch(
+    (error) => logBackgroundFailure("background delete", error),
+  );
+  await refreshHubOf(user.id);
+  refresh();
+}
+
+function logBackgroundFailure(what: string, error: unknown) {
+  console.error(
+    `my page: ${what} failed`,
+    error instanceof Error ? error.message : error,
+  );
 }

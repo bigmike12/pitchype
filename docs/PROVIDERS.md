@@ -46,12 +46,14 @@ providers can import) and `public.users` both export with `pg_dump`.
 
 ## Supabase Storage (profile photos, covers, work samples and proof of work)
 
-Creators' photos, covers and work samples are processed on our server
+Creators' photos, covers, Hub backgrounds and work samples are processed on our server
 (`src/lib/profile-photo.ts`, using `sharp`, which runs anywhere Node does) and
 only the result is stored, in the public `profile-photos` bucket:
 
 - photo: a 512px square WebP, `<media key>/<version>.webp`
 - cover (since 2026-11-23): 1600×900 WebP, `<media key>/cover-<version>.webp`
+- Hub background (since 2026-12-05): 1200×1500 WebP (4:5),
+  `<media key>/hub-bg-<version>.webp`
 - work sample (since 2026-11-23): longest side 1200px, shape kept,
   `<media key>/sample-<sample id>-<version>.webp`
 - Hub link thumbnail (since 2026-12-04): longest side 800px, shape kept,

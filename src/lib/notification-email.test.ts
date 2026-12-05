@@ -76,6 +76,7 @@ test("money and deadline kinds always send", () => {
     "profile_hidden",
     "portfolio_sample_hidden",
     "cover_removed",
+    "hub_background_removed",
     "campaign_attachment_removed",
     "appeal_answered",
     "click_cap_reached",

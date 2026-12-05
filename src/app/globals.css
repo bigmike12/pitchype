@@ -729,6 +729,7 @@
   --hub-link-text: var(--hub-ink);
   --hub-link-border: var(--hub-hairline);
   --hub-radius: var(--radius-card);
+  --hub-card-radius: min(var(--hub-radius), 1.5rem);
   background: var(--hub-bg);
 }
 
@@ -743,6 +744,7 @@
   --hub-link-text: var(--hub-ink);
   --hub-link-border: var(--hub-hairline);
   --hub-radius: 999px;
+  --hub-card-radius: min(var(--hub-radius), 1.5rem);
   background:
     radial-gradient(120% 80% at 10% 0%, #e6dfff 0%, transparent 60%),
     radial-gradient(100% 70% at 100% 40%, #ffe2d4 0%, transparent 60%),
@@ -761,6 +763,7 @@
   --hub-link-text: var(--hub-ink);
   --hub-link-border: var(--hub-hairline);
   --hub-radius: var(--radius-card);
+  --hub-card-radius: min(var(--hub-radius), 1.5rem);
   background: var(--hub-bg);
 }
 
@@ -776,6 +779,7 @@
   --hub-link-text: var(--hub-bg);
   --hub-link-border: var(--hub-ink);
   --hub-radius: 0.25rem;
+  --hub-card-radius: min(var(--hub-radius), 1.5rem);
   background: var(--hub-bg);
 }
 

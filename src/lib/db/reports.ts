@@ -3,7 +3,12 @@
 // database functions and RLS policies).
 
 import type { ReportReason } from "@/lib/creator-profile";
-import { coverUrl, profilePhotoUrl, sampleUrl } from "@/lib/storage";
+import {
+  coverUrl,
+  hubBackgroundUrl,
+  profilePhotoUrl,
+  sampleUrl,
+} from "@/lib/storage";
 import { createSessionClient } from "@/lib/supabase/server";
 
 export async function reportCreator(
@@ -37,6 +42,8 @@ export type OpenReport = {
     photoVersion: number | null;
     photoUrl: string | null;
     coverUrl: string | null;
+    /** The tall picture at the top of their Hub. */
+    hubBackgroundUrl: string | null;
     hidden: boolean;
     /** Samples still up, for taking one down. */
     samples: { id: string; imageUrl: string; caption: string | null }[];
@@ -50,7 +57,7 @@ export async function listOpenReports(): Promise<OpenReport[]> {
   const { data, error } = await supabase
     .from("profile_reports")
     .select(
-      "id, reason, details, created_at, user_id, influencer_profiles (display_name, slug, photo_version, cover_version, media_key, hidden_at, hub_published)",
+      "id, reason, details, created_at, user_id, influencer_profiles (display_name, slug, photo_version, cover_version, hub_background_version, media_key, hidden_at, hub_published)",
     )
     .is("resolved_at", null)
     .order("created_at")
@@ -100,6 +107,12 @@ export async function listOpenReports(): Promise<OpenReport[]> {
         photoUrl: mediaKey ? profilePhotoUrl(mediaKey, photoVersion) : null,
         coverUrl: mediaKey
           ? coverUrl(mediaKey, r.influencer_profiles?.cover_version ?? null)
+          : null,
+        hubBackgroundUrl: mediaKey
+          ? hubBackgroundUrl(
+              mediaKey,
+              r.influencer_profiles?.hub_background_version ?? null,
+            )
           : null,
         hidden: Boolean(r.influencer_profiles?.hidden_at),
         samples: samples.data.flatMap((sample) =>
@@ -226,6 +239,24 @@ export async function clearCover(
     reason,
   });
   if (error) throw new Error(`clear cover failed (${error.code})`);
+  return data ?? null;
+}
+
+/**
+ * Removes a creator's Hub background, with a reason (recorded in
+ * moderation_events). Returns the removed version so its file can be
+ * deleted. Admins only.
+ */
+export async function clearHubBackground(
+  userId: string,
+  reason: string,
+): Promise<number | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("clear_hub_background", {
+    creator: userId,
+    reason,
+  });
+  if (error) throw new Error(`clear hub background failed (${error.code})`);
   return data ?? null;
 }
 

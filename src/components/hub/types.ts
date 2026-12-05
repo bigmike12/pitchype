@@ -42,8 +42,10 @@ export type HubPageData = {
   displayName: string;
   bio: string | null;
   photoUrl: string | null;
-  /** The marketplace profile's cover; null shows the accent gradient. */
+  /** The marketplace profile's cover; the hero's picture when there's no background. */
   coverUrl: string | null;
+  /** The Hub's own tall (4:5) background; the hero's first choice. */
+  hubBackgroundUrl: string | null;
   theme: HubThemeName;
   accent: HubAccent;
   /** The creator's own colours over the theme's; null uses the theme's. */

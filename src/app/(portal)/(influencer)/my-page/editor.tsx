@@ -39,6 +39,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { saveHubAction, type HubSaveResult } from "./actions";
+import { BackgroundForm } from "./background-form";
 
 type EditableLink = {
   /** A saved link's id; new links get a temporary key. */
@@ -213,6 +214,7 @@ export function HubEditor({ hub }: { hub: MyHub }) {
     bio: hub.bio,
     photoUrl: hub.photoUrl,
     coverUrl: hub.coverUrl,
+    hubBackgroundUrl: hub.hubBackgroundUrl,
     theme,
     accent,
     // Only readable colours reach the preview, like the saved page.
@@ -315,7 +317,7 @@ export function HubEditor({ hub }: { hub: MyHub }) {
               </span>
             </label>
             <p className="mt-4 text-sm text-muted">
-              Your photo, cover, name and bio come from your profile.{" "}
+              Your photo, name and bio come from your profile.{" "}
               <a href="/profile" className="link">
                 Edit your profile
               </a>
@@ -323,6 +325,15 @@ export function HubEditor({ hub }: { hub: MyHub }) {
           </SectionCard>
 
           <SectionCard title="Look" id="hub-look" padded>
+            <BackgroundForm
+              backgroundUrl={hub.hubBackgroundUrl}
+              hasCover={hub.coverUrl !== null}
+              hasPhoto={hub.photoUrl !== null}
+              pageColour={
+                (preview.colours ?? themeColours(theme, accent)).background
+              }
+            />
+            <hr className="my-6 border-hairline" />
             <fieldset>
               <legend className="font-semibold text-ink">Theme</legend>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">

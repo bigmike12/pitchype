@@ -1767,6 +1767,7 @@ export type Database = {
           hidden_at: string | null
           hidden_reason: string | null
           hub_accent: Database["public"]["Enums"]["hub_accent"]
+          hub_background_version: number | null
           hub_colour_background: string | null
           hub_colour_button: string | null
           hub_colour_button_text: string | null
@@ -1799,6 +1800,7 @@ export type Database = {
           hidden_at?: string | null
           hidden_reason?: string | null
           hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_background_version?: number | null
           hub_colour_background?: string | null
           hub_colour_button?: string | null
           hub_colour_button_text?: string | null
@@ -1831,6 +1833,7 @@ export type Database = {
           hidden_at?: string | null
           hidden_reason?: string | null
           hub_accent?: Database["public"]["Enums"]["hub_accent"]
+          hub_background_version?: number | null
           hub_colour_background?: string | null
           hub_colour_button?: string | null
           hub_colour_button_text?: string | null
@@ -3467,6 +3470,10 @@ export type Database = {
         Returns: number
       }
       clear_due_hypes: { Args: { person?: string }; Returns: number }
+      clear_hub_background: {
+        Args: { creator: string; reason: string }
+        Returns: number
+      }
       clear_hype_dispute: {
         Args: { event_key: string; reference: string }
         Returns: string
@@ -4542,6 +4549,7 @@ export type Database = {
         | "portfolio_sample_hidden"
         | "cover_removed"
         | "campaign_attachment_removed"
+        | "hub_background_removed"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -4598,6 +4606,7 @@ export type Database = {
         | "rate_request_accepted"
         | "rate_request_declined"
         | "rate_request_lapsed"
+        | "hub_background_removed"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -4815,6 +4824,7 @@ export const Constants = {
         "portfolio_sample_hidden",
         "cover_removed",
         "campaign_attachment_removed",
+        "hub_background_removed",
       ],
       notification_kind: [
         "application_received",
@@ -4872,6 +4882,7 @@ export const Constants = {
         "rate_request_accepted",
         "rate_request_declined",
         "rate_request_lapsed",
+        "hub_background_removed",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [

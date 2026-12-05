@@ -1034,6 +1034,18 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         ],
         button: "Update your cover",
       };
+    case "hub_background_removed":
+      return {
+        subject: "We removed your page background",
+        blocks: [
+          p(
+            "We’ve removed the background picture from your Hub page. It now shows your cover instead, or your photo if you have no cover.",
+          ),
+          ...quote("Why", note),
+          p("You can add a new background any time."),
+        ],
+        button: "Update your page",
+      };
     case "profile_restored":
       return {
         subject: "You’re back in the directory",

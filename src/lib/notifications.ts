@@ -542,6 +542,12 @@ export function describeNotification(
         body: note,
         href: "/profile#cover",
       };
+    case "hub_background_removed":
+      return {
+        title: "We removed your page background",
+        body: note,
+        href: "/my-page#hub-look",
+      };
     case "profile_restored":
       return {
         title: "Your profile is back in the directory",

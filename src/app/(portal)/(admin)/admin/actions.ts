@@ -14,6 +14,7 @@ import {
 import { refreshHubOf } from "@/lib/db/hub";
 import {
   clearCover,
+  clearHubBackground,
   getCreatorImages,
   getSampleImage,
   hideSample,
@@ -27,6 +28,7 @@ import { answerAppeal, liftSuspension, voidStrike } from "@/lib/db/moderation";
 import { refusalText } from "@/lib/refusals";
 import {
   deleteCover,
+  deleteHubBackground,
   deleteProfilePhoto,
   deleteSampleImage,
 } from "@/lib/storage";
@@ -150,6 +152,24 @@ export async function removeReportedCoverAction(form: FormData): Promise<void> {
   const removed = await clearCover(creatorId, reason);
   if (removed !== null && images) await deleteCover(images.mediaKey, removed);
   await refreshHubOf(creatorId);
+  refresh();
+}
+
+export async function removeReportedHubBackgroundAction(
+  form: FormData,
+): Promise<void> {
+  await requireRole("admin");
+  const creatorId = text(form, "creatorId");
+  const reason = takedownReason(form);
+  if (!UUID.test(creatorId) || !reason) return;
+
+  const images = await getCreatorImages(creatorId);
+  const removed = await clearHubBackground(creatorId, reason);
+  if (removed !== null && images) {
+    await deleteHubBackground(images.mediaKey, removed);
+  }
+  await refreshHubOf(creatorId);
+  sendEmailsAfterResponse();
   refresh();
 }
 

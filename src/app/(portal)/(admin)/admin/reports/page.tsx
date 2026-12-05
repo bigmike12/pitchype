@@ -27,6 +27,7 @@ import {
   hideReportedCreatorAction,
   hideReportedSampleAction,
   removeReportedCoverAction,
+  removeReportedHubBackgroundAction,
   removeReportedPhotoAction,
   resolveCampaignReportAction,
   resolveReportAction,
@@ -185,11 +186,16 @@ function ReportItem({ report }: { report: OpenReport }) {
         )}
       </div>
 
-      {(creator.coverUrl || creator.samples.length > 0) && (
+      {(creator.coverUrl ||
+        creator.hubBackgroundUrl ||
+        creator.samples.length > 0) && (
         <details className="mt-4 border-t border-hairline pt-4">
           <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-8">
-            Their cover and work samples (
-            {(creator.coverUrl ? 1 : 0) + creator.samples.length})
+            Their pictures and work samples (
+            {(creator.coverUrl ? 1 : 0) +
+              (creator.hubBackgroundUrl ? 1 : 0) +
+              creator.samples.length}
+            )
           </summary>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {creator.coverUrl && (
@@ -201,6 +207,16 @@ function ReportItem({ report }: { report: OpenReport }) {
                 hidden={{ creatorId: creator.userId }}
                 fieldId={`cover-reason-${report.id}`}
                 button="Remove cover"
+              />
+            )}
+            {creator.hubBackgroundUrl && (
+              <TakedownItem
+                imageUrl={creator.hubBackgroundUrl}
+                label="Hub background"
+                action={removeReportedHubBackgroundAction}
+                hidden={{ creatorId: creator.userId }}
+                fieldId={`hub-background-reason-${report.id}`}
+                button="Remove background"
               />
             )}
             {creator.samples.map((sample, index) => (

@@ -177,7 +177,9 @@ the need before adding it (CLAUDE.md §2).
 | `FilterBar`, `filterHref` | `ui/filter-bar.tsx` | The toolbar above a list (campaigns, creators, the admin ledger; also the public directory): one slim `panel` (12–16px padding), the fields in a row with the submit button (`size="sm"`, filters icon) at the row's end from 1024px and full width under the fields below it. Filters that are on show under a hairline as chips (`surface-soft`, each a link that drops just that filter) with "Clear all" at the right; with none on, there is no second row. A plain GET form: works without JavaScript and every filtered view is a URL. Fields inside it take `compact` (13px muted label; 44px control on touch, 36px from 1024px). |
 | `PasswordField` | `ui/password-field.tsx` | Adds a Show button. |
 | `ChoiceGroup` | `ui/choice-group.tsx` | One choice from 2–3 options, on real radio buttons. `variant="pills"` (compact, label only; not used at the moment) or `variant="cards"` (stacked, with icon, tone and a one-line description; the sign-up account type). Controlled (`value` + `onValueChange`) or not (`defaultValue`). |
-| `FormMessage` | `ui/form-message.tsx` | The form's overall result, just above the submit button. Always rendered (announces changes). |
+| `FormMessage` | `ui/form-message.tsx` (client) | The form's overall result. Each new result is a toast (success or error); an error also stays just above the submit button while the form is fixed. A result is new when its words change or the form finishes submitting, so saving twice says "Saved." twice. Forms get toasts by using it; nothing else to wire. |
+| `Toaster`, `toast` | `ui/sonner.tsx` (shadcn/ui's Sonner, restyled), mounted once in the root layout | Short notes that an action worked or didn't: top centre, 72px down (under the top bar), a white `panel` with `shadow-pop`, `rounded-card`, a green check or red cross (Lucide). Sonner announces each in a live region and keeps still under reduced motion. Outside forms call `toast.success()` / `toast.error()` from `sonner`. Not for anything someone must read later (use a `Notice` or words on the page). |
+| `ImageCrop` | `ui/image-crop.tsx` (client), maths in `ui/image-crop-math.ts` | Crops a chosen picture to the shape it's shown in, before upload: a frame of that shape (`aspect`) with the picture always covering it; drag to move, a pinch or the Zoom slider (1–4×) to zoom, arrow keys and + / − on the focused frame. "Use this" draws the framed part to a canvas (at most `output`, never enlarged) and hands back a JPEG at 0.9; "Choose another" reopens the file picker; "Cancel" closes it. Guides: `circle` (a dimmed corner around a round photo) and `hub` (the fade into the page and a dashed "Your name and bio go here" band, where the Hub hero dissolves). If the browser can't read or draw the picture it hands back the original file and the server crops it. Hand-written (pointer events, a range input, a canvas), no package. Used by the profile photo (1:1, 1024px), the cover (16:9, 2000×1125) and the Hub background (4:5, 1200×1500); the server's checks, metadata stripping and WebP encoding still run on what arrives. |
 | `Notice` | `ui/notice.tsx` | Replaces a form when it's done ("Check your email"). Takes focus. |
 | `link` utility | `globals.css` | Inline text links. |
 | `Wordmark`, `PitchypeMark` | `brand/wordmark.tsx` | Also used by the social image and app icon. |
@@ -212,7 +214,7 @@ the need before adding it (CLAUDE.md §2).
 | `PortfolioGallery` | `creators/portfolio-gallery.tsx` (client) | A creator's work samples: 4:5 tiles (2 across, 3 from 640px), each a `figure` with a button that opens the picture whole in `Dialog`, and the creator's caption as `figcaption` with the platform icon. The lightbox has Previous/Next (and the arrow keys), "1 of 3, on Instagram", and "See the original post" only when the database sent a link (businesses and admins). Tiles zoom 1.03 on hover. |
 | `CoverImage` | `creators/cover-image.tsx` | The band across the top of a profile (`rounded-frame`): the cover, or with none a flat pastel picked from the name (`toneFor`, the same as `CreatorPhoto`) with the first name set huge in Bricolage in the bottom-right corner, clear of the photo. Decorative (`aria-hidden`). |
 | `TrackRecord` | `creators/track-record.tsx` | Real facts only, as a `dl` with small icon tiles: paid jobs on Pitchype (left out at zero), "On Pitchype since" (month and year, Lagos), and how many accounts are verified (left out at zero). |
-| `ShareProfileButton` | `creators/share-profile-button.tsx` (client) | `secondary` button: the phone's share sheet when there is one, else copies the canonical page address (no tracking parameters). Says "Link copied" on the button for 4 seconds; if copying fails it shows the address to copy by hand. Feedback is in an `aria-live` region (there is no toast). |
+| `ShareProfileButton` | `creators/share-profile-button.tsx` (client) | `secondary` button: the phone's share sheet when there is one, else copies the canonical page address (no tracking parameters). Says "Link copied" on the button for 4 seconds; if copying fails it shows the address to copy by hand. Feedback is in an `aria-live` region on the button, not a toast. |
 | `Analytics` (cookie banner) | `analytics/analytics.tsx` (client) | The public pages' cookie choice: a `glass` card with `shadow-pop` and a hairline ring, fixed 16px from the bottom (full width on phones, 384px at the right from 640px), `enter` on arrival. One sentence and a Privacy notice link, then "No thanks" (`secondary`) and "Allow" (ink) side by side at the same size, so saying no is as easy as yes. Doesn't take focus. Shows only when `NEXT_PUBLIC_GTM_ID` is set and no choice is saved; the footer's "Cookie choices" reopens it. |
 | `Dialog` | `ui/dialog.tsx` | shadcn/ui's dialog (Radix), trimmed and restyled: a white `rounded-panel` card with `shadow-pop` over an `ink/60` overlay, a 44px round close button top right (`closeLabel` names it), a short fade (motion-safe). Focus trap, Escape and focus return come from Radix. Used by the portfolio lightbox. |
 | `DirectorySkeleton`, `ProfileSkeleton` | `creators/directory-skeleton.tsx`, `creators/profile-skeleton.tsx` | The loading shapes of the directory (search, niche index, toolbar, card grid) and a profile (band, overlapping photo, name, bio lines, sample tiles, facts card), for the public pages and the portal. |
@@ -517,7 +519,7 @@ the need before adding it (CLAUDE.md §2).
   ids default to the field name, and duplicates break label links.
 - **Forms:** one column, labels always visible (no placeholder-only fields),
   a full-width primary button, errors under the field they belong to, the
-  overall result in `FormMessage`, and a `Notice` when the form is finished.
+  overall result in `FormMessage` (a toast, errors also inline), and a `Notice` when the form is finished.
 - **Forms that hold their own state** (inputs with `value`/`checked` from
   `useState`, such as the campaign form's deliverable lines or the niche
   pills) submit from `onSubmit` with `startTransition(() => formAction(data))`
@@ -531,30 +533,55 @@ the need before adding it (CLAUDE.md §2).
   `2026-12-03-hub-redesign-design.md`): a creator's own page, so it is the one
   place the look is theirs to choose, and only within presets. A centred
   column up to 30rem on the theme's background (full width on phones):
-  - **Header:** an 18rem band at the top with rounded bottom corners: the
-    marketplace profile's cover, fading out at the bottom (`mask-image`), or,
-    with no cover, a gradient of the accent blended with the page colour
-    (`color-mix`). The round 96px photo overlaps its bottom edge with a ring
-    in the page colour; the name (`text-display-md`), `@handle` and bio sit
-    below it in the theme's ink. **No text ever sits on the cover or the
-    gradient**, so contrast always comes from the tested theme pairs.
+  Restyled 2026-12-05 (`2026-12-05-hub-bold-restyle-design.md`) so the page
+  is worth sharing.
+  - **Hero:** the column's top is one tall picture, exactly 4:5 at every
+    width (since 2026-12-05, `2026-12-05-hub-background-and-crop-design.md`,
+    so a creator's crop shows edge to edge): the creator's **Hub background**
+    (a 4:5 picture of its own, added under My page → Look), else the
+    marketplace profile's cover, else the profile photo, else (no picture) a
+    soft glow of the accent. It has no hard bottom edge: a
+    mask dissolves it, solid down to 18rem above its foot and gone 7rem above
+    it, so the page shows through. The name (`text-display-md`), `@handle`,
+    bio and social icons start in that last 7rem, where no picture is left,
+    **in the theme's own ink on the page background**, so the theme's tested
+    contrast holds whatever the picture. Unless the photo is the hero picture
+    a 64px round photo with a ring in the page colour sits above the name;
+    otherwise it isn't repeated.
   - **Social icons:** a centred, wrapping row of 44px round tiles under the
     bio, each the brand's mark in its own colours (`BrandMark`,
     `src/components/hub/brand-logos.tsx`; marks and colours in
     `brand-marks.ts`, Simple Icons, CC0). **The brand colours are the one
     documented exception to "no new hex in components"**: they live only in
-    `brand-marks.ts`. Black tiles get a hairline ring so they show on
+    `brand-marks.ts`. Every tile has a hairline ring so dark tiles show on
     Midnight; "website" is an accent tile with a globe. Each tile's link is
     named by the platform (`aria-label`).
-  - **Links:** 56px rows with a 28px brand tile (or a line icon in a hairline
-    circle) at the left and the title centred; the featured link is a big
-    accent card (`--hub-accent` / `--hub-accent-text`, radius capped at
-    1.75rem) with the title left and an arrow. A link with a picture
-    (`thumbnailUrl`) shows it as a 40px rounded square in place of the icon;
-    on the featured card it is a full-width band (1.91:1, the shape sharing
-    pictures are made in) above the title. Decorative (`alt=""`): the title
-    names the link. "Work with me" and supporters
-    are cards; "Made with Pitchype" is an outline pill at the foot.
+  - **Section labels:** each section (Links, Rate card, Work with me,
+    Supporters) opens with a small uppercase label in `--hub-muted`, so the
+    page reads in parts.
+  - **Links:** a link with a picture (`thumbnailUrl`) is a **picture card**:
+    the picture filling a 1.91:1 card (4:3 when featured), the title in white
+    on the fade at its foot and an arrow in a dark round chip at the top
+    right. Without a picture, the featured link is a big accent card
+    (`--hub-accent` / `--hub-accent-text`) with the title and an arrow, and
+    other links are 56px rows (`--hub-link-*`): a 28px brand tile or line
+    icon at the left, the title left-aligned, a small arrow at the right.
+    Pictures are decorative (`alt=""`): the title names the link. Cards use
+    `--hub-card-radius` (the theme's radius capped at 1.5rem, so Aurora's
+    pills don't turn big cards into ovals); "Work with me" and supporters
+    (with a small accent heart) are cards; "Made with Pitchype" is an outline
+    pill at the foot.
+  - **Wide screens (public page, from 1024px):** the column becomes a framed
+    card (`rounded-[2rem]`, `shadow-pop`, the theme's background) 40px from
+    the top, over a backdrop of the hero picture blurred (`blur-3xl`, 55%,
+    fixed; the same file the hero loads) or, with no picture, a soft accent
+    glow. A white QR card ("View on your phone", `hub-qr.tsx`) is fixed at
+    the left, vertically centred: the page's plain address as dark modules on
+    white whatever the theme, drawn on the server (`qr-path.ts`,
+    `qrcode-generator`). Hidden on narrower screens, in print and in the
+    editor's preview, which also has no backdrop.
+  - **Motion:** under `motion-safe` only, the hero and then each section
+    enter (`enter`, 60ms apart). The editor's preview doesn't animate.
   - **Hype:** while on, a 48px accent pill ("Hype", a heart) fixed at the
     bottom-right (safe-area aware), above the page; it opens the checkout in
     a native `<dialog>` (`hype-launcher.tsx`): a bottom sheet with a rounded
@@ -567,7 +594,7 @@ the need before adding it (CLAUDE.md §2).
     raised dark cards), Bold (an orange page with ink link blocks and
     square-ish corners). Each is a `.hub-theme-<name>` class in `globals.css`
     setting `--hub-bg`, `--hub-ink`, `--hub-muted`, `--hub-card`,
-    `--hub-hairline`, `--hub-link-*` and `--hub-radius`; components read only
+    `--hub-hairline`, `--hub-link-*`, `--hub-radius` and `--hub-card-radius`; components read only
     those (and the brand tiles above).
   - **Eight accents** (`hub_accent`: violet, coral, lime, ocean, rose, amber,
     forest and ink, shown as "Mono"): the button colour and its text, set as
@@ -594,7 +621,7 @@ the need before adding it (CLAUDE.md §2).
     profile), the line ("Instagram reel") in semibold, then the turnaround and
     the optional note in muted text, and at the right the price (tabular
     figures) over a small Request button. On the Hub a row reads only the
-    `--hub-*` tokens (`--hub-card`, `--hub-hairline`, `--hub-radius`, the
+    `--hub-*` tokens (`--hub-card`, `--hub-hairline`, `--hub-card-radius`, the
     accent for the button); on the profile it is a `panel` with a normal
     button. The line a visitor arrived on (`?line=`) gets a violet ring. In
     the editor's preview (`mode="preview"`) the button is an inert picture.
@@ -605,7 +632,7 @@ the need before adding it (CLAUDE.md §2).
     for a business a form: radio rows for the lines, a quantity select (1–5),
     a brief textarea with a live `n/2000` count, and a quiet total (price ×
     quantity, our 5% fee, the total if accepted). Refusals appear as words
-    under the field or above the button, never a toast.
+    under the field or above the button (and as a toast, like every form).
   - **Claim page** (`pitchype.me/`, `src/app/hub/page.tsx`): the aurora
     theme in two halves. Left: the wordmark and "Log in", the heading
     (`text-display-lg`; the left half is centred on phones), one paragraph and the handle box with "Claim it"

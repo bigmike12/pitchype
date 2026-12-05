@@ -9,6 +9,9 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const PHOTO_SIZE = 512;
 export const COVER_WIDTH = 1600;
 export const COVER_HEIGHT = 900;
+// A Hub background: the hero's 4:5 at twice a 30rem column.
+export const HUB_BACKGROUND_WIDTH = 1200;
+export const HUB_BACKGROUND_HEIGHT = 1500;
 export const SAMPLE_EDGE = 1200;
 export const THUMBNAIL_EDGE = 800;
 
@@ -16,7 +19,8 @@ export const THUMBNAIL_EDGE = 800;
 // (20261109133550_create_profile_photos_bucket.sql).
 export const MAX_STORED_BYTES = 1024 * 1024;
 
-export type ImageKind = "photo" | "cover" | "sample" | "thumbnail";
+export type ImageKind =
+  "photo" | "cover" | "hub_background" | "sample" | "thumbnail";
 
 const RESIZE: Record<ImageKind, ResizeOptions> = {
   photo: {
@@ -30,6 +34,13 @@ const RESIZE: Record<ImageKind, ResizeOptions> = {
     height: COVER_HEIGHT,
     fit: "cover",
     position: "attention",
+  },
+  // The browser crops it to 4:5 first; centred if that step was skipped.
+  hub_background: {
+    width: HUB_BACKGROUND_WIDTH,
+    height: HUB_BACKGROUND_HEIGHT,
+    fit: "cover",
+    position: "centre",
   },
   // Keeps the shape; never enlarges a small image.
   sample: {

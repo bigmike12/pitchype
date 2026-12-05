@@ -116,6 +116,35 @@ export function deleteSampleImage(
   return deleteImage(samplePath(mediaKey, sampleId, version));
 }
 
+// A Hub background (the hero's tall picture) sits beside the cover.
+
+const hubBackgroundPath = (mediaKey: string, version: number) =>
+  `${mediaKey}/hub-bg-${version}.webp`;
+
+export function hubBackgroundUrl(
+  mediaKey: string,
+  version: number | null,
+): string | null {
+  return version === null
+    ? null
+    : publicUrl(hubBackgroundPath(mediaKey, version));
+}
+
+export function saveHubBackground(
+  mediaKey: string,
+  version: number,
+  webp: Buffer,
+): Promise<void> {
+  return uploadImage(hubBackgroundPath(mediaKey, version), webp);
+}
+
+export function deleteHubBackground(
+  mediaKey: string,
+  version: number,
+): Promise<void> {
+  return deleteImage(hubBackgroundPath(mediaKey, version));
+}
+
 // Hub link thumbnails (lib/link-thumbnails.ts) sit in the same folder too.
 
 const linkThumbnailPath = (mediaKey: string, linkId: string, version: number) =>

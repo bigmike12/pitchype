@@ -102,7 +102,7 @@ function RateLines({
             className={cn(
               "flex items-center gap-3 p-4",
               hub
-                ? "rounded-(--hub-radius) border border-(--hub-hairline) bg-(--hub-card)"
+                ? "rounded-(--hub-card-radius) border border-(--hub-hairline) bg-(--hub-card)"
                 : "rounded-panel panel",
               line.id === highlightId && "ring-2 ring-brand-violet",
             )}

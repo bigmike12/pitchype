@@ -18,7 +18,12 @@ import {
   type HubSocialPlatform,
   type HubThemeName,
 } from "@/lib/hub";
-import { coverUrl, linkThumbnailUrl, profilePhotoUrl } from "@/lib/storage";
+import {
+  coverUrl,
+  hubBackgroundUrl,
+  linkThumbnailUrl,
+  profilePhotoUrl,
+} from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
@@ -55,6 +60,8 @@ type HubPageRow = {
   bio: string | null;
   photo: { mediaKey: string; photoVersion: number | null };
   cover: { mediaKey: string; coverVersion: number | null };
+  // Missing on a page cached before Hub backgrounds existed.
+  hubBackgroundVersion?: number | null;
   theme: string;
   accent: string;
   // Missing on a page cached before custom colours existed.
@@ -86,6 +93,10 @@ function toHubPageData(
     bio: row.bio,
     photoUrl: profilePhotoUrl(row.photo.mediaKey, row.photo.photoVersion),
     coverUrl: coverUrl(row.cover.mediaKey, row.cover.coverVersion),
+    hubBackgroundUrl: hubBackgroundUrl(
+      row.cover.mediaKey,
+      row.hubBackgroundVersion ?? null,
+    ),
     theme: HUB_THEME_NAMES.find((t) => t === row.theme) ?? "porcelain",
     accent: HUB_ACCENTS.find((a) => a === row.accent) ?? "violet",
     colours: row.colours ?? null,
@@ -172,8 +183,13 @@ export type MyHub = {
   displayName: string;
   bio: string | null;
   photoUrl: string | null;
-  /** The marketplace profile's cover, which the hub's header shows. */
+  /** The marketplace profile's cover, the hero's picture when there's no background. */
   coverUrl: string | null;
+  /** The Hub's own tall background, if the creator added one. */
+  hubBackgroundVersion: number | null;
+  hubBackgroundUrl: string | null;
+  /** Names the creator's storage folder. */
+  mediaKey: string;
   published: boolean;
   theme: HubThemeName;
   accent: HubAccent;
@@ -198,7 +214,7 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
       supabase
         .from("influencer_profiles")
         .select(
-          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, published, hub_published, hub_theme, hub_accent, hub_colour_background, hub_colour_text, hub_colour_button, hub_colour_button_text, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
+          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, hub_background_version, published, hub_published, hub_theme, hub_accent, hub_colour_background, hub_colour_text, hub_colour_button, hub_colour_button_text, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
         )
         .eq("user_id", userId)
         .maybeSingle(),
@@ -247,6 +263,12 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     bio: row.bio,
     photoUrl: profilePhotoUrl(row.media_key, row.photo_version),
     coverUrl: coverUrl(row.media_key, row.cover_version),
+    hubBackgroundVersion: row.hub_background_version,
+    hubBackgroundUrl: hubBackgroundUrl(
+      row.media_key,
+      row.hub_background_version,
+    ),
+    mediaKey: row.media_key,
     published: row.hub_published,
     theme: row.hub_theme,
     accent: row.hub_accent,
@@ -505,4 +527,18 @@ export async function recordLinkThumbnail(
   return answer.result === "saved"
     ? { result: "saved", previous: answer.previous ?? null }
     : { result: "stale" };
+}
+
+/** Sets the Hub background's version (null removes it); the server only. */
+export async function setHubBackgroundVersion(
+  userId: string,
+  version: number | null,
+): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("influencer_profiles")
+    .update({ hub_background_version: version })
+    .eq("user_id", userId);
+  if (error) {
+    throw new Error(`hub background update failed (${error.code})`);
+  }
 }
