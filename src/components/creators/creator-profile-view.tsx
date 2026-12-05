@@ -1,8 +1,12 @@
 import { MapPin } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
+import { RatingList } from "@/components/ratings/rating-list";
+import { RatingSummary } from "@/components/ratings/rating-summary";
 import { startingRateText } from "@/lib/creator-profile";
 import type { CreatorPage, PortfolioSample } from "@/lib/db/creators";
+import type { ListedRating } from "@/lib/db/ratings";
+import type { RatingSummary as Summary } from "@/lib/ratings";
 import { stateLabel } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +24,7 @@ import { TrackRecord } from "./track-record";
  * (what the viewer can do next). `children` go last, under both columns
  * (the report form). The database has already decided what this
  * viewer may see: handles and post links arrive only for businesses and admins.
+ * `ratings` likewise: pages pass them only to viewers who see the details.
  */
 export function CreatorProfileView({
   creator,
@@ -28,6 +33,7 @@ export function CreatorProfileView({
   rateCard,
   actions,
   aside,
+  ratings,
   inPortal = false,
   children,
 }: {
@@ -40,6 +46,8 @@ export function CreatorProfileView({
   actions?: ReactNode;
   /** The last card in the facts column. */
   aside?: ReactNode;
+  /** Businesses and admins only. */
+  ratings?: { summary: Summary; ratings: ListedRating[] };
   inPortal?: boolean;
   children?: ReactNode;
 }) {
@@ -151,6 +159,30 @@ export function CreatorProfileView({
               <PlatformDetails platforms={creator.platforms} />
             </div>
           </section>
+
+          {ratings && (
+            <section aria-labelledby="ratings-title">
+              <h2 id="ratings-title" className="text-display-md">
+                Ratings
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                From businesses that hired {creator.displayName} on Pitchype,
+                one per business.
+              </p>
+              <RatingSummary
+                summary={ratings.summary}
+                className="mt-4 font-semibold"
+              />
+              {ratings.ratings.length > 0 && (
+                <div className="mt-5 max-w-[65ch]">
+                  <RatingList
+                    ratings={ratings.ratings}
+                    ratedName={creator.displayName}
+                  />
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         <aside

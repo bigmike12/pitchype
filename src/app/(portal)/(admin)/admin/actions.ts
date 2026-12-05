@@ -21,7 +21,20 @@ import {
   resolveReport,
   setCreatorHidden,
 } from "@/lib/db/reports";
-import { reviewVerification } from "@/lib/db/verification";
+import {
+  parseFollowerCount,
+  parseRecentViews,
+  percentToBps,
+  savedViewsText,
+} from "@/lib/audience";
+import { isPlatform } from "@/lib/creator-profile";
+import { recordAudienceCheck, setAudienceCutoff } from "@/lib/db/audience";
+import {
+  dismissRatingReport,
+  hideRating,
+  unhideRating,
+} from "@/lib/db/ratings";
+import { reviewVerification, type ReviewOutcome } from "@/lib/db/verification";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, type FormState } from "@/lib/form-data";
 import { answerAppeal, liftSuspension, voidStrike } from "@/lib/db/moderation";
@@ -38,7 +51,37 @@ import {
 
 const UUID = /^[0-9a-f-]{36}$/;
 
-export type ReviewState = FormState<"followerCount">;
+/** The follower count and recent views an admin typed, as the forms send them. */
+type FiguresField = "followerCount" | "recentViews";
+
+export type ReviewState = FormState<FiguresField>;
+
+/**
+ * The follower count and the recent views, checked before anything is sent:
+ * the database refuses bad figures with 22023, which the db functions treat
+ * as a failure, not a refusal.
+ */
+function parseFigures(
+  form: FormData,
+):
+  | { ok: true; followerCount: number; views: number[] }
+  | { ok: false; state: FormState<FiguresField> } {
+  const values = {
+    followerCount: text(form, "followerCount"),
+    recentViews: text(form, "recentViews"),
+  };
+  const followerCount = parseFollowerCount(values.followerCount);
+  const views = parseRecentViews(values.recentViews);
+  const errors: Partial<Record<FiguresField, string>> = {};
+  if (typeof followerCount !== "number") {
+    errors.followerCount = followerCount.error;
+  }
+  if (!Array.isArray(views)) errors.recentViews = views.error;
+  if (typeof followerCount !== "number" || !Array.isArray(views)) {
+    return { ok: false, state: { status: "error", errors, values } };
+  }
+  return { ok: true, followerCount, views };
+}
 
 export async function reviewVerificationAction(
   _previous: ReviewState,
@@ -50,26 +93,21 @@ export async function reviewVerificationAction(
   if (!UUID.test(requestId))
     return { status: "error", message: "Unknown request." };
 
-  let outcome: "done" | "not_waiting";
+  let outcome: ReviewOutcome;
+  let values: ReviewState["values"];
   if (decision === "verify") {
-    const raw = text(form, "followerCount").replace(/[,\s]/g, "");
-    const followerCount = Number(raw);
-    if (
-      !/^\d+$/.test(raw) ||
-      !Number.isSafeInteger(followerCount) ||
-      followerCount > 2_000_000_000
-    ) {
-      return {
-        status: "error",
-        errors: {
-          followerCount: "Enter the follower count you saw, e.g. 12400.",
-        },
-        values: { followerCount: text(form, "followerCount") },
-      };
-    }
+    const figures = parseFigures(form);
+    if (!figures.ok) return figures.state;
+    values = {
+      followerCount: text(form, "followerCount"),
+      recentViews: text(form, "recentViews"),
+    };
+    // No views typed means no check: they're optional so verifying isn't
+    // slowed down.
     outcome = await reviewVerification(requestId, {
       approve: true,
-      followerCount,
+      followerCount: figures.followerCount,
+      recentViews: figures.views,
     });
   } else {
     outcome = await reviewVerification(requestId, { approve: false });
@@ -82,9 +120,130 @@ export async function reviewVerificationAction(
         "This request isn’t waiting any more (already reviewed, or the creator changed the handle).",
     };
   }
+  // The whole review is one transaction, so neither of these verified anything.
+  if (outcome === "not_verified") {
+    return {
+      status: "error",
+      message:
+        "Nothing was saved: this handle isn’t the creator’s current one any more.",
+      values,
+    };
+  }
+  if (outcome === "invalid_figures") {
+    return {
+      status: "error",
+      message: "Nothing was saved. Check the follower count and the views.",
+      values,
+    };
+  }
   sendEmailsAfterResponse();
   refresh();
   return { status: "success" };
+}
+
+// Audience checks ------------------------------------------------------------------------
+
+export type AudienceCheckState = FormState<FiguresField> & {
+  /** Which form sent it, when several forms share one state (the queue). */
+  form?: string;
+};
+
+/** Records a check on a verified platform (and answers any open recheck on it). */
+export async function recordAudienceCheckAction(
+  _previous: AudienceCheckState,
+  form: FormData,
+): Promise<AudienceCheckState> {
+  await requireRole("admin");
+  const formId = text(form, "formId");
+  const creatorId = text(form, "creatorId");
+  const platform = text(form, "platform");
+  if (!UUID.test(creatorId) || !isPlatform(platform)) {
+    return { status: "error", message: "Unknown platform.", form: formId };
+  }
+  const figures = parseFigures(form);
+  if (!figures.ok) return { ...figures.state, form: formId };
+  // Blank here would record a check with no posts. (On the verify form blank
+  // means no check, so verifying isn't slowed down.)
+  if (figures.views.length === 0) {
+    return {
+      status: "error",
+      errors: {
+        recentViews: "Enter the views you see. Fewer than 5 is fine.",
+      },
+      values: {
+        followerCount: text(form, "followerCount"),
+        recentViews: text(form, "recentViews"),
+      },
+      form: formId,
+    };
+  }
+
+  const result = await recordAudienceCheck(
+    creatorId,
+    platform,
+    figures.followerCount,
+    figures.views,
+  );
+  if (!result.ok) {
+    return {
+      status: "error",
+      message:
+        result.reason === "not_verified"
+          ? "Nothing was saved: this handle isn’t verified any more."
+          : refusalText(result.reason),
+      values: {
+        followerCount: text(form, "followerCount"),
+        recentViews: text(form, "recentViews"),
+      },
+      form: formId,
+    };
+  }
+  sendEmailsAfterResponse();
+  refresh();
+  // The numbers as read, so a mistyped "250,300" shows as one post.
+  return {
+    status: "success",
+    message: savedViewsText(figures.views),
+    form: formId,
+  };
+}
+
+export type AudienceCutoffState = FormState<"percent">;
+
+/** Sets a platform's cut-off; blank clears it (nothing on it is flagged). */
+export async function setAudienceCutoffAction(
+  _previous: AudienceCutoffState,
+  form: FormData,
+): Promise<AudienceCutoffState> {
+  await requireRole("admin");
+  const platform = text(form, "platform");
+  if (!isPlatform(platform)) {
+    return { status: "error", message: "Unknown platform." };
+  }
+  const typed = text(form, "percent");
+  const bps = percentToBps(typed);
+  if (bps !== null && typeof bps !== "number") {
+    return {
+      status: "error",
+      errors: { percent: bps.error },
+      values: { percent: typed },
+    };
+  }
+
+  const result = await setAudienceCutoff(platform, bps);
+  if (!result.ok) {
+    return {
+      status: "error",
+      message: refusalText(result.reason),
+      values: { percent: typed },
+    };
+  }
+  sendEmailsAfterResponse();
+  refresh();
+  return {
+    status: "success",
+    message: bps === null ? "Cut-off cleared." : "Cut-off saved.",
+  };
 }
 
 export async function resolveReportAction(form: FormData): Promise<void> {
@@ -299,6 +458,119 @@ export async function standingDecisionAction(
   sendEmailsAfterResponse();
   refresh();
   return { status: "success", message: "Done." };
+}
+
+// Ratings --------------------------------------------------------------------------------
+// Hiding and unhiding need a reason of 3 to 500 characters (both people on the
+// hire see a hiding's reason); dismissing a report takes an optional note.
+
+export type RatingDecisionState = FormState<"reason" | "note">;
+
+/** What hiding or unhiding a rating no longer in that state (no_such_rating) says. */
+const RATING_ALREADY_DONE = "It may already be hidden or shown.";
+
+/** The reason as typed, trimmed, or null when it isn't 3 to 500 characters. */
+function ratingReason(form: FormData): string | null {
+  const reason = text(form, "reason").trim();
+  const length = [...reason].length;
+  return length >= 3 && length <= 500 ? reason : null;
+}
+
+/** Hides a revealed rating (and its reply) and closes its open reports. */
+export async function hideRatingAction(
+  _previous: RatingDecisionState,
+  form: FormData,
+): Promise<RatingDecisionState> {
+  await requireRole("admin");
+  const ratingId = text(form, "ratingId");
+  const values = { reason: text(form, "reason") };
+  if (!UUID.test(ratingId)) {
+    return { status: "error", message: refusalText("no_such_rating"), values };
+  }
+  const reason = ratingReason(form);
+  if (!reason) {
+    return {
+      status: "error",
+      errors: { reason: "Write 3 to 500 characters." },
+      values,
+    };
+  }
+  const result = await hideRating(ratingId, reason);
+  // Not refreshed on a refusal, so the row (and this message) stays put.
+  if (!result.ok) {
+    return {
+      status: "error",
+      message:
+        result.reason === "no_such_rating"
+          ? RATING_ALREADY_DONE
+          : refusalText(result.reason),
+      values,
+    };
+  }
+  sendEmailsAfterResponse();
+  refresh();
+  return { status: "success", message: "Rating hidden. Both people are told." };
+}
+
+/** Shows a hidden rating again. Nobody is told; the reason is kept on record. */
+export async function unhideRatingAction(
+  _previous: RatingDecisionState,
+  form: FormData,
+): Promise<RatingDecisionState> {
+  await requireRole("admin");
+  const ratingId = text(form, "ratingId");
+  const values = { reason: text(form, "reason") };
+  if (!UUID.test(ratingId)) {
+    return { status: "error", message: refusalText("no_such_rating"), values };
+  }
+  const reason = ratingReason(form);
+  if (!reason) {
+    return {
+      status: "error",
+      errors: { reason: "Write 3 to 500 characters." },
+      values,
+    };
+  }
+  const result = await unhideRating(ratingId, reason);
+  if (!result.ok) {
+    return {
+      status: "error",
+      message:
+        result.reason === "no_such_rating"
+          ? RATING_ALREADY_DONE
+          : refusalText(result.reason),
+      values,
+    };
+  }
+  refresh();
+  return { status: "success", message: "Rating shown again." };
+}
+
+/** Closes a report without hiding the rating. Nobody is told. */
+export async function dismissRatingReportAction(
+  _previous: RatingDecisionState,
+  form: FormData,
+): Promise<RatingDecisionState> {
+  await requireRole("admin");
+  const reportId = text(form, "reportId");
+  const values = { note: text(form, "note") };
+  const note = values.note.trim();
+  if (!UUID.test(reportId)) {
+    return { status: "error", message: refusalText("no_such_report"), values };
+  }
+  if ([...note].length > 500) {
+    return {
+      status: "error",
+      errors: { note: "Keep the note to 500 characters or fewer." },
+      values,
+    };
+  }
+  const result = await dismissRatingReport(reportId, note === "" ? null : note);
+  if (!result.ok) {
+    return { status: "error", message: refusalText(result.reason), values };
+  }
+  refresh();
+  return { status: "success", message: "Report closed." };
 }
 
 // Home page creators -------------------------------------------------------------------

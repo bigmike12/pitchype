@@ -9,6 +9,7 @@ import { countIdentityAttention } from "./identity";
 import { countOpenDisputes } from "./disputes";
 import { countNewFeedback } from "./feedback";
 import { countPayoutsAwaitingApproval } from "./payouts";
+import { listRatingReports } from "./ratings";
 import { getStandingReview } from "./moderation";
 import { isObject, num, str } from "./json";
 
@@ -62,6 +63,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     disputes,
     payouts,
     feedback,
+    ratingReports,
   ] = await Promise.all([
     supabase
       .from("campaigns")
@@ -85,6 +87,9 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     countOpenDisputes(),
     countPayoutsAwaitingApproval(),
     countNewFeedback(),
+    // Rating reports have no direct read (rating_reports has no policies);
+    // the admin's list is every open report, uncapped.
+    listRatingReports(),
   ]);
   for (const result of [
     campaigns,
@@ -101,7 +106,10 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     campaigns: campaigns.count ?? 0,
     verification: verification.count ?? 0,
     identity,
-    reports: (profileReports.count ?? 0) + (campaignReports.count ?? 0),
+    reports:
+      (profileReports.count ?? 0) +
+      (campaignReports.count ?? 0) +
+      ratingReports.length,
     feedback,
     disputes,
     payouts,

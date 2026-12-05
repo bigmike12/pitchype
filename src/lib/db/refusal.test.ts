@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { refused } from "./refusal.ts";
+import { ratingRefused, refused } from "./refusal.ts";
+
+test("a rating the caller can't act on (P0002) is no_such_rating", () => {
+  assert.deepEqual(
+    ratingRefused({ code: "P0002", message: "no data found" }, "rating reply"),
+    { ok: false, reason: "no_such_rating" },
+  );
+  assert.deepEqual(
+    ratingRefused({ code: "P0001", message: "reply_closed" }, "rating reply"),
+    { ok: false, reason: "reply_closed" },
+  );
+  assert.throws(
+    () => ratingRefused({ code: "08006", message: "lost" }, "rating reply"),
+    /rating reply failed \(08006\)/,
+  );
+});
 
 test("a known P0001 code is a refusal", () => {
   assert.deepEqual(

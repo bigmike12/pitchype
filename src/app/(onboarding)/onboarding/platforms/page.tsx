@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { PlatformCard } from "@/app/(portal)/(influencer)/profile/platform-card";
+import { effectiveVerification } from "@/lib/audience";
 import { requireRole } from "@/lib/auth";
 import { PLATFORMS, verificationView } from "@/lib/creator-profile";
+import { listOwnAudience } from "@/lib/db/audience";
 import { getOwnCreatorProfile } from "@/lib/db/creators";
 import { identityChecksRequired } from "@/lib/db/identity";
 import { listOwnVerificationRequests } from "@/lib/db/verification";
@@ -31,9 +33,10 @@ export default function PlatformsPage() {
 // as soon as one platform is saved.
 async function Platforms() {
   const user = await requireRole("influencer");
-  const [profile, requests] = await Promise.all([
+  const [profile, requests, audiences] = await Promise.all([
     getOwnCreatorProfile(user.id),
     listOwnVerificationRequests(user.id),
+    listOwnAudience(),
   ]);
   if (!profile) redirect("/onboarding");
   const now = new Date();
@@ -56,7 +59,12 @@ async function Platforms() {
               saved={saved}
               verification={
                 saved
-                  ? verificationView(requests, platform, saved.handle, now)
+                  ? // The count businesses see, which a newer check may
+                    // have updated.
+                    effectiveVerification(
+                      verificationView(requests, platform, saved.handle, now),
+                      audiences.find((a) => a.platform === platform) ?? null,
+                    )
                   : null
               }
               showVerification={false}

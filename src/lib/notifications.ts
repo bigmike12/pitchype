@@ -560,6 +560,55 @@ export function describeNotification(
         body: null,
         href: "/account/standing",
       };
+    // Views flags: neutral words, never why (we can show a gap, not prove it).
+    case "audience_flagged": {
+      const figures = audienceFigures(d);
+      return {
+        title: `Views on your ${platformLabel(d.platform)} posts look low for your audience size`,
+        body: `${figures ? `${figures} ` : ""}If that’s changed, ask for a recheck on your profile.`,
+        href: audienceHref(d.platform),
+      };
+    }
+    case "audience_cleared":
+      return {
+        ...clearedWords(d),
+        href: audienceHref(d.platform),
+      };
+    case "audience_recheck_done":
+      return {
+        title: `We’ve rechecked your ${platformLabel(d.platform)} views`,
+        body: recheckResult(d.state),
+        href: audienceHref(d.platform),
+      };
+    // Hire ratings: each leads to the reader's own page for the hire.
+    case "rating_requested":
+      return {
+        title:
+          role === "business"
+            ? `Rate your work with ${text(d.name) ?? "the creator"}`
+            : `Rate ${text(d.name) ?? "the business"}`,
+        body: "Ratings stay hidden until you both rate or 14 days pass.",
+        href: role === "business" ? businessHire : creatorJob,
+      };
+    case "rating_revealed":
+      return {
+        title: "You have a new rating",
+        body: null,
+        href: role === "business" ? businessHire : creatorJob,
+      };
+    case "rating_reply":
+      return {
+        title: `${name} replied to your rating`,
+        body: null,
+        href: role === "business" ? businessHire : creatorJob,
+      };
+    // Both people on the hire get this; it never says whose rating it was.
+    case "rating_hidden":
+      return {
+        title: `A rating on one of your ${role === "business" ? "hires" : "jobs"} was removed`,
+        body: text(d.reason),
+        href: role === "business" ? businessHire : creatorJob,
+      };
     default:
       return null;
   }
@@ -593,6 +642,80 @@ export function platformLabel(value: unknown): string {
   return typeof value === "string" && value in PLATFORM_RULES
     ? PLATFORM_RULES[value as Platform].label
     : "social";
+}
+
+/**
+ * "Your recent posts got a median of 260 views for 7,394 followers.", or null
+ * when the facts are missing.
+ */
+export function audienceFigures(d: Record<string, unknown>): string | null {
+  const whole = (value: unknown, one: string, many: string) =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0
+      ? `${value.toLocaleString("en-NG")} ${value === 1 ? one : many}`
+      : null;
+  const views = whole(d.median_views, "view", "views");
+  const followers = whole(d.follower_count, "follower", "followers");
+  if (views === null || followers === null) return null;
+  return `Your recent posts got a median of ${views} for ${followers}.`;
+}
+
+/** The platform's view figures on the creator's profile, or the profile. */
+export function audienceHref(platform: unknown): string {
+  return typeof platform === "string" && Object.hasOwn(PLATFORM_RULES, platform)
+    ? `/profile#audience-${platform}`
+    : "/profile";
+}
+
+/**
+ * Why a views note went: the views fit (a check), there weren’t enough recent
+ * posts to check (a check with fewer than 5), or a cut-off change means it no
+ * longer applies, which never claims we looked again. A notice from before
+ * the state was recorded reads as fitting, as it did then.
+ */
+export type ClearedReason = "fits" | "not_enough_posts" | "cutoff";
+
+export function clearedReason(d: Record<string, unknown>): ClearedReason {
+  if (d.state === "not_enough_posts") return "not_enough_posts";
+  if (d.reason === "cutoff") return "cutoff";
+  return "fits";
+}
+
+// A lookup, not a switch, for the same reason as RECHECK_RESULTS below.
+const CLEARED_TITLES: Record<ClearedReason, (platform: string) => string> = {
+  fits: (platform) => `Your ${platform} views now fit your audience size`,
+  not_enough_posts: (platform) =>
+    `We couldn’t find enough recent ${platform} posts to check your views`,
+  cutoff: (platform) =>
+    `The note about low views on your ${platform} posts no longer applies`,
+};
+
+function clearedWords(d: Record<string, unknown>): {
+  title: string;
+  body: string | null;
+} {
+  const reason = clearedReason(d);
+  return {
+    title: CLEARED_TITLES[reason](platformLabel(d.platform)),
+    body:
+      reason === "not_enough_posts"
+        ? "The note about low views is off your profile for now."
+        : null,
+  };
+}
+
+// A lookup, not a switch: notification-email.test.ts reads every `case "…":`
+// in this file as a notification kind.
+const RECHECK_RESULTS: Record<string, string> = {
+  low_views: "They’re still low for your audience size.",
+  fits: "They fit your audience size.",
+  not_enough_posts: "There weren’t enough recent posts to check.",
+};
+
+/** What a finished recheck found, or null for a state this app doesn't know. */
+export function recheckResult(state: unknown): string | null {
+  return typeof state === "string" && Object.hasOwn(RECHECK_RESULTS, state)
+    ? RECHECK_RESULTS[state]
+    : null;
 }
 
 /** "₦47,500 " ready to sit before "payout", or "" if the amount is missing. */

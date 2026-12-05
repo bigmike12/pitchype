@@ -21,6 +21,7 @@ const SIGNED_IN_ONLY = [
   "/feedback",
   "/my-page",
   "/hypes",
+  "/ratings",
 ];
 // Pages that make no sense once signed in.
 const SIGNED_OUT_ONLY = ["/login", "/signup", "/forgot-password"];
@@ -92,6 +93,7 @@ export const config = {
     "/feedback",
     "/my-page",
     "/hypes",
+    "/ratings",
     "/creators",
     "/creators/:path*",
     "/login",

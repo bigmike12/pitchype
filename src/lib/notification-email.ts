@@ -39,6 +39,9 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   kickoff_done: "applications",
   checkpoint_done: "applications",
   checkpoint_late: "applications",
+  rating_requested: "applications",
+  rating_revealed: "applications",
+  rating_reply: "applications",
 
   campaign_approved: "campaigns",
   campaign_sent_back: "campaigns",
@@ -82,6 +85,10 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   identity_verified: "always",
   identity_failed: "always",
   identity_needs_review: "always",
+  // A views flag changes which campaigns a creator can apply to.
+  audience_flagged: "always",
+  audience_cleared: "always",
+  audience_recheck_done: "always",
   // The person asked to be told by sending the request, and it's rare.
   feedback_shipped: "always",
   hype_reversed: "always",
@@ -91,6 +98,8 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   rate_request_accepted: "always",
   rate_request_declined: "always",
   rate_request_lapsed: "always",
+  // An admin removed something about you or that you wrote, like a hidden sample.
+  rating_hidden: "always",
 };
 
 export function wantsEmail(

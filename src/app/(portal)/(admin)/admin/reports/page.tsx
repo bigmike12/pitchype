@@ -4,10 +4,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
+import { Stars } from "@/components/ratings/stars";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
 import {
   HeaderSkeleton,
   PageLoading,
@@ -19,9 +21,16 @@ import {
   listOpenCampaignReports,
   type OpenCampaignReport,
 } from "@/lib/db/campaigns";
+import {
+  listHiddenRatings,
+  listRatingReports,
+  type HiddenRating,
+  type RatingReport,
+} from "@/lib/db/ratings";
 import { listOpenReports, type OpenReport } from "@/lib/db/reports";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
 import { HUB_URL } from "@/lib/site";
+import { RATING_REPORT_REASONS } from "@/lib/ratings";
 
 import {
   hideReportedCreatorAction,
@@ -34,6 +43,7 @@ import {
   takeDownCampaignAction,
 } from "../actions";
 import { QUEUE_PAGE_SIZE, QueueCard } from "../queue";
+import { RatingReportActions, UnhideRatingForm } from "./rating-forms";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -65,20 +75,24 @@ export default function ReportsPage({
 
 async function Reports({ searchParams }: { searchParams: SearchParams }) {
   await requireRole("admin");
-  const [reports, campaignReports, query] = await Promise.all([
+  const [reports, campaignReports, ratingReports, query] = await Promise.all([
     listOpenReports(),
     listOpenCampaignReports(),
+    listRatingReports(),
     searchParams,
   ]);
   const requested = Array.isArray(query.about) ? query.about[0] : query.about;
-  const about = requested === "campaigns" ? "campaigns" : "creators";
+  const about =
+    requested === "campaigns" || requested === "ratings"
+      ? requested
+      : "creators";
   const page = parsePage(query.page);
 
   return (
     <>
       <PageHeader
         title="Reports"
-        lead="What people have reported: creator profiles and campaigns. Close a report when nothing is wrong, or act on it."
+        lead="What people have reported: creator profiles, campaigns and ratings. Close a report when nothing is wrong, or act on it."
       />
       <FilterTabs
         label="What the reports are about"
@@ -97,9 +111,17 @@ async function Reports({ searchParams }: { searchParams: SearchParams }) {
             count: campaignReports.length,
             href: "/admin/reports?about=campaigns",
           },
+          {
+            key: "ratings",
+            label: "Ratings",
+            count: ratingReports.length,
+            href: "/admin/reports?about=ratings",
+          },
         ]}
       />
-      {about === "creators" ? (
+      {about === "ratings" ? (
+        <RatingReports reports={ratingReports} page={page} />
+      ) : about === "creators" ? (
         <QueueCard
           id="reports-title"
           title="Reports on creators"
@@ -406,5 +428,166 @@ function CampaignReportItem({ report }: { report: OpenCampaignReport }) {
         </form>
       )}
     </li>
+  );
+}
+
+// Ratings ------------------------------------------------------------------------------
+// Only the rated person can report a rating, and only once it is revealed, so
+// the reporter is always the rated person.
+
+async function RatingReports({
+  reports,
+  page,
+}: {
+  reports: RatingReport[];
+  page: number;
+}) {
+  const hidden = await listHiddenRatings();
+  return (
+    <div className="space-y-6">
+      <QueueCard
+        id="rating-reports-title"
+        title="Reports on ratings"
+        note="The rated person reported these. Hiding a rating takes its reply with it; both people are told, with your reason."
+        empty="No open reports."
+        paged={pageOf(reports, page, QUEUE_PAGE_SIZE)}
+        noun={["report", "reports"]}
+        hrefFor={(to) => pagedHref("/admin/reports", { about: "ratings" }, to)}
+      >
+        {(report) => <RatingReportItem key={report.reportId} report={report} />}
+      </QueueCard>
+      <HiddenRatings ratings={hidden} />
+    </div>
+  );
+}
+
+/**
+ * Where an admin can look a person up: a creator's profile when they have
+ * one, otherwise their money trail (businesses have no profile page).
+ */
+function personHref(id: string, slug: string | null): string {
+  return slug ? `/creators/${slug}` : `/admin/money/ledger?person=${id}`;
+}
+
+function RatingReportItem({ report }: { report: RatingReport }) {
+  const reason =
+    RATING_REPORT_REASONS.find((r) => r.value === report.reason)?.label ??
+    report.reason;
+  const rater = report.raterName ?? "A Pitchype member";
+  const rated = report.ratedName ?? "a Pitchype member";
+  return (
+    <li className="p-4 sm:p-5">
+      <p className="font-semibold text-ink">
+        <Link
+          href={personHref(report.raterId, report.raterSlug)}
+          className="link"
+        >
+          {rater}
+        </Link>{" "}
+        rated{" "}
+        <Link
+          href={personHref(report.ratedId, report.ratedSlug)}
+          className="link"
+        >
+          {rated}
+        </Link>
+      </p>
+      <p className="text-sm text-muted">
+        {reason}, reported {formatDateTime(report.reportedAt)} ·{" "}
+        <Link
+          href={`/admin/money/engagements/${report.engagementId}`}
+          className="link"
+        >
+          The hire’s trail
+        </Link>
+      </p>
+      {report.note && (
+        <p className="mt-2 whitespace-pre-line break-words text-ink">
+          “{report.note}”
+        </p>
+      )}
+      <RatedWords
+        stars={report.stars}
+        comment={report.comment}
+        reply={report.reply}
+        ratedName={rated}
+      />
+      <RatingReportActions
+        reportId={report.reportId}
+        ratingId={report.ratingId}
+      />
+    </li>
+  );
+}
+
+/** The rating as written, and the rated person's reply under it. */
+function RatedWords({
+  stars,
+  comment,
+  reply,
+  ratedName,
+}: {
+  stars: number;
+  comment: string | null;
+  reply: string | null;
+  ratedName: string;
+}) {
+  return (
+    <div className="mt-3 space-y-2 rounded-card bg-surface-soft p-3">
+      <Stars value={stars} />
+      <p className="whitespace-pre-line break-words text-ink">
+        {comment ?? <span className="text-muted">No comment.</span>}
+      </p>
+      {reply && (
+        <div className="border-l-2 border-hairline-strong pl-3 text-sm">
+          <p className="font-semibold text-ink">Reply from {ratedName}</p>
+          <p className="mt-0.5 whitespace-pre-line break-words text-body">
+            {reply}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HiddenRatings({ ratings }: { ratings: HiddenRating[] }) {
+  return (
+    <SectionCard id="hidden-ratings-title" title="Recently hidden">
+      {ratings.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-muted sm:px-5">
+          No hidden ratings.
+        </p>
+      ) : (
+        <ul className="divide-y divide-hairline">
+          {ratings.map((rating) => (
+            <li key={rating.ratingId} className="p-4 sm:p-5">
+              <p className="font-semibold text-ink">
+                {rating.raterName ?? "A Pitchype member"} rated{" "}
+                {rating.ratedName ?? "a Pitchype member"}
+              </p>
+              <p className="text-sm text-muted">
+                Hidden {formatDateTime(rating.hiddenAt)} ·{" "}
+                <Link
+                  href={`/admin/money/engagements/${rating.engagementId}`}
+                  className="link"
+                >
+                  The hire’s trail
+                </Link>
+              </p>
+              <p className="mt-2 whitespace-pre-line break-words text-ink">
+                Reason: {rating.hiddenReason}
+              </p>
+              <RatedWords
+                stars={rating.stars}
+                comment={rating.comment}
+                reply={rating.reply}
+                ratedName={rating.ratedName ?? "a Pitchype member"}
+              />
+              <UnhideRatingForm ratingId={rating.ratingId} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
   );
 }

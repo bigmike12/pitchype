@@ -179,6 +179,7 @@ const listing = (
   verified: verifiedFollowerCount !== null,
   verifiedFollowerCount,
   verifiedAt: null,
+  audience: null,
 });
 
 test("a hiring card's detail line names a niche, the biggest platform and its followers", () => {

@@ -1,13 +1,22 @@
 "use client";
 
-import { AtSign, BadgeCheck, Users } from "lucide-react";
+import { AtSign, BadgeCheck, Info, Users } from "lucide-react";
 import { useActionState } from "react";
 
 import { PlatformIcon } from "@/components/creators/platform-icon";
 import { VerifiedMark } from "@/components/creators/platform-list";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { SelectField, TextField } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
+import {
+  AUDIENCE_LOW_TEXT,
+  AUDIENCE_NONE_TEXT,
+  audienceSourceText,
+  audienceText,
+  ownAudienceReason,
+  type RecheckView,
+} from "@/lib/audience";
 import {
   FOLLOWER_RANGE_LABELS,
   FOLLOWER_RANGES,
@@ -17,16 +26,22 @@ import {
   type Platform,
   type VerificationView,
 } from "@/lib/creator-profile";
+import type { OwnAudience } from "@/lib/db/audience";
 import type { OwnPlatform } from "@/lib/db/creators";
 import { CONTACT_EMAIL } from "@/lib/site";
 
 import {
   removePlatformAction,
+  requestAudienceRecheckAction,
   requestVerificationAction,
   savePlatformAction,
   submitVerificationAction,
   type PlatformState,
+  type RecheckState,
 } from "./actions";
+
+/** A platform's own view figures, with what its recheck button can do. */
+export type OwnAudienceView = { figures: OwnAudience; recheck: RecheckView };
 
 const RANGE_OPTIONS = FOLLOWER_RANGES.map((range) => ({
   value: range,
@@ -34,18 +49,21 @@ const RANGE_OPTIONS = FOLLOWER_RANGES.map((range) => ({
 }));
 
 /**
- * One platform on the profile editor: add it, edit it, remove it, verify it.
- * Onboarding hides the verification part (`showVerification={false}`).
+ * One platform on the profile editor: add it, edit it, remove it, verify it,
+ * and, once verified, its view figures and recheck. Onboarding hides the
+ * verification part (`showVerification={false}`) and passes no figures.
  */
 export function PlatformCard({
   platform,
   saved,
   verification,
+  audience = null,
   showVerification = true,
 }: {
   platform: Platform;
   saved: OwnPlatform | null;
   verification: VerificationView | null;
+  audience?: OwnAudienceView | null;
   showVerification?: boolean;
 }) {
   const label = PLATFORM_RULES[platform].label;
@@ -72,6 +90,10 @@ export function PlatformCard({
           handle={saved.handle}
           verification={verification}
         />
+      )}
+
+      {showVerification && verification?.verified && audience && (
+        <Audience platform={platform} audience={audience} />
       )}
 
       <details className="mt-4">
@@ -208,6 +230,108 @@ function Verification({
         label={verified ? "Re-verify" : "Get verified"}
       />
     </div>
+  );
+}
+
+/**
+ * The creator's own view figures on a verified platform: what we saw, when,
+ * the flag with the reason in plain words, and the recheck button. The id is
+ * where a campaign's "Request a recheck" link lands.
+ */
+function Audience({
+  platform,
+  audience,
+}: {
+  platform: Platform;
+  audience: OwnAudienceView;
+}) {
+  const { figures, recheck } = audience;
+  const text = audienceText(figures);
+  const source = audienceSourceText(figures);
+  const reason = ownAudienceReason(figures);
+
+  return (
+    <div
+      id={`audience-${platform}`}
+      className="mt-4 scroll-mt-24 rounded-card bg-surface-soft p-4"
+    >
+      <p className="font-semibold text-ink">Views</p>
+      {figures.state === "none" ? (
+        <p className="mt-1 text-sm text-muted">{AUDIENCE_NONE_TEXT}</p>
+      ) : (
+        <>
+          {text && (
+            <p
+              className={
+                figures.state === "not_enough_posts"
+                  ? "mt-1 text-sm text-body"
+                  : "mt-1 font-medium text-ink"
+              }
+            >
+              {text}
+            </p>
+          )}
+          {source && <p className="mt-0.5 text-sm text-muted">{source}</p>}
+        </>
+      )}
+      {figures.state === "low_views" && (
+        // A well inside the card, like the business's view of the flag.
+        <Callout
+          tone="info"
+          icon={Info}
+          title={AUDIENCE_LOW_TEXT}
+          className="mt-3 bg-canvas p-3 shadow-none sm:p-3"
+        >
+          {reason && <p className="text-sm">{reason}</p>}
+        </Callout>
+      )}
+      {recheck.kind !== "unavailable" && (
+        <RecheckForm platform={platform} recheck={recheck} />
+      )}
+    </div>
+  );
+}
+
+function RecheckForm({
+  platform,
+  recheck,
+}: {
+  platform: Platform;
+  recheck: Exclude<RecheckView, { kind: "unavailable" }>;
+}) {
+  const [state, formAction, pending] = useActionState<RecheckState, FormData>(
+    requestAudienceRecheckAction,
+    { status: "idle" },
+  );
+
+  return (
+    <form action={formAction} className="mt-4 space-y-2">
+      <input type="hidden" name="platform" value={platform} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={pending || recheck.kind !== "available"}
+        >
+          {recheck.kind === "open"
+            ? "Recheck requested"
+            : pending
+              ? "Requesting…"
+              : "Request recheck"}
+        </Button>
+        {recheck.kind === "too_soon" && (
+          <p className="text-sm text-muted">
+            You can ask again on {formatDate(recheck.availableAt)}
+          </p>
+        )}
+        {recheck.kind === "open" && state.status !== "success" && (
+          <p className="text-sm text-muted">
+            We’ll let you know when it’s done.
+          </p>
+        )}
+      </div>
+      <FormMessage status={state.status} message={state.message} />
+    </form>
   );
 }
 

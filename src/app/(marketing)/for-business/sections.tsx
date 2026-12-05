@@ -1,11 +1,15 @@
 import {
+  BadgeCheck,
+  BriefcaseBusiness,
   ClipboardList,
   Clock,
+  Eye,
   Link2,
   Lock,
   MessagesSquare,
   Scale,
   Search,
+  Star,
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -35,6 +39,13 @@ export const WHY_ROWS: ComparisonRow[] = [
     usual: "Cold DMs, agencies and friends of friends.",
     pitchype:
       "A directory you can filter by niche, platform, state, followers and rate, and campaigns that creators apply to.",
+  },
+  {
+    topic: "Knowing who you’re hiring",
+    usual:
+      "Follower counts you can’t check, and no one to ask what a creator was like to work with.",
+    pitchype:
+      "Verified handles, recent views checked against followers, ratings from businesses that hired them, and their paid jobs on Pitchype.",
   },
   {
     topic: "Agreeing the price",
@@ -179,6 +190,69 @@ export function HiringSection() {
             you.
           </p>
         </Card>
+      </ul>
+    </section>
+  );
+}
+
+// What a business can check about a creator before hiring. Each claim keeps
+// its qualifier: not every account has had its views checked, and an average
+// shows only from 3 ratings (docs/superpowers/specs/2026-11-29-creator-
+// checks-marketing-design.md).
+const CHECKS: {
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  text: string;
+}[] = [
+  {
+    icon: BadgeCheck,
+    tone: "mint",
+    title: "Verified handles",
+    text: "A creator puts a one-time Pitchype code in their bio, and our team confirms the account is theirs and records its follower count. You can limit a campaign to verified creators only.",
+  },
+  {
+    icon: Eye,
+    tone: "sky",
+    title: "Views against followers",
+    text: "On verified accounts, our team compares the views on recent posts with the follower count. When views are low for the audience size you’ll see it, and you can hide those creators in search or accept only creators whose views fit. Not every account has been checked yet.",
+  },
+  {
+    icon: Star,
+    tone: "sun",
+    title: "Ratings from businesses",
+    text: "After a finished job, the business and the creator rate each other. Ratings stay hidden until both have rated or 14 days pass, and a creator’s average shows once 3 businesses have rated them.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    tone: "lilac",
+    title: "Track record",
+    text: "A creator’s profile shows the paid jobs they’ve finished on Pitchype, when they joined and samples of their work.",
+  },
+];
+
+export function ChecksSection() {
+  return (
+    <section
+      id="checks"
+      aria-labelledby="checks-title"
+      className="container-page section-y"
+    >
+      <h2 id="checks-title" className="text-display-lg">
+        Know who you’re hiring
+      </h2>
+      <p className="mt-4 mb-10 max-w-[38rem] text-lg">
+        Before you pay anyone, see what we know about them. All of this is
+        visible once you’re signed in as a business.
+      </p>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {CHECKS.map((check) => (
+          <li key={check.title} className="rounded-panel p-5 panel sm:p-6">
+            <ClayTile icon={check.icon} tone={check.tone} size="lg" />
+            <h3 className="mt-4 text-display-md">{check.title}</h3>
+            <p className="mt-2 text-[0.9375rem]">{check.text}</p>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -565,6 +639,11 @@ export const BUSINESS_FAQ: FaqItem[] = [
     question: "What if the creator doesn’t deliver?",
     answer:
       "If a creator withdraws, you get a refund to your Pitchype wallet. If they haven’t started yet, you can cancel the hire and get the agreed price back (our service fee isn’t refunded). If they started and then go quiet, you can open a dispute once the deliver-by date and 7 days after they started have both passed. The money stays held while an admin decides.",
+  },
+  {
+    question: "How do I know a creator is real?",
+    answer:
+      "Signed in as a business, you can see whether a creator’s accounts are verified (they proved the account is theirs with a code in their bio), and for accounts our team has checked, how recent views compare with followers. You can also see ratings from businesses that hired them (once 3 have rated) and how many paid jobs they’ve finished on Pitchype.",
   },
   {
     question: "Can I choose who is allowed to apply?",

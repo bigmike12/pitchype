@@ -21,6 +21,7 @@ import { ClickProofList } from "@/components/clicks/click-proof-list";
 import { ClickSummary } from "@/components/clicks/click-summary";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
+import { RateHirePanel } from "@/components/ratings/rate-hire-form";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -44,6 +45,7 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { hireRatingState } from "@/lib/db/ratings";
 import { listSubmissions } from "@/lib/db/submissions";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
@@ -51,7 +53,9 @@ import { formatNaira } from "@/lib/money";
 import { CONTACT_EMAIL } from "@/lib/site";
 
 import {
+  deleteHireRatingAction,
   openDisputeAction,
+  rateHireAction,
   submitCheckpointAction,
   submitKickoffAction,
 } from "./actions";
@@ -169,6 +173,15 @@ async function Job({ params }: { params: Params }) {
   const feeKobo = engagement.agreedPriceKobo - status.youReceiveKobo;
   const minFee = formatNaira(engagement.creatorMinFeeKobo ?? MIN_FEE_KOBO);
 
+  // Ratings: nothing for a job that never started or settled before ratings
+  // launched (the database says it isn't rateable and has none).
+  const ratingState = await hireRatingState(engagement.id);
+  const ratings =
+    ratingState?.viewer === "party" &&
+    (ratingState.rateable || ratingState.mine || ratingState.theirs)
+      ? ratingState
+      : null;
+
   const callout = CALLOUTS[engagement.status] ?? {
     tone: "success",
     icon: CircleCheck,
@@ -224,6 +237,19 @@ async function Job({ params }: { params: Params }) {
           )}
         </div>
         <div className="space-y-4 xl:col-start-1">
+          {ratings && (
+            <RateHirePanel
+              engagementId={engagement.id}
+              ratings={ratings}
+              ratee="business"
+              name={business}
+              closesAtText={
+                ratings.closesAt ? formatDateTime(ratings.closesAt) : null
+              }
+              rateAction={rateHireAction}
+              deleteAction={deleteHireRatingAction}
+            />
+          )}
           {clicks && (
             <SectionCard id="clicks-title" title="Your clicks" padded>
               {engagement.settledAt && engagement.releasedKobo !== null && (

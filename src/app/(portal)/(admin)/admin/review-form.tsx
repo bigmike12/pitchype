@@ -5,15 +5,22 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
+import type { Platform } from "@/lib/creator-profile";
 
 import { reviewVerificationAction, type ReviewState } from "./actions";
+import { RecentViewsField } from "./verification/audience-forms";
 
-/** Verify (with the follower count seen) or reject one request. */
+/**
+ * Verify (with the follower count seen, and optionally the recent views, so
+ * verifying and checking is one visit) or reject one request.
+ */
 export function ReviewForm({
   requestId,
+  platform,
   movesBadge,
 }: {
   requestId: string;
+  platform: Platform;
   /** Another account holds this handle's badge; verifying moves it here. */
   movesBadge: boolean;
 }) {
@@ -34,6 +41,13 @@ export function ReviewForm({
         defaultValue={state.values?.followerCount}
         error={state.errors?.followerCount}
         className="max-w-xs"
+      />
+      <RecentViewsField
+        id={`views-${requestId}`}
+        platform={platform}
+        defaultValue={state.values?.recentViews}
+        error={state.errors?.recentViews}
+        optional
       />
       <FormMessage status={state.status} message={state.message} />
       <div className="flex flex-wrap gap-3">

@@ -88,6 +88,158 @@ export type Database = {
           },
         ]
       }
+      audience_checks: {
+        Row: {
+          checked_by: string
+          created_at: string
+          follower_count: number
+          handle: string
+          id: string
+          median_views: number | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          recent_views: number[]
+          source: string
+          user_id: string
+        }
+        Insert: {
+          checked_by: string
+          created_at?: string
+          follower_count: number
+          handle: string
+          id?: string
+          median_views?: number | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          recent_views: number[]
+          source?: string
+          user_id: string
+        }
+        Update: {
+          checked_by?: string
+          created_at?: string
+          follower_count?: number
+          handle?: string
+          id?: string
+          median_views?: number | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          recent_views?: number[]
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audience_checks_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audience_checks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "audience_checks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      audience_cutoffs: {
+        Row: {
+          min_views_bps: number | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          min_views_bps?: number | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          min_views_bps?: number | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audience_cutoffs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audience_recheck_requests: {
+        Row: {
+          check_id: string | null
+          created_at: string
+          finished_at: string | null
+          handle: string
+          id: string
+          platform: Database["public"]["Enums"]["social_platform"]
+          status: string
+          user_id: string
+        }
+        Insert: {
+          check_id?: string | null
+          created_at?: string
+          finished_at?: string | null
+          handle: string
+          id?: string
+          platform: Database["public"]["Enums"]["social_platform"]
+          status?: string
+          user_id: string
+        }
+        Update: {
+          check_id?: string | null
+          created_at?: string
+          finished_at?: string | null
+          handle?: string
+          id?: string
+          platform?: Database["public"]["Enums"]["social_platform"]
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audience_recheck_requests_check_id_fkey"
+            columns: ["check_id"]
+            isOneToOne: false
+            referencedRelation: "audience_checks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audience_recheck_requests_check_id_fkey"
+            columns: ["check_id"]
+            isOneToOne: false
+            referencedRelation: "creator_audience"
+            referencedColumns: ["check_id"]
+          },
+          {
+            foreignKeyName: "audience_recheck_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "audience_recheck_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       bank_accounts: {
         Row: {
           account_name: string
@@ -475,6 +627,7 @@ export type Database = {
           updated_at: string
           utm_tags: boolean
           verified_only: boolean
+          views_fit_only: boolean
         }
         Insert: {
           applications_close_on: string
@@ -511,6 +664,7 @@ export type Database = {
           updated_at?: string
           utm_tags?: boolean
           verified_only?: boolean
+          views_fit_only?: boolean
         }
         Update: {
           applications_close_on?: string
@@ -547,6 +701,7 @@ export type Database = {
           updated_at?: string
           utm_tags?: boolean
           verified_only?: boolean
+          views_fit_only?: boolean
         }
         Relationships: [
           {
@@ -1222,6 +1377,89 @@ export type Database = {
             columns: ["engagement_id"]
             isOneToOne: false
             referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hire_ratings: {
+        Row: {
+          comment: string | null
+          created_at: string
+          engagement_id: string
+          hidden_at: string | null
+          hidden_by: string | null
+          hidden_reason: string | null
+          id: string
+          rated_id: string
+          rater_id: string
+          rater_role: Database["public"]["Enums"]["user_role"]
+          replied_at: string | null
+          reply: string | null
+          reveal_notified_at: string | null
+          stars: number
+          updated_at: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          engagement_id: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          rated_id: string
+          rater_id: string
+          rater_role: Database["public"]["Enums"]["user_role"]
+          replied_at?: string | null
+          reply?: string | null
+          reveal_notified_at?: string | null
+          stars: number
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          engagement_id?: string
+          hidden_at?: string | null
+          hidden_by?: string | null
+          hidden_reason?: string | null
+          id?: string
+          rated_id?: string
+          rater_id?: string
+          rater_role?: Database["public"]["Enums"]["user_role"]
+          replied_at?: string | null
+          reply?: string | null
+          reveal_notified_at?: string | null
+          stars?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hire_ratings_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rated_id_fkey"
+            columns: ["rated_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -2794,6 +3032,86 @@ export type Database = {
         }
         Relationships: []
       }
+      rating_reports: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id: string
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          rating_id?: string
+          reason?: Database["public"]["Enums"]["rating_report_reason"]
+          reporter_id?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rating_reports_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "hire_ratings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "rating_voices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rating_reports_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ratings_launch: {
+        Row: {
+          id: boolean
+          launched_at: string
+        }
+        Insert: {
+          id?: boolean
+          launched_at?: string
+        }
+        Update: {
+          id?: boolean
+          launched_at?: string
+        }
+        Relationships: []
+      }
       reconciliation_runs: {
         Row: {
           difference_kobo: number
@@ -3200,11 +3518,45 @@ export type Database = {
       }
     }
     Views: {
+      creator_audience: {
+        Row: {
+          check_id: string | null
+          checked_at: string | null
+          follower_count: number | null
+          handle: string | null
+          median_views: number | null
+          platform: Database["public"]["Enums"]["social_platform"] | null
+          post_count: number | null
+          state: string | null
+          user_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "influencer_platforms_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "influencer_platforms_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       creator_platform_status: {
         Row: {
+          audience_checked_at: string | null
+          audience_follower_count: number | null
+          audience_post_count: number | null
+          audience_state: string | null
           effective_range: Database["public"]["Enums"]["follower_range"] | null
           followers_updated_at: string | null
           handle: string | null
+          median_views: number | null
           platform: Database["public"]["Enums"]["social_platform"] | null
           self_reported_range:
             | Database["public"]["Enums"]["follower_range"]
@@ -3294,6 +3646,42 @@ export type Database = {
             foreignKeyName: "influencer_profiles_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rating_voices: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          engagement_id: string | null
+          id: string | null
+          rated_id: string | null
+          rater_id: string | null
+          rater_role: Database["public"]["Enums"]["user_role"] | null
+          reply: string | null
+          stars: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hire_ratings_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rated_id_fkey"
+            columns: ["rated_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hire_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -3406,6 +3794,19 @@ export type Database = {
         Returns: string
       }
       approve_payout: { Args: { payout: string }; Returns: Json }
+      audience_recheck_live: {
+        Args: {
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          request_handle: string
+          requested_at: string
+        }
+        Returns: boolean
+      }
+      audience_state: {
+        Args: { cutoff_bps: number; follower_count: number; views: number[] }
+        Returns: string
+      }
       audit_name: { Args: { person: string }; Returns: string }
       block_user: { Args: { other: string }; Returns: undefined }
       business_cac_facts: { Args: { person: string }; Returns: Json }
@@ -3521,6 +3922,14 @@ export type Database = {
           post_url: string
         }[]
       }
+      creator_rating_summaries: {
+        Args: { creators: string[] }
+        Returns: {
+          average: number
+          raters: number
+          user_id: string
+        }[]
+      }
       creator_wallet_summary: {
         Args: { person: string }
         Returns: {
@@ -3582,6 +3991,7 @@ export type Database = {
         Args: { reason?: string; request: string }
         Returns: undefined
       }
+      delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       deliverable_kind_allowed: {
@@ -3600,6 +4010,10 @@ export type Database = {
       discard_campaign_upload: {
         Args: { file_id: string; owner: string }
         Returns: string
+      }
+      dismiss_rating_report: {
+        Args: { note?: string; report: string }
+        Returns: undefined
       }
       display_name_of: { Args: { person: string }; Returns: string }
       early_release_preview: { Args: never; Returns: Json }
@@ -3693,7 +4107,18 @@ export type Database = {
         Args: { reason: string; sample: string }
         Returns: undefined
       }
+      hide_rating: {
+        Args: { rating: string; reason: string }
+        Returns: undefined
+      }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_rateable: {
+        Args: { engagement: string; person: string }
+        Returns: string
+      }
+      hire_rating_closes_at: { Args: { engagement: string }; Returns: string }
+      hire_rating_revealed: { Args: { engagement: string }; Returns: boolean }
+      hire_rating_state: { Args: { engagement: string }; Returns: Json }
       home_creators: {
         Args: never
         Returns: {
@@ -3803,6 +4228,58 @@ export type Database = {
         }
         Returns: Json
       }
+      list_audience_rechecks: {
+        Args: never
+        Returns: {
+          checked_at: string
+          display_name: string
+          follower_count: number
+          handle: string
+          median_views: number
+          platform: Database["public"]["Enums"]["social_platform"]
+          post_count: number
+          request_id: string
+          requested_at: string
+          slug: string
+          user_id: string
+        }[]
+      }
+      list_business_ratings: {
+        Args: { business: string }
+        Returns: {
+          comment: string
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
+      list_creator_ratings: {
+        Args: { creator: string }
+        Returns: {
+          comment: string
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
+      list_hidden_ratings: {
+        Args: { page_offset?: number; page_size?: number }
+        Returns: {
+          comment: string
+          engagement_id: string
+          hidden_at: string
+          hidden_reason: string
+          rated_name: string
+          rater_name: string
+          rating_id: string
+          reply: string
+          stars: number
+        }[]
+      }
       list_hub_handles: {
         Args: never
         Returns: {
@@ -3824,6 +4301,44 @@ export type Database = {
           total_count: number
         }[]
       }
+      list_rating_reports: {
+        Args: never
+        Returns: {
+          comment: string
+          engagement_id: string
+          note: string
+          rated_id: string
+          rated_name: string
+          rated_role: Database["public"]["Enums"]["user_role"]
+          rated_slug: string
+          rater_id: string
+          rater_name: string
+          rater_slug: string
+          rating_id: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+          reply: string
+          report_id: string
+          reported_at: string
+          reporter_id: string
+          stars: number
+        }[]
+      }
+      list_verified_platforms: {
+        Args: { page_offset?: number; page_size?: number }
+        Returns: {
+          audience_follower_count: number
+          checked_at: string
+          display_name: string
+          handle: string
+          median_views: number
+          platform: Database["public"]["Enums"]["social_platform"]
+          slug: string
+          state: string
+          total_count: number
+          user_id: string
+          verified_follower_count: number
+        }[]
+      }
       mark_conversation_read: {
         Args: { conversation: string }
         Returns: undefined
@@ -3837,6 +4352,7 @@ export type Database = {
         Returns: string
       }
       mark_notifications_read: { Args: { ids?: string[] }; Returns: number }
+      median_views: { Args: { views: number[] }; Returns: number }
       move_rate_line: {
         Args: { dir: string; line: string }
         Returns: undefined
@@ -3928,6 +4444,44 @@ export type Database = {
         }
         Returns: string
       }
+      own_audience: {
+        Args: never
+        Returns: {
+          checked_at: string
+          follower_count: number
+          handle: string
+          median_views: number
+          platform: Database["public"]["Enums"]["social_platform"]
+          post_count: number
+          recheck_available_at: string
+          recheck_open: boolean
+          state: string
+          verified_at: string
+          verified_follower_count: number
+        }[]
+      }
+      own_rating_summary: {
+        Args: never
+        Returns: {
+          average: number
+          raters: number
+        }[]
+      }
+      own_received_ratings: {
+        Args: never
+        Returns: {
+          comment: string
+          engagement_id: string
+          hidden: boolean
+          rated_month: string
+          rater_name: string
+          rating_id: string
+          replied_at: string
+          reply: string
+          reply_editable: boolean
+          stars: number
+        }[]
+      }
       pay_creator_debt: { Args: never; Returns: Json }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
@@ -3961,6 +4515,10 @@ export type Database = {
         Returns: boolean
       }
       public_rate_card: { Args: { h: string }; Returns: Json }
+      rate_hire: {
+        Args: { comment?: string; engagement: string; stars: number }
+        Returns: string
+      }
       rate_line_text: {
         Args: {
           of_kind: Database["public"]["Enums"]["deliverable_kind"]
@@ -3969,6 +4527,7 @@ export type Database = {
         }
         Returns: string
       }
+      rating_summary: { Args: { rated: string }; Returns: Json }
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
@@ -3976,6 +4535,15 @@ export type Database = {
       reconciliation_figures: {
         Args: { paystack_balance_kobo: number; totals: Json }
         Returns: Json
+      }
+      record_audience_check: {
+        Args: {
+          creator: string
+          follower_count: number
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          recent_views: number[]
+        }
+        Returns: string
       }
       record_card_payment: {
         Args: {
@@ -4096,6 +4664,10 @@ export type Database = {
         Args: { attachment: string; reason: string; what: string }
         Returns: string
       }
+      reply_to_rating: {
+        Args: { body: string; rating: string }
+        Returns: undefined
+      }
       report_campaign: {
         Args: {
           campaign: string
@@ -4111,6 +4683,18 @@ export type Database = {
           reason_code: Database["public"]["Enums"]["report_reason"]
         }
         Returns: undefined
+      }
+      report_rating: {
+        Args: {
+          note?: string
+          rating: string
+          reason: Database["public"]["Enums"]["rating_report_reason"]
+        }
+        Returns: string
+      }
+      request_audience_recheck: {
+        Args: { on_platform: Database["public"]["Enums"]["social_platform"] }
+        Returns: string
       }
       request_handle_verification: {
         Args: {
@@ -4146,7 +4730,12 @@ export type Database = {
         Returns: Json
       }
       review_handle_verification: {
-        Args: { approve: boolean; follower_count?: number; request_id: string }
+        Args: {
+          approve: boolean
+          follower_count?: number
+          recent_views?: number[]
+          request_id: string
+        }
         Returns: undefined
       }
       review_identity_check: {
@@ -4162,6 +4751,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: Json
       }
+      run_rating_reveals: { Args: never; Returns: number }
       save_bank_account: {
         Args: {
           account_name: string
@@ -4209,6 +4799,7 @@ export type Database = {
           title: string
           utm_tags?: boolean
           verified_only: boolean
+          views_fit_only?: boolean
         }
         Returns: string
       }
@@ -4226,6 +4817,7 @@ export type Database = {
       screening_state: { Args: { person: string }; Returns: string }
       search_creators: {
         Args: {
+          hide_low_views?: boolean
           in_state?: string
           max_rate_kobo?: number
           min_followers?: Database["public"]["Enums"]["follower_range"]
@@ -4263,6 +4855,13 @@ export type Database = {
       send_review_reminders: { Args: never; Returns: number }
       set_application_rate: {
         Args: { application: string; rate_kobo: number }
+        Returns: undefined
+      }
+      set_audience_cutoff: {
+        Args: {
+          min_views_bps: number
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
         Returns: undefined
       }
       set_campaign_attachments: {
@@ -4427,6 +5026,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["campaign_status"]
       }
       unblock_user: { Args: { other: string }; Returns: undefined }
+      unhide_rating: {
+        Args: { rating: string; reason: string }
+        Returns: undefined
+      }
       unmark_feedback_duplicate: {
         Args: { request_id: string }
         Returns: undefined
@@ -4458,6 +5061,16 @@ export type Database = {
         Returns: undefined
       }
       withdraw_rate_request: { Args: { request: string }; Returns: undefined }
+      write_audience_check: {
+        Args: {
+          actor: string
+          creator: string
+          follower_count: number
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          recent_views: number[]
+        }
+        Returns: string
+      }
       write_checkpoint_evidence: {
         Args: {
           captured_on: string
@@ -4550,6 +5163,8 @@ export type Database = {
         | "cover_removed"
         | "campaign_attachment_removed"
         | "hub_background_removed"
+        | "rating_hidden"
+        | "rating_unhidden"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -4607,6 +5222,13 @@ export type Database = {
         | "rate_request_declined"
         | "rate_request_lapsed"
         | "hub_background_removed"
+        | "audience_flagged"
+        | "audience_cleared"
+        | "audience_recheck_done"
+        | "rating_requested"
+        | "rating_revealed"
+        | "rating_reply"
+        | "rating_hidden"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -4614,6 +5236,7 @@ export type Database = {
         | "declined"
         | "lapsed"
         | "withdrawn"
+      rating_report_reason: "abusive" | "untrue" | "contact_details" | "other"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -4825,6 +5448,8 @@ export const Constants = {
         "cover_removed",
         "campaign_attachment_removed",
         "hub_background_removed",
+        "rating_hidden",
+        "rating_unhidden",
       ],
       notification_kind: [
         "application_received",
@@ -4883,6 +5508,13 @@ export const Constants = {
         "rate_request_declined",
         "rate_request_lapsed",
         "hub_background_removed",
+        "audience_flagged",
+        "audience_cleared",
+        "audience_recheck_done",
+        "rating_requested",
+        "rating_revealed",
+        "rating_reply",
+        "rating_hidden",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [
@@ -4892,6 +5524,7 @@ export const Constants = {
         "lapsed",
         "withdrawn",
       ],
+      rating_report_reason: ["abusive", "untrue", "contact_details", "other"],
       report_reason: [
         "inappropriate_photo",
         "impersonation",

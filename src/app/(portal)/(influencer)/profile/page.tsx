@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { effectiveVerification, recheckView } from "@/lib/audience";
 import { requireRole } from "@/lib/auth";
 import {
   PLATFORMS,
@@ -26,6 +27,7 @@ import {
   listOwnRateLines,
   type OwnRateLine,
 } from "@/lib/db/rate-card";
+import { listOwnAudience } from "@/lib/db/audience";
 import { listOwnVerificationRequests } from "@/lib/db/verification";
 import { KOBO_PER_NAIRA } from "@/lib/money";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
@@ -72,10 +74,11 @@ export default function ProfilePage() {
 
 async function ProfileEditor() {
   const user = await requireRole("influencer");
-  const [profile, requests, niches] = await Promise.all([
+  const [profile, requests, niches, audiences] = await Promise.all([
     getOwnCreatorProfile(user.id),
     listOwnVerificationRequests(user.id),
     listNiches(),
+    listOwnAudience(),
   ]);
   if (!profile) redirect("/onboarding");
   const [samples, rateLines, cardPlatforms] = await Promise.all([
@@ -159,7 +162,8 @@ async function ProfileEditor() {
       value: "accounts",
       label: "Platforms",
       count: profile.platforms.length,
-      anchors: ["platforms"],
+      // Audience notices link to one platform's figures (#audience-tiktok).
+      anchors: ["platforms", ...PLATFORMS.map((p) => `audience-${p}`)],
       content: (
         <Section
           id="platforms"
@@ -170,6 +174,8 @@ async function ProfileEditor() {
             {PLATFORMS.map((platform) => {
               const saved =
                 profile.platforms.find((p) => p.platform === platform) ?? null;
+              const figures =
+                audiences.find((a) => a.platform === platform) ?? null;
               return (
                 <PlatformCard
                   key={platform}
@@ -177,7 +183,20 @@ async function ProfileEditor() {
                   saved={saved}
                   verification={
                     saved
-                      ? verificationView(requests, platform, saved.handle, now)
+                      ? effectiveVerification(
+                          verificationView(
+                            requests,
+                            platform,
+                            saved.handle,
+                            now,
+                          ),
+                          figures,
+                        )
+                      : null
+                  }
+                  audience={
+                    figures
+                      ? { figures, recheck: recheckView(figures, now) }
                       : null
                   }
                 />

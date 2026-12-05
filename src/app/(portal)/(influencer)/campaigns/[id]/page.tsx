@@ -14,6 +14,8 @@ import { removeAttachmentAction } from "@/app/(portal)/(admin)/admin/campaigns/a
 import { CampaignReviewActions } from "@/app/(portal)/(admin)/admin/campaigns/review-actions";
 import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
+import { RatingList } from "@/components/ratings/rating-list";
+import { RatingSummary } from "@/components/ratings/rating-summary";
 import {
   DeliverableList,
   PerClickTerms,
@@ -36,6 +38,7 @@ import { formatDate } from "@/lib/creator-profile";
 import { listMyApplications } from "@/lib/db/applications";
 import { getCampaign } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { listCampaignBusinessRatings } from "@/lib/db/ratings";
 import { formatNaira } from "@/lib/money";
 import { stateLabel } from "@/lib/profile";
 
@@ -101,11 +104,19 @@ async function Campaign({
   if (!campaign) notFound();
 
   const isCreator = user.role === "influencer";
-  const [niches, myApplications, verified] = await Promise.all([
-    listNiches(),
-    isCreator ? listMyApplications() : Promise.resolve([]),
-    isCreator ? isIdentityVerified(user.id) : Promise.resolve(true),
-  ]);
+  // Creators and admins (the only viewers here) may read the business's
+  // ratings; there are none to list under 3 raters.
+  const businessRating = campaign.businessRating;
+  const [niches, myApplications, verified, businessRatings] = await Promise.all(
+    [
+      listNiches(),
+      isCreator ? listMyApplications() : Promise.resolve([]),
+      isCreator ? isIdentityVerified(user.id) : Promise.resolve(true),
+      businessRating?.average != null
+        ? listCampaignBusinessRatings(campaign.id)
+        : Promise.resolve([]),
+    ],
+  );
   const application = myApplications.find((a) => a.campaign.id === campaign.id);
   const nicheName = new Map(niches.map((n) => [n.slug, n.name]));
   const nicheNames = campaign.niches.flatMap((s) => nicheName.get(s) ?? []);
@@ -253,6 +264,17 @@ async function Campaign({
                   {campaign.problems.map((p, i) => (
                     <li key={i}>
                       {problemText(p, { nicheNames, states: campaign.states })}
+                      {p.code === "low_views" && (
+                        <>
+                          {" "}
+                          <Link
+                            href={`/profile#audience-${p.platform}`}
+                            className="link"
+                          >
+                            Request a recheck
+                          </Link>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -311,6 +333,7 @@ async function Campaign({
               <RequirementList
                 platforms={campaign.platforms}
                 verifiedOnly={campaign.verifiedOnly}
+                viewsFitOnly={campaign.viewsFitOnly}
                 nicheNames={nicheNames}
                 states={campaign.states}
                 problems={isCreator ? campaign.problems : undefined}
@@ -351,6 +374,30 @@ async function Campaign({
                 it back with a note the business sees.
               </p>
               <CampaignReviewActions campaignId={campaign.id} />
+            </SectionCard>
+          )}
+
+          {businessRating && (
+            <SectionCard
+              id="business-ratings-title"
+              title={`Ratings for ${campaign.businessName}`}
+              padded
+            >
+              <p className="text-sm text-muted">
+                From creators who worked with them on Pitchype, one per creator.
+              </p>
+              <RatingSummary
+                summary={businessRating}
+                className="mt-3 font-semibold"
+              />
+              {businessRatings.length > 0 && (
+                <div className="mt-5 max-w-[65ch]">
+                  <RatingList
+                    ratings={businessRatings}
+                    ratedName={campaign.businessName}
+                  />
+                </div>
+              )}
             </SectionCard>
           )}
 

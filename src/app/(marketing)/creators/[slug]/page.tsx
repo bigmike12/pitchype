@@ -21,6 +21,7 @@ import {
   type CreatorPage,
 } from "@/lib/db/creators";
 import { getPublicRateCard } from "@/lib/db/rate-card";
+import { getCreatorRatings } from "@/lib/db/ratings";
 import { stateLabel } from "@/lib/profile";
 import { isUuid } from "@/lib/form-data";
 import { SITE_URL } from "@/lib/site";
@@ -107,13 +108,18 @@ async function Profile({
     if (target) permanentRedirect(`/creators/${target}`);
     notFound();
   }
-  const [niches, samples, viewer, rateLines, { line }] = await Promise.all([
-    nicheNames(creator),
-    getCreatorPortfolio(creator.slug, creator.mediaKey),
-    getSignedInUser(),
-    getPublicRateCard(creator.slug),
-    searchParams,
-  ]);
+  // Ratings, like the details, are for businesses and admins only; the
+  // database refuses anyone else, so they aren't asked for.
+  const ratingsFor = creator.detailsVisible ? creator.userId : null;
+  const [niches, samples, viewer, rateLines, { line }, ratings] =
+    await Promise.all([
+      nicheNames(creator),
+      getCreatorPortfolio(creator.slug, creator.mediaKey),
+      getSignedInUser(),
+      getPublicRateCard(creator.slug),
+      searchParams,
+      ratingsFor ? getCreatorRatings(ratingsFor) : undefined,
+    ]);
   // The line a visitor arrived on from a Request link, if it is on the card.
   const selectedLine =
     typeof line === "string" &&
@@ -225,6 +231,7 @@ async function Profile({
         }
         actions={actions}
         aside={aside}
+        ratings={ratings}
       >
         <div className="max-w-xl">
           <ReportForm slug={creator.slug} />

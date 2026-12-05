@@ -33,12 +33,14 @@ import {
   controlClasses,
   FieldMessages,
   SelectField,
+  selectClasses,
   TextAreaField,
   TextField,
 } from "@/components/ui/field";
 import { Callout } from "@/components/ui/callout";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { FormMessage } from "@/components/ui/form-message";
+import { SelectInput } from "@/components/ui/select-input";
 import {
   BRIEF_MAX,
   CHANNEL_LABELS,
@@ -418,36 +420,30 @@ export function CampaignForm({
                       key={row.key}
                       className="grid grid-cols-[1fr_1fr] gap-3 rounded-card bg-canvas ring-1 ring-hairline p-3 sm:grid-cols-[1fr_1fr_6rem_auto] sm:items-center"
                     >
-                      <select
+                      <SelectInput
                         name="deliverablePlatform"
                         aria-label={`Platform, line ${line}`}
                         value={row.platform}
-                        onChange={(e) =>
-                          updateRow(row.key, { platform: e.target.value })
+                        onValueChange={(platform) =>
+                          updateRow(row.key, { platform })
                         }
-                        className={controlClasses({})}
-                      >
-                        {PLATFORMS.map((p) => (
-                          <option key={p} value={p}>
-                            {PLATFORM_RULES[p].label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
+                        options={PLATFORMS.map((p) => ({
+                          value: p,
+                          label: PLATFORM_RULES[p].label,
+                        }))}
+                        className={selectClasses({})}
+                      />
+                      <SelectInput
                         name="deliverableKind"
                         aria-label={`Type, line ${line}`}
                         value={row.kind}
-                        onChange={(e) =>
-                          updateRow(row.key, { kind: e.target.value })
-                        }
-                        className={controlClasses({})}
-                      >
-                        {kinds.map((k) => (
-                          <option key={k} value={k}>
-                            {kindLabel(k, 2)}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(kind) => updateRow(row.key, { kind })}
+                        options={kinds.map((k) => ({
+                          value: k,
+                          label: kindLabel(k, 2),
+                        }))}
+                        className={selectClasses({})}
+                      />
                       <input
                         name="deliverableQuantity"
                         aria-label={`How many, line ${line}`}
@@ -542,6 +538,25 @@ export function CampaignForm({
                   <span className="mt-0.5 block text-sm text-muted">
                     Only creators whose accounts we’ve checked. Few are verified
                     yet, so fewer will qualify.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-card bg-canvas ring-1 ring-hairline p-4">
+                <input
+                  type="checkbox"
+                  name="viewsFitOnly"
+                  defaultChecked={campaign?.viewsFitOnly}
+                  className="mt-1 size-5 accent-ink"
+                />
+                <span>
+                  <span className="block font-semibold text-ink">
+                    Only creators whose views fit their audience
+                  </span>
+                  <span className="mt-0.5 block text-sm text-muted">
+                    Creators we’ve checked whose recent posts get low views for
+                    their follower count can’t apply. Creators we haven’t
+                    checked yet still can.
                   </span>
                 </span>
               </label>
@@ -1140,6 +1155,7 @@ type Snapshot = {
   /** "Instagram: 10K–50K followers or more" for each platform with a minimum. */
   followers: string[];
   verifiedOnly: boolean;
+  viewsFitOnly: boolean;
   destinationUrl: string;
   applicationsCloseOn: string;
   postFrom: string;
@@ -1155,6 +1171,7 @@ const EMPTY_SNAPSHOT: Snapshot = {
   brief: "",
   followers: [],
   verifiedOnly: false,
+  viewsFitOnly: false,
   destinationUrl: "",
   applicationsCloseOn: "",
   postFrom: "",
@@ -1182,6 +1199,7 @@ function readSnapshot(data: FormData): Snapshot {
     brief: text("brief"),
     followers,
     verifiedOnly: data.get("verifiedOnly") === "on",
+    viewsFitOnly: data.get("viewsFitOnly") === "on",
     destinationUrl: text("destination_url"),
     applicationsCloseOn: text("applicationsCloseOn"),
     postFrom: text("postFrom"),
@@ -1264,6 +1282,7 @@ function Review({
       : "anywhere we operate",
     ...snapshot.followers,
     ...(snapshot.verifiedOnly ? ["verified creators only"] : []),
+    ...(snapshot.viewsFitOnly ? ["views fit their audience"] : []),
   ].join("; ");
   const day = (value: string) => (value ? formatDay(value) : "Not set");
   const lines: [string, string][] = [

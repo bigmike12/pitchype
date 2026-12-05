@@ -32,6 +32,7 @@ import {
   updateSample,
 } from "@/lib/db/creators";
 import { refreshHubOf } from "@/lib/db/hub";
+import { requestAudienceRecheck } from "@/lib/db/audience";
 import { requestVerification, submitVerification } from "@/lib/db/verification";
 import { isUuid, text, type FormState } from "@/lib/form-data";
 import {
@@ -40,6 +41,7 @@ import {
   processProfilePhoto,
 } from "@/lib/profile-photo";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { refusalText } from "@/lib/refusals";
 import {
   deleteCover,
   deleteProfilePhoto,
@@ -54,6 +56,7 @@ export type PlatformState = FormState<PlatformField>;
 export type PhotoState = FormState<"photo">;
 export type CoverState = FormState<"cover">;
 export type SampleState = FormState<SampleField | "image">;
+export type RecheckState = FormState<never>;
 
 const SAVE_FAILED =
   "We couldn’t save that just now. Please try again in a minute.";
@@ -147,6 +150,36 @@ export async function submitVerificationAction(form: FormData): Promise<void> {
   // "expired" needs no message: the page then offers a new code.
   await submitVerification(requestId);
   refresh();
+}
+
+// Audience rechecks -------------------------------------------------------------------
+
+/**
+ * Asks Pitchype to check a platform's views again. The database enforces the
+ * limits (a check to recheck, one open request, one a week), so no rate
+ * limiter here; its refusal is shown in words.
+ */
+export async function requestAudienceRecheckAction(
+  _previous: RecheckState,
+  form: FormData,
+): Promise<RecheckState> {
+  await requireRole("influencer");
+  const platform = text(form, "platform");
+  if (!isPlatform(platform)) return { status: "error", message: SAVE_FAILED };
+  try {
+    const result = await requestAudienceRecheck(platform);
+    if (!result.ok) {
+      return { status: "error", message: refusalText(result.reason) };
+    }
+  } catch (error) {
+    logFailure("audience recheck", error);
+    return { status: "error", message: SAVE_FAILED };
+  }
+  refresh();
+  return {
+    status: "success",
+    message: "Recheck requested. We’ll let you know when it’s done.",
+  };
 }
 
 export async function setPublishedAction(form: FormData): Promise<void> {

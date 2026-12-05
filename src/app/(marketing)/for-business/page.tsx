@@ -11,6 +11,7 @@ import { BUSINESS_PAGE } from "@/lib/signup-link";
 import {
   BUSINESS_FAQ,
   CampaignTypesSection,
+  ChecksSection,
   CostSection,
   HiringSection,
   MoneySection,
@@ -64,6 +65,7 @@ export default function ForBusinessPage() {
       </section>
 
       <HiringSection />
+      <ChecksSection />
       <CampaignTypesSection />
       <MoneySection />
       <ForBusinesses />

@@ -116,7 +116,7 @@ export function AddRateLineForm({
             label: PLATFORM_RULES[p].label,
           }))}
           value={platform}
-          onChange={(event) => setPicked(event.target.value)}
+          onValueChange={setPicked}
           error={state.errors?.platform}
         />
         <SelectField
@@ -129,7 +129,7 @@ export function AddRateLineForm({
             label: capitalise(kindLabel(k)),
           }))}
           value={kind}
-          onChange={(event) => setPickedKind(event.target.value)}
+          onValueChange={setPickedKind}
           error={state.errors?.kind}
         />
       </div>

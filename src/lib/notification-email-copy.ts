@@ -14,6 +14,8 @@ import { formatDateTime } from "./creator-profile.ts";
 import { feeExample } from "./fees.ts";
 import { formatNaira } from "./money.ts";
 import {
+  audienceFigures,
+  clearedReason,
   describeNotification,
   hypeReceivedTitle,
   hypeReversedBody,
@@ -24,6 +26,7 @@ import {
   payoutAmount,
   payoutSentBody,
   platformLabel,
+  recheckResult,
   reviewBody,
   settlementBody,
   type NotificationRow,
@@ -1067,6 +1070,151 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           p("Have a read when you get a moment."),
         ],
         button: "Read our answer",
+      };
+
+    // Audience checks: a gap between views and followers, never why ----------
+    case "audience_flagged": {
+      const platform = platformLabel(d.platform);
+      const figures = audienceFigures(d);
+      return {
+        subject: `Views on your ${platform} posts look low for your audience size`,
+        blocks: [
+          // A cut-off change looked at nobody's posts: it compared the
+          // figures from the last check with the new share.
+          p(
+            d.reason === "cutoff"
+              ? `We’ve changed the share of followers we expect recent ${platform} posts to reach, and the views from your latest check are now below it.`
+              : `We looked at your recent ${platform} posts, and their views are low for the number of followers you have.`,
+          ),
+          ...(figures ? [p(figures)] : []),
+          p(
+            "Businesses see this next to your figures, and some campaigns are open only to creators whose views fit their audience.",
+          ),
+          p(
+            "If your views have picked up since, you can ask for a recheck from your profile.",
+          ),
+        ],
+        // Not "Ask for a recheck": one may already be open, or too soon.
+        button: "See your figures",
+      };
+    }
+    case "audience_cleared": {
+      const platform = platformLabel(d.platform);
+      const why = clearedReason(d);
+      if (why === "not_enough_posts") {
+        return {
+          subject: `We couldn’t find enough recent ${platform} posts to check your views`,
+          blocks: [
+            p(
+              `We looked at your recent ${platform} posts, but there weren’t enough from the last 90 days to check your views, so the note about low views is off your profile for now.`,
+            ),
+            p("Once you’ve posted more, we can check them again."),
+          ],
+          button: "See your figures",
+        };
+      }
+      if (why === "cutoff") {
+        // Nobody looked again: the share changed.
+        return {
+          subject: `The note about low views on your ${platform} posts no longer applies`,
+          blocks: [
+            p(
+              `We’ve changed the share of followers we expect recent ${platform} posts to reach, so the note about low views is gone from your profile.`,
+            ),
+            p(
+              "The views requirement on some campaigns no longer stops you applying.",
+            ),
+          ],
+          button: "See your profile",
+        };
+      }
+      return {
+        subject: `Your ${platform} views now fit your audience size`,
+        blocks: [
+          p(
+            `Good news: the views on your recent ${platform} posts are in line with your number of followers, so the note about low views is gone from your profile.`,
+          ),
+          p(
+            "The views requirement on some campaigns no longer stops you applying.",
+          ),
+        ],
+        button: "See your profile",
+      };
+    }
+    case "audience_recheck_done": {
+      const platform = platformLabel(d.platform);
+      const next: Record<string, string> = {
+        low_views:
+          "Businesses still see the note on your profile. You can ask for another recheck a week after your last request.",
+        fits: "There’s nothing more you need to do.",
+        not_enough_posts:
+          "Once you’ve posted more, you can ask for another recheck from your profile.",
+      };
+      const state = text(d.state);
+      return {
+        subject: `We’ve rechecked your ${platform} views`,
+        blocks: [
+          p(
+            `We’ve looked at your recent ${platform} posts again, as you asked.`,
+          ),
+          p(recheckResult(d.state) ?? "Your profile shows what we found."),
+          ...(state && Object.hasOwn(next, state) ? [p(next[state])] : []),
+        ],
+        button: "See your profile",
+      };
+    }
+
+    // Hire ratings ----------------------------------------------------------
+    case "rating_requested":
+      return {
+        subject: `How did it go with ${them}?`,
+        blocks: [
+          p(
+            `Your ${business ? "hire" : "job"} with ${them} is settled. If you have a minute, rate how it went: 1 to 5 stars, and a comment if you like.`,
+          ),
+          p(
+            "Ratings stay hidden until you both rate or 14 days pass, so neither of you sees the other’s first. You can change yours until then.",
+          ),
+          p(
+            `It’s optional, and it helps other ${business ? "businesses" : "creators"} choose who to work with.`,
+          ),
+        ],
+        button: business ? "Rate this creator" : "Rate this business",
+      };
+    case "rating_revealed":
+      return {
+        subject: "You have a new rating",
+        blocks: [
+          p(
+            `A rating from one of your ${business ? "hires" : "jobs"} is now visible to you.`,
+          ),
+          p(
+            "You can reply to it once, or report it if something isn’t right. Others see your ratings once at least 3 different people have rated you.",
+          ),
+        ],
+        button: "See the rating",
+      };
+    case "rating_reply":
+      return {
+        subject: `${name} replied to your rating`,
+        blocks: [
+          p(`${name} has replied to the rating you gave them.`),
+          p("Their reply shows under your rating wherever it appears."),
+        ],
+        button: "Read the reply",
+      };
+    // Both people on the hire get this: never say whose rating it was.
+    case "rating_hidden":
+      return {
+        subject: `A rating on one of your ${business ? "hires" : "jobs"} was removed`,
+        blocks: [
+          p(
+            `We’ve removed a rating on one of your ${business ? "hires" : "jobs"}, with any reply to it. It no longer shows to others or counts towards an average.`,
+          ),
+          ...quote("Why", text(d.reason)),
+          p(`If you think we got this wrong, write to us at ${CONTACT_EMAIL}.`),
+        ],
+        button: business ? "See the hire" : "See the job",
       };
     default:
       return null;

@@ -68,6 +68,9 @@ const TYPICAL = {
   request_id: "r1",
   line: "2 Instagram reels",
   total_kobo: 8_000_000,
+  median_views: 260,
+  follower_count: 7394,
+  state: "low_views",
 };
 
 const all = (copy: EmailCopy) => emailText(copy);
@@ -358,4 +361,155 @@ test("a rate-card order's lapse and cancel emails never talk about applying or a
     }),
     /applicants/i,
   );
+});
+test("audience emails stay neutral and point to a recheck", () => {
+  for (const kind of [
+    "audience_flagged",
+    "audience_cleared",
+    "audience_recheck_done",
+  ]) {
+    for (const extra of [
+      {},
+      { reason: "cutoff" },
+      { state: "not_enough_posts" },
+    ]) {
+      const copy = describeEmail(
+        row(kind, { ...TYPICAL, ...extra }),
+        "influencer",
+      )!;
+      assert.doesNotMatch(all(copy), /fake|bought|fraud/i, kind);
+      // Straight to the platform's figures on the profile.
+      assert.equal(copy.href, "/profile#audience-instagram");
+    }
+  }
+  const flagged = all(
+    describeEmail(row("audience_flagged", TYPICAL), "influencer")!,
+  );
+  assert.match(flagged, /median of 260 views/);
+  assert.match(flagged, /7,394 followers/);
+  assert.match(flagged, /recheck/);
+  const stillLow = all(
+    describeEmail(row("audience_recheck_done", TYPICAL), "influencer")!,
+  );
+  assert.match(stillLow, /still low/);
+});
+
+test("a flag email never promises a recheck the creator may not have yet", () => {
+  const checked = describeEmail(
+    row("audience_flagged", TYPICAL),
+    "influencer",
+  )!;
+  assert.equal(checked.button, "See your figures");
+  assert.match(all(checked), /We looked at your recent Instagram posts/);
+
+  // A cut-off change looked at nobody's posts.
+  const cutoff = describeEmail(
+    row("audience_flagged", { ...TYPICAL, reason: "cutoff" }),
+    "influencer",
+  )!;
+  assert.equal(cutoff.button, "See your figures");
+  assert.doesNotMatch(all(cutoff), /we looked/i);
+  assert.match(all(cutoff), /latest check/);
+  assert.match(all(cutoff), /median of 260 views/);
+});
+
+test("a cleared email says why the note went", () => {
+  const cleared = (data: Record<string, unknown>) =>
+    describeEmail(row("audience_cleared", data), "influencer")!;
+  const fits = cleared({ platform: "instagram", state: "fits" });
+  assert.equal(fits.subject, "Your Instagram views now fit your audience size");
+
+  const few = cleared({ platform: "instagram", state: "not_enough_posts" });
+  assert.equal(
+    few.subject,
+    "We couldn’t find enough recent Instagram posts to check your views",
+  );
+  assert.doesNotMatch(all(few), /now fit|in line with/);
+  assert.match(all(few), /for now/);
+
+  const cutoff = cleared({
+    platform: "instagram",
+    state: "fits",
+    reason: "cutoff",
+  });
+  assert.equal(
+    cutoff.subject,
+    "The note about low views on your Instagram posts no longer applies",
+  );
+  assert.doesNotMatch(all(cutoff), /we looked|again|in line with/i);
+
+  // A notice from before the state was recorded keeps today's words.
+  assert.equal(
+    cleared({ platform: "instagram" }).subject,
+    "Your Instagram views now fit your audience size",
+  );
+});
+
+test("rating emails name the other side and lead to the hire", () => {
+  const business = describeEmail(
+    row("rating_requested", {
+      engagement_id: "e1",
+      role: "business",
+      name: "Tolu Eats",
+    }),
+    "business",
+  )!;
+  assert.match(business.subject, /Tolu Eats/);
+  assert.match(all(business), /14 days/);
+  assert.equal(business.href, "/business/engagements/e1");
+
+  const creator = describeEmail(
+    row("rating_requested", {
+      engagement_id: "e1",
+      role: "influencer",
+      name: "Ada Kitchen",
+    }),
+    "influencer",
+  )!;
+  assert.match(creator.subject, /Ada Kitchen/);
+  assert.equal(creator.href, "/jobs/e1");
+
+  const reply = describeEmail(
+    row("rating_reply", { engagement_id: "e1", name: "Tolu Eats" }),
+    "influencer",
+  )!;
+  assert.match(reply.subject, /Tolu Eats replied/);
+});
+
+test("a removed rating email quotes the reason and never says whose it was", () => {
+  for (const role of ROLES) {
+    const text = all(
+      describeEmail(
+        row("rating_hidden", {
+          engagement_id: "e1",
+          reason: "It named a private person.",
+        }),
+        role,
+      )!,
+    );
+    assert.match(text, /Why: It named a private person\./);
+    assert.doesNotMatch(text, /your rating|their rating|you wrote|about you/i);
+  }
+});
+
+test("rating emails call it a hire for businesses and a job for creators", () => {
+  for (const kind of ["rating_revealed", "rating_hidden"]) {
+    const business = all(
+      describeEmail(
+        row(kind, { engagement_id: "e1", reason: "x" }),
+        "business",
+      )!,
+    );
+    assert.match(business, /one of your hires/, `${kind} business`);
+    assert.doesNotMatch(business, /\bjobs?\b/, `${kind} business`);
+
+    const creator = all(
+      describeEmail(
+        row(kind, { engagement_id: "e1", reason: "x" }),
+        "influencer",
+      )!,
+    );
+    assert.match(creator, /one of your jobs/, `${kind} creator`);
+    assert.doesNotMatch(creator, /\bhires?\b/, `${kind} creator`);
+  }
 });

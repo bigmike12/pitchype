@@ -108,7 +108,7 @@ export function RequestForm({
         placeholder="Choose"
         options={QUANTITIES}
         value={quantity}
-        onChange={(event) => setQuantity(event.target.value)}
+        onValueChange={setQuantity}
         error={errors.quantity}
         className="max-w-40"
       />

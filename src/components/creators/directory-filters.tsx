@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { filterHref, type ActiveFilter } from "@/components/ui/filter-bar";
+import { SelectInput } from "@/components/ui/select-input";
 import {
   DIRECTORY_SORT_LABELS,
   DIRECTORY_SORTS,
@@ -28,14 +29,15 @@ export type DirectoryBase = "/creators" | "/business/creators";
  * The directory's one search form: a large search field first (the page's
  * main action), then a toolbar with the result count, Filters and Sort, and
  * the filters that are on as chips. A plain GET form: it works without
- * JavaScript and every view has a URL people can share. The price filter
- * exists only for businesses. Businesses can also search by @handle; the
+ * JavaScript and every view has a URL people can share. The price and
+ * low-views filters exist only for businesses (and admins). Businesses can also search by @handle; the
  * database ignores handles for everyone else.
  */
 export function DirectoryFilters({
   niches,
   filters,
   showRateFilter,
+  showViewsFilter,
   basePath,
   status,
   afterSearch,
@@ -43,6 +45,7 @@ export function DirectoryFilters({
   niches: Niche[];
   filters: Filters;
   showRateFilter: boolean;
+  showViewsFilter: boolean;
   /** The public directory, or the one inside the business portal. */
   basePath: DirectoryBase;
   /** The result count, said in the toolbar. */
@@ -58,6 +61,7 @@ export function DirectoryFilters({
     followers: filters.minFollowers,
     state: filters.state,
     maxRate: filters.maxRateNaira ? String(filters.maxRateNaira) : undefined,
+    views: filters.hideLowViews ? "fit" : undefined,
     sort: filters.sort === "newest" ? undefined : filters.sort,
   };
   const without = (key: keyof typeof params) =>
@@ -105,6 +109,13 @@ export function DirectoryFilters({
       label: "Starting rate",
       value: `Up to ${formatNaira(filters.maxRateNaira * KOBO_PER_NAIRA)}`,
       href: without("maxRate"),
+    });
+  }
+  if (showViewsFilter && filters.hideLowViews) {
+    active.push({
+      label: "Views",
+      value: "Low for audience size hidden",
+      href: without("views"),
     });
   }
   // Search is in the field above, not the sheet.
@@ -238,42 +249,46 @@ export function DirectoryFilters({
                   />
                 )}
               </div>
+              {showViewsFilter && (
+                // Applies as soon as it's ticked, like Sort, so nobody has
+                // to find the Search button for a switch.
+                <SubmitOnChange>
+                  <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink lg:mt-3 lg:min-h-9">
+                    <input
+                      type="checkbox"
+                      name="views"
+                      value="fit"
+                      defaultChecked={filters.hideLowViews === true}
+                      // Reset when a chip link removes the filter.
+                      key={String(filters.hideLowViews === true)}
+                      className="size-5 shrink-0 accent-ink"
+                    />
+                    Hide creators whose views are low for their audience size
+                  </label>
+                </SubmitOnChange>
+              )}
               <Button type="submit" className="mt-5 w-full lg:hidden">
                 Show creators
               </Button>
             </FilterSheet>
             <SubmitOnChange>
-              <label className="flex items-center gap-2 text-sm text-muted">
-                <span className="max-sm:sr-only">Sort</span>
-                <span className="relative">
-                  <select
-                    name="sort"
-                    defaultValue={filters.sort}
-                    key={filters.sort}
-                    className="h-11 appearance-none rounded-control border border-hairline-strong bg-surface pr-8 pl-3 text-sm font-semibold text-ink shadow-card lg:h-9"
-                  >
-                    {DIRECTORY_SORTS.map((sort) => (
-                      <option key={sort} value={sort}>
-                        {DIRECTORY_SORT_LABELS[sort]}
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 16 16"
-                    className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted"
-                  >
-                    <path
-                      d="m4 6 4 4 4-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-              </label>
+              <div className="flex items-center gap-2 text-sm text-muted">
+                <label htmlFor="directory-sort" className="max-sm:sr-only">
+                  Sort
+                </label>
+                <SelectInput
+                  id="directory-sort"
+                  name="sort"
+                  defaultValue={filters.sort}
+                  // Remount when the sort changes, as the form selects do.
+                  key={filters.sort}
+                  options={DIRECTORY_SORTS.map((sort) => ({
+                    value: sort,
+                    label: DIRECTORY_SORT_LABELS[sort],
+                  }))}
+                  className="flex h-11 w-44 items-center justify-between gap-2 rounded-control border border-hairline-strong bg-surface pr-3 pl-3 text-sm font-semibold text-ink shadow-card lg:h-9"
+                />
+              </div>
             </SubmitOnChange>
           </div>
         </div>

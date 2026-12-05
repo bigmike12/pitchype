@@ -887,7 +887,110 @@ validated; everything below waits for switching them on.
 - [ ] Contact-form spam is held back by a honeypot and 5 sends per IP per
       hour; revisit (e.g. a CAPTCHA) only if spam gets through.
 
-## 18. Creator Hub and Hypes (2026-12-02)
+## 18. Audience check (2026-11-27)
+
+Piece 1 (admin checks, the flag, the filter, recheck, the campaign switch) is
+built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
+
+- [ ] **You:** push migrations `20261204095900` to `20261204100400` to the
+      hosted project after the PR merges (dry-run first).
+- [ ] **You:** set the first cut-offs on `/admin/verification` once a
+      handful of creators per platform have been checked, from what real
+      checks show. Until then nothing is flagged.
+- [ ] **You:** start the TikTok app review now (Login Kit with
+      `user.info.stats` and `video.list`); it can take weeks and piece 2 needs
+      it.
+- [ ] Piece 2: TikTok connect (own design): the creator signs in with TikTok
+      and we read followers and recent videos' views as a check (source
+      `connected`); a recheck on a connected platform fetches at once. One
+      boundary file and an entry in `docs/PROVIDERS.md`.
+- [ ] Piece 3: YouTube connect, then Instagram connect (professional
+      accounts only), each its own design.
+- [ ] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
+      shown on profiles (own design).
+- [ ] Browser check of the creator's recheck flow, which wasn't exercised in
+      a browser: press "Request a recheck", see the open and too-soon states,
+      answer it as an admin, see the bell notice, check at 390px, and check
+      that the campaign page's "Request a recheck" link scrolls to
+      `#audience-<platform>` on the profile (the section is inside a Suspense
+      boundary, so the jump may not fire on client navigation).
+- [ ] **Owner note:** re-verifying a handle brings back its older flag
+      without a fresh notice (the creator was told when it first appeared).
+      This follows the design's "re-verifying doesn't clear a flag"; add a
+      notice if it confuses people.
+- [ ] The recheck queue shows the last figures but not whether the creator
+      is flagged (`list_audience_rechecks()` doesn't return the state); add it
+      if admins need it when answering.
+- [ ] Phone check of the admin "Views on recent …" box on an iPhone: the
+      keyboard must have a return key so several numbers can be typed, one per
+      line (the box has no `inputMode` for that reason).
+- [ ] A recheck request can be counted stale the moment it's made, in a
+      microsecond race with a check saved at the same time; compare with
+      `clock_timestamp()` or the request's own snapshot instead.
+- [ ] A later routine check (not from the queue) can answer a hidden stale
+      request and send "we've rechecked your views"; close stale requests in
+      `write_audience_check` instead, which already holds the platform row.
+- [ ] The recheck queue's "Saved …" message sits above the list, so it can be
+      off-screen after saving a lower row (the verified-platforms list now
+      works the same way); bring it into view or repeat it near the form.
+- [ ] CLAUDE.md says stale recheck requests are "closed by the creator's next
+      request", but a later check can also answer one; correct the wording
+      when the item above about `write_audience_check` is fixed.
+
+## 19. Hire ratings (2026-11-28)
+
+Design `docs/superpowers/specs/2026-11-28-hire-ratings-design.md`; how it
+works in CLAUDE.md §5 "Ratings".
+
+- [ ] A rating hidden before the reveal (possible until migration
+      `20261205100700`, which refuses it) and unhidden after the reveal is
+      never announced: the reveal marked it as told without a notice. Send a
+      `rating_revealed` on unhide if that ever matters.
+- [ ] Check ratings on a real phone. Headless Chrome at 390px and 1280px
+      (2026-11-29, throwaway database) covered rating, editing, removing and
+      the reveal on both hire pages, the reply under "From you", the creator
+      profile, the creator campaign page and board card, `/ratings` (reply,
+      change, contact-detail refusal, report) and the admin rating reports
+      (dismiss, hide, unhide, "It may already be hidden or shown."). Not
+      covered: the email copy as received, keyboard-only use of `/ratings`.
+- [ ] Star-only ratings (no comment) are listed with the others so the list
+      matches the count; if lists of bare stars read as noise, collapse them
+      into a line ("and 4 more without a comment").
+- [ ] The rate offer has no "dismiss": it is an optional panel and the
+      reminder is sent once. Add a client-side dismiss if people ask.
+- [x] `rating_revealed` links to the hire page, where the rated person reads
+      the rating; replying and reporting are on `/ratings`, so the revealed
+      view links there under the rating received ("Reply or report on your
+      Ratings page", 2026-11-29). Point the notice itself at `/ratings` if
+      people still look for the reply box on the hire page.
+- [ ] Rating hides and unhides write `moderation_events` against the author
+      without naming the rating; add a reference (or a `rating_id` column) if
+      an admin needs to trace one back.
+- [ ] A dismissed report's note is stored (`rating_reports.resolution_note`)
+      but no page shows it yet.
+- [ ] Businesses have no profile page, so on the admin rating reports a
+      business's name links to its money trail (`/admin/money/ledger?person=`).
+- [ ] The business doesn't see its own rating on its campaign pages; it sees
+      it on `/ratings`.
+- [ ] `countAdminAttention` reads the whole open rating-report list to count
+      it; add a count-only function when the queues grow.
+- [ ] On the admin rating reports a creator's name links to the public
+      `/creators/{slug}`, which may 404 for a hidden or unpublished creator.
+- [ ] "Recently hidden" on the admin reports shows the latest 50 with no
+      paging (`list_hidden_ratings` already takes `page_offset`).
+- [ ] The admin branch of `hire_rating_state` (`AdminHireRatings`, both sides,
+      hidden or not) has no screen yet; a candidate is
+      `/admin/money/engagements/[id]`.
+- [ ] `report_rating` has no limit after a dismissal: a person can report the
+      same rating again straight away. Consider one report per rating per
+      reporter, or a cooldown.
+- [ ] `rating_summary` gives `raters` below 3 (the count only, no stars or
+      comments) to the browser through `campaign_card`; it could give it only
+      from 3.
+- [ ] Deploy order: push migrations `20261204100000`–`20261205100800` before
+      the app deploy (the hire pages throw if `hire_rating_state` is missing).
+
+## 20. Creator Hub and Hypes (2026-12-02)
 
 - [ ] **Claude/owner: confirm Paystack's dispute events in test mode before
       Hypes go live** (owner of the check: whoever has Paystack dashboard
