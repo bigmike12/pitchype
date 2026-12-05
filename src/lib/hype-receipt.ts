@@ -6,6 +6,7 @@
 
 import { renderEmail } from "./email-template.ts";
 import { formatNaira } from "./money.ts";
+import { SITE_URL } from "./site.ts";
 
 export type HypeReceiptInput = {
   creatorName: string;
@@ -58,7 +59,10 @@ export function hypeReceipt(
       href: `/${hype.handle}`,
     },
     {
+      // The button goes to the creator's Hub page; the header is a file on
+      // the main site, which the Hub domain doesn't serve.
       siteUrl: hubUrl,
+      assetUrl: SITE_URL,
       role: "influencer",
       name: hype.supporterName,
       switchable: false,

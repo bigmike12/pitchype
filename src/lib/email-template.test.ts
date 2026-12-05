@@ -11,6 +11,7 @@ import { CONTACT_EMAIL, SOCIAL_PROFILES } from "./site.ts";
 
 const options: RenderOptions = {
   siteUrl: "https://pitchype.com",
+  assetUrl: "https://pitchype.com",
   role: "business",
   name: "Ada Obi",
   switchable: false,
@@ -195,6 +196,16 @@ test("the header is the Pitchype logo picture, loaded from the site", () => {
   assert.ok(html.includes('src="https://pitchype.com/email/header.jpg"'));
   assert.ok(html.includes('alt="Pitchype"'));
   assert.ok(!text.includes("header.jpg"));
+});
+
+test("the header loads from the main site even when the links go to the Hub domain", () => {
+  const { html } = renderEmail(copy, {
+    ...options,
+    siteUrl: "https://pitchype.me",
+    assetUrl: "https://pitchype.com",
+  });
+  assert.ok(html.includes('src="https://pitchype.com/email/header.jpg"'));
+  assert.ok(!html.includes('src="https://pitchype.me/'));
 });
 
 test("the inbox preview is the copy's preview", () => {

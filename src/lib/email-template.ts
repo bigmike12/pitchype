@@ -18,8 +18,9 @@ const FONT =
 
 // The header is a picture (the coral mark and the wordmark in Bricolage
 // Grotesque over the soft aurora) because mail apps can't draw either the
-// font or the gradient. It lives in public/email/ and is the one file the
-// email loads from the site, so it only appears once that file is deployed.
+// font or the gradient. It lives in public/email/ on the main site (assetUrl),
+// not wherever the links point: the Hub domain answers hub pages only, so a
+// header fetched from there is a 404 page, not a picture.
 const HEADER_PATH = "/email/header.jpg";
 
 const SIGN_OFF = ["Talk soon,", "The Pitchype team"];
@@ -48,7 +49,10 @@ export function greetingName(
 }
 
 export type RenderOptions = {
+  /** Where the email's links go. */
   siteUrl: string;
+  /** Where the site's public files (the header picture) are served. */
+  assetUrl: string;
   role: "business" | "influencer";
   name: string | null;
   /** False for "always" kinds (money, deadlines, the account). */
@@ -128,7 +132,8 @@ export function renderEmail(
   const title = escapeHtml(subject);
   const linkAttr = escapeHtml(link);
   const settingsAttr = escapeHtml(settingsLink);
-  const headerAttr = escapeHtml(`${base}${HEADER_PATH}`);
+  const assetBase = options.assetUrl.replace(/\/+$/, "");
+  const headerAttr = escapeHtml(`${assetBase}${HEADER_PATH}`);
   const buttonLabel = escapeHtml(copy.button);
   // What the inbox list shows after the subject.
   const preheader = escapeHtml(oneLine(copy.preview));
