@@ -1,5 +1,5 @@
 -- creator_wallet_summary(): the wallet told as earned before our fee, the fee,
--- payouts and what is left. The rule that matters is that the parts always add
+-- payouts, Hypes and what is left, plus what is held and owed. The rule that matters is that the parts always add
 -- up to wallet_balance(), whatever has happened (a full release, a split, a
 -- requested payout, a rejected one). Only the server may read it.
 -- Run with: supabase test db
@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(21);
 
 insert into public.users (id, auth_user_id, email, role) values
   ('00000000-0000-0000-0000-0000000d1001', 'd1d1d1d1-0000-0000-0000-0000000d1001', 'ada.summary@example.com', 'business'),
@@ -137,6 +137,74 @@ select is(
      from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1101')),
   public.wallet_balance('00000000-0000-0000-0000-0000000d1101', 'creator_wallet'),
   'and the parts still add up to the balance');
+
+
+-- Hypes ---------------------------------------------------------------------------------------
+-- Kemi: one Hype cleared (₦950), one released early (₦950 less 3% = ₦921.50),
+-- two held (₦1,900 and ₦475). Then she spends ₦1,800 and the cleared one is
+-- reversed: ₦71.50 comes from her wallet and ₦878.50 becomes debt.
+insert into public.influencer_profiles (user_id, display_name, state, city, slug) values
+  ('00000000-0000-0000-0000-0000000d1102', 'Kemi', 'Lagos', 'Yaba', 'kemi-summary');
+update public.influencer_profiles set hub_published = true, hype_enabled = true
+ where user_id = '00000000-0000-0000-0000-0000000d1102';
+create function pg_temp.hype(amount bigint, paid timestamptz) returns text language plpgsql as $f$
+declare
+  s jsonb := public.start_hype('00000000-0000-0000-0000-0000000d1102', amount, 'Fan', false, null, 'fan@example.com');
+begin
+  perform public.record_hype_payment(s ->> 'reference', 'evt-' || (s ->> 'reference'), (s ->> 'totalKobo')::bigint,
+                                     'NGN', 0, paid, '{}');
+  return s ->> 'reference';
+end;
+$f$;
+select set_config('test.cleared', pg_temp.hype(100000, now() - interval '8 days'), true);
+select public.clear_due_hypes('00000000-0000-0000-0000-0000000d1102');
+select pg_temp.hype(100000, now());
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d1d1d1d1-0000-0000-0000-0000000d1102"}';
+select public.release_held_hypes_early(95000);
+reset role;
+select pg_temp.hype(200000, now() - interval '1 day');
+select pg_temp.hype(50000, now() - interval '2 days');
+select results_eq(
+  $$ select hypes_kobo, held_kobo, debt_kobo, next_clear_at
+       from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1102') $$,
+  $$ values (187150::bigint, 237500::bigint, 0::bigint,
+             (select min(clears_at) from public.hypes where creator_id = '00000000-0000-0000-0000-0000000d1102'
+                and status = 'held')) $$,
+  'Hypes in the wallet ₦1,871.50, ₦2,375 held, nothing owed, and when the next one clears');
+select is((select next_clear_at from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1102')),
+  (select now() + interval '5 days'), 'the next to clear is the one paid two days ago');
+
+select public.post_ledger_group('correction', null, 'test fixture: spent', null, null, null, null, null,
+  jsonb_build_array(jsonb_build_object('account', 'creator_wallet', 'owner', '00000000-0000-0000-0000-0000000d1102', 'amount', 180000),
+                    jsonb_build_object('account', 'paystack', 'amount', -180000)));
+select public.reverse_hype(current_setting('test.cleared'), 'dispute:summary:resolve', 101700, 0);
+select results_eq(
+  $$ select hypes_kobo, other_kobo, held_kobo, debt_kobo
+       from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1102') $$,
+  $$ values (180000::bigint, -180000::bigint, 237500::bigint, 87850::bigint) $$,
+  'a reversal takes what the wallet had from the Hypes figure and leaves ₦878.50 owed');
+select is(
+  (select earned_kobo - fee_kobo - payouts_kobo + hypes_kobo + other_kobo
+     from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1102')),
+  public.wallet_balance('00000000-0000-0000-0000-0000000d1102', 'creator_wallet'),
+  'earned − fee − payouts + Hypes + other is still the wallet balance');
+select is((select held_kobo from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1102')),
+  public.wallet_balance('00000000-0000-0000-0000-0000000d1102', 'creator_wallet_held'),
+  'held is the held balance');
+select is((select debt_kobo from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1102')),
+  public.wallet_balance('00000000-0000-0000-0000-0000000d1102', 'creator_debt'),
+  'owed is the debt balance');
+select is(
+  (select earned_kobo - fee_kobo - payouts_kobo + hypes_kobo + other_kobo
+     from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1101')),
+  public.wallet_balance('00000000-0000-0000-0000-0000000d1101', 'creator_wallet'),
+  'and Chidi, who has no Hypes, still adds up');
+select results_eq(
+  $$ select hypes_kobo, held_kobo, debt_kobo, next_clear_at
+       from public.creator_wallet_summary('00000000-0000-0000-0000-0000000d1101') $$,
+  $$ values (0::bigint, 0::bigint, 0::bigint, null::timestamptz) $$,
+  'with all-zero Hype figures');
 
 -- Only the server reads it.
 select ok(not has_function_privilege('authenticated', 'public.creator_wallet_summary(uuid)', 'execute'),

@@ -3,7 +3,12 @@
 // database functions and RLS policies).
 
 import type { ReportReason } from "@/lib/creator-profile";
-import { coverUrl, profilePhotoUrl, sampleUrl } from "@/lib/storage";
+import {
+  coverUrl,
+  hubBackgroundUrl,
+  profilePhotoUrl,
+  sampleUrl,
+} from "@/lib/storage";
 import { createSessionClient } from "@/lib/supabase/server";
 
 export async function reportCreator(
@@ -37,9 +42,13 @@ export type OpenReport = {
     photoVersion: number | null;
     photoUrl: string | null;
     coverUrl: string | null;
+    /** The tall picture at the top of their Hub. */
+    hubBackgroundUrl: string | null;
     hidden: boolean;
     /** Samples still up, for taking one down. */
     samples: { id: string; imageUrl: string; caption: string | null }[];
+    /** Their Hub (pitchype.me/<handle>): reports can come from there too. */
+    hub: { published: boolean; links: { title: string; url: string }[] };
   };
 };
 
@@ -48,7 +57,7 @@ export async function listOpenReports(): Promise<OpenReport[]> {
   const { data, error } = await supabase
     .from("profile_reports")
     .select(
-      "id, reason, details, created_at, user_id, influencer_profiles (display_name, slug, photo_version, cover_version, media_key, hidden_at)",
+      "id, reason, details, created_at, user_id, influencer_profiles (display_name, slug, photo_version, cover_version, hub_background_version, media_key, hidden_at, hub_published)",
     )
     .is("resolved_at", null)
     .order("created_at")
@@ -69,6 +78,17 @@ export async function listOpenReports(): Promise<OpenReport[]> {
   if (samples.error) {
     throw new Error(`report samples lookup failed (${samples.error.code})`);
   }
+  // Admins read every Hub link (RLS).
+  const hubLinks = reported.length
+    ? await supabase
+        .from("hub_links")
+        .select("user_id, title, url")
+        .in("user_id", reported)
+        .order("position")
+    : { data: [], error: null };
+  if (hubLinks.error) {
+    throw new Error(`report hub links lookup failed (${hubLinks.error.code})`);
+  }
 
   return data.map((r) => {
     const photoVersion = r.influencer_profiles?.photo_version ?? null;
@@ -88,6 +108,12 @@ export async function listOpenReports(): Promise<OpenReport[]> {
         coverUrl: mediaKey
           ? coverUrl(mediaKey, r.influencer_profiles?.cover_version ?? null)
           : null,
+        hubBackgroundUrl: mediaKey
+          ? hubBackgroundUrl(
+              mediaKey,
+              r.influencer_profiles?.hub_background_version ?? null,
+            )
+          : null,
         hidden: Boolean(r.influencer_profiles?.hidden_at),
         samples: samples.data.flatMap((sample) =>
           mediaKey &&
@@ -106,6 +132,14 @@ export async function listOpenReports(): Promise<OpenReport[]> {
               ]
             : [],
         ),
+        hub: {
+          published: Boolean(r.influencer_profiles?.hub_published),
+          links: hubLinks.data.flatMap((link) =>
+            link.user_id === r.user_id
+              ? [{ title: link.title, url: link.url }]
+              : [],
+          ),
+        },
       },
     };
   });
@@ -205,6 +239,24 @@ export async function clearCover(
     reason,
   });
   if (error) throw new Error(`clear cover failed (${error.code})`);
+  return data ?? null;
+}
+
+/**
+ * Removes a creator's Hub background, with a reason (recorded in
+ * moderation_events). Returns the removed version so its file can be
+ * deleted. Admins only.
+ */
+export async function clearHubBackground(
+  userId: string,
+  reason: string,
+): Promise<number | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("clear_hub_background", {
+    creator: userId,
+    reason,
+  });
+  if (error) throw new Error(`clear hub background failed (${error.code})`);
   return data ?? null;
 }
 

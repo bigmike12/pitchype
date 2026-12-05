@@ -11,7 +11,11 @@ import { stuckPayoutCutoff, type TransferResult } from "./payments.ts";
 import { PaystackError } from "./paystack.ts";
 
 const NOW = new Date("2026-11-13T03:30:00.000Z");
-const RECON = { expectedCashKobo: 5_000_000, differenceKobo: -250, ledgerBalanced: true };
+const RECON = {
+  expectedCashKobo: 5_000_000,
+  differenceKobo: -250,
+  ledgerBalanced: true,
+};
 
 const realConsoleError = console.error;
 let logged: string[] = [];
@@ -32,6 +36,7 @@ type Script = {
   results?: Record<string, TransferResult | Error>;
   balance?: number | Error;
   recordFails?: Error;
+  clearFails?: Error;
 };
 
 function fakes(script: Script = {}) {
@@ -59,6 +64,15 @@ function fakes(script: Script = {}) {
       if (balance instanceof Error) throw balance;
       return balance;
     },
+    clearDueHypes: async () => {
+      calls.push("clear");
+      if (script.clearFails) throw script.clearFails;
+      return 3;
+    },
+    abandonStaleHypes: async () => {
+      calls.push("abandon");
+      return 2;
+    },
     recordReconciliation: async (balance) => {
       calls.push("record");
       if (script.recordFails) throw script.recordFails;
@@ -78,10 +92,30 @@ test("no stuck payouts: zero counts and the reconciliation is still recorded", a
     payoutsStillPending: 0,
     payoutsErrored: 0,
     payoutsLookupError: false,
+    hypesCleared: 3,
+    hypesAbandoned: 2,
+    hypesError: false,
     reconciliation: RECON,
     reconciliationError: false,
   });
   assert.deepEqual(state.recorded, [5_000_250]);
+});
+
+test("Hypes clear and stale ones are abandoned before the reconciliation", async () => {
+  const { deps, calls } = fakes();
+  await runMoneyChecks(NOW, deps);
+  assert.ok(calls.indexOf("clear") < calls.indexOf("record"));
+  assert.ok(calls.indexOf("abandon") < calls.indexOf("record"));
+});
+
+test("a failing clearDueHypes still records the reconciliation and fails the run", async () => {
+  const { deps, state } = fakes({ clearFails: new Error("db down") });
+  const result = await runMoneyChecks(NOW, deps);
+  assert.equal(result.hypesError, true);
+  assert.deepEqual(state.recorded, [5_000_250]);
+  assert.deepEqual(result.reconciliation, RECON);
+  assert.equal(cronStatus(result), 500);
+  assert.ok(logged.some((line) => line.includes("hype clearing failed")));
 });
 
 test("paid, failed and pending are counted; the cutoff is 15 minutes before now", async () => {
@@ -189,12 +223,19 @@ test("cronStatus is 200 only when every step worked", () => {
     payoutsStillPending: 1,
     payoutsErrored: 0,
     payoutsLookupError: false,
+    hypesCleared: 0,
+    hypesAbandoned: 0,
+    hypesError: false,
     reconciliation: RECON,
     reconciliationError: false,
   };
   assert.equal(cronStatus(ok), 200);
+  assert.equal(cronStatus({ ...ok, hypesError: true }), 500);
   assert.equal(cronStatus({ ...ok, payoutsLookupError: true }), 500);
-  assert.equal(cronStatus({ ...ok, reconciliationError: true, reconciliation: null }), 500);
+  assert.equal(
+    cronStatus({ ...ok, reconciliationError: true, reconciliation: null }),
+    500,
+  );
   assert.equal(cronStatus({ ...ok, payoutsErrored: 1 }), 500);
 });
 

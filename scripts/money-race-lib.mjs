@@ -265,7 +265,7 @@ export function times(n, make) {
 // engagement due in 48 hours. Each hire gets its own business, so wallet
 // money from one hire never changes how another is paid.
 
-function newPerson(role, tag) {
+export function newPerson(role, tag) {
   return {
     id: randomUUID(),
     auth: randomUUID(),
@@ -274,14 +274,14 @@ function newPerson(role, tag) {
   };
 }
 
-function userRow(p) {
+export function userRow(p) {
   return `(${lit(p.id)}, ${lit(p.auth)}, ${lit(p.email)}, ${lit(p.role)})`;
 }
 
 // A verified identity (and, for creators, a clear screening) so the identity
 // gates do not stand in the way of scenarios about money. Direct inserts, as
 // the pgTAP fixtures do; the identity scenarios use the real functions.
-function verifiedSql(p) {
+export function verifiedSql(p) {
   const kind = p.role === "influencer" ? "creator_nin" : "owner_nin";
   const screening =
     p.role === "influencer"
@@ -383,6 +383,55 @@ values (${lit(application)}, ${lit(campaign)}, ${lit(creator.id)}, 'submitted');
   return { application, business, creator, campaign };
 }
 
+// A brand and a listed creator with one Instagram reel line at ₦40,000 and,
+// unless `pending` is false, one pending request for it (inserted directly, as
+// the other fixtures are). `expiresSql` is the request's expires_at.
+export async function rateRequest({
+  pending = true,
+  expiresSql = "now() + interval '5 days'",
+} = {}) {
+  const business = newPerson("business", "biz");
+  const creator = newPerson("influencer", "creator");
+  const line = randomUUID();
+  const request = randomUUID();
+  const slug = `rc${randomUUID().slice(0, 8)}`;
+  await run(`
+insert into public.users (id, auth_user_id, email, role) values ${userRow(business)}, ${userRow(creator)};${verifiedSql(business)}${verifiedSql(creator)}
+insert into public.business_profiles (user_id, business_name, contact_name, state, city)
+values (${lit(business.id)}, 'Race Test Business', 'Race Tester', 'Lagos', 'Ikeja');
+insert into public.influencer_profiles (user_id, display_name, state, city, slug, niches, published)
+values (${lit(creator.id)}, 'Race Test Creator', 'Lagos', 'Yaba', ${lit(slug)}, '{fashion}', true);
+insert into public.influencer_platforms (user_id, platform, handle, follower_range)
+values (${lit(creator.id)}, 'instagram', ${lit(slug)}, '1k_5k');
+insert into public.rate_card_lines (id, user_id, platform, kind, price_kobo, turnaround_days, position)
+values (${lit(line)}, ${lit(creator.id)}, 'instagram', 'reel', 4000000, 7, 1);${
+    pending
+      ? `
+insert into public.rate_card_requests (id, business_id, creator_id, line_id, platform, kind, quantity,
+                                       unit_price_kobo, turnaround_days, brief, expires_at)
+values (${lit(request)}, ${lit(business.id)}, ${lit(creator.id)}, ${lit(line)}, 'instagram', 'reel', 2,
+        4000000, 7, 'A brief that is long enough for the checks.', ${expiresSql});`
+      : ""
+  }`);
+  return { business, creator, line, request };
+}
+
+// What the race left behind for a rate-card request.
+export function rateRequestFacts(r) {
+  return json(`
+select json_build_object(
+  'status', (select status from public.rate_card_requests where business_id = ${lit(r.business.id)}
+              and creator_id = ${lit(r.creator.id)} order by created_at limit 1),
+  'requests', (select count(*) from public.rate_card_requests where business_id = ${lit(r.business.id)}),
+  'pending', (select count(*) from public.rate_card_requests where business_id = ${lit(r.business.id)}
+               and status = 'pending'),
+  'hires', (select count(*) from public.engagements where creator_id = ${lit(r.creator.id)}),
+  'orders', (select count(*) from public.campaigns where business_id = ${lit(r.business.id)}
+              and source = 'rate_card'),
+  'linked', (select count(*) from public.rate_card_requests q join public.engagements e on e.id = q.engagement_id
+              where q.business_id = ${lit(r.business.id)}))`);
+}
+
 // A started per-click hire whose click window ended 4 days ago, so its 72-hour
 // hold is over and the daily job settles it.
 export async function heldClickHire(billable = 0) {
@@ -478,6 +527,84 @@ export async function creatorWithBalance(price, release) {
 
 export async function requestPayout(creator, amount) {
   return must(as.user(creator), `public.request_payout(${amount})`);
+}
+
+// Hypes (Creator Hub) -------------------------------------------------------------------------------
+// A creator whose Hub is live with Hype on, a verified identity and a bank
+// account, so request_payout() can run. Each has its own handle.
+
+export async function newHypeCreator() {
+  const creator = newPerson("influencer", "hyper");
+  const handle = `race-${randomUUID().slice(0, 8)}`;
+  await run(`
+insert into public.users (id, auth_user_id, email, role) values ${userRow(creator)};${verifiedSql(creator)}
+insert into public.influencer_profiles (user_id, display_name, state, city, slug)
+values (${lit(creator.id)}, 'Race Hyper', 'Lagos', 'Yaba', ${lit(handle)});
+update public.influencer_profiles set hub_published = true, hype_enabled = true where user_id = ${lit(creator.id)};`);
+  await must(
+    as.service,
+    `public.save_bank_account_for(${lit(creator.id)}, '058', 'GTBank', '1234', 'RACE TESTER', ${lit(`RCP_hype_${RUN}`)})`,
+  );
+  return creator;
+}
+
+// Starts a Hype; answers its reference and what the fan pays.
+export async function startHypeFor(creator, amountKobo) {
+  const started = JSON.parse(
+    await must(
+      as.service,
+      `public.start_hype(${lit(creator.id)}, ${amountKobo}, 'Race Fan', false, null, 'fan@race.pitchype.test')`,
+    ),
+  );
+  return { reference: started.reference, totalKobo: started.totalKobo };
+}
+
+export function hypePayCall(hype, key, paidAt = "now()") {
+  return `public.record_hype_payment(${lit(hype.reference)}, ${lit(key)}, ${hype.totalKobo}, 'NGN', 1524, ${paidAt}, '{}')`;
+}
+
+// A Hype paid `daysAgo` days ago (8 or more: its hold is over, so it's due).
+export async function paidHype(creator, amountKobo, daysAgo = 0) {
+  const hype = await startHypeFor(creator, amountKobo);
+  await must(
+    as.service,
+    hypePayCall(
+      hype,
+      `charge.success:${hype.reference}`,
+      `now() - interval '${daysAgo} days'`,
+    ),
+  );
+  return hype;
+}
+
+// Moves money in or out of a creator's wallet, as a correction (test fixture).
+export async function adjustWallet(creator, kobo, why) {
+  await run(`select public.post_ledger_group('correction', null, ${lit(why)}, null, null, null, null, null,
+  jsonb_build_array(jsonb_build_object('account', 'creator_wallet', 'owner', ${lit(creator.id)}, 'amount', ${-kobo}),
+                    jsonb_build_object('account', 'paystack', 'amount', ${kobo})));`);
+}
+
+// A creator's Hypes and money: statuses (sorted), groups by event, balances.
+export function hypeFacts(creator) {
+  return json(`select json_build_object(
+  'statuses', (select coalesce(json_agg(h.status::text order by h.status::text), '[]'::json)
+                 from public.hypes h where h.creator_id = ${lit(creator.id)} and h.status <> 'started'),
+  'received', (select count(distinct l.group_id) from public.ledger_entries l
+                join public.hypes h on h.id = l.hype_id
+               where h.creator_id = ${lit(creator.id)} and l.event_type = 'hype_received'),
+  'cleared', (select count(distinct l.group_id) from public.ledger_entries l
+               where l.owner_user_id = ${lit(creator.id)} and l.event_type = 'hype_cleared'),
+  'released', (select count(distinct l.group_id) from public.ledger_entries l
+                where l.owner_user_id = ${lit(creator.id)} and l.event_type = 'hype_released_early'),
+  'reversed', (select count(distinct l.group_id) from public.ledger_entries l
+                join public.hypes h on h.id = l.hype_id
+               where h.creator_id = ${lit(creator.id)} and l.event_type = 'hype_reversed'),
+  'earlyFee', (select coalesce(-sum(l.amount_kobo), 0) from public.ledger_entries l
+                where l.event_type = 'hype_released_early' and l.account = 'platform_revenue'
+                  and l.actor_user_id = ${lit(creator.id)}),
+  'wallet', public.wallet_balance(${lit(creator.id)}, 'creator_wallet'),
+  'held', public.wallet_balance(${lit(creator.id)}, 'creator_wallet_held'),
+  'debt', public.wallet_balance(${lit(creator.id)}, 'creator_debt'))`);
 }
 
 // Stage 7 fixtures: a hire taken through the real functions, as the people
@@ -724,19 +851,29 @@ v as (
   select (j ->> 'paystack')::numeric as ps, (j ->> 'escrow')::numeric as es,
          (j ->> 'business_wallet')::numeric as bw, (j ->> 'creator_wallet')::numeric as cw,
          (j ->> 'payout_in_flight')::numeric as pif, (j ->> 'platform_revenue')::numeric as pr,
-         (j ->> 'paystack_fees')::numeric as pf
+         (j ->> 'paystack_fees')::numeric as pf,
+         -- The Hype accounts (Creator Hub design §6.8): held money is owed like a
+         -- wallet; creator debt is owed to us, like cash.
+         coalesce((j ->> 'creator_wallet_held')::numeric, 0) as ch,
+         coalesce((j ->> 'creator_debt')::numeric, 0) as cd
     from totals
 ),
 race_users as (select id from public.users where email like ${lit(`%@${DOMAIN}`)})
 select json_build_object(
-  'sum', (select ps + es + bw + cw + pif + pr + pf from v),
-  'identity_gap', (select ps - (-(es + bw + cw + pif + pr) - pf) from v),
+  'sum', (select ps + es + bw + cw + ch + pif + pr + pf + cd from v),
+  'identity_gap', (select ps - (-(es + bw + cw + ch + pif + pr) - pf - cd) from v),
   'unbalanced_groups', (select count(*) from (
       select 1 from public.ledger_entries group by group_id having sum(amount_kobo) <> 0) x),
   'overdrawn_wallets', (select count(*) from (
       select 1 from public.ledger_entries l
-       where l.account in ('business_wallet', 'creator_wallet') and l.owner_user_id in (select id from race_users)
+       where l.account in ('business_wallet', 'creator_wallet', 'creator_wallet_held')
+         and l.owner_user_id in (select id from race_users)
        group by l.owner_user_id, l.account having sum(l.amount_kobo) > 0) x),
+  -- Debt is an asset (positive); paid down below zero would be paying twice.
+  'negative_debt', (select count(*) from (
+      select 1 from public.ledger_entries l
+       where l.account = 'creator_debt' and l.owner_user_id in (select id from race_users)
+       group by l.owner_user_id having sum(l.amount_kobo) < 0) x),
   'overdrawn_escrow', (select count(*) from (
       select 1 from public.ledger_entries l join public.engagements e on e.id = l.engagement_id
        where l.account = 'escrow' and e.business_id in (select id from race_users)
@@ -762,6 +899,7 @@ select json_build_object(
   for (const name of [
     "unbalanced_groups",
     "overdrawn_wallets",
+    "negative_debt",
     "overdrawn_escrow",
     "overdrawn_in_flight",
     "escrow_not_matching_status",

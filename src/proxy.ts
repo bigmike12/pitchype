@@ -19,12 +19,23 @@ const SIGNED_IN_ONLY = [
   "/jobs",
   "/wallet",
   "/feedback",
+  "/my-page",
+  "/hypes",
   "/ratings",
 ];
 // Pages that make no sense once signed in.
 const SIGNED_OUT_ONLY = ["/login", "/signup", "/forgot-password"];
 
+// The hub domain (pitchype.me) has no sessions: its pages are public and
+// creators edit on pitchype.com. Its paths are rewritten after this runs
+// (src/lib/hub-routing.ts), so leave them alone.
+const HUB_HOST_NAME = (process.env.HUB_HOST ?? "").split(":")[0].toLowerCase();
+
 export async function proxy(request: NextRequest) {
+  const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (HUB_HOST_NAME && host === HUB_HOST_NAME) {
+    return NextResponse.next();
+  }
   const { response, signedIn } = await refreshSession(request);
   const path = request.nextUrl.pathname;
 
@@ -80,6 +91,8 @@ export const config = {
     "/wallet",
     "/wallet/:path*",
     "/feedback",
+    "/my-page",
+    "/hypes",
     "/ratings",
     "/creators",
     "/creators/:path*",

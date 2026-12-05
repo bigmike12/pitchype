@@ -107,7 +107,7 @@ async function HiringBoard({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireRole("business");
   const identityVerified = await isIdentityVerified(user.id);
   const [campaigns, counts, niches, query] = await Promise.all([
-    listOwnCampaigns(user.id),
+    listOwnCampaigns(user.id, { withOrders: true }),
     getApplicationCounts(),
     listNiches(),
     searchParams,

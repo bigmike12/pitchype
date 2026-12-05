@@ -28,9 +28,16 @@ const STATE_OPTIONS = NIGERIAN_STATES.map((state) => ({
 export function AboutForm({
   niches,
   initial,
+  cardStartingRate,
 }: {
   niches: Niche[];
   initial: AboutState["values"];
+  /**
+   * The cheapest price on the rate card that's switched on, as typed in the
+   * field ("25,000"), or null with none. While there is one, it sets the
+   * starting rate and the field only shows it.
+   */
+  cardStartingRate: string | null;
 }) {
   const [state, formAction, pending] = useActionState<AboutState, FormData>(
     saveAboutAction,
@@ -140,8 +147,19 @@ export function AboutForm({
         name="startingRate"
         inputMode="numeric"
         placeholder="50,000"
-        hint="Your lowest price for a job. Businesses see “From ₦50,000”. Leave it blank if it’s negotiable."
-        defaultValue={values.startingRate}
+        hint={
+          cardStartingRate
+            ? "This follows your cheapest price on your rate card. Change a price there to change it."
+            : "Your lowest price for a job. Businesses see “From ₦50,000”. Leave it blank if it’s negotiable."
+        }
+        // Read-only, not disabled: a disabled field isn't sent, and the save
+        // would read that as "no starting rate".
+        readOnly={cardStartingRate !== null}
+        // Controlled while the card sets it: this form keeps what it was
+        // first given, which would show the old rate after a price changes.
+        {...(cardStartingRate !== null
+          ? { value: cardStartingRate }
+          : { defaultValue: values.startingRate })}
         error={errors.startingRate}
         className="max-w-xs"
       />

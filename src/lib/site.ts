@@ -10,6 +10,14 @@ export const SITE_URL = (
     : "http://localhost:3030")
 ).replace(/\/+$/, "");
 
+// The Creator Hub's own domain (pitchype.me), where each creator's page lives
+// at /<handle>. HUB_HOST is the host the app answers hub pages on
+// (next.config.ts rewrites); unset means hub pages are off.
+export const HUB_URL = (
+  process.env.NEXT_PUBLIC_HUB_URL || "https://pitchype.me"
+).replace(/\/+$/, "");
+export const HUB_HOST = process.env.HUB_HOST ?? "";
+
 // The team inbox; the contact form sends here too.
 export const CONTACT_EMAIL = "hello@pitchype.com";
 

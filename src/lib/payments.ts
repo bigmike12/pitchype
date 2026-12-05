@@ -20,6 +20,7 @@
 import { MoneyStateError } from "./db/money-errors.ts";
 import {
   PaystackError,
+  fetchDispute,
   isValidSignature,
   verifyTransaction,
   verifyTransfer,
@@ -152,6 +153,184 @@ export async function confirmCardPayment(
   }
 }
 
+// Hypes (Creator Hub design §6.4) ------------------------------------------------------------
+
+export type HypeDeps = {
+  verifyTransaction: typeof verifyTransaction;
+  recordHypePayment: (input: {
+    reference: string;
+    eventKey: string;
+    paidKobo: number;
+    currency: string;
+    paystackFeeKobo: number;
+    paidAt: string;
+    payload: Json;
+  }) => Promise<"held" | "duplicate" | "needs_review" | "unknown_reference">;
+};
+
+export type HypeResult =
+  | "held"
+  | "duplicate"
+  | "needs_review"
+  | "unknown_reference"
+  | "pending"
+  | "failed";
+
+/**
+ * Asks Paystack about a fan's Hype and, if it succeeded, records it. The
+ * database decides the rest: a different amount or currency is held for
+ * review with nothing posted. Throws when Paystack or the database can't be
+ * reached; the caller retries.
+ */
+export async function confirmHype(
+  reference: string,
+  deps?: HypeDeps,
+): Promise<HypeResult> {
+  const d = deps ?? (await realHypeDeps());
+  const verified = await d.verifyTransaction(reference);
+  if (verified.status === "pending") return "pending";
+  if (verified.status === "failed" || verified.status === "abandoned") {
+    return "failed";
+  }
+
+  const payload = trim(verified.raw, [
+    "reference",
+    "amount",
+    "fees",
+    "currency",
+    "status",
+    "channel",
+    "paid_at",
+    "id",
+  ]);
+  const result = await d.recordHypePayment({
+    reference,
+    eventKey: `charge.success:${reference}`,
+    paidKobo: verified.amountKobo,
+    currency: verified.currency,
+    paystackFeeKobo: verified.feesKobo,
+    paidAt:
+      typeof payload.paid_at === "string"
+        ? payload.paid_at
+        : new Date().toISOString(),
+    payload,
+  });
+  if (result === "needs_review") {
+    console.error("hype needs review", reference);
+  }
+  return result;
+}
+
+// A newly held Hype gets its receipt once the response has gone out, whichever
+// of the webhook and the return page recorded it.
+async function realHypeDeps(): Promise<HypeDeps> {
+  const [hypes, { after }, receipts] = await Promise.all([
+    import("./db/hypes.ts"),
+    import("next/server"),
+    import("./send-hype-receipt.ts"),
+  ]);
+  return {
+    verifyTransaction,
+    recordHypePayment: async (input) => {
+      const result = await hypes.recordHypePayment(input);
+      if (result === "held")
+        after(() => receipts.sendHypeReceipt(input.reference));
+      return result;
+    },
+  };
+}
+
+// Hype chargebacks (Creator Hub design §6.7) --------------------------------------------------
+//
+// What Paystack's docs say (docs-v2.paystack.com, Manage Disputes and the
+// Dispute API, read 2026-12-02; the webhook payload itself isn't documented):
+// events charge.dispute.create, charge.dispute.remind (every 4 hours while
+// open) and charge.dispute.resolve; a dispute has id, status
+// (awaiting-merchant-feedback | awaiting-bank-feedback | pending | resolved),
+// resolution (merchant-accepted | declined; "auto-accepted" appears in
+// samples for disputes Paystack accepts after 16 hours), refund_amount in
+// kobo and transaction.reference. Like the other events, only the dispute's
+// id is read from the body: GET /dispute/:id is believed instead. Nothing
+// says how Paystack's chargeback fee shows, so none is booked here; the daily
+// reconciliation will show it (docs/TODO.md).
+
+export type HypeDisputeResult =
+  | "disputed"
+  | "resolved"
+  | "reversed"
+  | "duplicate"
+  | "unknown_reference"
+  | "not_paid"
+  | "ignored"
+  | "pending";
+
+export type HypeDisputeDeps = {
+  fetchDispute: typeof fetchDispute;
+  markHypeDisputed: (
+    reference: string,
+    eventKey: string,
+  ) => Promise<"disputed" | "duplicate" | "unknown_reference">;
+  clearHypeDispute: (
+    reference: string,
+    eventKey: string,
+  ) => Promise<"resolved" | "duplicate" | "unknown_reference">;
+  reverseHype: (
+    reference: string,
+    eventKey: string,
+    refundedKobo: number,
+    chargebackFeeKobo: number,
+  ) => Promise<"reversed" | "duplicate" | "unknown_reference" | "not_paid">;
+};
+
+async function realHypeDisputeDeps(): Promise<HypeDisputeDeps> {
+  const hypes = await import("./db/hypes.ts");
+  return {
+    fetchDispute,
+    markHypeDisputed: hypes.markHypeDisputed,
+    clearHypeDispute: hypes.clearHypeDispute,
+    reverseHype: hypes.reverseHype,
+  };
+}
+
+/**
+ * Applies a Paystack dispute event to the Hype it's about. Disputes on hire
+ * payments are out of scope (an admin handles them in Paystack) and answer
+ * "ignored". "pending" means Paystack's dispute doesn't yet show what the
+ * event said: the webhook asks Paystack to send it again.
+ */
+export async function confirmHypeDispute(
+  disputeId: number,
+  event: string,
+  deps?: HypeDisputeDeps,
+): Promise<HypeDisputeResult> {
+  const d = deps ?? (await realHypeDisputeDeps());
+  const dispute = await d.fetchDispute(disputeId);
+  if (dispute.reference === null || !HYPE_REFERENCE.test(dispute.reference)) {
+    return "ignored";
+  }
+  if (dispute.currency !== "NGN") {
+    console.error(
+      "paystack dispute in another currency",
+      disputeId,
+      dispute.reference,
+    );
+    return "ignored";
+  }
+
+  // The fetched dispute decides, not the event's name: a create retried after
+  // the resolve must settle it, or the Hype would stay disputed for ever.
+  if (dispute.status !== "resolved") {
+    if (event === "charge.dispute.resolve") return "pending";
+    return d.markHypeDisputed(dispute.reference, `dispute:${disputeId}:open`);
+  }
+  const key = `dispute:${disputeId}:resolve`;
+  if (dispute.resolution === "declined" || dispute.refundAmountKobo === 0) {
+    return d.clearHypeDispute(dispute.reference, key);
+  }
+  if (dispute.refundAmountKobo === null) return "pending";
+  return d.reverseHype(dispute.reference, key, dispute.refundAmountKobo, 0);
+}
+
 /** 15 minutes before `now`: a transfer still unknown to Paystack after this is treated as never sent. */
 export function stuckPayoutCutoff(now: Date): Date {
   return new Date(now.getTime() - 15 * 60_000);
@@ -225,6 +404,11 @@ export async function confirmTransfer(
 export type WebhookDeps = {
   confirmCardPayment: (reference: string) => Promise<CardPaymentResult>;
   confirmTransfer: (reference: string) => Promise<TransferResult>;
+  confirmHype: (reference: string) => Promise<HypeResult>;
+  confirmHypeDispute: (
+    disputeId: number,
+    event: string,
+  ) => Promise<HypeDisputeResult>;
 };
 
 type WebhookResponse = {
@@ -232,10 +416,16 @@ type WebhookResponse = {
   body: { ok: boolean; result?: string };
 };
 
-// The references we create (start_payment, approve_payout). Anything else is
-// not ours, and is never sent on to Paystack.
+// The references we create (start_payment, approve_payout, start_hype).
+// Anything else is not ours, and is never sent on to Paystack.
+export const HYPE_REFERENCE = /^pit_hy_[0-9a-f]{32}$/;
 const CARD_REFERENCE = /^pit_[0-9a-f]{32}$/;
 const PAYOUT_REFERENCE = /^pit_po_[0-9a-f]{32}$/;
+const DISPUTE_EVENTS = new Set([
+  "charge.dispute.create",
+  "charge.dispute.remind",
+  "charge.dispute.resolve",
+]);
 const TRANSFER_EVENTS = new Set([
   "transfer.success",
   "transfer.failed",
@@ -254,7 +444,12 @@ const TRANSFER_EVENTS = new Set([
 export async function handlePaystackWebhook(
   rawBody: string,
   signature: string | null,
-  deps: WebhookDeps = { confirmCardPayment, confirmTransfer },
+  deps: WebhookDeps = {
+    confirmCardPayment,
+    confirmTransfer,
+    confirmHype,
+    confirmHypeDispute: (id, event) => confirmHypeDispute(id, event),
+  },
 ): Promise<WebhookResponse> {
   if (!isValidSignature(rawBody, signature)) {
     return { status: 401, body: { ok: false } };
@@ -279,11 +474,41 @@ export async function handlePaystackWebhook(
     typeof data === "object" && data !== null
       ? (data as { reference?: unknown }).reference
       : undefined;
-  if (typeof event !== "string" || typeof reference !== "string") {
+  // A dispute is named by its own id; its charge's reference comes from
+  // Paystack's copy of the dispute, not from this body.
+  const disputeId =
+    typeof data === "object" && data !== null
+      ? (data as { id?: unknown }).id
+      : undefined;
+  const isDispute =
+    typeof event === "string" &&
+    DISPUTE_EVENTS.has(event) &&
+    Number.isSafeInteger(disputeId) &&
+    (disputeId as number) > 0;
+  if (
+    typeof event !== "string" ||
+    (!isDispute && typeof reference !== "string")
+  ) {
     return { status: 200, body: { ok: true, result: "ignored" } };
   }
 
   try {
+    if (isDispute) {
+      const result = await deps.confirmHypeDispute(disputeId as number, event);
+      if (result === "pending")
+        return { status: 503, body: { ok: false, result } };
+      return { status: 200, body: { ok: true, result } };
+    }
+    if (typeof reference !== "string") {
+      return { status: 200, body: { ok: true, result: "ignored" } };
+    }
+    // Checked before card payments, though the card pattern can't match it.
+    if (event === "charge.success" && HYPE_REFERENCE.test(reference)) {
+      const result = await deps.confirmHype(reference);
+      if (result === "pending")
+        return { status: 503, body: { ok: false, result } };
+      return { status: 200, body: { ok: true, result } };
+    }
     if (event === "charge.success" && CARD_REFERENCE.test(reference)) {
       const result = await deps.confirmCardPayment(reference);
       // Paystack said success but its verify endpoint doesn't agree yet.
@@ -309,7 +534,7 @@ export async function handlePaystackWebhook(
       console.error(
         "paystack webhook: verify refused",
         event,
-        reference,
+        isDispute ? `dispute ${String(disputeId)}` : reference,
         error.status,
       );
       return { status: 200, body: { ok: true, result: "not_verified" } };
@@ -317,7 +542,7 @@ export async function handlePaystackWebhook(
     console.error(
       "paystack webhook failed",
       event,
-      reference,
+      isDispute ? `dispute ${String(disputeId)}` : reference,
       error instanceof PaystackError ? `paystack ${error.status}` : "error",
     );
     return { status: 500, body: { ok: false } };

@@ -30,6 +30,7 @@ export function CreatorProfileView({
   creator,
   nicheNames,
   samples,
+  rateCard,
   actions,
   aside,
   ratings,
@@ -39,6 +40,8 @@ export function CreatorProfileView({
   creator: CreatorPage;
   nicheNames: string[];
   samples: PortfolioSample[];
+  /** The creator's rate card list; the section shows only when there is one. */
+  rateCard?: ReactNode;
   /** Buttons beside the name: Share and the viewer's main action. */
   actions?: ReactNode;
   /** The last card in the facts column. */
@@ -115,6 +118,24 @@ export function CreatorProfileView({
               </p>
             )}
           </section>
+
+          {rateCard && (
+            <section
+              id="rate-card"
+              aria-labelledby="rate-card-title"
+              className="scroll-mt-24"
+            >
+              <h2 id="rate-card-title" className="text-display-md">
+                Rate card
+              </h2>
+              <p className="mt-2 text-muted">
+                Fixed prices for what {creator.displayName.split(/\s+/)[0]}{" "}
+                offers. Pick one to send a request; nothing is paid until they
+                accept.
+              </p>
+              <div className="mt-5">{rateCard}</div>
+            </section>
+          )}
 
           {samples.length > 0 && (
             <section aria-labelledby="work-title">

@@ -29,12 +29,14 @@ import {
 } from "@/lib/db/ratings";
 import { listOpenReports, type OpenReport } from "@/lib/db/reports";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
+import { HUB_URL } from "@/lib/site";
 import { RATING_REPORT_REASONS } from "@/lib/ratings";
 
 import {
   hideReportedCreatorAction,
   hideReportedSampleAction,
   removeReportedCoverAction,
+  removeReportedHubBackgroundAction,
   removeReportedPhotoAction,
   resolveCampaignReportAction,
   resolveReportAction,
@@ -206,11 +208,16 @@ function ReportItem({ report }: { report: OpenReport }) {
         )}
       </div>
 
-      {(creator.coverUrl || creator.samples.length > 0) && (
+      {(creator.coverUrl ||
+        creator.hubBackgroundUrl ||
+        creator.samples.length > 0) && (
         <details className="mt-4 border-t border-hairline pt-4">
           <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-8">
-            Their cover and work samples (
-            {(creator.coverUrl ? 1 : 0) + creator.samples.length})
+            Their pictures and work samples (
+            {(creator.coverUrl ? 1 : 0) +
+              (creator.hubBackgroundUrl ? 1 : 0) +
+              creator.samples.length}
+            )
           </summary>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {creator.coverUrl && (
@@ -224,6 +231,16 @@ function ReportItem({ report }: { report: OpenReport }) {
                 button="Remove cover"
               />
             )}
+            {creator.hubBackgroundUrl && (
+              <TakedownItem
+                imageUrl={creator.hubBackgroundUrl}
+                label="Hub background"
+                action={removeReportedHubBackgroundAction}
+                hidden={{ creatorId: creator.userId }}
+                fieldId={`hub-background-reason-${report.id}`}
+                button="Remove background"
+              />
+            )}
             {creator.samples.map((sample, index) => (
               <TakedownItem
                 key={sample.id}
@@ -234,6 +251,37 @@ function ReportItem({ report }: { report: OpenReport }) {
                 fieldId={`sample-reason-${report.id}-${sample.id}`}
                 button="Take down"
               />
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {(creator.hub.published || creator.hub.links.length > 0) && (
+        <details className="mt-4 border-t border-hairline pt-4">
+          <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-8">
+            Their Hub page ({creator.hub.links.length}{" "}
+            {creator.hub.links.length === 1 ? "link" : "links"}
+            {creator.hub.published ? "" : ", not published"})
+          </summary>
+          {creator.hub.published && creator.slug && (
+            <p className="mt-3 text-sm">
+              <a
+                href={`${HUB_URL}/${creator.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link"
+              >
+                Open their Hub page
+              </a>
+            </p>
+          )}
+          {/* Addresses as text, not links: a reported link may be the problem. */}
+          <ul className="mt-3 space-y-2">
+            {creator.hub.links.map((link, index) => (
+              <li key={index} className="text-sm">
+                <p className="font-medium text-ink">{link.title}</p>
+                <p className="break-all text-muted">{link.url}</p>
+              </li>
             ))}
           </ul>
         </details>

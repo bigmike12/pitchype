@@ -122,6 +122,7 @@ test("missing facts never show 'undefined'", () => {
     "profile_restored",
     "portfolio_sample_hidden",
     "cover_removed",
+    "hub_background_removed",
     "campaign_attachment_removed",
     "appeal_answered",
     "hire_funded",
@@ -655,6 +656,13 @@ test("a taken-down sample and a removed cover say why, and link to the editor", 
   assert.equal(cover?.title, "We removed your cover picture");
   assert.equal(cover?.body, "Shows a phone number");
   assert.equal(cover?.href, "/profile#cover");
+
+  const background = describeNotification(
+    row("hub_background_removed", { note: "Shows a phone number" }),
+  );
+  assert.equal(background?.title, "We removed your page background");
+  assert.equal(background?.body, "Shows a phone number");
+  assert.equal(background?.href, "/my-page#hub-look");
 });
 
 test("a removed attachment names the campaign, says why, and links to it", () => {
@@ -825,6 +833,164 @@ test("a shipped request without a note ends at its title", () => {
     row("feedback_shipped", { number: 42, title: "Dark mode", note: null }),
   );
   assert.equal(d?.body, "#42 Dark mode");
+});
+
+test("a Hype tells the creator who sent it, their share and when they can withdraw it", () => {
+  const view = describeNotification(
+    row("hype_received", {
+      supporterName: "Ada",
+      amountKobo: 100_000,
+      netKobo: 95_000,
+      clearsAt: "2026-12-09T09:00:00Z",
+    }),
+    "influencer",
+  );
+  assert.deepEqual(view, {
+    title: "Ada sent you a ₦1,000 Hype",
+    body: "₦950 is yours after our 5%. You can withdraw it from 9 Dec 2026.",
+    href: "/hypes",
+  });
+});
+
+test("an anonymous Hype comes from someone", () => {
+  const view = describeNotification(
+    row("hype_received", { supporterName: null, amountKobo: 50_000 }),
+    "influencer",
+  );
+  assert.equal(view?.title, "Someone sent you a ₦500 Hype");
+});
+
+test("a reversed Hype says what was taken and what's owed, plainly", () => {
+  const owed = describeNotification(
+    row("hype_reversed", {
+      amountKobo: 100_000,
+      takenKobo: 30_000,
+      debtKobo: 65_000,
+    }),
+    "influencer",
+  );
+  assert.deepEqual(owed, {
+    title: "A ₦1,000 Hype was reversed by the fan’s bank",
+    body: "₦300 was taken back from your balance. You owe ₦650. Withdrawals are paused until it’s cleared.",
+    href: "/wallet",
+  });
+  const settled = describeNotification(
+    row("hype_reversed", {
+      amountKobo: 100_000,
+      takenKobo: 95_000,
+      debtKobo: 0,
+    }),
+    "influencer",
+  );
+  assert.equal(settled?.body, "₦950 was taken back from your balance.");
+});
+
+test("clearing the debt reopens withdrawals", () => {
+  assert.deepEqual(
+    describeNotification(row("hype_debt_cleared"), "influencer"),
+    {
+      title: "You’re all clear",
+      body: "Withdrawals are open again.",
+      href: "/wallet",
+    },
+  );
+});
+
+const REQUEST = {
+  request_id: "r1",
+  name: "Tolu Eats",
+  line: "2 Instagram reels",
+  total_kobo: 8_000_000,
+};
+
+test("a rate request tells the creator who wants what, what they'd earn, and leads to their requests", () => {
+  assert.deepEqual(
+    describeNotification(row("rate_request_received", REQUEST), "influencer"),
+    {
+      title: "Tolu Eats requested 2 Instagram reels",
+      body: "You’d earn ₦80,000 before our fee. Answer within 5 days.",
+      href: "/requests",
+    },
+  );
+});
+
+test("an accepted request leads the brand to the hire, where it pays", () => {
+  assert.deepEqual(
+    describeNotification(
+      row("rate_request_accepted", { ...REQUEST, engagement_id: "e1" }),
+      "business",
+    ),
+    {
+      title: "Tolu Eats accepted your request for 2 Instagram reels",
+      body: "Pay within 48 hours to start the work.",
+      href: "/business/engagements/e1",
+    },
+  );
+});
+
+test("a declined request carries the creator's reason when there is one", () => {
+  const withReason = describeNotification(
+    row("rate_request_declined", { ...REQUEST, reason: "Fully booked" }),
+    "business",
+  );
+  assert.equal(
+    withReason?.title,
+    "Tolu Eats declined your request for 2 Instagram reels",
+  );
+  assert.equal(withReason?.body, "Fully booked");
+  assert.equal(withReason?.href, "/business/requests");
+  const without = describeNotification(
+    row("rate_request_declined", REQUEST),
+    "business",
+  );
+  assert.equal(without?.body, null);
+});
+
+test("a lapsed request says so and sends the brand back to its requests", () => {
+  assert.deepEqual(
+    describeNotification(row("rate_request_lapsed", REQUEST), "business"),
+    {
+      title: "Tolu Eats didn’t answer your request for 2 Instagram reels",
+      body: "It lapsed after 5 days. You can send another.",
+      href: "/business/requests",
+    },
+  );
+});
+
+test("rate request notifications cope with missing facts", () => {
+  for (const kind of [
+    "rate_request_received",
+    "rate_request_accepted",
+    "rate_request_declined",
+    "rate_request_lapsed",
+  ]) {
+    const view = describeNotification(row(kind), "business");
+    assert.ok(view, kind);
+    assert.ok(
+      !/undefined|null|NaN/.test(`${view.title} ${view.body ?? ""}`),
+      kind,
+    );
+  }
+});
+
+test("a lapsed rate-card order sends the brand to ask again and the creator to their requests", () => {
+  const facts = {
+    ...campaign,
+    engagement_id: "e1",
+    name: "Someone",
+    rate_card: true,
+  };
+  const forBusiness = describeNotification(
+    row("hire_lapsed", facts),
+    "business",
+  );
+  const forCreator = describeNotification(
+    row("hire_lapsed", facts),
+    "influencer",
+  );
+  assert.match(forBusiness?.body ?? "", /new request/);
+  assert.doesNotMatch(forBusiness?.body ?? "", /place is open/);
+  assert.equal(forCreator?.href, "/requests");
 });
 
 test("a views flag gives the figures and the way out, in neutral words", () => {

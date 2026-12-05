@@ -18,8 +18,10 @@ import { formatDateTime } from "@/lib/creator-profile";
 import { getEngagementDetails } from "@/lib/db/applications";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getWalletBalance } from "@/lib/db/money";
+import { isRateCardOrder } from "@/lib/db/rate-card";
 import { feeExample } from "@/lib/fees";
 import { formatNaira } from "@/lib/money";
+import { businessHireLinks } from "@/lib/rate-card";
 
 import { CancelHireForm } from "./cancel-hire-form";
 import { PayForm } from "./pay-form";
@@ -69,20 +71,14 @@ async function Pay({ params }: { params: Params }) {
   const walletAppliedKobo = Math.min(walletKobo, fees.businessPaysKobo);
   const cardAmountKobo = fees.businessPaysKobo - walletAppliedKobo;
   const waiting = view === "waiting";
-  const applicationsHref = `/business/campaigns/${engagement.campaign.id}/applications`;
+  const fromCard = await isRateCardOrder(engagement.campaign.id);
+  const links = businessHireLinks(engagement.campaign, fromCard);
 
   return (
     <>
       <PageHeader
         title={waiting ? "Pay to start the job" : "This hire has ended"}
-        crumbs={[
-          { href: "/business/board", label: "Hiring board" },
-          {
-            href: `/business/campaigns/${engagement.campaign.id}`,
-            label: engagement.campaign.title,
-          },
-          { href: applicationsHref, label: "Applications" },
-        ]}
+        crumbs={links.crumbs}
         lead={`${engagement.creator.name}, for “${engagement.campaign.title}”.`}
       />
 
@@ -174,16 +170,18 @@ async function Pay({ params }: { params: Params }) {
           }
           action={
             <Link
-              href={applicationsHref}
+              href={links.back.href}
               className={buttonVariants({ variant: "secondary" })}
             >
-              Back to applications
+              {links.back.label}
             </Link>
           }
         >
           {view === "cancelled"
-            ? "You cancelled this hire before paying. Nothing was charged, and the place went back on offer."
-            : "It wasn’t paid within 48 hours, so the place went back on offer. Nothing was charged."}
+            ? `You cancelled this hire before paying. Nothing was charged${fromCard ? "." : ", and the place went back on offer."}`
+            : fromCard
+              ? "It wasn’t paid within 48 hours, so it lapsed. Nothing was charged. Send a new request if you still want it."
+              : "It wasn’t paid within 48 hours, so the place went back on offer. Nothing was charged."}
         </Callout>
       )}
     </>

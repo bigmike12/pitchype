@@ -5,6 +5,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import {
   PaystackError,
   createTransferRecipient,
+  fetchDispute,
   getBalanceKobo,
   initializeTransaction,
   initiateTransfer,
@@ -36,7 +37,10 @@ afterEach(() => {
 /** Answers each fetch with the next response in the list (the last repeats). */
 function stubFetch(...responses: { status?: number; body: unknown }[]) {
   let index = 0;
-  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+  globalThis.fetch = (async (
+    url: string | URL | Request,
+    init?: RequestInit,
+  ) => {
     calls.push({ url: String(url), init: init ?? {} });
     const response = responses[Math.min(index, responses.length - 1)];
     index += 1;
@@ -163,7 +167,11 @@ test("verifyTransaction treats a reversed charge as failed", async () => {
 test("verifyTransaction treats every other status as pending", async () => {
   for (const status of ["ongoing", "pending", "processing", "queued"]) {
     stubFetch(ok({ ...verifyFixture, status }));
-    assert.equal((await verifyTransaction("re4lyvq3s3")).status, "pending", status);
+    assert.equal(
+      (await verifyTransaction("re4lyvq3s3")).status,
+      "pending",
+      status,
+    );
   }
 });
 
@@ -226,7 +234,17 @@ test("verifyTransaction URL-encodes the reference and rejects bad ones before fe
   );
 
   calls = [];
-  for (const reference of [".", "..", "...", "", "   ", "a/b", "a b", "x".repeat(101), "a?b=1"]) {
+  for (const reference of [
+    ".",
+    "..",
+    "...",
+    "",
+    "   ",
+    "a/b",
+    "a b",
+    "x".repeat(101),
+    "a?b=1",
+  ]) {
     const error = await rejection(verifyTransaction(reference));
     assert.equal(error.status, 0);
   }
@@ -265,7 +283,13 @@ test("initializeTransaction sends kobo and NGN and returns the checkout url", as
 
 test("initializeTransaction rejects non-integer, zero and negative amounts before fetching", async () => {
   stubFetch(ok({}));
-  for (const amountKobo of [0, -100, 10.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+  for (const amountKobo of [
+    0,
+    -100,
+    10.5,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ]) {
     const error = await rejection(
       initializeTransaction({
         email: "biz@example.com",
@@ -429,7 +453,10 @@ test("verifyTransfer maps each Paystack status", async () => {
     assert.equal(result.status, ours, paystack);
     assert.equal((result.raw as { status: string }).status, paystack);
   }
-  assert.equal(calls[0].url, "https://api.paystack.co/transfer/verify/payout_1");
+  assert.equal(
+    calls[0].url,
+    "https://api.paystack.co/transfer/verify/payout_1",
+  );
 });
 
 test("verifyTransfer treats a 404 as not_found, not an error", async () => {
@@ -542,7 +569,10 @@ test("a network failure or timeout becomes a status 0 PaystackError", async () =
   assert.equal(network.status, 0);
 
   stubFetchThrowing(
-    new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+    new DOMException(
+      "The operation was aborted due to timeout",
+      "TimeoutError",
+    ),
   );
   const timeout = await rejection(getBalanceKobo());
   assert.equal(timeout.status, 0);
@@ -583,5 +613,65 @@ test("a missing secret key is a clear error and nothing is sent", async () => {
   delete process.env.PAYSTACK_SECRET_KEY;
   const error = await rejection(getBalanceKobo());
   assert.equal(error.message, "PAYSTACK_SECRET_KEY is not set");
+  assert.equal(calls.length, 0);
+});
+
+const disputeFixture = {
+  id: 358949,
+  refund_amount: 101700,
+  currency: "NGN",
+  status: "resolved",
+  resolution: "merchant-accepted",
+  domain: "test",
+  transaction: {
+    id: 896467688,
+    reference: "pit_hy_0123456789abcdef0123456789abcdef",
+    amount: 101700,
+  },
+  transaction_reference: null,
+  category: "chargeback",
+};
+
+test("fetchDispute reads the dispute, its resolution and its transaction's reference", async () => {
+  stubFetch(ok(disputeFixture));
+  const dispute = await fetchDispute(358949);
+  assert.deepEqual(dispute, {
+    id: 358949,
+    status: "resolved",
+    resolution: "merchant-accepted",
+    refundAmountKobo: 101700,
+    currency: "NGN",
+    reference: "pit_hy_0123456789abcdef0123456789abcdef",
+  });
+  assert.equal(calls[0].url, "https://api.paystack.co/dispute/358949");
+  assert.equal(calls[0].init.method, "GET");
+});
+
+test("fetchDispute gives null for a missing resolution, refund or reference", async () => {
+  stubFetch(
+    ok({
+      id: 7,
+      status: "awaiting-merchant-feedback",
+      resolution: null,
+      refund_amount: 12.5,
+      currency: "NGN",
+    }),
+  );
+  const dispute = await fetchDispute(7);
+  assert.equal(dispute.resolution, null);
+  assert.equal(dispute.refundAmountKobo, null);
+  assert.equal(dispute.reference, null);
+});
+
+test("fetchDispute refuses an answer about another dispute", async () => {
+  stubFetch(ok({ ...disputeFixture, id: 1 }));
+  await assert.rejects(fetchDispute(358949), PaystackError);
+});
+
+test("fetchDispute rejects an id that isn't a positive whole number before fetching", async () => {
+  stubFetch(ok(disputeFixture));
+  for (const id of [0, -1, 1.5, Number.NaN]) {
+    await assert.rejects(fetchDispute(id), PaystackError);
+  }
   assert.equal(calls.length, 0);
 });

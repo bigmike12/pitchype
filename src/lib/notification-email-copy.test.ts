@@ -58,6 +58,16 @@ const TYPICAL = {
   number: 12,
   kind: "creator_nin",
   reason: "selfie_mismatch",
+  supporterName: "Ada",
+  amountKobo: 100_000,
+  netKobo: 95_000,
+  clearsAt: "2026-12-09T09:00:00Z",
+  message: "Love the recipes!",
+  takenKobo: 30_000,
+  debtKobo: 65_000,
+  request_id: "r1",
+  line: "2 Instagram reels",
+  total_kobo: 8_000_000,
   median_views: 260,
   follower_count: 7394,
   state: "low_views",
@@ -248,6 +258,110 @@ test("a subject that starts with the fallback title is capitalised", () => {
   assert.match(copy.subject, /^Your campaign/);
 });
 
+test("a Hype email names the fan, the amount, the creator's share and the fan's message", () => {
+  const copy = describeEmail(row("hype_received", TYPICAL), "influencer");
+  assert.ok(copy);
+  assert.equal(copy.subject, "Ada sent you a ₦1,000 Hype");
+  const words = emailText(copy);
+  assert.match(words, /₦950 is yours after our 5%/);
+  assert.match(words, /9 Dec 2026/);
+  assert.match(words, /Love the recipes!/);
+  assert.equal(copy.href, "/hypes");
+});
+
+test("an anonymous Hype email says someone", () => {
+  const copy = describeEmail(
+    row("hype_received", { ...TYPICAL, supporterName: null }),
+    "influencer",
+  );
+  assert.equal(copy?.subject, "Someone sent you a ₦1,000 Hype");
+});
+
+test("a reversed Hype email says what was taken, what's owed and that withdrawals are paused", () => {
+  const copy = describeEmail(row("hype_reversed", TYPICAL), "influencer");
+  assert.ok(copy);
+  assert.equal(copy.subject, "A ₦1,000 Hype was reversed by the fan’s bank");
+  const words = emailText(copy);
+  assert.match(words, /₦300/);
+  assert.match(
+    words,
+    /You owe ₦650\. Withdrawals are paused until it’s cleared\./,
+  );
+});
+
+test("a rate request email tells the creator what they'd earn and to answer within 5 days", () => {
+  const copy = describeEmail(
+    row("rate_request_received", TYPICAL),
+    "influencer",
+  );
+  assert.ok(copy);
+  const words = emailText(copy);
+  assert.match(words, /Tolu Eats/);
+  assert.match(words, /2 Instagram reels/);
+  assert.match(words, /₦80,000/);
+  assert.match(words, /5 days/);
+  assert.equal(copy.href, "/requests");
+});
+
+test("an accepted request email gives the brand 48 hours and the total with our fee, in naira", () => {
+  const copy = describeEmail(row("rate_request_accepted", TYPICAL), "business");
+  assert.ok(copy);
+  const words = emailText(copy);
+  assert.match(words, /48 hours/);
+  assert.match(words, /₦84,000/);
+  assert.ok(!/8000000|8400000/.test(words), "no raw kobo");
+});
+
+test("a declined request email quotes the reason only when there is one", () => {
+  const withReason = describeEmail(
+    row("rate_request_declined", { ...TYPICAL, reason: "Fully booked" }),
+    "business",
+  );
+  assert.match(emailText(withReason!), /Fully booked/);
+  const without = describeEmail(
+    row("rate_request_declined", { ...TYPICAL, reason: undefined }),
+    "business",
+  );
+  assert.ok(!without!.blocks.some((b) => b.type === "quote"));
+});
+
+test("a lapsed request email is plain and invites another request", () => {
+  const words = emailText(
+    describeEmail(row("rate_request_lapsed", TYPICAL), "business")!,
+  );
+  assert.match(words, /didn’t answer/);
+  assert.match(words, /another/);
+});
+
+test("a rate-card order's lapse and cancel emails never talk about applying or applicants", () => {
+  const facts = { ...TYPICAL, rate_card: true };
+  const words = (kind: string, role: (typeof ROLES)[number], extra = {}) => {
+    const copy = describeEmail(row(kind, { ...facts, ...extra }), role);
+    return copy ? emailText(copy) : "";
+  };
+  const business = words("hire_lapsed", "business");
+  const creator = words("hire_lapsed", "influencer");
+  assert.match(business, /new request/i);
+  assert.match(creator, /new request/i);
+  assert.doesNotMatch(business, /place is open|applies again|applicants/i);
+  assert.doesNotMatch(creator, /apply again|campaign page/i);
+  assert.equal(
+    describeEmail(row("hire_lapsed", facts), "influencer")?.href,
+    "/requests",
+  );
+  assert.doesNotMatch(
+    words("funded_hire_cancelled", "business"),
+    /applicants/i,
+  );
+  assert.doesNotMatch(
+    words("engagement_settled", "business", {
+      status: "refunded",
+      outcome: "refund_creator_fault",
+      settled_by: "influencer",
+    }),
+    /applicants/i,
+  );
+});
 test("audience emails stay neutral and point to a recheck", () => {
   for (const kind of [
     "audience_flagged",

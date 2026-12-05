@@ -3,6 +3,7 @@
 // turns that into what a person reads, so copy changes need no migration.
 
 import { formatDay } from "./campaign.ts";
+import { lagosDate } from "./checkpoints.ts";
 import {
   formatDateTime,
   PLATFORM_RULES,
@@ -78,6 +79,7 @@ export function describeNotification(
   const campaignId = text(d.campaign_id);
   const note = text(d.note);
   const engagementId = text(d.engagement_id);
+  const requestLine = text(d.line) ?? "a service";
 
   // Where each side sees a hire; the business and creator pages differ.
   const businessHire = engagementId
@@ -148,10 +150,15 @@ export function describeNotification(
         href: creatorCampaign,
       };
     case "hire_lapsed": {
+      // An order from a rate card has no open place to go back to: the brand
+      // asks again, and the creator has no campaign page to open.
+      const fromCard = d.rate_card === true;
       return role === "business"
         ? {
             title: `Your hire of ${name} for ${quoted} lapsed`,
-            body: "It wasn’t paid within 48 hours, so the place is open again.",
+            body: fromCard
+              ? "It wasn’t paid within 48 hours. Send a new request if you still want it."
+              : "It wasn’t paid within 48 hours, so the place is open again.",
             href: engagementId
               ? `/business/engagements/${engagementId}/pay`
               : applicants,
@@ -159,7 +166,7 @@ export function describeNotification(
         : {
             title: `${name}’s hire for ${theirs} lapsed`,
             body: "They didn’t pay within 48 hours, so no work is due.",
-            href: creatorCampaign,
+            href: fromCard ? "/requests" : creatorCampaign,
           };
     }
     case "hire_funded":
@@ -408,6 +415,50 @@ export function describeNotification(
         href: "/feedback",
       };
     }
+    case "hype_received":
+      return {
+        title: hypeReceivedTitle(d),
+        body: hypeShareLine(d),
+        href: "/hypes",
+      };
+    case "hype_reversed":
+      return {
+        title: hypeReversedTitle(d),
+        body: hypeReversedBody(d),
+        href: "/wallet",
+      };
+    case "hype_debt_cleared":
+      return {
+        title: "You’re all clear",
+        body: "Withdrawals are open again.",
+        href: "/wallet",
+      };
+    case "rate_request_received": {
+      const price = kobo(d.total_kobo);
+      return {
+        title: `${name} requested ${requestLine}`,
+        body: `${price === null ? "You’d earn the price on your card" : `You’d earn ${formatNaira(price)}`} before our fee. Answer within 5 days.`,
+        href: "/requests",
+      };
+    }
+    case "rate_request_accepted":
+      return {
+        title: `${name} accepted your request for ${requestLine}`,
+        body: "Pay within 48 hours to start the work.",
+        href: engagementId ? businessHire : "/business/requests",
+      };
+    case "rate_request_declined":
+      return {
+        title: `${name} declined your request for ${requestLine}`,
+        body: text(d.reason),
+        href: "/business/requests",
+      };
+    case "rate_request_lapsed":
+      return {
+        title: `${name} didn’t answer your request for ${requestLine}`,
+        body: "It lapsed after 5 days. You can send another.",
+        href: "/business/requests",
+      };
     case "identity_needs_review":
       return {
         title: "We’re taking a closer look",
@@ -490,6 +541,12 @@ export function describeNotification(
         title: "We removed your cover picture",
         body: note,
         href: "/profile#cover",
+      };
+    case "hub_background_removed":
+      return {
+        title: "We removed your page background",
+        body: note,
+        href: "/my-page#hub-look",
       };
     case "profile_restored":
       return {
@@ -681,6 +738,55 @@ export function payoutSentBody(d: Record<string, unknown>): string {
   const fee = transferFee(amount);
   if (fee >= amount) return "It’s on its way to your bank account.";
   return `${formatNaira(amount - fee)} is on its way to your bank after the ${formatNaira(fee)} transfer cost.`;
+}
+
+/** "₦1,000 " ready to sit before "Hype", or "" if the amount is missing. */
+function hypeAmount(d: Record<string, unknown>): string {
+  const amount = kobo(d.amountKobo);
+  return amount === null ? "" : `${formatNaira(amount)} `;
+}
+
+/** "Ada sent you a ₦1,000 Hype"; "Someone" when the fan stayed anonymous. */
+export function hypeReceivedTitle(d: Record<string, unknown>): string {
+  const from =
+    typeof d.supporterName === "string" && d.supporterName.trim() !== ""
+      ? d.supporterName
+      : "Someone";
+  const amount = hypeAmount(d);
+  return `${from} sent you ${amount ? `a ${amount}` : "a "}Hype`;
+}
+
+/** "₦950 is yours after our 5%. You can withdraw it from 9 Dec 2026." */
+export function hypeShareLine(d: Record<string, unknown>): string | null {
+  const net = kobo(d.netKobo);
+  const clearsAt = typeof d.clearsAt === "string" ? new Date(d.clearsAt) : null;
+  const when =
+    clearsAt && !Number.isNaN(clearsAt.getTime())
+      ? ` You can withdraw it from ${formatDay(lagosDate(clearsAt))}.`
+      : "";
+  if (net === null) return when.trim() || null;
+  return `${formatNaira(net)} is yours after our 5%.${when}`;
+}
+
+export function hypeReversedTitle(d: Record<string, unknown>): string {
+  const amount = hypeAmount(d);
+  return `${amount ? `A ${amount}` : "A "}Hype was reversed by the fan’s bank`;
+}
+
+/** What came back out of their balance and, if any, what they now owe. */
+export function hypeReversedBody(d: Record<string, unknown>): string | null {
+  const taken = kobo(d.takenKobo);
+  const debt = kobo(d.debtKobo);
+  const parts: string[] = [];
+  if (taken !== null && taken > 0) {
+    parts.push(`${formatNaira(taken)} was taken back from your balance.`);
+  }
+  if (debt !== null && debt > 0) {
+    parts.push(
+      `You owe ${formatNaira(debt)}. Withdrawals are paused until it’s cleared.`,
+    );
+  }
+  return parts.length > 0 ? parts.join(" ") : null;
 }
 
 export function kobo(value: unknown): number | null {

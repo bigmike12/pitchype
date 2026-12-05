@@ -162,6 +162,36 @@ const REFUSAL_TEXT = {
     "That request is itself merged into another. Use the main request’s number.",
   has_duplicates:
     "Other requests are merged into this one. Merge them into the new main request first.",
+  // Hypes (the wallet)
+  debt_outstanding:
+    "You owe money from a reversed Hype. Clear it from your balance first.",
+  early_release_blocked:
+    "Releasing Hypes early is turned off for your account. They’ll be available when their hold ends.",
+  nothing_held: "There are no Hypes on hold to release.",
+  amount_changed:
+    "What’s on hold changed since you opened this page. Check the new amounts and try again.",
+  no_debt: "You don’t owe anything.",
+  block_reason_required: "Write a reason of 3 to 500 characters.",
+  no_such_creator: "We couldn’t find that creator.",
+  no_such_hype: "We couldn’t find that Hype.",
+  nothing_to_pay:
+    "Your balance is empty, so there’s nothing to pay with yet. A Hype that clears pays it off first.",
+  // Rate card requests
+  line_unavailable:
+    "That service isn’t available to request right now. Check the creator’s page for what they offer.",
+  request_open: "You already have a request waiting for this creator.",
+  too_many_requests:
+    "You have 5 requests waiting for an answer. Wait for some to be answered, or withdraw one.",
+  request_limit_reached:
+    "You’ve sent a lot of requests today. Wait until tomorrow before asking this creator again, or someone new.",
+  quantity_invalid: "Ask for 1 to 5.",
+  brief_invalid:
+    "Write a brief of 20 to 2,000 characters, with no phone numbers, emails or links to other apps.",
+  reason_invalid:
+    "Keep the reason to 2 to 200 characters, with no phone numbers, emails or links to other apps.",
+  no_such_request: "We couldn’t find that request.",
+  request_closed:
+    "This request has already been answered, withdrawn or has run out of time.",
 } as const;
 
 export type Refusal = keyof typeof REFUSAL_TEXT;

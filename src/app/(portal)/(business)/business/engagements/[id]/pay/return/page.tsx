@@ -21,9 +21,11 @@ import {
 import { requireRole } from "@/lib/auth";
 import { getEngagementDetails } from "@/lib/db/applications";
 import { getPaymentsForEngagement } from "@/lib/db/money";
+import { isRateCardOrder } from "@/lib/db/rate-card";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { confirmCardPayment, type CardPaymentResult } from "@/lib/payments";
 import { PaystackError } from "@/lib/paystack";
+import { businessHireLinks } from "@/lib/rate-card";
 import { CONTACT_EMAIL } from "@/lib/site";
 
 import {
@@ -128,13 +130,10 @@ async function PaymentReturn({
     <>
       <PageHeader
         title="Payment"
-        crumbs={[
-          { href: "/business/board", label: "Hiring board" },
-          {
-            href: `/business/campaigns/${engagement.campaign.id}`,
-            label: engagement.campaign.title,
-          },
-        ]}
+        crumbs={businessHireLinks(
+          engagement.campaign,
+          await isRateCardOrder(engagement.campaign.id),
+        ).crumbs.slice(0, 2)}
         lead={`${engagement.creator.name}, for “${engagement.campaign.title}”.`}
       />
 

@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  AtSign,
   CircleHelp,
   ClipboardList,
+  Handshake,
   BadgeCheck,
   Banknote,
   EyeOff,
   Gavel,
+  HandHeart,
   Flag,
   House,
   Inbox,
@@ -25,6 +28,7 @@ import {
   Menu,
   Plus,
   Search,
+  ChevronDown,
   ChevronsUpDown,
   ShieldCheck,
   UserRound,
@@ -34,10 +38,11 @@ import {
 } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { CreatorPhoto } from "@/components/creators/creator-photo";
+import { useSidebarCollapse } from "@/components/shells/portal-frame";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -60,10 +65,13 @@ import { CONTACT_EMAIL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
+  hub: AtSign,
+  hypes: HandHeart,
   home: House,
   campaigns: Megaphone,
   creators: Search,
   applications: ClipboardList,
+  requests: Handshake,
   board: SquareKanban,
   profile: UserRound,
   inbox: Inbox,
@@ -125,65 +133,113 @@ function EscrowNote({ role }: { role: PortalViewer["role"] }) {
 }
 type SignOut = () => Promise<void>;
 
+/**
+ * The sidebar's links, grouped. Each group can be folded away; in the icon
+ * rail (`collapsed`) the headers are gone and every link is an icon with its
+ * name kept for screen readers and as a tooltip.
+ */
 function NavLinks({
   items,
   onNavigate,
+  collapsed = false,
 }: {
   items: NavItem[];
   onNavigate?: () => void;
+  collapsed?: boolean;
 }) {
   const pathname = usePathname();
+  // The groups the person has folded. Groups start open.
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   return (
     <div className="space-y-4">
-      {navGroups(items).map(({ group, items: links }) => (
-        <div key={group}>
-          <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold tracking-wider text-muted uppercase">
-            {group}
-          </p>
-          <ul className="space-y-0.5">
-            {links.map((item) => {
-              const Icon = ICONS[item.icon];
-              const active = isItemActive(pathname, item);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      // 44px on touch screens, tighter beside a mouse.
-                      "group flex min-h-11 items-center gap-2.5 rounded-[0.625rem] px-3 text-sm motion-safe:transition-[background-color,color,box-shadow] lg:min-h-[2.375rem]",
-                      active
-                        ? "panel font-semibold text-ink"
-                        : "font-medium text-body hover:bg-ink/[0.04] hover:text-ink",
-                    )}
-                  >
-                    <Icon
+      {navGroups(items).map(({ group, items: links }) => {
+        const open = collapsed || !folded[group];
+        const listId = `nav-${group.toLowerCase().replace(/\s+/g, "-")}`;
+        return (
+          <div key={group}>
+            {!collapsed && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={listId}
+                onClick={() => setFolded((f) => ({ ...f, [group]: open }))}
+                className="flex min-h-11 w-full items-center justify-between rounded-md px-3 text-[0.6875rem] font-semibold tracking-wider text-muted uppercase hover:text-ink lg:min-h-8"
+              >
+                {group}
+                <ChevronDown
+                  className={cn(
+                    "size-3.5 motion-safe:transition-transform",
+                    !open && "-rotate-90",
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+            <ul
+              id={listId}
+              aria-label={collapsed ? group : undefined}
+              hidden={!open}
+              className="space-y-0.5"
+            >
+              {links.map((item) => {
+                const Icon = ICONS[item.icon];
+                const active = isItemActive(pathname, item);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      title={collapsed ? item.label : undefined}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
-                        "size-[1.125rem] shrink-0",
+                        // 44px on touch screens, tighter beside a mouse.
+                        "group relative flex min-h-11 items-center gap-2.5 rounded-[0.625rem] px-3 text-sm motion-safe:transition-[background-color,color,box-shadow] lg:min-h-[2.375rem]",
+                        collapsed && "justify-center px-0",
                         active
-                          ? "text-brand-violet"
-                          : "text-muted group-hover:text-ink",
+                          ? "panel font-semibold text-ink"
+                          : "font-medium text-body hover:bg-ink/[0.04] hover:text-ink",
                       )}
-                      aria-hidden="true"
-                    />
-                    {item.label}
-                    {item.badge ? (
-                      <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[0.6875rem] font-semibold text-white">
-                        {item.badge}
-                        <span className="sr-only">
-                          {` ${item.badgeLabel ?? "unread"}`}
-                        </span>
-                      </span>
-                    ) : null}
-                    <PendingDot />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+                    >
+                      <Icon
+                        className={cn(
+                          "size-[1.125rem] shrink-0",
+                          active
+                            ? "text-brand-violet"
+                            : "text-muted group-hover:text-ink",
+                        )}
+                        aria-hidden="true"
+                      />
+                      {collapsed ? (
+                        <span className="sr-only">{item.label}</span>
+                      ) : (
+                        item.label
+                      )}
+                      {item.badge ? (
+                        collapsed ? (
+                          <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[0.625rem] font-semibold text-white">
+                            {item.badge}
+                            <span className="sr-only">
+                              {` ${item.badgeLabel ?? "unread"}`}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[0.6875rem] font-semibold text-white">
+                            {item.badge}
+                            <span className="sr-only">
+                              {` ${item.badgeLabel ?? "unread"}`}
+                            </span>
+                          </span>
+                        )
+                      ) : null}
+                      {!collapsed && <PendingDot />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -256,14 +312,16 @@ function AccountBlock({
  * The account menu in the desktop sidebar: the person's name opens a small
  * menu with their account and sign-out. The phone drawer keeps the flat
  * AccountBlock, because a portal menu inside its modal dialog would sit
- * behind the dialog's inert layer.
+ * behind the dialog's inert layer. In the icon rail it shows only the photo.
  */
 function AccountMenu({
   viewer,
   signOutAction,
+  collapsed,
 }: {
   viewer: PortalViewer;
   signOutAction: SignOut;
+  collapsed: boolean;
 }) {
   const pathname = usePathname();
   // The account pages have no link of their own in the nav, so this is how
@@ -273,8 +331,11 @@ function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-current={onAccount ? "page" : undefined}
+        aria-label={collapsed ? viewer.name : undefined}
+        title={collapsed ? viewer.name : undefined}
         className={cn(
           "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-card p-2 text-left panel outline-none hover:bg-surface-soft focus-visible:ring-2 focus-visible:ring-ink data-[state=open]:bg-surface-soft",
+          collapsed && "justify-center",
           onAccount && "ring-1 ring-brand-violet",
         )}
       >
@@ -284,7 +345,7 @@ function AccountMenu({
           sizes="32px"
           className="size-8 shrink-0 rounded-full"
         />
-        <span className="min-w-0 flex-1">
+        <span className={cn("min-w-0 flex-1", collapsed && "sr-only")}>
           <span className="block truncate text-sm font-semibold text-ink">
             {viewer.name}
           </span>
@@ -292,15 +353,19 @@ function AccountMenu({
             {ROLE_LABEL[viewer.role]}
           </span>
         </span>
-        <ChevronsUpDown
-          className="size-4 shrink-0 text-muted"
-          aria-hidden="true"
-        />
+        {!collapsed && (
+          <ChevronsUpDown
+            className="size-4 shrink-0 text-muted"
+            aria-hidden="true"
+          />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side="top"
-        align="start"
-        className="w-(--radix-dropdown-menu-trigger-width)"
+        side={collapsed ? "right" : "top"}
+        align={collapsed ? "end" : "start"}
+        className={cn(
+          collapsed ? "w-56" : "w-(--radix-dropdown-menu-trigger-width)",
+        )}
       >
         <DropdownMenuLabel>{viewer.name}</DropdownMenuLabel>
         <DropdownMenuItem asChild>
@@ -339,36 +404,55 @@ export function SidebarNav({
   items: NavItem[];
   signOutAction: SignOut;
 }) {
+  const { collapsed } = useSidebarCollapse();
   return (
-    <div className="flex flex-1 flex-col px-3 pb-4">
-      <nav aria-label="Main" className="flex-1 pt-2">
-        <NavLinks items={items} />
+    <div className="flex min-h-0 flex-1 flex-col px-3 pb-4">
+      {/* The links scroll; the account menu and the help row below stay put. */}
+      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto pt-2">
+        <NavLinks items={items} collapsed={collapsed} />
       </nav>
-      <EscrowNote role={viewer.role} />
-      <AccountMenu viewer={viewer} signOutAction={signOutAction} />
+      {!collapsed && <EscrowNote role={viewer.role} />}
+      <AccountMenu
+        viewer={viewer}
+        signOutAction={signOutAction}
+        collapsed={collapsed}
+      />
       {/* Secondary links, in a lighter style than the navigation above. */}
       <nav
         aria-label="Help and legal"
-        className="mt-3 flex flex-wrap border-t border-hairline pt-1 text-xs text-muted"
+        className={cn(
+          "mt-3 flex border-t border-hairline pt-1 text-xs text-muted",
+          collapsed ? "flex-col items-center" : "flex-wrap items-center",
+        )}
       >
         <a
           href={`mailto:${CONTACT_EMAIL}`}
           className="inline-flex min-h-11 items-center px-2 hover:text-ink"
+          aria-label={collapsed ? "Help: email us" : undefined}
+          title={collapsed ? "Help: email us" : undefined}
         >
-          Help
+          {collapsed ? (
+            <CircleHelp className="size-4" aria-hidden="true" />
+          ) : (
+            "Help"
+          )}
         </a>
-        <Link
-          href="/terms"
-          className="inline-flex min-h-11 items-center px-2 hover:text-ink"
-        >
-          Terms
-        </Link>
-        <Link
-          href="/privacy"
-          className="inline-flex min-h-11 items-center px-2 hover:text-ink"
-        >
-          Privacy
-        </Link>
+        {!collapsed && (
+          <>
+            <Link
+              href="/terms"
+              className="inline-flex min-h-11 items-center px-2 hover:text-ink"
+            >
+              Terms
+            </Link>
+            <Link
+              href="/privacy"
+              className="inline-flex min-h-11 items-center px-2 hover:text-ink"
+            >
+              Privacy
+            </Link>
+          </>
+        )}
       </nav>
     </div>
   );

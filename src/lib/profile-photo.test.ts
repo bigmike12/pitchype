@@ -6,6 +6,8 @@ import sharp from "sharp";
 import {
   COVER_HEIGHT,
   COVER_WIDTH,
+  HUB_BACKGROUND_HEIGHT,
+  HUB_BACKGROUND_WIDTH,
   MAX_PHOTO_BYTES,
   MAX_STORED_BYTES,
   PHOTO_SIZE,
@@ -142,6 +144,17 @@ test("a cover is cropped to 1600x900 WebP without EXIF", async () => {
   assert.equal(output.format, "webp");
   assert.equal(output.width, COVER_WIDTH);
   assert.equal(output.height, COVER_HEIGHT);
+  assert.equal(output.exif, undefined);
+});
+
+test("a Hub background is cropped to 1200x1500 WebP without EXIF", async () => {
+  const result = await processImage(await phonePhoto(), "hub_background");
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const output = await sharp(result.webp).metadata();
+  assert.equal(output.format, "webp");
+  assert.equal(output.width, HUB_BACKGROUND_WIDTH);
+  assert.equal(output.height, HUB_BACKGROUND_HEIGHT);
   assert.equal(output.exif, undefined);
 });
 

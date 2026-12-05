@@ -4,6 +4,11 @@ import { test } from "node:test";
 
 import {
   BUSINESS_FEE_BPS,
+  HYPE_EARLY_RELEASE_BPS,
+  HYPE_FEE_BPS,
+  HYPE_HOLD_DAYS,
+  HYPE_MAX_KOBO,
+  HYPE_MIN_KOBO,
   INFLUENCER_FEE_BPS,
   MIN_FEE_KOBO,
   MIN_PAYOUT_KOBO,
@@ -62,4 +67,38 @@ test("seeded transfer fee tiers and stamp duty equal src/lib/fees.ts", () => {
     seed.transfer_stamp_duty_from_kobo,
     TRANSFER_STAMP_DUTY_FROM_KOBO,
   );
+});
+
+// The Hype columns are added with their seed values as column defaults.
+const hypeMigration = readFileSync(
+  new URL(
+    "../../supabase/migrations/20261207100600_hype_fee_config.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+function columnDefault(column: string): number {
+  const found = hypeMigration.match(
+    new RegExp(`add column ${column} \\w+ not null default (\\d+)`),
+  );
+  assert.ok(found, `${column} is added with a default`);
+  return Number(found[1]);
+}
+
+test("the Hype columns' seed values equal src/lib/fees.ts", () => {
+  assert.equal(columnDefault("hype_fee_bps"), HYPE_FEE_BPS);
+  assert.equal(columnDefault("hype_min_kobo"), HYPE_MIN_KOBO);
+  assert.equal(columnDefault("hype_max_kobo"), HYPE_MAX_KOBO);
+  assert.equal(columnDefault("hype_hold_days"), HYPE_HOLD_DAYS);
+  assert.equal(columnDefault("hype_early_release_bps"), HYPE_EARLY_RELEASE_BPS);
+});
+
+test("the SQL Paystack charge reads every part of fee_config.paystack_rate", () => {
+  for (const key of Object.keys(seed.paystack_rate)) {
+    assert.ok(
+      hypeMigration.includes(`rate ->> '${key}'`),
+      `paystack_charge() reads ${key}`,
+    );
+  }
 });

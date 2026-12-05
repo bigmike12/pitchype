@@ -86,6 +86,39 @@ test("an escrow that does not match the price points to the money trail", () => 
   assert.match(refusalText("escrow_mismatch"), /money trail/);
 });
 
+test("the Hype refusals have words", () => {
+  for (const code of [
+    "debt_outstanding",
+    "early_release_blocked",
+    "nothing_held",
+    "amount_changed",
+    "no_debt",
+    "nothing_to_pay",
+    "block_reason_required",
+    "no_such_creator",
+    "no_such_hype",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+  }
+});
+
+test("the rate card request refusals have words", () => {
+  for (const code of [
+    "line_unavailable",
+    "request_open",
+    "too_many_requests",
+    "request_limit_reached",
+    "quantity_invalid",
+    "brief_invalid",
+    "reason_invalid",
+    "no_such_request",
+    "request_closed",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+  }
+  assert.match(refusalText("request_open"), /already have a request waiting/);
+});
+
 test("rating refusals say what went wrong", () => {
   assert.equal(refusalText("not_party"), "This isn’t your hire.");
   assert.equal(refusalText("not_rateable"), "This hire can’t be rated.");

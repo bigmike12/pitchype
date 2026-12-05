@@ -116,6 +116,95 @@ export function deleteSampleImage(
   return deleteImage(samplePath(mediaKey, sampleId, version));
 }
 
+// A Hub background (the hero's tall picture) sits beside the cover.
+
+const hubBackgroundPath = (mediaKey: string, version: number) =>
+  `${mediaKey}/hub-bg-${version}.webp`;
+
+export function hubBackgroundUrl(
+  mediaKey: string,
+  version: number | null,
+): string | null {
+  return version === null
+    ? null
+    : publicUrl(hubBackgroundPath(mediaKey, version));
+}
+
+export function saveHubBackground(
+  mediaKey: string,
+  version: number,
+  webp: Buffer,
+): Promise<void> {
+  return uploadImage(hubBackgroundPath(mediaKey, version), webp);
+}
+
+export function deleteHubBackground(
+  mediaKey: string,
+  version: number,
+): Promise<void> {
+  return deleteImage(hubBackgroundPath(mediaKey, version));
+}
+
+// Hub link thumbnails (lib/link-thumbnails.ts) sit in the same folder too.
+
+const linkThumbnailPath = (mediaKey: string, linkId: string, version: number) =>
+  `${mediaKey}/link-${linkId}-${version}.webp`;
+
+export function linkThumbnailUrl(
+  mediaKey: string,
+  linkId: string,
+  version: number,
+): string {
+  return publicUrl(linkThumbnailPath(mediaKey, linkId, version));
+}
+
+export function saveLinkThumbnail(
+  mediaKey: string,
+  linkId: string,
+  version: number,
+  webp: Buffer,
+): Promise<void> {
+  return uploadImage(linkThumbnailPath(mediaKey, linkId, version), webp);
+}
+
+export function deleteLinkThumbnail(
+  mediaKey: string,
+  linkId: string,
+  version: number,
+): Promise<void> {
+  return deleteImage(linkThumbnailPath(mediaKey, linkId, version));
+}
+
+/**
+ * Deletes a creator's link thumbnails that belong to none of `keep` (link id
+ * and version pairs): pictures of links they've removed. Returns how many.
+ */
+export async function deleteOtherLinkThumbnails(
+  mediaKey: string,
+  keep: { linkId: string; version: number }[],
+): Promise<number> {
+  const storage = createAdminClient().storage.from(BUCKET);
+  const { data, error } = await storage.list(mediaKey, {
+    search: "link-",
+    limit: 1000,
+  });
+  if (error) throw new Error(`image list failed: ${error.message}`);
+  const wanted = new Set(
+    keep.map((k) => linkThumbnailPath(mediaKey, k.linkId, k.version)),
+  );
+  const extra = data
+    .map((file) => `${mediaKey}/${file.name}`)
+    .filter(
+      (path) => path.startsWith(`${mediaKey}/link-`) && !wanted.has(path),
+    );
+  if (extra.length === 0) return 0;
+  const removed = await storage.remove(extra);
+  if (removed.error) {
+    throw new Error(`image delete failed: ${removed.error.message}`);
+  }
+  return extra.length;
+}
+
 // Proof of work (screenshots) -------------------------------------------------------------------------------------
 
 // Private bucket, created by supabase/migrations/20261117100000_create_submissions.sql.

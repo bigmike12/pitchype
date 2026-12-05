@@ -144,7 +144,10 @@ async function Account() {
               We email you when something needs you or money moves. Those emails
               always send.
             </p>
-            <EmailPreferencesForm initial={emailPreferences} />
+            <EmailPreferencesForm
+              initial={emailPreferences}
+              isCreator={profile?.role === "influencer"}
+            />
           </Section>
         )}
 

@@ -1,6 +1,7 @@
 // The scheduled money checks (spec §3, §11 call 4, §12): settle payouts that
-// are stuck in `processing`, then record a reconciliation run against
-// Paystack's balance.
+// are stuck in `processing`, clear Hypes past their hold and mark unpaid ones
+// abandoned (Creator Hub design §6.5), then record a reconciliation run
+// against Paystack's balance.
 //
 // Invariants:
 //   - Safe to run twice or late: confirmTransfer settles through
@@ -23,6 +24,8 @@ export type MoneyCheckDeps = {
   ) => Promise<{ id: string; reference: string }[]>;
   confirmTransfer: (reference: string) => Promise<TransferResult>;
   getBalanceKobo: () => Promise<number>;
+  clearDueHypes: () => Promise<number>;
+  abandonStaleHypes: () => Promise<number>;
   recordReconciliation: (balanceKobo: number) => Promise<{
     expectedCashKobo: number;
     differenceKobo: number;
@@ -36,6 +39,9 @@ export type MoneyChecksResult = {
   payoutsStillPending: number;
   payoutsErrored: number;
   payoutsLookupError: boolean;
+  hypesCleared: number;
+  hypesAbandoned: number;
+  hypesError: boolean;
   reconciliation: {
     expectedCashKobo: number;
     differenceKobo: number;
@@ -51,7 +57,10 @@ async function realDeps(): Promise<MoneyCheckDeps> {
   const paystack = await import("./paystack.ts");
   const money = await import("./db/money.ts");
   const payouts = await import("./db/payouts.ts");
+  const hypes = await import("./db/hypes.ts");
   return {
+    clearDueHypes: hypes.clearDueHypes,
+    abandonStaleHypes: hypes.abandonStaleHypes,
     listProcessingPayoutsOlderThan: payouts.listProcessingPayoutsOlderThan,
     confirmTransfer: (reference) => payments.confirmTransfer(reference),
     getBalanceKobo: paystack.getBalanceKobo,
@@ -71,6 +80,7 @@ export function cronStatus(result: MoneyChecksResult): 200 | 500 {
   const failed =
     result.payoutsLookupError ||
     result.reconciliationError ||
+    result.hypesError ||
     result.payoutsErrored > 0;
   return failed ? 500 : 200;
 }
@@ -86,12 +96,17 @@ export async function runMoneyChecks(
     payoutsStillPending: 0,
     payoutsErrored: 0,
     payoutsLookupError: false,
+    hypesCleared: 0,
+    hypesAbandoned: 0,
+    hypesError: false,
     reconciliation: null,
     reconciliationError: false,
   };
 
   try {
-    const stuck = await d.listProcessingPayoutsOlderThan(stuckPayoutCutoff(now));
+    const stuck = await d.listProcessingPayoutsOlderThan(
+      stuckPayoutCutoff(now),
+    );
     result.payoutsChecked = stuck.length;
     for (const { reference } of stuck) {
       try {
@@ -116,6 +131,21 @@ export async function runMoneyChecks(
   } catch (error) {
     result.payoutsLookupError = true;
     console.error("stuck payouts lookup failed", describeError(error));
+  }
+
+  // Before the reconciliation, so its run sees today's ledger. Either failing
+  // is logged and the reconciliation still runs.
+  try {
+    result.hypesCleared = await d.clearDueHypes();
+  } catch (error) {
+    result.hypesError = true;
+    console.error("hype clearing failed", describeError(error));
+  }
+  try {
+    result.hypesAbandoned = await d.abandonStaleHypes();
+  } catch (error) {
+    result.hypesError = true;
+    console.error("abandoning stale hypes failed", describeError(error));
   }
 
   try {

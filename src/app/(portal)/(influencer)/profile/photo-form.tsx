@@ -6,7 +6,7 @@ import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { Button } from "@/components/ui/button";
 import { FieldMessages } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
-import { shrinkForUpload } from "@/lib/shrink-image";
+import { ImageCrop } from "@/components/ui/image-crop";
 
 import {
   removePhotoAction,
@@ -14,8 +14,8 @@ import {
   type PhotoState,
 } from "./actions";
 
-// Big enough for the server's 512px square crop with room to spare.
-const MAX_EDGE = 1024;
+// Square, with room to spare over the server's 512px crop.
+const OUTPUT = { width: 1024, height: 1024 };
 
 export function PhotoForm({
   name,
@@ -28,61 +28,84 @@ export function PhotoForm({
     uploadPhotoAction,
     { status: "idle" },
   );
-  const [preparing, setPreparing] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [seen, setSeen] = useState(state);
   const input = useRef<HTMLInputElement>(null);
-  const busy = pending || preparing;
 
-  async function upload(event: React.FormEvent<HTMLFormElement>) {
-    const file = input.current?.files?.[0];
-    if (!file) return; // the browser's own "required" message shows
-    event.preventDefault();
-    setPreparing(true);
-    const prepared = await shrinkForUpload(file, MAX_EDGE).catch(() => file);
-    setPreparing(false);
+  // A saved photo closes the cropper; an error keeps it open to try again.
+  if (state !== seen) {
+    setSeen(state);
+    if (state.status === "success") setFile(null);
+  }
+
+  function upload(picture: Blob) {
     const data = new FormData();
-    data.set("photo", prepared, "photo.jpg");
+    data.set("photo", picture, "photo.jpg");
     startTransition(() => formAction(data));
   }
 
   const error = state.errors?.photo;
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-      <CreatorPhoto
-        name={name}
-        url={photoUrl}
-        sizes="8rem"
-        className="size-32 shrink-0"
-      />
-      <div className="min-w-0 flex-1">
-        <form action={formAction} onSubmit={upload} className="space-y-3">
-          <label htmlFor="photo-file" className="font-semibold text-ink">
-            {photoUrl ? "Change your photo" : "Add a photo"}
-          </label>
-          <input
-            ref={input}
-            id="photo-file"
-            name="photo"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-            aria-invalid={error ? true : undefined}
-            aria-describedby={
-              error ? "photo-file-hint photo-file-error" : "photo-file-hint"
-            }
-            className="block w-full text-sm text-body file:mr-4 file:h-11 file:cursor-pointer file:rounded-control file:border file:border-field file:bg-canvas file:px-4 file:font-semibold file:text-ink hover:file:bg-surface-card"
+      {!file && (
+        <CreatorPhoto
+          name={name}
+          url={photoUrl}
+          sizes="8rem"
+          className="size-32 shrink-0"
+        />
+      )}
+      <div className="min-w-0 flex-1 space-y-3">
+        {file && (
+          <ImageCrop
+            key={`${file.name}:${file.size}:${file.lastModified}`}
+            file={file}
+            aspect={1}
+            output={OUTPUT}
+            guide="circle"
+            label="Your photo"
+            busy={pending}
+            frameClassName="max-w-80"
+            onCrop={upload}
+            onChooseAnother={() => input.current?.click()}
+            onCancel={() => setFile(null)}
           />
-          <FieldMessages
-            id="photo-file"
-            hint="A clear, recent photo of you. JPEG, PNG or WebP, up to 5MB. We crop it square and remove location data."
-            error={error}
-          />
-          <FormMessage status={state.status} message={state.message} />
-          <Button type="submit" disabled={busy}>
-            {preparing ? "Preparing…" : pending ? "Uploading…" : "Upload photo"}
-          </Button>
-        </form>
-        {photoUrl && (
-          <form action={removePhotoAction} className="mt-2">
+        )}
+        <label
+          htmlFor="photo-file"
+          className={file ? "sr-only" : "font-semibold text-ink"}
+        >
+          {photoUrl ? "Change your photo" : "Add a photo"}
+        </label>
+        <input
+          ref={input}
+          id="photo-file"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => {
+            const chosen = event.target.files?.[0];
+            if (chosen) setFile(chosen);
+            // Choosing the same file again still opens the cropper.
+            event.target.value = "";
+          }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={
+            error ? "photo-file-hint photo-file-error" : "photo-file-hint"
+          }
+          className={
+            file
+              ? "hidden"
+              : "block w-full text-sm text-body file:mr-4 file:h-11 file:cursor-pointer file:rounded-control file:border file:border-field file:bg-canvas file:px-4 file:font-semibold file:text-ink hover:file:bg-surface-card"
+          }
+        />
+        <FieldMessages
+          id="photo-file"
+          hint="A clear, recent photo of you. JPEG, PNG or WebP, up to 5MB. You choose the square to show; we remove location data."
+          error={error}
+        />
+        <FormMessage status={state.status} message={state.message} />
+        {photoUrl && !file && (
+          <form action={removePhotoAction}>
             <Button type="submit" variant="ghost" className="-ml-3">
               Remove photo
             </Button>
