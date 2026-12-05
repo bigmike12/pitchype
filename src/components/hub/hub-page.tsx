@@ -26,6 +26,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
+import { ShareProfileButton } from "@/components/creators/share-profile-button";
 import { RateCardList } from "@/components/rate-card/rate-card-list";
 import {
   flowSections,
@@ -388,6 +389,16 @@ function Hero({ data, mode }: { data: HubPageData; mode: Mode }) {
           </div>
         )}
       </div>
+      {mode === "public" && (
+        <div className="absolute top-4 right-4 z-10">
+          <ShareProfileButton
+            iconOnly
+            label="Share this page"
+            url={`${HUB_URL}/${data.handle}`}
+            name={data.displayName}
+          />
+        </div>
+      )}
     </header>
   );
 }

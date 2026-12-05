@@ -13,18 +13,22 @@ type Status = "idle" | "copied" | "failed";
  * otherwise the link goes to the clipboard. The result is said in words next
  * to the button (and to screen readers), since a copy has nothing to see.
  * `url` is the canonical page address, with no tracking parameters.
+ * `iconOnly` is a round icon for a picture (the Hub's hero); its label is the
+ * button's accessible name, and the link is shown only if it can't be copied.
  */
 export function ShareProfileButton({
   url,
   name,
   label = "Share profile",
   variant = "secondary",
+  iconOnly = false,
   className,
 }: {
   url: string;
   name: string;
   label?: string;
   variant?: "default" | "secondary";
+  iconOnly?: boolean;
   className?: string;
 }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -54,6 +58,41 @@ export function ShareProfileButton({
     } catch {
       setStatus("failed");
     }
+  }
+
+  if (iconOnly) {
+    return (
+      <div className={cn("relative", className)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={share}
+          title={label}
+          aria-label={status === "copied" ? "Link copied" : label}
+          className="glass rounded-full border border-hairline-strong shadow-card hover:bg-surface"
+        >
+          {status === "copied" ? (
+            <Check aria-hidden="true" />
+          ) : (
+            <Share2 aria-hidden="true" />
+          )}
+        </Button>
+        <div aria-live="polite">
+          {status === "copied" && (
+            <span className="sr-only">Link copied to your clipboard.</span>
+          )}
+        </div>
+        {status === "failed" && (
+          <div className="absolute top-full right-0 z-10 mt-2 w-64 rounded-card bg-surface p-3 text-sm text-muted shadow-card">
+            Copy this link:{" "}
+            <span className="font-medium break-all text-ink select-all">
+              {url}
+            </span>
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
