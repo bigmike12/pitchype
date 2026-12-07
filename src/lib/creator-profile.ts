@@ -208,6 +208,8 @@ export type VerificationRequest = {
   createdAt: string;
   reviewedAt: string | null;
   followerCountSeen: number | null;
+  /** Why an admin rejected it, in words the creator sees. */
+  rejectionReason: string | null;
 };
 
 export type VerificationView = {
@@ -223,7 +225,7 @@ export type VerificationView = {
         expiresAt: string;
       }
     | { kind: "in_review"; submittedAt: string }
-    | { kind: "rejected" }
+    | { kind: "rejected"; reason: string | null }
     | { kind: "revoked" };
 };
 
@@ -261,7 +263,7 @@ export function verificationView(
       };
     }
   } else if (latest?.status === "rejected") {
-    step = { kind: "rejected" };
+    step = { kind: "rejected", reason: latest.rejectionReason };
   } else if (latest?.status === "revoked" && !verified) {
     step = { kind: "revoked" };
   }

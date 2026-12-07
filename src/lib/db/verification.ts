@@ -12,7 +12,7 @@ export async function listOwnVerificationRequests(
   const { data, error } = await supabase
     .from("verification_requests")
     .select(
-      "id, platform, handle, code, status, submitted_at, expires_at, created_at, reviewed_at, follower_count_seen",
+      "id, platform, handle, code, status, submitted_at, expires_at, created_at, reviewed_at, follower_count_seen, rejection_reason",
     )
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
@@ -29,6 +29,7 @@ export async function listOwnVerificationRequests(
     createdAt: r.created_at,
     reviewedAt: r.reviewed_at,
     followerCountSeen: r.follower_count_seen,
+    rejectionReason: r.rejection_reason,
   }));
 }
 
@@ -140,7 +141,7 @@ export async function reviewVerification(
   requestId: string,
   decision:
     | { approve: true; followerCount: number; recentViews?: number[] }
-    | { approve: false },
+    | { approve: false; reason: string },
 ): Promise<ReviewOutcome> {
   const supabase = await createSessionClient();
   const { error } = await supabase.rpc("review_handle_verification", {
@@ -153,6 +154,7 @@ export async function reviewVerification(
       decision.approve && decision.recentViews?.length
         ? decision.recentViews
         : undefined,
+    reject_reason: decision.approve ? undefined : decision.reason,
   });
   if (!error) return "done";
   if (error.code === "P0002") return "not_waiting";

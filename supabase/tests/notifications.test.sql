@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(36);
 
 -- Ada is a business; Chidi, Dayo, Femi and Gbenga are listed creators; Efe
 -- is an admin.
@@ -170,7 +170,8 @@ set local request.jwt.claims = '{"sub": "88888888-0000-0000-0000-000000000007"}'
 select public.transition_campaign('c7000000-0000-0000-0000-000000000002', 'approve');
 select public.transition_campaign('c7000000-0000-0000-0000-000000000002', 'take_down', 'Breaks the rules on alcohol.');
 select public.review_handle_verification('c7000000-0000-0000-0000-0000000000f1', true, 4200);
-select public.review_handle_verification('c7000000-0000-0000-0000-0000000000f2', false);
+select public.review_handle_verification('c7000000-0000-0000-0000-0000000000f2', false,
+  reject_reason => 'We could not find that account.');
 select public.set_creator_hidden('00000000-0000-0000-0000-0000000c7006', 'Photo breaks the rules.');
 select public.set_creator_hidden('00000000-0000-0000-0000-0000000c7006', null);
 select public.answer_appeal((select id from public.moderation_appeals where user_id = '00000000-0000-0000-0000-0000000c7005'),
@@ -182,6 +183,10 @@ select is(pg_temp.count_of('00000000-0000-0000-0000-0000000c7001', 'campaign_app
 select is(pg_temp.count_of('00000000-0000-0000-0000-0000000c7001', 'campaign_taken_down'), 1, 'so does a takedown');
 select is(pg_temp.count_of('00000000-0000-0000-0000-0000000c7004', 'verification_approved'), 1, 'a verified handle notifies the creator');
 select is(pg_temp.count_of('00000000-0000-0000-0000-0000000c7005', 'verification_rejected'), 1, 'so does a refused one');
+select is(
+  (select data ->> 'reason' from public.notifications
+    where user_id = '00000000-0000-0000-0000-0000000c7005' and kind = 'verification_rejected'),
+  'We could not find that account.', 'and it carries the admin''s reason');
 select is(pg_temp.count_of('00000000-0000-0000-0000-0000000c7006', 'profile_hidden')
         + pg_temp.count_of('00000000-0000-0000-0000-0000000c7006', 'profile_restored'), 2,
   'hiding and restoring a profile notify the creator');

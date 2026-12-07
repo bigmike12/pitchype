@@ -212,7 +212,9 @@ function Verification({
 
   const message =
     step.kind === "rejected"
-      ? "We couldn’t find your code in the bio. Check it’s there exactly as shown, then try again with a new code."
+      ? step.reason
+        ? `We couldn’t verify this account. Why: “${step.reason}” Fix that, then try again with a new code.`
+        : "We couldn’t find your code in the bio. Check it’s there exactly as shown, then try again with a new code."
       : step.kind === "revoked"
         ? `Another account proved it owns @${handle}, so your badge was removed. If that’s wrong, email ${CONTACT_EMAIL}.`
         : verified

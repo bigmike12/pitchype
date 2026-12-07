@@ -174,9 +174,9 @@ select ok(
   'no role may write a check directly');
 select ok(
   has_function_privilege('authenticated',
-    'public.review_handle_verification(uuid, boolean, integer, integer[])', 'execute')
+    'public.review_handle_verification(uuid, boolean, integer, integer[], text)', 'execute')
   and not has_function_privilege('anon',
-    'public.review_handle_verification(uuid, boolean, integer, integer[])', 'execute'),
+    'public.review_handle_verification(uuid, boolean, integer, integer[], text)', 'execute'),
   'review_handle_verification keeps its grants');
 
 -- Append-only -----------------------------------------------------------------------
