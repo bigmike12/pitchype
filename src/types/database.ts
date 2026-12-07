@@ -3435,6 +3435,7 @@ export type Database = {
           id: string
           platform: Database["public"]["Enums"]["social_platform"]
           reviewed_at: string | null
+          rejection_reason: string | null
           reviewed_by: string | null
           status: Database["public"]["Enums"]["verification_status"]
           submitted_at: string | null
@@ -3449,6 +3450,7 @@ export type Database = {
           id?: string
           platform: Database["public"]["Enums"]["social_platform"]
           reviewed_at?: string | null
+          rejection_reason?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
@@ -3463,6 +3465,7 @@ export type Database = {
           id?: string
           platform?: Database["public"]["Enums"]["social_platform"]
           reviewed_at?: string | null
+          rejection_reason?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
@@ -4734,6 +4737,7 @@ export type Database = {
           approve: boolean
           follower_count?: number
           recent_views?: number[]
+          reject_reason?: string
           request_id: string
         }
         Returns: undefined

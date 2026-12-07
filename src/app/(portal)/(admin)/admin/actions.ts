@@ -54,7 +54,7 @@ const UUID = /^[0-9a-f-]{36}$/;
 /** The follower count and recent views an admin typed, as the forms send them. */
 type FiguresField = "followerCount" | "recentViews";
 
-export type ReviewState = FormState<FiguresField>;
+export type ReviewState = FormState<FiguresField | "reason">;
 
 /**
  * The follower count and the recent views, checked before anything is sent:
@@ -110,7 +110,20 @@ export async function reviewVerificationAction(
       recentViews: figures.views,
     });
   } else {
-    outcome = await reviewVerification(requestId, { approve: false });
+    // A rejection always says why: the creator reads it on their profile.
+    const reason = text(form, "reason").trim();
+    values = { reason };
+    if (reason.length < 3 || reason.length > 300) {
+      return {
+        status: "error",
+        errors: {
+          reason:
+            "Write the reason the creator will see (3 to 300 characters).",
+        },
+        values,
+      };
+    }
+    outcome = await reviewVerification(requestId, { approve: false, reason });
   }
 
   if (outcome === "not_waiting") {

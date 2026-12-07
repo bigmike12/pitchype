@@ -963,8 +963,9 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           p(
             `We checked your ${platform} account but couldn’t confirm it this time.`,
           ),
+          ...quote("Why", text(d.reason)),
           p(
-            "The usual reason is the code: it needs to be in your bio, exactly as shown, when we look. Add it, then ask for verification again from your profile.",
+            "If the reason is the code, it needs to be in your bio, exactly as shown, when we look. If it’s the handle, check it matches your profile. Then ask for verification again from your profile.",
           ),
         ],
         button: "Try again",

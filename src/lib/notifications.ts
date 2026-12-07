@@ -510,7 +510,8 @@ export function describeNotification(
     case "verification_rejected":
       return {
         title: `We couldn’t verify your ${platformLabel(d.platform)} account`,
-        body: "Check the code is in your bio, then try again.",
+        body:
+          text(d.reason) ?? "Check the code is in your bio, then try again.",
         href: "/profile",
       };
     case "profile_hidden":

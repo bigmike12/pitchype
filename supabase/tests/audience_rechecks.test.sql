@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(53);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada is a business, Bayo and Chidi are creators, Dayo is an admin. Bayo's
@@ -355,9 +355,15 @@ select throws_ok(
 select lives_ok(
   $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f1', true, 6000, '{300,300,300,300,300}') $$,
   'an admin approves Efe''s TikTok with recent views');
-select lives_ok(
+select throws_ok(
   $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f2', false) $$,
-  'and rejects his Instagram');
+  '22023', 'write the reason the creator will see', 'rejecting needs a reason');
+select throws_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f2', false, reject_reason => '  a ') $$,
+  '22023', 'write the reason the creator will see', 'and spaces do not make one long enough');
+select lives_ok(
+  $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f2', false, reject_reason => '  We could not find that account.  ') $$,
+  'and rejects his Instagram with a reason');
 select throws_ok(
   $$ select public.review_handle_verification('00000000-0000-0000-0000-0000000ae0f1', true, 6000) $$,
   'P0002', 'this request is not waiting for review', 'a reviewed request is not waiting for review');

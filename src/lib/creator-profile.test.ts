@@ -341,6 +341,7 @@ test("verification: which step a creator sees", () => {
     handle: "bayocooks",
     code: "pitchype-7K3F9Q",
     status: "pending",
+    rejectionReason: null,
     submittedAt: null,
     expiresAt: "2026-11-10T12:00:00Z",
     createdAt: "2026-11-08T12:00:00Z",
@@ -363,6 +364,11 @@ test("verification: which step a creator sees", () => {
     "in_review",
   );
   assert.equal(view([request({ status: "rejected" })]).step.kind, "rejected");
+  assert.deepEqual(
+    view([request({ status: "rejected", rejectionReason: "No such account." })])
+      .step,
+    { kind: "rejected", reason: "No such account." },
+  );
 
   const badge = request({
     id: "r0",

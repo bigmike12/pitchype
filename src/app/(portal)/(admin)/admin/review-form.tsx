@@ -49,6 +49,14 @@ export function ReviewForm({
         error={state.errors?.recentViews}
         optional
       />
+      <TextField
+        id={`reason-${requestId}`}
+        label="Reason for rejecting"
+        name="reason"
+        hint="Needed to reject, not to verify. The creator sees it on their profile and in an email, e.g. “We couldn’t find @name on TikTok. Check the handle matches your profile, then ask again.”"
+        defaultValue={state.values?.reason}
+        error={state.errors?.reason}
+      />
       <FormMessage status={state.status} message={state.message} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" name="decision" value="verify" disabled={pending}>
@@ -63,7 +71,7 @@ export function ReviewForm({
           variant="secondary"
           disabled={pending}
         >
-          Code not found: reject
+          Reject with this reason
         </Button>
       </div>
     </form>
