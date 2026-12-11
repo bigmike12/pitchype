@@ -7,6 +7,8 @@
 //     token. record_post_snapshots() also checks that the link is on the hire,
 //     the hire is still running and the creator is still connected.
 //   - A read TikTok didn't finish writes nothing.
+//   - A video a finished read didn't return is sent as not found, so a post that
+//     was deleted or made private stops counting.
 //   - A post read never touches last_read_at: that is the daily limit on
 //     audience reads.
 //   - Nothing here touches money, an engagement or a notification.
@@ -53,15 +55,14 @@ export function matchPosts(
   return { matched: [...matched.values()], unmatched };
 }
 
-/** One row of record_post_snapshots(). */
-export type PostSnapshot = {
-  post_id: string;
-  url: string;
-  views: number;
-  likes: number;
-  comments: number;
-  shares: number;
-};
+/**
+ * One row of record_post_snapshots(): a video's figures, or that TikTok no
+ * longer returns it. The database keeps a miss only for a video it had.
+ */
+export type PostSnapshot = { post_id: string; url: string } & (
+  | { views: number; likes: number; comments: number; shares: number }
+  | { found: false }
+);
 
 export type PostReadSkip =
   | "not_configured"
@@ -232,26 +233,35 @@ export async function readHirePosts(
   if (own === "unavailable") return skip(own);
 
   const { matched, unmatched } = matchPosts(links, own);
-  if (matched.length > 0) {
-    const written = await d.recordPostSnapshots(
-      engagementId,
-      matched.map(({ url, video }) => ({
-        post_id: video.id,
-        url,
-        views: video.views,
-        likes: video.likes,
-        comments: video.comments,
-        shares: video.shares,
-      })),
-    );
-    if (!written.ok) {
-      // Both can change while TikTok is answering.
-      if (written.reason === "no_connection") return skip("not_connected");
-      if (written.reason === "engagement_locked") {
-        return skip("engagement_locked");
-      }
-      throw new Error(`record post snapshots refused (${written.reason})`);
+  // One miss for each video not returned, by its first link.
+  const missed = new Map<string, string>();
+  for (const url of unmatched) {
+    const id = tiktokVideoId(url);
+    if (id !== null && !missed.has(id)) missed.set(id, url);
+  }
+  // Never empty: every video asked about was either matched or missed.
+  const written = await d.recordPostSnapshots(engagementId, [
+    ...matched.map(({ url, video }) => ({
+      post_id: video.id,
+      url,
+      views: video.views,
+      likes: video.likes,
+      comments: video.comments,
+      shares: video.shares,
+    })),
+    ...Array.from(missed, ([post_id, url]) => ({
+      post_id,
+      url,
+      found: false as const,
+    })),
+  ]);
+  if (!written.ok) {
+    // Both can change while TikTok is answering.
+    if (written.reason === "no_connection") return skip("not_connected");
+    if (written.reason === "engagement_locked") {
+      return skip("engagement_locked");
     }
+    throw new Error(`record post snapshots refused (${written.reason})`);
   }
   return { read: matched.length, unmatched: unmatched.length, skipped: null };
 }

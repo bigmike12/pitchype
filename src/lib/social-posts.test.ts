@@ -190,6 +190,13 @@ const refuse = (): never => {
   throw tiktokError("refused");
 };
 
+/** The row that says TikTok no longer returns a submitted video. */
+const missOf = (n: number) => ({
+  post_id: idOf(n),
+  url: linkOf(n),
+  found: false,
+});
+
 describe("readHirePosts", () => {
   it("writes a reading for each of the creator's own videos", async () => {
     const other = "https://youtu.be/abc";
@@ -293,8 +300,14 @@ describe("readHirePosts", () => {
       [3, 1, 1, 1],
     );
     assert.deepEqual(
-      calls.written[0].rows.map((row) => row.url),
+      calls.written[0].rows
+        .filter((row) => "views" in row)
+        .map((row) => row.url),
       [linkOf(0), linkOf(2)],
+    );
+    assert.deepEqual(
+      calls.written[0].rows.filter((row) => !("views" in row)),
+      [missOf(1)],
     );
   });
 
@@ -309,7 +322,11 @@ describe("readHirePosts", () => {
       skipped: null,
     });
     assert.deepEqual(calls.probes, [ACCESS]);
-    assert.deepEqual([calls.refreshes, calls.written], [0, []]);
+    assert.equal(calls.refreshes, 0);
+    assert.deepEqual(
+      calls.written.map((write) => write.rows),
+      [[missOf(0), missOf(1)]],
+    );
   });
 
   // A token TikTok has stopped taking before its expiry.
@@ -349,6 +366,10 @@ describe("readHirePosts", () => {
     });
     assert.deepEqual(calls.probes, [ACCESS, NEW_ACCESS]);
     assert.equal(calls.refreshes, 1);
+    assert.deepEqual(
+      calls.written.map((write) => write.rows),
+      [[missOf(1)]],
+    );
   });
 
   it("skips as needs_reconnect when the refresh is refused", async () => {
@@ -497,13 +518,64 @@ describe("readHirePosts", () => {
     assert.deepEqual(calls.written, []);
   });
 
-  it("writes nothing when none of the videos are the creator's", async () => {
+  // A video read before and since deleted or made private is left out like this.
+  it("sends a video TikTok no longer returns as not found", async () => {
+    const { deps, calls } = fake({
+      links: numbers(2).map(linkOf),
+      query: () => [videoOf(idOf(0))],
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.equal(calls.written.length, 1);
+    assert.deepEqual(calls.written[0].rows[1], missOf(1));
+  });
+
+  it("records the misses when nothing at all matched", async () => {
     const { deps, calls } = fake({ query: () => [] });
     assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 1,
       skipped: null,
     });
+    assert.deepEqual(calls.written, [
+      { engagementId: "hire-1", rows: [missOf(1)] },
+    ]);
+  });
+
+  it("sends one miss for a video named by two addresses", async () => {
+    const mobile = `https://m.tiktok.com/@ada/video/${idOf(1)}`;
+    const short = "https://vt.tiktok.com/ZSabc123/";
+    const { deps, calls } = fake({
+      links: [linkOf(1), mobile, short, "https://youtu.be/abc"],
+      query: () => [],
+    });
+    await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(calls.written[0].rows, [missOf(1)]);
+  });
+
+  it("sends no miss for a video matched under another address", async () => {
+    const mobile = `https://m.tiktok.com/@ada/video/${idOf(1)}`;
+    const { deps, calls } = fake({ links: [mobile, linkOf(1)] });
+    await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      calls.written[0].rows.map((row) => [row.url, "views" in row]),
+      [[mobile, true]],
+    );
+  });
+
+  it("sends no miss when TikTok can't answer", async () => {
+    const { deps, calls } = fake({
+      query: () => {
+        throw tiktokError("unavailable");
+      },
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "unavailable",
+    );
     assert.deepEqual(calls.written, []);
   });
 

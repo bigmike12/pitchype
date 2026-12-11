@@ -2,13 +2,14 @@
 -- proof links and records readings; a reading is stored only for a running hire,
 -- while the creator's connection exists and for a link on that hire; readings
 -- are never changed or removed; and only the people on a hire and admins read
--- the latest one per post.
+-- the latest one per post. And from 20261211100500: a post the platform no
+-- longer returns is recorded as not found and stops being given out.
 -- Run with: supabase test db
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(47);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada and Bola are businesses, Efe is an admin. Chidi and Dayo have a connected
@@ -145,7 +146,8 @@ select lives_ok(
 
 reset role;
 select results_eq(
-  $$ select post_id, platform::text, source, url, views, likes, comments, shares, read_at = now()
+  $$ select post_id, platform::text, source, url, views, likes, comments, shares,
+            read_at between now() and clock_timestamp()
        from public.post_metric_snapshots
       where engagement_id = 'dd000000-0000-0000-0000-0000000e0001'
       order by post_id $$,
@@ -300,6 +302,109 @@ select is(
   (select count(*) from public.hire_post_figures(
      '{dd000000-0000-0000-0000-0000000e0001,dd000000-0000-0000-0000-0000000e0002,dd000000-0000-0000-0000-0000000e0003}')),
   4::bigint, 'an admin gets every hire asked for');
+
+-- A post that is no longer there --------------------------------------------------
+-- Chidi's video 1 has two readings by now; video 2 has two. Nothing has ever
+-- been read for post 8.
+
+reset role;
+set local request.jwt.claims = '{}';
+set local role service_role;
+select lives_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false},
+         {"post_id": "8", "url": "https://example.com/chidi-blog", "found": false}]') $$,
+  'the server records that a post was not found');
+
+reset role;
+select results_eq(
+  $$ select found, views from public.post_metric_snapshots
+      where engagement_id = 'dd000000-0000-0000-0000-0000000e0001' and post_id = '1'
+      order by read_at $$,
+  $$ values (true, 40::bigint), (true, 100::bigint), (false, null::bigint) $$,
+  'the miss is a row of its own with no counts, and the old readings remain');
+select is_empty(
+  $$ select * from public.post_metric_snapshots where post_id = '8' $$,
+  'a miss on a post that was never read adds nothing');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
+select results_eq(
+  $$ select post_id from public.hire_post_figures(
+       '{dd000000-0000-0000-0000-0000000e0001}') $$,
+  $$ values ('2') $$,
+  'a post whose latest row is a miss is not given out');
+
+reset role;
+set local request.jwt.claims = '{}';
+set local role service_role;
+select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+  '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false}]');
+
+reset role;
+select is(
+  (select count(*) from public.post_metric_snapshots where not found),
+  1::bigint, 'a second miss adds nothing');
+
+select throws_ok(
+  $$ update public.post_metric_snapshots set found = true where not found $$,
+  'P0001', 'post_metric_snapshots_append_only', 'a miss cannot be changed');
+select throws_ok(
+  $$ delete from public.post_metric_snapshots where not found $$,
+  'P0001', 'post_metric_snapshots_append_only', 'nor deleted');
+
+set local role service_role;
+select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+  '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 150, "likes": 11, "comments": 2, "shares": 1}]');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
+select results_eq(
+  $$ select post_id, found, views from public.hire_post_figures(
+       '{dd000000-0000-0000-0000-0000000e0001}') order by post_id $$,
+  $$ values ('1', true, 150::bigint), ('2', true, 5000000001::bigint) $$,
+  'a later reading brings the post back');
+
+-- A miss is refused like a reading, and each shape keeps to itself.
+
+reset role;
+set local request.jwt.claims = '{}';
+set local role service_role;
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"post_id": "1", "url": "https://www.tiktok.com/@funke/video/7", "found": false}]') $$,
+  'P0001', 'link_not_on_hire', 'a miss needs a link on the hire');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0003',
+       '[{"post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "found": false}]') $$,
+  'P0001', 'engagement_locked', 'a hire that is over takes no miss');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0002',
+       '[{"post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "found": false}]') $$,
+  'P0001', 'no_connection', 'nor a creator who has disconnected');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 1, "likes": 1, "comments": 1}]') $$,
+  '23514', null, 'a reading needs all four counts');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false, "views": 1}]') $$,
+  '23514', null, 'a miss has no counts');
+
+reset role;
+select is(
+  (select count(*) from public.post_metric_snapshots
+    where engagement_id = 'dd000000-0000-0000-0000-0000000e0001' and post_id = '1'),
+  4::bigint, 'the refused rows added nothing');
+select ok(
+  has_function_privilege('service_role', 'public.record_post_snapshots(uuid, jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.record_post_snapshots(uuid, jsonb)', 'execute')
+  and not has_function_privilege('anon', 'public.record_post_snapshots(uuid, jsonb)', 'execute'),
+  'recording is still for the server only');
+select ok(
+  has_function_privilege('authenticated', 'public.hire_post_figures(uuid[])', 'execute')
+  and not has_function_privilege('anon', 'public.hire_post_figures(uuid[])', 'execute'),
+  'and reading figures still for signed-in people');
 
 select * from finish();
 rollback;

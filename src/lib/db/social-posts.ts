@@ -1,5 +1,5 @@
-// Data access for the figures of posts submitted on a hire (migration
-// 20261211100200). hirePostFigures() reads through the session, so the database
+// Data access for the figures of posts submitted on a hire (migrations
+// 20261211100200 and 20261211100500). hirePostFigures() reads through the session, so the database
 // gives a person only their own hires. Everything else here is the service
 // role, acting for no one person, so every id must come from our own rows or
 // from an action the database has already checked, never straight from a
@@ -19,7 +19,7 @@ const PAGE = 1000;
 const CREATORS_PER_QUERY = 100;
 
 /**
- * The latest reading of each post, by hire. For the two people on a hire and
+ * The latest reading of each post still found, by hire. For the two people on a hire and
  * admins; anyone else's hire has none. Read a page at a time, so the API's row
  * cap can't cut a big campaign short.
  */
@@ -36,14 +36,25 @@ export async function hirePostFigures(
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`hire post figures failed (${error.code})`);
     for (const row of data) {
+      const { views, likes, comments, shares } = row;
+      // Only found posts come back, and the database gives those all four
+      // counts; the column types can't say so.
+      if (
+        views === null ||
+        likes === null ||
+        comments === null ||
+        shares === null
+      ) {
+        continue;
+      }
       const readings = byHire.get(row.engagement_id) ?? [];
       readings.push({
         postId: row.post_id,
         url: row.url,
-        views: row.views,
-        likes: row.likes,
-        comments: row.comments,
-        shares: row.shares,
+        views,
+        likes,
+        comments,
+        shares,
         readAt: row.read_at,
       });
       byHire.set(row.engagement_id, readings);
@@ -75,7 +86,7 @@ export async function hireCreator(
 }
 
 /**
- * Writes one reading per post. Refused with no_connection or engagement_locked
+ * Writes one row per post: its figures, or that it was not found. Refused with no_connection or engagement_locked
  * when either changed while TikTok was answering.
  */
 export async function recordPostSnapshots(

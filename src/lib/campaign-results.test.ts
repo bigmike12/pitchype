@@ -298,6 +298,51 @@ test("a reading of a post the hire never submitted is ignored", () => {
   assert.deepEqual(row.connectedPosts, []);
 });
 
+// hire_post_figures() leaves out a post whose latest read didn't find it, so
+// the hire arrives here as it would had that post never been read.
+test("a post no longer found drops out, and the self-reported figures count again", () => {
+  const reports = [
+    report(
+      "2026-12-08",
+      [{ platform: "tiktok", views: 700 }],
+      [video("1"), video("2")],
+    ),
+  ];
+  const before = campaignResults([
+    hire({ reports, connected: [reading("1", 1000), reading("2", 400)] }),
+  ]);
+  assert.equal(before.rows[0].source, "connected");
+  assert.equal(before.totals.figures.views, 1400);
+
+  const after = campaignResults([
+    hire({ reports, connected: [reading("1", 1000)] }),
+  ]);
+  assert.deepEqual(after.rows[0].figures, { views: 700 });
+  assert.equal(after.rows[0].source, "self-reported");
+  assert.equal(after.totals.figures.views, 700);
+  assert.deepEqual(
+    after.rows[0].connectedPosts.map((post) => post.postId),
+    ["1"],
+  );
+});
+
+test("with nothing self-reported, a post no longer found leaves no figures", () => {
+  const results = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [video("1")])],
+      connected: [],
+    }),
+  ]);
+  const [row] = results.rows;
+  assert.deepEqual(row.figures, {});
+  assert.deepEqual(row.connectedPosts, []);
+  assert.equal(row.asOf, null);
+  assert.equal(row.costPerThousandKobo, null);
+  assert.equal(results.totals.reported, 0);
+  const [header, line] = resultsToCsv(results.rows).trimEnd().split("\r\n");
+  assert.equal(line.split(",")[header.split(",").indexOf("Source")], "");
+});
+
 test("a hire with no TikTok link is never replaced", () => {
   const [row] = campaignResults([
     hire({
