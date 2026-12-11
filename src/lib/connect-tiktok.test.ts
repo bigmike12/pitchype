@@ -42,7 +42,6 @@ function fakes(
     followerCount?: number | null;
     exchange?: Error;
     account?: Error;
-    revoke?: Error;
     save?: { ok: false; reason: string } | Error;
   } = {},
 ) {
@@ -72,10 +71,6 @@ function fakes(
             ? 1200
             : overrides.followerCount,
       };
-    },
-    revokeAccess: async (token) => {
-      calls.push(["revokeAccess", token]);
-      if (overrides.revoke) throw overrides.revoke;
     },
     saveSocialConnection: async (connection) => {
       calls.push(["saveSocialConnection", connection]);
@@ -200,28 +195,17 @@ describe("finishConnectTiktok: connecting", () => {
     ]);
   });
 
-  it("revokes and saves nothing when the profile scope was declined", async () => {
-    const { deps, calls, names } = fakes({ scopes: ["user.info.basic"] });
-    assert.deepEqual(await finishConnectTiktok(input(), deps), {
-      ok: false,
-      reason: "missing_scope",
-    });
-    assert.deepEqual(names(), ["exchangeCode", "revokeAccess"]);
-    assert.equal(calls[1][1], ACCESS);
-  });
-
-  it("says missing_scope even when the revoke fails", async (t) => {
+  // Revoking could end a working connection of the same TikTok account.
+  it("saves and revokes nothing when the profile scope was declined", async (t) => {
     const lines = captureLog(t);
-    const { deps } = fakes({
-      scopes: ["user.info.basic"],
-      revoke: new TikTokError("TikTok is unavailable", "unavailable", 503),
-    });
+    const { deps, names } = fakes({ scopes: ["user.info.basic"] });
     assert.deepEqual(await finishConnectTiktok(input(), deps), {
       ok: false,
       reason: "missing_scope",
     });
-    assert.match(lines.join("\n"), /revoke unavailable/);
-    assertNoSecrets(lines);
+    assert.deepEqual(names(), ["exchangeCode"]);
+    // A swallowed revoke attempt would have been logged.
+    assert.deepEqual(lines, []);
   });
 
   it("never saves a null handle, even with the profile scope granted", async (t) => {
@@ -241,14 +225,12 @@ describe("finishConnectTiktok: refusals and failures", () => {
     account_connected_elsewhere: "elsewhere",
   } as const;
   for (const [refusal, reason] of Object.entries(refusals)) {
-    it(`reads ${refusal} as ${reason} and revokes nothing`, async () => {
-      // Revoking could end the connection another account holds.
-      const { deps, names } = fakes({ save: { ok: false, reason: refusal } });
+    it(`reads ${refusal} as ${reason}`, async () => {
+      const { deps } = fakes({ save: { ok: false, reason: refusal } });
       assert.deepEqual(await finishConnectTiktok(input(), deps), {
         ok: false,
         reason,
       });
-      assert.ok(!names().includes("revokeAccess"));
     });
   }
 
@@ -336,7 +318,7 @@ describe("the cookie and the way back to the profile", () => {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      path: "/",
+      path: "/api/connect/tiktok",
       maxAge: 600,
     });
   });

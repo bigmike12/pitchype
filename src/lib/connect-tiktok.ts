@@ -22,7 +22,6 @@ import {
   codeChallenge,
   exchangeCode,
   fetchAccount,
-  revokeAccess,
   TikTokError,
 } from "./tiktok.ts";
 
@@ -53,7 +52,8 @@ export function connectCookieOptions(maxAge: number) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
-    path: "/",
+    // Only the two sign-in routes read it.
+    path: "/api/connect/tiktok",
     maxAge,
   };
 }
@@ -88,7 +88,6 @@ export async function startConnectTiktok(
 export type FinishConnectDeps = {
   exchangeCode: typeof exchangeCode;
   fetchAccount: typeof fetchAccount;
-  revokeAccess: typeof revokeAccess;
   saveSocialConnection: (connection: {
     userId: string;
     platform: "tiktok";
@@ -107,7 +106,6 @@ async function realFinishDeps(): Promise<FinishConnectDeps> {
   return {
     exchangeCode,
     fetchAccount,
-    revokeAccess,
     saveSocialConnection: social.saveSocialConnection,
   };
 }
@@ -153,12 +151,9 @@ export async function finishConnectTiktok(
     });
 
     // Without this scope there is no handle to match, so nothing to keep.
+    // Nothing is revoked, here or below: the same TikTok account may be
+    // connected already, and revoking would end that connection too.
     if (!tokens.grantedScopes.includes("user.info.profile")) {
-      try {
-        await d.revokeAccess(tokens.accessToken);
-      } catch (error) {
-        log("revoke", errorCode(error));
-      }
       return failed("missing_scope");
     }
 
@@ -173,8 +168,6 @@ export async function finishConnectTiktok(
     }
 
     step = "save";
-    // A refused connection is not revoked: the same TikTok account may be
-    // connected already, and revoking would end that connection too.
     const saved = await d.saveSocialConnection({
       userId: input.userId,
       platform: "tiktok",
