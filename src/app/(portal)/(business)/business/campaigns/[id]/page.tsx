@@ -13,6 +13,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
+import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
 import { CampaignClicks } from "@/components/clicks/campaign-clicks";
 import { ClickResults } from "@/components/clicks/click-results";
@@ -39,9 +40,11 @@ import {
   placesStatus,
   type CampaignAction,
 } from "@/lib/campaign";
+import { campaignResults } from "@/lib/campaign-results";
 import { formatDateTime } from "@/lib/creator-profile";
 import { getApplicationCounts } from "@/lib/db/applications";
 import { countCampaignAttachments } from "@/lib/db/campaign-files";
+import { listPaidHires } from "@/lib/db/campaign-results";
 import {
   countQualifyingCreators,
   getOwnCampaign,
@@ -104,6 +107,7 @@ async function Campaign({ params }: { params: Params }) {
     results,
     checkpointDates,
     attachmentCounts,
+    paidHires,
   ] = await Promise.all([
     listNiches(),
     // Per-click campaigns always go to review, trusted business or not.
@@ -127,7 +131,16 @@ async function Campaign({ params }: { params: Params }) {
     ["draft", "pending_review"].includes(campaign.status)
       ? countCampaignAttachments([campaign.id])
       : Promise.resolve(new Map()),
+    // Per-click campaigns have their own click results.
+    campaign.paymentModel !== "per_click" &&
+    !["draft", "pending_review"].includes(campaign.status)
+      ? listPaidHires(campaign.id)
+      : Promise.resolve(null),
   ]);
+  const asksForFigures =
+    campaign.finalRequirements.includes("analytics") ||
+    (campaign.checkpointsEnabled &&
+      campaign.checkpointEvidence.includes("analytics"));
   const hasAttachments = attachmentCounts.has(campaign.id);
   // The schedule is generated when the campaign is submitted; a draft shows
   // the dates it would have.
@@ -210,6 +223,21 @@ async function Campaign({ params }: { params: Params }) {
           </form>
         )}
       </div>
+
+      {/* Full width: six columns don't fit beside the summary. */}
+      {paidHires && paidHires.length > 0 && (
+        <SectionCard
+          id="results-title"
+          title="How creators are doing"
+          className="mt-6"
+        >
+          <CampaignResults
+            results={campaignResults(paidHires)}
+            campaignId={campaign.id}
+            asksForFigures={asksForFigures}
+          />
+        </SectionCard>
+      )}
 
       <div className="mt-6 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-3 xl:order-2 xl:sticky xl:top-0">

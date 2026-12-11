@@ -7,7 +7,7 @@
 // SQL. Reads go through the session too, so row level security decides what a
 // person sees; only then are the screenshots that came back signed.
 
-import type { Metrics } from "@/lib/checkpoints";
+import { reportedWork, type Metrics } from "@/lib/checkpoints";
 import { proofFileUrls } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -126,6 +126,10 @@ export type SubmissionView = {
   reviewDeadlineAt: string;
   decidedAt: string | null;
   denialReasons: string[];
+  /** The creator's own figures and report, when the campaign asked for them. */
+  metrics: Metrics | null;
+  capturedOn: string | null;
+  report: string | null;
 };
 
 /** A hire's submissions, oldest round first, for either side or an admin. */
@@ -136,7 +140,7 @@ export async function listSubmissions(
   const { data, error } = await supabase
     .from("submissions")
     .select(
-      "id, round, status, note, links, created_at, review_deadline_at, decided_at, denial_reasons, proof_files (path, created_at)",
+      "id, round, status, note, links, created_at, review_deadline_at, decided_at, denial_reasons, metrics, captured_on, report, proof_files (path, created_at)",
     )
     .eq("engagement_id", engagementId)
     .order("round", { ascending: true })
@@ -160,6 +164,7 @@ export async function listSubmissions(
     reviewDeadlineAt: row.review_deadline_at,
     decidedAt: row.decided_at,
     denialReasons: row.denial_reasons ?? [],
+    ...reportedWork(row),
   }));
 }
 

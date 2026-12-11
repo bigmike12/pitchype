@@ -1,3 +1,5 @@
+import { formatDay } from "@/lib/campaign";
+import { metricsText } from "@/lib/checkpoint-words";
 import { formatDateTime } from "@/lib/creator-profile";
 import type { SubmissionStatus, SubmissionView } from "@/lib/db/submissions";
 
@@ -12,8 +14,8 @@ const STATUS_WORDS: Record<SubmissionStatus, string> = {
 
 /**
  * The rounds of proof sent in for one job, in the order given: each round's
- * number and date, its links, screenshots and note, and for a round that was
- * sent back, the reasons. Rows only (no frame): put it in a `SectionCard`.
+ * number and date, its links, screenshots, note, and the figures and report
+ * the campaign asked for, and for a round that was sent back, the reasons. Rows only (no frame): put it in a `SectionCard`.
  */
 export function Rounds({ rounds }: { rounds: SubmissionView[] }) {
   return (
@@ -38,6 +40,29 @@ export function Rounds({ rounds }: { rounds: SubmissionView[] }) {
 
           {round.note && (
             <p className="whitespace-pre-line text-body">{round.note}</p>
+          )}
+
+          {round.metrics && (
+            <div>
+              <p className="font-semibold text-ink">
+                Figures reported by the creator
+                {round.capturedOn
+                  ? ` · captured ${formatDay(round.capturedOn)}`
+                  : ""}
+              </p>
+              <p className="mt-1 whitespace-pre-line text-body">
+                {metricsText(round.metrics)}
+              </p>
+            </div>
+          )}
+
+          {round.report && (
+            <div>
+              <p className="font-semibold text-ink">Final report</p>
+              <p className="mt-1 whitespace-pre-line text-body">
+                {round.report}
+              </p>
+            </div>
           )}
 
           {round.status === "denied" && round.denialReasons.length > 0 && (

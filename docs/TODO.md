@@ -1100,6 +1100,16 @@ works in CLAUDE.md §5 "Ratings".
       Brand marks are Simple Icons 16.39.0 (CC0) in
       `src/components/hub/brand-marks.ts`.
 
+## 22. Campaign results, UGC and clipping (2026-12-10)
+
+- [ ] A tracked link on fixed-price hires, so clicks are measured by us and
+      not only reported (own design; `record_click()` is per-click only today).
+- [ ] Read views from connected accounts into the results table (follows the
+      audience check's pieces 2 and 3, §18).
+- [ ] UGC creator campaigns and pay-per-view clipping (reference: vyro.com):
+      researched, not designed. UGC is close to fixed price; clipping needs a
+      pooled campaign budget, per-clip submissions and trusted view counts.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

@@ -11,6 +11,7 @@ import {
   kickoffDueAt,
   lagosDate,
   parseMetrics,
+  reportedWork,
   timelineView,
 } from "./checkpoints.ts";
 
@@ -386,4 +387,28 @@ test("a frequency choice is a preset or a valid custom number of days", () => {
       `${frequency} ${custom}`,
     );
   }
+});
+
+// What a final submission reported --------------------------------------------------
+
+test("a final submission's figures, capture day and report are read back", () => {
+  assert.deepEqual(
+    reportedWork({
+      metrics: [{ platform: "tiktok", views: 1200 }],
+      captured_on: "2026-12-05",
+      report: "Posted twice and both did well.",
+    }),
+    {
+      metrics: [{ platform: "tiktok", views: 1200 }],
+      capturedOn: "2026-12-05",
+      report: "Posted twice and both did well.",
+    },
+  );
+});
+
+test("a submission that reported nothing reads as nothing, not as bad figures", () => {
+  assert.deepEqual(
+    reportedWork({ metrics: null, captured_on: null, report: null }),
+    { metrics: null, capturedOn: null, report: null },
+  );
 });
