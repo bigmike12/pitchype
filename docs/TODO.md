@@ -899,13 +899,50 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
 - [ ] **You:** set the first cut-offs on `/admin/verification` once a
       handful of creators per platform have been checked, from what real
       checks show. Until then nothing is flagged.
-- [ ] **You:** start the TikTok app review now (Login Kit with
-      `user.info.stats` and `video.list`); it can take weeks and piece 2 needs
-      it.
-- [ ] Piece 2: TikTok connect (own design): the creator signs in with TikTok
+- [ ] **You:** start the TikTok app review now (Login Kit with all four
+      scopes, below); it can take weeks and connecting can't be used live
+      without it.
+- [x] Piece 2: TikTok connect (own design): the creator signs in with TikTok
       and we read followers and recent videos' views as a check (source
       `connected`); a recheck on a connected platform fetches at once. One
-      boundary file and an entry in `docs/PROVIDERS.md`.
+      boundary file and an entry in `docs/PROVIDERS.md`. Built 2026-12-11, with
+      post figures on hires (design
+      `docs/superpowers/specs/2026-12-11-social-connect-design.md`).
+- [ ] **You:** TikTok owner steps before launch: submit the app for review
+      with all four scopes (`user.info.basic`, `user.info.profile`,
+      `user.info.stats`, `video.list`); register the redirect URI
+      `https://<NEXT_PUBLIC_APP_URL host>/api/connect/tiktok/callback`; publish
+      the privacy policy and data-deletion wording for connected accounts; set
+      `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` and a freshly generated
+      `SOCIAL_TOKEN_KEY` in each environment.
+- [ ] **You:** apply migrations `20261211100000` to `20261211100400` before the
+      code deploys (dry-run first); without them the creator profile, a campaign
+      page with paid hires and a job page with TikTok links error.
+- [ ] Nothing has run against TikTok, and the new screens haven't been seen in
+      a browser. TikTok doesn't document PKCE for web apps, and web redirect
+      URIs must be https, so the sign-in can't be tried on localhost.
+- [ ] Any host other than `NEXT_PUBLIC_APP_URL`'s must redirect to it, or
+      connecting ends with `?tiktok=state` (or at the login page).
+- [ ] Show "Connected" as the source on audience figures: a connected check
+      still reads "Checked by Pitchype on …" (`audienceSourceText()`).
+- [ ] TikTok photo posts aren't read and short links (`vt.`, `vm.`) aren't
+      resolved. One such link on a hire keeps its TikTok totals self-reported,
+      and the creator is told to use the full video link, photo posts included.
+- [ ] A TikTok account connected to one creator stays refused to any other
+      (for example after its handle is verified on a new account) until the old
+      connection is removed; there's no admin tool for that.
+- [ ] Click proofs on per-click hires aren't read, and per-click campaigns have
+      no results table, so their posts show no connected figures to the
+      business (checkpoint links are read, and noted to the creator only).
+- [ ] Connected figures aren't on the business's hire page (the design said
+      they would be), only on the campaign page and its CSV. A rate-card hire's
+      page leads back to requests, not to that campaign page.
+- [ ] The daily `social-reads` job has no time budget: with many hires it could
+      be cut off and miss the same tail every day.
+- [ ] A creator can make only their weakest videos private (leaving 5 or more
+      recent ones) and a connected read clears a low-views flag. Before a
+      platform has a cut-off, a read with fewer than 5 videos can also replace
+      stored low figures.
 - [ ] Piece 3: YouTube connect, then Instagram connect (professional
       accounts only), each its own design.
 - [ ] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
@@ -1104,8 +1141,8 @@ works in CLAUDE.md §5 "Ratings".
 
 - [ ] A tracked link on fixed-price hires, so clicks are measured by us and
       not only reported (own design; `record_click()` is per-click only today).
-- [ ] Read views from connected accounts into the results table (follows the
-      audience check's pieces 2 and 3, §18).
+- [x] Read views from connected accounts into the results table: built for
+      TikTok (2026-12-11); YouTube and Instagram follow with piece 3 (§18).
 - [ ] UGC creator campaigns and pay-per-view clipping (reference: vyro.com):
       researched, not designed. UGC is close to fixed price; clipping needs a
       pooled campaign budget, per-clip submissions and trusted view counts.

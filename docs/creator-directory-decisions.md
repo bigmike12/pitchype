@@ -156,3 +156,21 @@ How it works is in CLAUDE.md §5, "Audience check".
 - **Recheck:** a creator can ask for a recheck of a checked platform, one open
   request per platform and one per 7 days. The admin's next check answers
   it, and the creator is told either way.
+
+## 7. Connected accounts (2026-12-11)
+
+Design and reasons in `docs/superpowers/specs/2026-12-11-social-connect-design.md`
+(piece 2 of the audience check). How it works is in CLAUDE.md §5, "Connected
+accounts".
+
+- **Our own TikTok integration** (owner), not a creator-data service: no
+  monthly fee and no other company holding creator data.
+- **Optional.** An unconnected creator is treated exactly as before, and admin
+  checks carry on.
+- **Only posts a creator submits for a campaign are read** (owner), never their
+  history, and a link is trusted only when TikTok returns the video to the
+  creator's own sign-in.
+- **A connected read is an ordinary audience check,** so the same cut-offs and
+  flag apply; one with too few videos can't clear a flag.
+- **Disconnecting deletes the tokens and keeps the figures already read:**
+  they record what was seen.
