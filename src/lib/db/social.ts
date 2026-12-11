@@ -132,6 +132,31 @@ export async function disconnectSocialConnection(
   if (error) throw new Error(`disconnect failed (${error.code})`);
 }
 
+/**
+ * Writes an audience check from what the connected account showed. Refused
+ * with no_connection, handle_changed or not_verified.
+ */
+export async function recordConnectedCheck(
+  userId: string,
+  platform: SocialPlatform,
+  handle: string,
+  followerCount: number,
+  recentViews: number[],
+): Promise<Result<{ checkId: string }>> {
+  const { data, error } = await createAdminClient().rpc(
+    "record_connected_audience_check",
+    {
+      creator: userId,
+      on_platform: platform,
+      account_handle: handle,
+      follower_count: followerCount,
+      recent_views: recentViews,
+    },
+  );
+  if (error) return refused(error, "record connected check");
+  return { ok: true, value: { checkId: data } };
+}
+
 /** The one column the service role may write directly. */
 export async function touchLastRead(
   userId: string,

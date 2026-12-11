@@ -4671,6 +4671,16 @@ export type Database = {
         }
         Returns: string
       }
+      record_connected_audience_check: {
+        Args: {
+          account_handle: string
+          creator: string
+          follower_count: number
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          recent_views: number[]
+        }
+        Returns: string
+      }
       record_hub_link_click: {
         Args: { link: string; visitor: string }
         Returns: string
@@ -5186,6 +5196,7 @@ export type Database = {
       write_audience_check: {
         Args: {
           actor: string
+          check_source?: string
           creator: string
           follower_count: number
           on_platform: Database["public"]["Enums"]["social_platform"]

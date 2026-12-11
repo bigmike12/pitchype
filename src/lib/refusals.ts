@@ -136,6 +136,9 @@ const REFUSAL_TEXT = {
     "Connect the account whose handle we’ve verified on your profile.",
   account_connected_elsewhere:
     "That account can’t be connected here. Contact us if it’s yours.",
+  no_connection: "Connect your TikTok account first.",
+  handle_changed:
+    "Your TikTok handle doesn’t match the one on your profile. Check both match, then try again.",
   // Audience checks
   not_verified: "Verify this account first.",
   not_checked: "We haven’t checked this account’s views yet.",

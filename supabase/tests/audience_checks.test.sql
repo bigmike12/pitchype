@@ -168,9 +168,9 @@ select is((select median_views from bayo_tiktok), 260, 're-verifying the old han
 
 select ok(
   not has_function_privilege('authenticated',
-    'public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid)', 'execute')
+    'public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid, text)', 'execute')
   and not has_function_privilege('service_role',
-    'public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid)', 'execute'),
+    'public.write_audience_check(uuid, public.social_platform, integer, integer[], uuid, text)', 'execute'),
   'no role may write a check directly');
 select ok(
   has_function_privilege('authenticated',
