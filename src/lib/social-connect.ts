@@ -12,6 +12,20 @@ export const CONNECT_TTL_SECONDS = 600;
 
 const RANDOM_BYTES = 32;
 
+/**
+ * Whether this environment can connect an account: TikTok's app keys and the
+ * key that seals the tokens. Without all three, connecting isn't offered.
+ */
+export function connectConfigured(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return [
+    env.TIKTOK_CLIENT_KEY,
+    env.TIKTOK_CLIENT_SECRET,
+    env.SOCIAL_TOKEN_KEY,
+  ].every(Boolean);
+}
+
 type ConnectState = { state: string; verifier: string };
 
 export function newConnectState(): ConnectState {

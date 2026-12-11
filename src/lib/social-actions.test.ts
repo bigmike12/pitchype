@@ -3,7 +3,7 @@ import { describe, it, type TestContext } from "node:test";
 
 import {
   disconnectTiktok,
-  readTiktokAtOnce,
+  readTiktokQuietly,
   type DisconnectDeps,
 } from "./social-actions.ts";
 import { SocialCryptoError } from "./social-crypto.ts";
@@ -132,42 +132,51 @@ describe("disconnectTiktok", () => {
   });
 });
 
-describe("readTiktokAtOnce", () => {
-  it("reads regardless of the daily limit", async () => {
-    let options: unknown;
-    const wrote = await readTiktokAtOnce("creator-1", async (...args) => {
-      options = args[2];
-      return { ok: true, value: { checkId: "check-1" } };
-    });
-    assert.equal(wrote, true);
-    assert.deepEqual(options, { ignoreDailyLimit: true });
+describe("readTiktokQuietly", () => {
+  it("passes on whether the daily limit applies", async () => {
+    for (const options of [{}, { ignoreDailyLimit: true }]) {
+      let passed: unknown;
+      const wrote = await readTiktokQuietly(
+        "creator-1",
+        options,
+        async (...args) => {
+          passed = args[2];
+          return { ok: true, value: { checkId: "check-1" } };
+        },
+      );
+      assert.equal(wrote, true);
+      assert.deepEqual(passed, options);
+    }
   });
 
   it("answers false and logs the reason when the read is refused", async (t) => {
     const lines = captureLog(t);
-    const wrote = await readTiktokAtOnce("creator-1", async () => ({
+    const wrote = await readTiktokQuietly("creator-1", {}, async () => ({
       ok: false,
       reason: "too_few_to_clear",
     }));
     assert.equal(wrote, false);
-    assert.deepEqual(lines, ["tiktok read failed: at once too_few_to_clear"]);
+    assert.deepEqual(lines, ["tiktok read failed: quiet too_few_to_clear"]);
   });
 
-  it("logs nothing for a creator with no connection", async (t) => {
+  it("logs nothing when there is no connection or it was read today", async (t) => {
     const lines = captureLog(t);
-    await readTiktokAtOnce("creator-1", async () => ({
-      ok: false,
-      reason: "not_connected",
-    }));
+    for (const reason of ["not_connected", "read_too_soon"] as const) {
+      const wrote = await readTiktokQuietly("creator-1", {}, async () => ({
+        ok: false,
+        reason,
+      }));
+      assert.equal(wrote, false);
+    }
     assert.deepEqual(lines, []);
   });
 
   it("never throws, and never logs an error's words", async (t) => {
     const lines = captureLog(t);
-    const wrote = await readTiktokAtOnce("creator-1", async () => {
+    const wrote = await readTiktokQuietly("creator-1", {}, async () => {
       throw new Error("row quoting access-token-1");
     });
     assert.equal(wrote, false);
-    assert.deepEqual(lines, ["tiktok read failed: at once Error"]);
+    assert.deepEqual(lines, ["tiktok read failed: quiet Error"]);
   });
 });

@@ -12,6 +12,7 @@
 
 import {
   callbackMatches,
+  connectConfigured,
   newConnectState,
   parseConnectState,
   serialiseConnectState,
@@ -74,6 +75,7 @@ export async function startConnectTiktok(
 ): Promise<{ location: string; cookie: string }> {
   const d = deps ?? (await realStartDeps());
   await d.requireCreator();
+  if (!connectConfigured()) throw new Error("TikTok connecting is not set up");
   const connect = newConnectState();
   return {
     location: authorizeUrl({

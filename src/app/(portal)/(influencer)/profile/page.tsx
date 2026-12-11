@@ -33,6 +33,7 @@ import { listOwnVerificationRequests } from "@/lib/db/verification";
 import { KOBO_PER_NAIRA } from "@/lib/money";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 import { connectNotice, socialCardView } from "@/lib/social-card";
+import { connectConfigured } from "@/lib/social-connect";
 
 import { AboutForm } from "./about-form";
 import { setIndexingAction, setPublishedAction } from "./actions";
@@ -102,6 +103,15 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
   const tiktok = profile.platforms.find((p) => p.platform === "tiktok");
   const tiktokConnection =
     connections.find((c) => c.platform === "tiktok") ?? null;
+  const tiktokCard = socialCardView({
+    connection: tiktokConnection,
+    platformHandle: tiktok?.handle ?? null,
+    verified:
+      tiktok !== undefined &&
+      verificationView(requests, "tiktok", tiktok.handle, now).verified !==
+        null,
+    configured: connectConfigured(),
+  });
 
   const tabs: ProfileTab[] = [
     {
@@ -185,18 +195,13 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
           title="Platforms"
           lead="Add each account you’d post on. Follower counts start as self-reported; verify an account to show the count we checked."
         >
-          <SocialConnection
-            view={socialCardView({
-              connection: tiktokConnection,
-              platformHandle: tiktok?.handle ?? null,
-              verified:
-                tiktok !== undefined &&
-                verificationView(requests, "tiktok", tiktok.handle, now)
-                  .verified !== null,
-            })}
-            // `?tiktok=` is where the sign-in routes leave their result.
-            notice={connectNotice(query.tiktok, tiktokConnection !== null)}
-          />
+          {tiktokCard && (
+            <SocialConnection
+              view={tiktokCard}
+              // `?tiktok=` is where the sign-in routes leave their result.
+              notice={connectNotice(query.tiktok, tiktokConnection !== null)}
+            />
+          )}
           <ul className="space-y-4">
             {PLATFORMS.map((platform) => {
               const saved =

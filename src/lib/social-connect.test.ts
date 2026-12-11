@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   callbackMatches,
+  connectConfigured,
   connectionStatusText,
   newConnectState,
   parseConnectState,
@@ -69,6 +70,29 @@ describe("callbackMatches", () => {
     assert.equal(callbackMatches({ state: "abc" }, ""), false);
     // Same number of characters, different number of bytes.
     assert.equal(callbackMatches({ state: "abc" }, "abé"), false);
+  });
+});
+
+describe("connectConfigured", () => {
+  const all = {
+    TIKTOK_CLIENT_KEY: "key",
+    TIKTOK_CLIENT_SECRET: "secret",
+    SOCIAL_TOKEN_KEY: "token-key",
+  };
+
+  it("is true when all three are set", () => {
+    assert.equal(connectConfigured(all), true);
+  });
+
+  it("is false when any one is missing or empty", () => {
+    for (const name of Object.keys(all)) {
+      assert.equal(connectConfigured({ ...all, [name]: "" }), false, name);
+      assert.equal(
+        connectConfigured({ ...all, [name]: undefined }),
+        false,
+        name,
+      );
+    }
   });
 });
 

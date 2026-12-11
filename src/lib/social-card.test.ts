@@ -33,6 +33,7 @@ const view = (overrides: Partial<Parameters<typeof socialCardView>[0]> = {}) =>
     connection: connection(),
     platformHandle: "ada.cooks",
     verified: true,
+    configured: true,
     ...overrides,
   });
 
@@ -62,14 +63,14 @@ describe("socialCardView", () => {
 
   it("says when nothing has been read yet", () => {
     const shown = view({ connection: connection({ lastReadAt: null }) });
-    assert.equal(shown.kind === "connected" && shown.lastRead, "Not read yet");
+    assert.equal(shown?.kind === "connected" && shown.lastRead, "Not read yet");
   });
 
   it("offers a reconnect when TikTok stopped accepting the connection", () => {
     const shown = view({
       connection: connection({ status: "needs_reconnect" }),
     });
-    assert.ok(shown.kind === "connected");
+    assert.ok(shown?.kind === "connected");
     assert.equal(shown.next, "reconnect");
     assert.equal(shown.status, "Reconnect TikTok to keep figures up to date");
   });
@@ -78,7 +79,7 @@ describe("socialCardView", () => {
     const shown = view({
       connection: connection({ scopes: ["user.info.basic", "video.list"] }),
     });
-    assert.ok(shown.kind === "connected");
+    assert.ok(shown?.kind === "connected");
     assert.equal(shown.next, "reconnect");
     assert.match(shown.status, /didn't share follower and view figures/);
   });
@@ -86,9 +87,34 @@ describe("socialCardView", () => {
   it("keeps the connection on show when the handle was removed or changed", () => {
     for (const platformHandle of ["new.handle", null]) {
       const shown = view({ platformHandle, verified: false });
-      assert.ok(shown.kind === "connected");
+      assert.ok(shown?.kind === "connected");
       assert.equal(shown.next, "verify");
       assert.equal(shown.handle, platformHandle);
+    }
+  });
+});
+
+describe("socialCardView where TikTok isn't set up", () => {
+  it("shows nothing to a creator with no connection", () => {
+    for (const verified of [true, false]) {
+      assert.equal(
+        view({ connection: null, verified, configured: false }),
+        null,
+      );
+    }
+  });
+
+  it("keeps an existing connection on show, with nothing but Disconnect", () => {
+    const cases = [
+      {},
+      { connection: connection({ status: "needs_reconnect" }) },
+      { connection: connection({ scopes: ["user.info.basic"] }) },
+      { verified: false },
+    ];
+    for (const overrides of cases) {
+      const shown = view({ ...overrides, configured: false });
+      assert.ok(shown?.kind === "connected");
+      assert.equal(shown.next, "none");
     }
   });
 });

@@ -21,21 +21,26 @@ export type SocialCardView =
       handle: string | null;
       lastRead: string;
       /** What can be done besides disconnecting. */
-      next: "update" | "reconnect" | "verify";
+      next: "update" | "reconnect" | "verify" | "none";
     };
 
 export function socialCardView({
   connection,
   platformHandle,
   verified,
+  configured,
 }: {
   connection: OwnSocialConnection | null;
   /** From the profile, never the connection, whose copy can go stale. */
   platformHandle: string | null;
   /** Whether that handle is verified, which connecting and reading need. */
   verified: boolean;
-}): SocialCardView {
+  /** Whether this environment can connect at all (connectConfigured()). */
+  configured: boolean;
+}): SocialCardView | null {
+  // Null means no card: there is nothing to show and nothing that would work.
   if (!connection) {
+    if (!configured) return null;
     return { kind: verified ? "connect" : "verify_first" };
   }
   const allGranted = TIKTOK_SCOPES.every((scope) =>
@@ -48,11 +53,13 @@ export function socialCardView({
     lastRead: connection.lastReadAt
       ? `Last read on ${formatDate(connection.lastReadAt)}`
       : "Not read yet",
-    next: !verified
-      ? "verify"
-      : connection.status === "connected" && allGranted
-        ? "update"
-        : "reconnect",
+    next: !configured
+      ? "none"
+      : !verified
+        ? "verify"
+        : connection.status === "connected" && allGranted
+          ? "update"
+          : "reconnect",
   };
 }
 

@@ -43,7 +43,7 @@ import {
 } from "@/lib/profile-photo";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { refusalText } from "@/lib/refusals";
-import { disconnectTiktok, readTiktokAtOnce } from "@/lib/social-actions";
+import { disconnectTiktok, readTiktokQuietly } from "@/lib/social-actions";
 import { readFailureText } from "@/lib/social-card";
 import { readTiktokAudience } from "@/lib/social-reads";
 import {
@@ -182,7 +182,9 @@ export async function requestAudienceRecheckAction(
   }
   // A connected TikTok account is read at once, which answers the request. If
   // it can't be, the request stays open for an admin.
-  const answered = platform === "tiktok" && (await readTiktokAtOnce(user.id));
+  const answered =
+    platform === "tiktok" &&
+    (await readTiktokQuietly(user.id, { ignoreDailyLimit: true }));
   if (answered) sendEmailsAfterResponse();
   refresh();
   return {

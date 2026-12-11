@@ -59,21 +59,25 @@ export async function disconnectTiktok(
 }
 
 /**
- * Reads a connected account now, whatever the daily limit, and never throws.
- * True when a check was written. A creator with no connection is not an error.
+ * A read nobody is waiting on the words of: it never throws. True when a check
+ * was written. No connection, or one already read today, is not an error.
  */
-export async function readTiktokAtOnce(
+export async function readTiktokQuietly(
   userId: string,
+  options: { ignoreDailyLimit?: boolean },
   read: typeof readTiktokAudience = readTiktokAudience,
 ): Promise<boolean> {
   try {
-    const result = await read(userId, new Date(), { ignoreDailyLimit: true });
+    const result = await read(userId, new Date(), options);
     if (result.ok) return true;
-    if (result.reason !== "not_connected") {
-      console.error("tiktok read failed: at once", result.reason);
+    if (
+      result.reason !== "not_connected" &&
+      result.reason !== "read_too_soon"
+    ) {
+      console.error("tiktok read failed: quiet", result.reason);
     }
   } catch (error) {
-    console.error("tiktok read failed: at once", errorCode(error));
+    console.error("tiktok read failed: quiet", errorCode(error));
   }
   return false;
 }

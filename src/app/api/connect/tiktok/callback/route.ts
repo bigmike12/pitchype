@@ -4,6 +4,7 @@
 //
 // A new connection is read once, after the redirect has gone: a failure there
 // changes nothing about the connection, and "Update figures" can try again.
+// The once-a-day limit applies, so reconnecting isn't a way round it.
 
 import { cookies } from "next/headers";
 import { after, NextResponse, type NextRequest } from "next/server";
@@ -15,7 +16,7 @@ import {
   finishConnectTiktok,
 } from "@/lib/connect-tiktok";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
-import { readTiktokAtOnce } from "@/lib/social-actions";
+import { readTiktokQuietly } from "@/lib/social-actions";
 import { CONNECT_COOKIE } from "@/lib/social-connect";
 
 export async function GET(request: NextRequest) {
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
   if (result.ok) {
     after(async () => {
       // A written check can flag or clear, which the creator is emailed about.
-      if (await readTiktokAtOnce(user.id)) await sendDueEmailsSafely();
+      if (await readTiktokQuietly(user.id, {})) await sendDueEmailsSafely();
     });
   }
 

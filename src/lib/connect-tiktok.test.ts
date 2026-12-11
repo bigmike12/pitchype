@@ -277,8 +277,26 @@ describe("finishConnectTiktok: refusals and failures", () => {
 });
 
 describe("startConnectTiktok", () => {
-  it("checks for a creator, then sends them to TikTok with a matching cookie", async () => {
+  const setUp = () => {
     process.env.TIKTOK_CLIENT_KEY = "client-key-for-tests";
+    process.env.TIKTOK_CLIENT_SECRET = "client-secret-for-tests";
+    process.env.SOCIAL_TOKEN_KEY = "token-key-for-tests";
+  };
+
+  it("refuses where TikTok isn't fully set up", async () => {
+    for (const name of ["TIKTOK_CLIENT_SECRET", "SOCIAL_TOKEN_KEY"]) {
+      setUp();
+      delete process.env[name];
+      await assert.rejects(
+        startConnectTiktok({ requireCreator: async () => {} }),
+        /not set up/,
+        name,
+      );
+    }
+  });
+
+  it("checks for a creator, then sends them to TikTok with a matching cookie", async () => {
+    setUp();
     let checked = 0;
     const { location, cookie } = await startConnectTiktok({
       requireCreator: async () => {
