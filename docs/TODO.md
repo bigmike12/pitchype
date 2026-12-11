@@ -53,11 +53,14 @@ Details: README, "Deploy to Vercel".
 - [ ] **You:** send `docs/legal/` (README with the questions, `terms.md`,
       `privacy.md`; drafted 2026-11-17) to a Nigerian fintech and data
       lawyer, then swap the approved text into the two pages.
-- [ ] **You, now urgent:** sign-up is linked from the site (2026-11-10), but
-      the privacy notice and terms still say "draft, covers the waitlist
-      only". They must cover accounts, public creator profiles and photos,
-      verification and reports, reviewed by a lawyer. Then drop the draft
-      banner and `noindex`, and add them to the sitemap.
+- [x] The privacy notice and terms cover accounts, public creator pages,
+      the rate card, Hype, ratings and audience checks, without the draft
+      banner or `noindex`, and are in the sitemap (2026-12-11). **You:**
+      they have still not been reviewed by a lawyer; the review above can
+      replace the text. The privacy notice also still has no retention
+      periods for payment, ledger, payout and dispute records. Update both
+      pages (and their "Last updated" date) whenever a feature changes what
+      we collect or the rules.
 - [x] **You:** name PostHog as a processor in the privacy notice (error reports
       go to PostHog, see `docs/PROVIDERS.md`), and have the lawyer review the
       cross-border transfer. Then create the PostHog project and set
