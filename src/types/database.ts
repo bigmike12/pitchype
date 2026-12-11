@@ -2724,6 +2724,59 @@ export type Database = {
           },
         ]
       }
+      post_metric_snapshots: {
+        Row: {
+          comments: number | null
+          engagement_id: string
+          found: boolean
+          id: string
+          likes: number | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          post_id: string
+          read_at: string
+          shares: number | null
+          source: string
+          url: string
+          views: number | null
+        }
+        Insert: {
+          comments?: number | null
+          engagement_id: string
+          found?: boolean
+          id?: string
+          likes?: number | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          post_id: string
+          read_at?: string
+          shares?: number | null
+          source: string
+          url: string
+          views?: number | null
+        }
+        Update: {
+          comments?: number | null
+          engagement_id?: string
+          found?: boolean
+          id?: string
+          likes?: number | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          post_id?: string
+          read_at?: string
+          shares?: number | null
+          source?: string
+          url?: string
+          views?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_metric_snapshots_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profile_reports: {
         Row: {
           created_at: string
@@ -3500,8 +3553,8 @@ export type Database = {
           handle: string
           id: string
           platform: Database["public"]["Enums"]["social_platform"]
-          reviewed_at: string | null
           rejection_reason: string | null
+          reviewed_at: string | null
           reviewed_by: string | null
           status: Database["public"]["Enums"]["verification_status"]
           submitted_at: string | null
@@ -3515,8 +3568,8 @@ export type Database = {
           handle: string
           id?: string
           platform: Database["public"]["Enums"]["social_platform"]
-          reviewed_at?: string | null
           rejection_reason?: string | null
+          reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
@@ -3530,8 +3583,8 @@ export type Database = {
           handle?: string
           id?: string
           platform?: Database["public"]["Enums"]["social_platform"]
-          reviewed_at?: string | null
           rejection_reason?: string | null
+          reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
@@ -4191,18 +4244,25 @@ export type Database = {
       hire_post_figures: {
         Args: { hires: string[] }
         Returns: {
-          comments: number
+          comments: number | null
           engagement_id: string
+          found: boolean
           id: string
-          likes: number
+          likes: number | null
           platform: Database["public"]["Enums"]["social_platform"]
           post_id: string
           read_at: string
-          shares: number
+          shares: number | null
           source: string
           url: string
-          views: number
+          views: number | null
         }[]
+        SetofOptions: {
+          from: "*"
+          to: "post_metric_snapshots"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       hire_post_links: { Args: { hire: string }; Returns: string[] }
       hire_rateable: {
@@ -5316,10 +5376,10 @@ export type Database = {
         | "appeal_declined"
         | "portfolio_sample_hidden"
         | "cover_removed"
-        | "campaign_attachment_removed"
-        | "hub_background_removed"
         | "rating_hidden"
         | "rating_unhidden"
+        | "campaign_attachment_removed"
+        | "hub_background_removed"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -5368,6 +5428,13 @@ export type Database = {
         | "portfolio_sample_hidden"
         | "cover_removed"
         | "feedback_shipped"
+        | "audience_flagged"
+        | "audience_cleared"
+        | "audience_recheck_done"
+        | "rating_requested"
+        | "rating_revealed"
+        | "rating_reply"
+        | "rating_hidden"
         | "campaign_attachment_removed"
         | "hype_received"
         | "hype_reversed"
@@ -5377,13 +5444,6 @@ export type Database = {
         | "rate_request_declined"
         | "rate_request_lapsed"
         | "hub_background_removed"
-        | "audience_flagged"
-        | "audience_cleared"
-        | "audience_recheck_done"
-        | "rating_requested"
-        | "rating_revealed"
-        | "rating_reply"
-        | "rating_hidden"
         | "social_needs_reconnect"
       payment_model: "fixed" | "per_click"
       rate_request_status:
@@ -5602,10 +5662,10 @@ export const Constants = {
         "appeal_declined",
         "portfolio_sample_hidden",
         "cover_removed",
-        "campaign_attachment_removed",
-        "hub_background_removed",
         "rating_hidden",
         "rating_unhidden",
+        "campaign_attachment_removed",
+        "hub_background_removed",
       ],
       notification_kind: [
         "application_received",
@@ -5655,6 +5715,13 @@ export const Constants = {
         "portfolio_sample_hidden",
         "cover_removed",
         "feedback_shipped",
+        "audience_flagged",
+        "audience_cleared",
+        "audience_recheck_done",
+        "rating_requested",
+        "rating_revealed",
+        "rating_reply",
+        "rating_hidden",
         "campaign_attachment_removed",
         "hype_received",
         "hype_reversed",
@@ -5664,13 +5731,6 @@ export const Constants = {
         "rate_request_declined",
         "rate_request_lapsed",
         "hub_background_removed",
-        "audience_flagged",
-        "audience_cleared",
-        "audience_recheck_done",
-        "rating_requested",
-        "rating_revealed",
-        "rating_reply",
-        "rating_hidden",
         "social_needs_reconnect",
       ],
       payment_model: ["fixed", "per_click"],
