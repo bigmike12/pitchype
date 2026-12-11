@@ -4,6 +4,7 @@
 // so node tests cover it.
 
 import { isTikTokLink, tiktokVideoId } from "./social-links.ts";
+import type { OwnSocialConnection } from "./social-rows.ts";
 
 /** One row of hire_post_figures(). */
 export type PostReading = {
@@ -42,14 +43,24 @@ export function readAgo(readAt: string, now: Date): string {
 }
 
 /**
- * What a creator reads under one link they sent in; null for no line.
- * `expectsReading` is whether this link could still be read: the hire is
- * running and the creator has a TikTok connection.
+ * Whether a hire's unread links could still be read: it is running and the
+ * creator's TikTok connection works.
  */
+export function expectsReading(
+  hireStatus: string,
+  connections: Pick<OwnSocialConnection, "platform" | "status">[],
+): boolean {
+  return (
+    ["in_progress", "submitted", "denied"].includes(hireStatus) &&
+    connections.some((c) => c.platform === "tiktok" && c.status === "connected")
+  );
+}
+
+/** What a creator reads under one link they sent in; null for no line. */
 export function postReadLine(
   url: string,
   readings: PostReading[],
-  expectsReading: boolean,
+  expected: boolean,
   now: Date,
 ): string | null {
   if (!isTikTokLink(url)) return null;
@@ -57,7 +68,7 @@ export function postReadLine(
   if (reading) {
     return `Read from your account · ${readAgo(reading.readAt, now)}`;
   }
-  if (!expectsReading) return null;
+  if (!expected) return null;
   return tiktokVideoId(url) === null
     ? "Not matched to your connected account. Use the full video link."
     : "Not matched to your connected account yet";

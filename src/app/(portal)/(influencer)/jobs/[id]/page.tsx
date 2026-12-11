@@ -52,7 +52,7 @@ import { listSubmissions } from "@/lib/db/submissions";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
-import { postReadLine } from "@/lib/post-readings";
+import { expectsReading, postReadLine } from "@/lib/post-readings";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { isTikTokLink } from "@/lib/social-links";
 
@@ -152,14 +152,12 @@ async function Job({ params }: { params: Params }) {
       hirePostFigures([engagement.id]),
       ownSocialConnections(),
     ]);
-    const expectsReading =
-      ["in_progress", "submitted", "denied"].includes(engagement.status) &&
-      connections.some((c) => c.platform === "tiktok");
+    const expected = expectsReading(engagement.status, connections);
     for (const link of sentLinks) {
       const line = postReadLine(
         link,
         figures.get(engagement.id) ?? [],
-        expectsReading,
+        expected,
         now,
       );
       if (line) linkNotes[link] = line;

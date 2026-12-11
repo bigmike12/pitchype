@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { postReadLine, readAgo } from "./post-readings.ts";
+import { expectsReading, postReadLine, readAgo } from "./post-readings.ts";
 
 const now = new Date("2026-12-11T12:00:00Z");
 const link = "https://www.tiktok.com/@ada/video/1";
@@ -64,6 +64,23 @@ test("no not-matched line once nothing more will be read", () => {
   assert.equal(
     postReadLine("https://vt.tiktok.com/ZSabc/", readings, false, now),
     null,
+  );
+});
+
+test("a reading is expected only on a running hire with a working connection", () => {
+  const working = [{ platform: "tiktok", status: "connected" }] as const;
+  for (const status of ["in_progress", "submitted", "denied"]) {
+    assert.equal(expectsReading(status, [...working]), true);
+  }
+  for (const status of ["funded", "disputed", "accepted", "refunded"]) {
+    assert.equal(expectsReading(status, [...working]), false);
+  }
+  assert.equal(expectsReading("in_progress", []), false);
+  assert.equal(
+    expectsReading("in_progress", [
+      { platform: "tiktok", status: "needs_reconnect" },
+    ]),
+    false,
   );
 });
 
