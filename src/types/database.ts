@@ -4188,6 +4188,22 @@ export type Database = {
         Returns: undefined
       }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_post_figures: {
+        Args: { hires: string[] }
+        Returns: {
+          comments: number
+          engagement_id: string
+          id: string
+          likes: number
+          platform: Database["public"]["Enums"]["social_platform"]
+          post_id: string
+          read_at: string
+          shares: number
+          source: string
+          url: string
+          views: number
+        }[]
+      }
       hire_post_links: { Args: { hire: string }; Returns: string[] }
       hire_rateable: {
         Args: { engagement: string; person: string }

@@ -46,11 +46,15 @@ import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
 import { hireRatingState } from "@/lib/db/ratings";
+import { ownSocialConnections } from "@/lib/db/social";
+import { hirePostFigures } from "@/lib/db/social-posts";
 import { listSubmissions } from "@/lib/db/submissions";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
+import { postReadLine } from "@/lib/post-readings";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { isTikTokLink } from "@/lib/social-links";
 
 import {
   deleteHireRatingAction,
@@ -137,6 +141,30 @@ async function Job({ params }: { params: Params }) {
     ? await listCheckpointEvents(engagement.id)
     : [];
   const now = new Date();
+  // Under each TikTok link sent in: whether it was read from their account.
+  const sentLinks = [
+    ...rounds.flatMap((round) => round.links),
+    ...checkpointRows.flatMap((row) => row.evidence.flatMap((e) => e.links)),
+  ];
+  const linkNotes: Record<string, string> = {};
+  if (sentLinks.some(isTikTokLink)) {
+    const [figures, connections] = await Promise.all([
+      hirePostFigures([engagement.id]),
+      ownSocialConnections(),
+    ]);
+    const expectsReading =
+      ["in_progress", "submitted", "denied"].includes(engagement.status) &&
+      connections.some((c) => c.platform === "tiktok");
+    for (const link of sentLinks) {
+      const line = postReadLine(
+        link,
+        figures.get(engagement.id) ?? [],
+        expectsReading,
+        now,
+      );
+      if (line) linkNotes[link] = line;
+    }
+  }
   const outstanding = outstandingRows(checkpointRows, now);
   const outstandingTitles = numberRows(checkpointRows)
     .filter((r) => outstanding.some((o) => o.id === r.id))
@@ -340,12 +368,13 @@ async function Job({ params }: { params: Params }) {
                 canSend={canSendEvidence}
                 kickoffAction={submitKickoffAction}
                 checkpointAction={submitCheckpointAction}
+                linkNotes={linkNotes}
               />
             </SectionCard>
           )}
           {rounds.length > 0 && (
             <SectionCard id="rounds-title" title="Your submissions">
-              <Rounds rounds={rounds} />
+              <Rounds rounds={rounds} linkNotes={linkNotes} />
             </SectionCard>
           )}
           {!clicks && (status.canSubmit || status.canResubmit) && (

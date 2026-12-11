@@ -17,7 +17,14 @@ const STATUS_WORDS: Record<SubmissionStatus, string> = {
  * number and date, its links, screenshots, note, and the figures and report
  * the campaign asked for, and for a round that was sent back, the reasons. Rows only (no frame): put it in a `SectionCard`.
  */
-export function Rounds({ rounds }: { rounds: SubmissionView[] }) {
+export function Rounds({
+  rounds,
+  linkNotes,
+}: {
+  rounds: SubmissionView[];
+  /** Creator's page only: a line under a link, by the link. */
+  linkNotes?: Record<string, string>;
+}) {
   return (
     <ol className="divide-y divide-hairline">
       {rounds.map((round) => (
@@ -35,7 +42,7 @@ export function Rounds({ rounds }: { rounds: SubmissionView[] }) {
             </time>
           </div>
 
-          <ProofLinks links={round.links} />
+          <ProofLinks links={round.links} notes={linkNotes} />
           <ProofShots files={round.files} label={`round ${round.round}`} />
 
           {round.note && (

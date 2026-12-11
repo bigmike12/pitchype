@@ -235,6 +235,7 @@ async function Campaign({ params }: { params: Params }) {
             results={campaignResults(paidHires)}
             campaignId={campaign.id}
             asksForFigures={asksForFigures}
+            now={new Date()}
           />
         </SectionCard>
       )}

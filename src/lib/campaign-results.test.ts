@@ -15,6 +15,7 @@ const hire = (over: Partial<PaidHire> = {}): PaidHire => ({
   businessFeeKobo: 250_000,
   releasedKobo: null,
   reports: [],
+  connected: [],
   ...over,
 });
 
@@ -165,10 +166,182 @@ test("the CSV has a row per creator and never runs a name as a formula", () => {
   const [header, row] = csv.trimEnd().split("\r\n");
   assert.equal(
     header,
-    "Creator,Status,Views,Reach,Impressions,Likes,Comments,Shares,Saves,Link clicks,Spent (NGN),Cost per 1000 views (NGN),Figures as of,Posts",
+    "Creator,Status,Views,Reach,Impressions,Likes,Comments,Shares,Saves,Link clicks,Spent (NGN),Cost per 1000 views (NGN),Figures as of,Source,Posts",
   );
   assert.equal(
     row,
-    "'=cmd,In progress,10000,,,40,,,,,52500.00,5250.00,2026-12-08,https://a.test/1 https://a.test/2",
+    "'=cmd,In progress,10000,,,40,,,,,52500.00,5250.00,2026-12-08,self-reported,https://a.test/1 https://a.test/2",
   );
+});
+
+const video = (id: string) => `https://www.tiktok.com/@ada/video/${id}`;
+
+const reading = (
+  postId: string,
+  views: number,
+  over: Partial<PaidHire["connected"][number]> = {},
+): PaidHire["connected"][number] => ({
+  postId,
+  url: video(postId),
+  views,
+  likes: 20,
+  comments: 3,
+  shares: 2,
+  readAt: "2026-12-10T09:00:00Z",
+  ...over,
+});
+
+test("when every TikTok link was read, connected figures replace the TikTok self-report", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [
+            { platform: "TikTok", views: 999_999, likes: 999, reach: 70 },
+            { platform: "instagram", views: 500, likes: 10 },
+          ],
+          [video("1"), video("2"), "https://instagram.com/p/abc"],
+        ),
+      ],
+      connected: [reading("1", 1000), reading("2", 400)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 1900,
+    reach: 70,
+    likes: 50,
+    comments: 6,
+    shares: 4,
+  });
+  assert.equal(row.source, "mixed");
+  assert.equal(row.connectedPosts.length, 2);
+  assert.equal(row.costPerThousandKobo, Math.round(5_250_000_000 / 1900));
+  assert.equal(row.asOf, "2026-12-10");
+});
+
+test("one unread TikTok link keeps the hire self-reported, and still lists what was read", () => {
+  for (const unread of [video("2"), "https://vt.tiktok.com/ZSabc/"]) {
+    const [row] = campaignResults([
+      hire({
+        reports: [
+          report(
+            "2026-12-08",
+            [{ platform: "tiktok", views: 700 }],
+            [video("1")],
+          ),
+          // A link on any report counts, a checkpoint's as much as the final's.
+          report("2026-12-09", null, [unread]),
+        ],
+        connected: [reading("1", 1000)],
+      }),
+    ]).rows;
+    assert.deepEqual(row.figures, { views: 700 });
+    assert.equal(row.source, "self-reported");
+    assert.equal(row.connectedPosts.length, 1);
+    assert.equal(row.asOf, "2026-12-08");
+  }
+});
+
+test("with no TikTok self-report the connected figures are added", () => {
+  const results = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [video("1")])],
+      // 23:30 UTC is the next day in Lagos.
+      connected: [reading("1", 1000, { readAt: "2026-12-10T23:30:00Z" })],
+    }),
+  ]);
+  const [row] = results.rows;
+  assert.deepEqual(row.figures, {
+    views: 1000,
+    likes: 20,
+    comments: 3,
+    shares: 2,
+  });
+  assert.equal(row.source, "connected");
+  assert.equal(row.asOf, "2026-12-11");
+  assert.equal(results.totals.reported, 1);
+  assert.equal(results.totals.figures.views, 1000);
+});
+
+test("two addresses of one video count once, by its latest reading", () => {
+  const other = "https://m.tiktok.com/@ada/video/1?lang=en";
+  const [row] = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [video("1"), other])],
+      connected: [
+        reading("1", 100, { readAt: "2026-12-09T09:00:00Z" }),
+        reading("1", 300, { url: other }),
+      ],
+    }),
+  ]).rows;
+  assert.equal(row.figures.views, 300);
+  assert.equal(row.connectedPosts.length, 1);
+  assert.equal(row.source, "connected");
+});
+
+test("a reading of a post the hire never submitted is ignored", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "tiktok", views: 700 }],
+          [video("1")],
+        ),
+      ],
+      connected: [reading("9", 5000)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 700 });
+  assert.equal(row.source, "self-reported");
+  assert.deepEqual(row.connectedPosts, []);
+});
+
+test("a hire with no TikTok link is never replaced", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "tiktok", views: 700 }],
+          ["https://nottiktok.com/@ada/video/1"],
+        ),
+      ],
+      connected: [reading("1", 5000)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 700 });
+  assert.equal(row.source, "self-reported");
+});
+
+test("a refunded hire's connected figures stay out of the totals", () => {
+  const results = campaignResults([
+    hire({
+      status: "refunded",
+      releasedKobo: 0,
+      reports: [report("2026-12-08", null, [video("1")])],
+      connected: [reading("1", 9000)],
+    }),
+  ]);
+  assert.equal(results.rows[0].figures.views, 9000);
+  assert.deepEqual(results.totals.figures, {});
+  assert.equal(results.totals.reported, 0);
+});
+
+test("the CSV says where each creator's figures came from", () => {
+  const csv = resultsToCsv(
+    campaignResults([
+      hire({
+        reports: [report("2026-12-08", null, [video("1")])],
+        connected: [reading("1", 1000)],
+      }),
+      hire({ engagementId: "e2" }),
+    ]).rows,
+  );
+  const [header, connected, nothing] = csv.trimEnd().split("\r\n");
+  const source = header.split(",").indexOf("Source");
+  assert.equal(connected.split(",")[source], "connected");
+  // No figures, so nothing to name a source for.
+  assert.equal(nothing.split(",")[source], "");
 });

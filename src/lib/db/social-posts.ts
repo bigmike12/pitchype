@@ -1,10 +1,14 @@
-// Data access for reading the figures of posts submitted on a hire (migration
-// 20261211100200). Every function here is the service role, acting for no one
-// person, so every id must come from our own rows or from an action the
-// database has already checked, never straight from a request.
+// Data access for the figures of posts submitted on a hire (migration
+// 20261211100200). hirePostFigures() reads through the session, so the database
+// gives a person only their own hires. Everything else here is the service
+// role, acting for no one person, so every id must come from our own rows or
+// from an action the database has already checked, never straight from a
+// request.
 
+import type { PostReading } from "@/lib/post-readings";
 import type { PostSnapshot } from "@/lib/social-posts";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createSessionClient } from "@/lib/supabase/server";
 
 import { refused, type Result } from "./refusal";
 
@@ -13,6 +17,41 @@ const RUNNING = ["in_progress", "submitted", "denied"] as const;
 const PAGE = 1000;
 // Keeps the list of creators inside the length of a URL.
 const CREATORS_PER_QUERY = 100;
+
+/**
+ * The latest reading of each post, by hire. For the two people on a hire and
+ * admins; anyone else's hire has none. Read a page at a time, so the API's row
+ * cap can't cut a big campaign short.
+ */
+export async function hirePostFigures(
+  engagementIds: string[],
+): Promise<Map<string, PostReading[]>> {
+  const supabase = await createSessionClient();
+  const byHire = new Map<string, PostReading[]>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .rpc("hire_post_figures", { hires: engagementIds })
+      .order("engagement_id")
+      .order("post_id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`hire post figures failed (${error.code})`);
+    for (const row of data) {
+      const readings = byHire.get(row.engagement_id) ?? [];
+      readings.push({
+        postId: row.post_id,
+        url: row.url,
+        views: row.views,
+        likes: row.likes,
+        comments: row.comments,
+        shares: row.shares,
+        readAt: row.read_at,
+      });
+      byHire.set(row.engagement_id, readings);
+    }
+    if (data.length < PAGE) break;
+  }
+  return byHire;
+}
 
 /** The links on a hire's submissions and checkpoint evidence, each once. */
 export async function hireLinks(engagementId: string): Promise<string[]> {
