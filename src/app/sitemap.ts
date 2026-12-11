@@ -8,8 +8,7 @@ import { BUSINESS_PAGE, CREATOR_PAGE } from "@/lib/signup-link";
 // The landing page, the two audience pages, the creator directory, the
 // escrow, pricing and contact pages, and each creator who may be indexed.
 // Built per request so a newly published profile shows up straight away.
-// /privacy and /terms are drafts marked noindex; add them once they're
-// published.
+// The privacy notice and terms are listed too.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const home = {
@@ -45,6 +44,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     { url: `${SITE_URL}/pricing`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/contact`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
     ...creators.map((creator) => ({
       url: `${SITE_URL}/creators/${creator.slug}`,
       lastModified: creator.updatedAt,
