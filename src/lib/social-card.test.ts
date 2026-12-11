@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  connectNotice,
+  readFailureText,
+  socialCardView,
+} from "./social-card.ts";
+import type { OwnSocialConnection } from "./social-rows.ts";
+
+const SCOPES = [
+  "user.info.basic",
+  "user.info.profile",
+  "user.info.stats",
+  "video.list",
+];
+
+const connection = (
+  overrides: Partial<OwnSocialConnection> = {},
+): OwnSocialConnection => ({
+  platform: "tiktok",
+  handle: "stale.handle",
+  scopes: SCOPES,
+  status: "connected",
+  connectedAt: "2026-12-01T09:00:00Z",
+  lastReadAt: "2026-12-09T09:00:00Z",
+  lastError: null,
+  ...overrides,
+});
+
+const view = (overrides: Partial<Parameters<typeof socialCardView>[0]> = {}) =>
+  socialCardView({
+    connection: connection(),
+    platformHandle: "ada.cooks",
+    verified: true,
+    ...overrides,
+  });
+
+describe("socialCardView", () => {
+  it("asks for a verified handle before offering to connect", () => {
+    for (const platformHandle of ["ada.cooks", null]) {
+      assert.deepEqual(
+        view({ connection: null, platformHandle, verified: false }),
+        { kind: "verify_first" },
+      );
+    }
+  });
+
+  it("offers to connect a verified handle", () => {
+    assert.deepEqual(view({ connection: null }), { kind: "connect" });
+  });
+
+  it("shows the profile's handle, not the connection's stored one", () => {
+    assert.deepEqual(view(), {
+      kind: "connected",
+      status: "Connected",
+      handle: "ada.cooks",
+      lastRead: "Last read on 9 Dec 2026",
+      next: "update",
+    });
+  });
+
+  it("says when nothing has been read yet", () => {
+    const shown = view({ connection: connection({ lastReadAt: null }) });
+    assert.equal(shown.kind === "connected" && shown.lastRead, "Not read yet");
+  });
+
+  it("offers a reconnect when TikTok stopped accepting the connection", () => {
+    const shown = view({
+      connection: connection({ status: "needs_reconnect" }),
+    });
+    assert.ok(shown.kind === "connected");
+    assert.equal(shown.next, "reconnect");
+    assert.equal(shown.status, "Reconnect TikTok to keep figures up to date");
+  });
+
+  it("offers a reconnect when a permission was declined", () => {
+    const shown = view({
+      connection: connection({ scopes: ["user.info.basic", "video.list"] }),
+    });
+    assert.ok(shown.kind === "connected");
+    assert.equal(shown.next, "reconnect");
+    assert.match(shown.status, /didn't share follower and view figures/);
+  });
+
+  it("keeps the connection on show when the handle was removed or changed", () => {
+    for (const platformHandle of ["new.handle", null]) {
+      const shown = view({ platformHandle, verified: false });
+      assert.ok(shown.kind === "connected");
+      assert.equal(shown.next, "verify");
+      assert.equal(shown.handle, platformHandle);
+    }
+  });
+});
+
+describe("connectNotice", () => {
+  const failures = {
+    state: "That sign-in didn’t finish. Press Connect TikTok to start again.",
+    declined: "You didn’t allow access, so TikTok isn’t connected.",
+    missing_scope:
+      "TikTok needs permission to share your profile name. Connect again and allow it.",
+    not_verified:
+      "Connect the account whose handle we’ve verified on your profile.",
+    elsewhere:
+      "That account can’t be connected here. Contact us if it’s yours.",
+    failed: "We couldn’t connect TikTok. Please try again.",
+  };
+
+  it("has words for every way a sign-in can fail", () => {
+    for (const [outcome, message] of Object.entries(failures)) {
+      assert.deepEqual(connectNotice(outcome, false), {
+        status: "error",
+        message,
+      });
+    }
+  });
+
+  it("says it's connected only while there is a connection", () => {
+    assert.deepEqual(connectNotice("connected", true), {
+      status: "success",
+      message: "TikTok connected.",
+    });
+    assert.equal(connectNotice("connected", false), null);
+  });
+
+  it("shows nothing for a value we never send", () => {
+    for (const value of [undefined, "", "nonsense", "toString", ["failed"]]) {
+      assert.equal(connectNotice(value, false), null);
+    }
+  });
+});
+
+describe("readFailureText", () => {
+  const words = {
+    read_too_soon: "You can update figures once a day.",
+    needs_reconnect: "Reconnect TikTok to keep figures up to date.",
+    not_connected: "Connect your TikTok account first.",
+    unavailable: "Something went wrong. Try again.",
+    missing_scope:
+      "TikTok didn’t share your follower and view figures. Reconnect and allow everything it asks for.",
+    handle_changed:
+      "Your TikTok handle doesn’t match the one on your profile. Check both match, then try again.",
+    not_verified: "Verify this account first.",
+    too_few_to_clear:
+      "TikTok shows too few recent videos to recheck your views. Request a recheck and we’ll look.",
+  } as const;
+
+  it("has words for every reason a read can fail", () => {
+    for (const [reason, message] of Object.entries(words)) {
+      assert.equal(readFailureText(reason as keyof typeof words), message);
+    }
+  });
+});

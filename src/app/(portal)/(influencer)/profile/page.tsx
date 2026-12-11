@@ -28,9 +28,11 @@ import {
   type OwnRateLine,
 } from "@/lib/db/rate-card";
 import { listOwnAudience } from "@/lib/db/audience";
+import { ownSocialConnections } from "@/lib/db/social";
 import { listOwnVerificationRequests } from "@/lib/db/verification";
 import { KOBO_PER_NAIRA } from "@/lib/money";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
+import { connectNotice, socialCardView } from "@/lib/social-card";
 
 import { AboutForm } from "./about-form";
 import { setIndexingAction, setPublishedAction } from "./actions";
@@ -40,6 +42,7 @@ import { PlatformCard } from "./platform-card";
 import { ProfileTabs, type ProfileTab } from "./profile-tabs";
 import { RateCardManager } from "./rate-card-manager";
 import { SamplesManager } from "./samples-manager";
+import { SocialConnection } from "./social-connection";
 import {
   HeaderSkeleton,
   PageLoading,
@@ -49,7 +52,13 @@ import {
 
 export const metadata: Metadata = { title: "Your public profile" };
 
-export default function ProfilePage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function ProfilePage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   return (
     <div className="max-w-3xl">
       <Suspense
@@ -66,20 +75,23 @@ export default function ProfilePage() {
           </PageLoading>
         }
       >
-        <ProfileEditor />
+        <ProfileEditor searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function ProfileEditor() {
+async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireRole("influencer");
-  const [profile, requests, niches, audiences] = await Promise.all([
-    getOwnCreatorProfile(user.id),
-    listOwnVerificationRequests(user.id),
-    listNiches(),
-    listOwnAudience(),
-  ]);
+  const [profile, requests, niches, audiences, connections, query] =
+    await Promise.all([
+      getOwnCreatorProfile(user.id),
+      listOwnVerificationRequests(user.id),
+      listNiches(),
+      listOwnAudience(),
+      ownSocialConnections(),
+      searchParams,
+    ]);
   if (!profile) redirect("/onboarding");
   const [samples, rateLines, cardPlatforms] = await Promise.all([
     listOwnSamples(user.id, profile.mediaKey),
@@ -87,6 +99,9 @@ async function ProfileEditor() {
     listOwnCardPlatforms(user.id),
   ]);
   const now = new Date();
+  const tiktok = profile.platforms.find((p) => p.platform === "tiktok");
+  const tiktokConnection =
+    connections.find((c) => c.platform === "tiktok") ?? null;
 
   const tabs: ProfileTab[] = [
     {
@@ -170,6 +185,18 @@ async function ProfileEditor() {
           title="Platforms"
           lead="Add each account you’d post on. Follower counts start as self-reported; verify an account to show the count we checked."
         >
+          <SocialConnection
+            view={socialCardView({
+              connection: tiktokConnection,
+              platformHandle: tiktok?.handle ?? null,
+              verified:
+                tiktok !== undefined &&
+                verificationView(requests, "tiktok", tiktok.handle, now)
+                  .verified !== null,
+            })}
+            // `?tiktok=` is where the sign-in routes leave their result.
+            notice={connectNotice(query.tiktok, tiktokConnection !== null)}
+          />
           <ul className="space-y-4">
             {PLATFORMS.map((platform) => {
               const saved =

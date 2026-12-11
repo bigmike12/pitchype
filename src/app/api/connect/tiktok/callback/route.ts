@@ -1,9 +1,12 @@
 // Where TikTok sends a creator back after its sign-in. Always ends on the
 // profile with a short `?tiktok=` word; nothing from the query is used in the
 // address. Decisions are in src/lib/connect-tiktok.ts.
+//
+// A new connection is read once, after the redirect has gone: a failure there
+// changes nothing about the connection, and "Update figures" can try again.
 
 import { cookies } from "next/headers";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth";
 import {
@@ -11,6 +14,8 @@ import {
   connectResultUrl,
   finishConnectTiktok,
 } from "@/lib/connect-tiktok";
+import { sendDueEmailsSafely } from "@/lib/send-emails";
+import { readTiktokAtOnce } from "@/lib/social-actions";
 import { CONNECT_COOKIE } from "@/lib/social-connect";
 
 export async function GET(request: NextRequest) {
@@ -29,6 +34,13 @@ export async function GET(request: NextRequest) {
     code: query.get("code"),
     error: query.get("error"),
   });
+
+  if (result.ok) {
+    after(async () => {
+      // A written check can flag or clear, which the creator is emailed about.
+      if (await readTiktokAtOnce(user.id)) await sendDueEmailsSafely();
+    });
+  }
 
   return NextResponse.redirect(
     connectResultUrl(result.ok ? "connected" : result.reason),
