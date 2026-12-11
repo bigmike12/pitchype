@@ -11,8 +11,10 @@ select plan(36);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Bayo and Chidi are creators with a verified TikTok (bayocooks, chidistyles);
--- Bayo's Instagram is verified too. Efe's TikTok, efeeats, is not verified,
--- though an old handle of hers, efeold, once was. Dayo is an admin.
+-- Bayo's Instagram is verified too. Efe's TikTok, efeeats, is not verified:
+-- her own verification of it was revoked, Chidi holds a verified TikTok one for
+-- that handle, and hers is verified only on Instagram. An old handle of hers,
+-- efeold, is still verified. Dayo is an admin.
 
 insert into public.users (id, auth_user_id, email, role) values
   ('00000000-0000-0000-0000-0000000c0002', 'aaaaaaaa-0000-0000-0000-0000000c0002', 'bayo@example.com', 'influencer'),
@@ -33,14 +35,17 @@ insert into public.influencer_platforms (user_id, platform, handle, follower_ran
 
 insert into public.verification_requests
   (user_id, platform, handle, code, status, submitted_at, follower_count_seen, reviewed_by, reviewed_at, expires_at)
-select u, p::public.social_platform, h, c, 'verified', now() - interval '1 day', 5000,
+select u, p::public.social_platform, h, c, s::public.verification_status, now() - interval '1 day', 5000,
        '00000000-0000-0000-0000-0000000c0004', now() - interval '1 day', now()
   from (values
-    ('00000000-0000-0000-0000-0000000c0002'::uuid, 'tiktok', 'bayocooks', 'pitchype-SC0001'),
-    ('00000000-0000-0000-0000-0000000c0002'::uuid, 'instagram', 'bayocooks', 'pitchype-SC0002'),
-    ('00000000-0000-0000-0000-0000000c0003'::uuid, 'tiktok', 'chidistyles', 'pitchype-SC0003'),
-    ('00000000-0000-0000-0000-0000000c0005'::uuid, 'tiktok', 'efeold', 'pitchype-SC0004')
-  ) as v (u, p, h, c);
+    ('00000000-0000-0000-0000-0000000c0002'::uuid, 'tiktok', 'bayocooks', 'pitchype-SC0001', 'verified'),
+    ('00000000-0000-0000-0000-0000000c0002'::uuid, 'instagram', 'bayocooks', 'pitchype-SC0002', 'verified'),
+    ('00000000-0000-0000-0000-0000000c0003'::uuid, 'tiktok', 'chidistyles', 'pitchype-SC0003', 'verified'),
+    ('00000000-0000-0000-0000-0000000c0005'::uuid, 'tiktok', 'efeold', 'pitchype-SC0004', 'verified'),
+    ('00000000-0000-0000-0000-0000000c0005'::uuid, 'tiktok', 'efeeats', 'pitchype-SC0005', 'revoked'),
+    ('00000000-0000-0000-0000-0000000c0003'::uuid, 'tiktok', 'efeeats', 'pitchype-SC0006', 'verified'),
+    ('00000000-0000-0000-0000-0000000c0005'::uuid, 'instagram', 'efeeats', 'pitchype-SC0007', 'verified')
+  ) as v (u, p, h, c, s);
 
 -- Grants ------------------------------------------------------------------------
 
@@ -79,7 +84,8 @@ select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0005', 'tiktok', 'ext-efe', 'efeeats',
        array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
-  'P0001', 'handle_not_verified', 'refuses a handle that was never verified');
+  'P0001', 'handle_not_verified',
+  'refuses a handle not verified now, for this creator, on this platform');
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0005', 'tiktok', 'ext-efe', 'efeold',
