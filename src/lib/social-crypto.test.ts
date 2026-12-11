@@ -26,10 +26,18 @@ describe("sealToken / openToken", () => {
     assert.notEqual(sealToken("same"), sealToken("same"));
   });
 
-  it("refuses a changed ciphertext", () => {
+  it("refuses a changed auth tag", () => {
     const parts = sealToken("act.abc123").split(":");
     const last = parts[3]!;
     parts[3] = (last[0] === "A" ? "B" : "A") + last.slice(1);
+    assert.throws(() => openToken(parts.join(":")), SocialCryptoError);
+  });
+
+  it("refuses a changed ciphertext", () => {
+    const parts = sealToken("act.abc123").split(":");
+    const bytes = Buffer.from(parts[2]!, "base64");
+    bytes[0]! ^= 1;
+    parts[2] = bytes.toString("base64");
     assert.throws(() => openToken(parts.join(":")), SocialCryptoError);
   });
 
