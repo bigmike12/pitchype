@@ -131,7 +131,17 @@ const REFUSAL_TEXT = {
   check_not_in_review: "This check isn’t waiting for a decision.",
   no_such_screening: "We couldn’t find that screening.",
   screening_not_pending: "This screening has already been decided.",
+  // Connected accounts
+  handle_not_verified:
+    "Connect the account whose handle we’ve verified on your profile.",
+  account_connected_elsewhere:
+    "That account can’t be connected here. Contact us if it’s yours.",
+  no_connection: "Connect your TikTok account first.",
+  handle_changed:
+    "Your TikTok handle doesn’t match the one on your profile. Check both match, then try again.",
   // Audience checks
+  too_few_to_clear:
+    "TikTok shows too few recent videos to recheck your views. Request a recheck and we’ll look.",
   not_verified: "Verify this account first.",
   not_checked: "We haven’t checked this account’s views yet.",
   recheck_open:

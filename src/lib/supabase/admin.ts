@@ -12,7 +12,9 @@ import { supabaseEnv } from "./env";
  * screenshots (lib/storage.ts, lib/db/proof-files.ts), recording which photo
  * is current (lib/db/creators.ts), counting rate-limit attempts, including
  * for people who are not signed in (lib/db/rate-limits.ts), reserving a
- * handle at sign-up, before the account exists (lib/db/handles.ts), and the daily
+ * handle at sign-up, before the account exists (lib/db/handles.ts), keeping the
+ * sealed tokens of connected social accounts (lib/db/social.ts), reading the
+ * figures of submitted posts from them (lib/db/social-posts.ts), and the daily
  * jobs that lapse unpaid approvals and release overdue reviews
  * (lib/db/applications.ts, lib/db/submissions.ts, which act on no one
  * person's behalf). Every other use takes the user id from the session,

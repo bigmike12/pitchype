@@ -192,6 +192,20 @@ export async function submitKickoff(
   return { ok: true, value: data };
 }
 
+/** The hire a checkpoint belongs to; null if the signed-in person can't see it. */
+export async function checkpointEngagementId(
+  hireCheckpointId: string,
+): Promise<string | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("hire_checkpoints")
+    .select("engagement_id")
+    .eq("id", hireCheckpointId)
+    .maybeSingle();
+  if (error) throw new Error(`checkpoint hire failed (${error.code})`);
+  return data?.engagement_id ?? null;
+}
+
 /** The creator sends evidence for one progress checkpoint of their hire. */
 export async function submitCheckpoint(
   hireCheckpointId: string,

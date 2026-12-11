@@ -2,7 +2,8 @@
 
 Written 2026-11-17 from how the product is built and decided today. **Nothing
 here has been reviewed by a lawyer, and none of it is live.** The live
-`/terms` and `/privacy` pages still show the old waitlist-only drafts.
+`/terms` and `/privacy` pages were rewritten on 2026-12-11 from how the
+product works then (without a draft banner), and are also unreviewed.
 
 | File | What it is |
 |---|---|

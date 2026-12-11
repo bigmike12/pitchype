@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 
 import { requireRole } from "@/lib/auth";
 import { getEngagementDetails } from "@/lib/db/applications";
@@ -10,7 +11,11 @@ import {
   parseOptionalDay,
   type EvidenceFormState,
 } from "@/lib/checkpoint-form";
-import { submitCheckpoint, submitKickoff } from "@/lib/db/checkpoints";
+import {
+  checkpointEngagementId,
+  submitCheckpoint,
+  submitKickoff,
+} from "@/lib/db/checkpoints";
 import { recordClickProof } from "@/lib/db/click-proofs";
 import { submitWork, withdrawFromEngagement } from "@/lib/db/submissions";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
@@ -35,6 +40,7 @@ import {
   type RateHireState,
 } from "@/lib/rate-hire";
 import { refusalText } from "@/lib/refusals";
+import { readHirePostsQuietly } from "@/lib/social-posts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -203,6 +209,8 @@ export async function submitWorkAction(
     return { status: "error", message: refusalText(result.reason) };
   }
   sendEmailsAfterResponse();
+  // The database has just checked the job is this creator's.
+  after(() => readHirePostsQuietly(() => engagementId, new Date()));
   return { status: "success", message: "Your work has been sent in." };
 }
 
@@ -434,6 +442,12 @@ export async function submitCheckpointAction(
     return evidenceRefusal(result.reason);
   }
   sendEmailsAfterResponse();
+  after(() =>
+    readHirePostsQuietly(
+      () => checkpointEngagementId(hireCheckpointId),
+      new Date(),
+    ),
+  );
   return { status: "success", message: EVIDENCE_SAVED };
 }
 

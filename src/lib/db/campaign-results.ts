@@ -1,16 +1,18 @@
 // Data access for a campaign's results: what the creators sent in, per hire,
-// from checkpoint evidence and final submissions. Read through the session, so
-// row level security gives a business only its own hires.
+// from checkpoint evidence and final submissions, and what was read from their
+// connected accounts. Read through the session, so row level security and
+// hire_post_figures() give a business only its own hires.
 
 import { parseMetrics, reportedWork } from "@/lib/checkpoints";
 import type { PaidHire } from "@/lib/campaign-results";
 import { createSessionClient } from "@/lib/supabase/server";
 
 import { listCampaignApplications } from "./applications";
+import { hirePostFigures } from "./social-posts";
 
 /**
- * A campaign's paid hires with everything their creators reported, or null for
- * a campaign this person can't see.
+ * A campaign's paid hires with everything their creators reported and what was
+ * read of their posts, or null for a campaign this person can't see.
  */
 export async function listPaidHires(
   campaignId: string,
@@ -36,6 +38,7 @@ export async function listPaidHires(
       paid.map((hire) => hire.id),
     );
   if (error) throw new Error(`campaign results lookup failed (${error.code})`);
+  const connected = await hirePostFigures(paid.map((hire) => hire.id));
 
   const reports = new Map(
     data.map((row) => [
@@ -67,5 +70,6 @@ export async function listPaidHires(
     businessFeeKobo: hire.businessFeeKobo,
     releasedKobo: hire.releasedKobo,
     reports: reports.get(hire.id) ?? [],
+    connected: connected.get(hire.id) ?? [],
   }));
 }

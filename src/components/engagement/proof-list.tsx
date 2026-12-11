@@ -3,7 +3,14 @@
 // because anyone can type any link; screenshots are signed URLs that stop
 // working after ten minutes.
 
-export function ProofLinks({ links }: { links: string[] }) {
+export function ProofLinks({
+  links,
+  notes,
+}: {
+  links: string[];
+  /** A line under a link, by the link; most have none. */
+  notes?: Record<string, string>;
+}) {
   if (links.length === 0) return null;
   return (
     <ul className="space-y-1">
@@ -17,6 +24,9 @@ export function ProofLinks({ links }: { links: string[] }) {
           >
             {link}
           </a>
+          {notes?.[link] && (
+            <p className="text-[0.8125rem] text-muted">{notes[link]}</p>
+          )}
         </li>
       ))}
     </ul>

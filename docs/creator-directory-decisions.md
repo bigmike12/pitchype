@@ -154,5 +154,24 @@ How it works is in CLAUDE.md §5, "Audience check".
   campaign can require "views fit the audience" (off by default). Only an
   actual flag excludes; creators with no figures, or too few posts, stay in.
 - **Recheck:** a creator can ask for a recheck of a checked platform, one open
-  request per platform and one per 7 days. The admin's next check answers
-  it, and the creator is told either way.
+  request per platform and one per 7 days. The next check answers it, an
+  admin's or a connected read (§7), and the creator is told either way.
+
+## 7. Connected accounts (2026-12-11)
+
+Design and reasons in `docs/superpowers/specs/2026-12-11-social-connect-design.md`
+(piece 2 of the audience check). How it works is in CLAUDE.md §5, "Connected
+accounts".
+
+- **Our own TikTok integration** (owner), not a creator-data service: no
+  monthly fee and no other company holding creator data.
+- **Optional.** An unconnected creator is treated exactly as before, and admin
+  checks carry on.
+- **For campaign results, only the posts a creator submits are read** (owner),
+  and a link is trusted only when TikTok returns the video to the creator's own
+  sign-in. Separately, an audience check reads their recent public videos and
+  keeps only the view counts of up to 10 from the last 90 days.
+- **A connected read is an ordinary audience check,** so the same cut-offs and
+  flag apply; one with too few videos can't clear a flag.
+- **Disconnecting deletes the tokens and keeps the figures already read:**
+  they record what was seen.

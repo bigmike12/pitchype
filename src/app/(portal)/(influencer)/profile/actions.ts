@@ -34,6 +34,7 @@ import {
 import { refreshHubOf } from "@/lib/db/hub";
 import { requestAudienceRecheck } from "@/lib/db/audience";
 import { requestVerification, submitVerification } from "@/lib/db/verification";
+import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { isUuid, text, type FormState } from "@/lib/form-data";
 import {
   nextImageVersion,
@@ -42,6 +43,9 @@ import {
 } from "@/lib/profile-photo";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { refusalText } from "@/lib/refusals";
+import { disconnectTiktok, readTiktokQuietly } from "@/lib/social-actions";
+import { readFailureText } from "@/lib/social-card";
+import { readTiktokAudience } from "@/lib/social-reads";
 import {
   deleteCover,
   deleteProfilePhoto,
@@ -57,6 +61,7 @@ export type PhotoState = FormState<"photo">;
 export type CoverState = FormState<"cover">;
 export type SampleState = FormState<SampleField | "image">;
 export type RecheckState = FormState<never>;
+export type SocialState = FormState<never>;
 
 const SAVE_FAILED =
   "We couldn’t save that just now. Please try again in a minute.";
@@ -163,7 +168,7 @@ export async function requestAudienceRecheckAction(
   _previous: RecheckState,
   form: FormData,
 ): Promise<RecheckState> {
-  await requireRole("influencer");
+  const user = await requireRole("influencer");
   const platform = text(form, "platform");
   if (!isPlatform(platform)) return { status: "error", message: SAVE_FAILED };
   try {
@@ -175,11 +180,67 @@ export async function requestAudienceRecheckAction(
     logFailure("audience recheck", error);
     return { status: "error", message: SAVE_FAILED };
   }
+  // A connected TikTok account is read at once, which answers the request. If
+  // it can't be, the request stays open for an admin.
+  const answered =
+    platform === "tiktok" &&
+    (await readTiktokQuietly(user.id, { ignoreDailyLimit: true }));
+  if (answered) sendEmailsAfterResponse();
   refresh();
   return {
     status: "success",
-    message: "Recheck requested. We’ll let you know when it’s done.",
+    message: answered
+      ? "We’ve read your latest figures from TikTok."
+      : "Recheck requested. We’ll let you know when it’s done.",
   };
+}
+
+// Connected TikTok ----------------------------------------------------------------------
+
+// The once-a-day limit counts only reads that wrote a check, and two presses
+// can both pass it; this caps how often one person makes us call TikTok.
+const isSocialReadRateLimited = createRateLimiter({
+  name: "social-read",
+  maxAttempts: 5,
+  windowMs: 60 * 60 * 1000,
+});
+
+const SOCIAL_FAILED = readFailureText("unavailable");
+
+export async function updateSocialFiguresAction(): Promise<SocialState> {
+  const user = await requireRole("influencer");
+  try {
+    if (await isSocialReadRateLimited(user.id)) {
+      return {
+        status: "error",
+        message: "That’s a lot of tries. Wait an hour, then try again.",
+      };
+    }
+    const result = await readTiktokAudience(user.id, new Date());
+    if (!result.ok) {
+      // The connection may now need reconnecting, or be gone.
+      refresh();
+      return { status: "error", message: readFailureText(result.reason) };
+    }
+  } catch (error) {
+    logSocialFailure("figures", error);
+    return { status: "error", message: SOCIAL_FAILED };
+  }
+  sendEmailsAfterResponse();
+  refresh();
+  return { status: "success", message: "Figures updated." };
+}
+
+export async function disconnectSocialAction(): Promise<SocialState> {
+  const user = await requireRole("influencer");
+  try {
+    await disconnectTiktok(user.id, new Date());
+  } catch (error) {
+    logSocialFailure("disconnect", error);
+    return { status: "error", message: SOCIAL_FAILED };
+  }
+  refresh();
+  return { status: "success", message: "TikTok disconnected." };
 }
 
 export async function setPublishedAction(form: FormData): Promise<void> {
@@ -483,6 +544,14 @@ function valuesOf(form: FormData): PlatformState["values"] {
     handle: text(form, "handle").trim(),
     followerRange: text(form, "followerRange"),
   };
+}
+
+// The name only: nothing from TikTok or a stored token may reach the log.
+function logSocialFailure(what: string, error: unknown) {
+  console.error(
+    `profile: tiktok ${what} failed`,
+    error instanceof Error ? error.name : "NonError",
+  );
 }
 
 function logFailure(what: string, error: unknown) {

@@ -92,6 +92,7 @@ export function CheckpointList({
   canSend,
   kickoffAction,
   checkpointAction,
+  linkNotes,
 }: {
   rows: HireCheckpoint[];
   viewer: "creator" | "business" | "admin";
@@ -105,6 +106,8 @@ export function CheckpointList({
   canSend: boolean;
   kickoffAction?: Action;
   checkpointAction?: Action;
+  /** Creator's page only: a line under a link, by the link. */
+  linkNotes?: Record<string, string>;
 }) {
   const nextId = nextRowId(rows);
   const steps = numberRows(rows).map((row) => {
@@ -261,6 +264,7 @@ export function CheckpointList({
                     entry={entry}
                     kickoff={row.kind === "kickoff"}
                     viewer={viewer}
+                    linkNotes={linkNotes}
                   />
                 ))}
 
@@ -330,10 +334,12 @@ function Evidence({
   entry,
   kickoff,
   viewer,
+  linkNotes,
 }: {
   entry: CheckpointEvidenceView;
   kickoff: boolean;
   viewer: "creator" | "business" | "admin";
+  linkNotes?: Record<string, string>;
 }) {
   return (
     <div className="space-y-2 rounded-xl bg-surface p-3 ring-1 ring-hairline">
@@ -352,7 +358,7 @@ function Evidence({
       {entry.note && (
         <p className="whitespace-pre-line text-body">{entry.note}</p>
       )}
-      <ProofLinks links={entry.links} />
+      <ProofLinks links={entry.links} notes={linkNotes} />
       <ProofShots files={entry.files} label="checkpoint" />
       {entry.metrics && (
         <div>

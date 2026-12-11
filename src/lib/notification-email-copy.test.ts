@@ -513,3 +513,16 @@ test("rating emails call it a hire for businesses and a job for creators", () =>
     assert.doesNotMatch(creator, /\bhires?\b/, `${kind} creator`);
   }
 });
+
+test("a reconnect email says what to do and that nothing else changed", () => {
+  const copy = describeEmail(
+    row("social_needs_reconnect", { platform: "tiktok" }),
+    "influencer",
+  )!;
+  assert.equal(copy.subject, "Your TikTok connection needs you");
+  assert.equal(copy.button, "Reconnect TikTok");
+  assert.equal(copy.href, "/profile#platforms");
+  assert.match(all(copy), /keep your figures up to date/);
+  assert.match(all(copy), /campaigns and applications are not affected/);
+  assert.doesNotMatch(all(copy), /token|error|refused|expired/i);
+});

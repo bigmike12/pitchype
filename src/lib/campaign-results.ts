@@ -1,11 +1,21 @@
 // How the creators on a fixed-price campaign are doing, from what they sent in
 // (checkpoint evidence and final submissions), and the same as CSV. Figures are
 // the creator's own readings of a platform's analytics on a day, so a later
-// reading replaces an earlier one; they are never added together. No
-// framework imports, so node tests cover it.
+// reading replaces an earlier one; they are never added together. Where every
+// TikTok link on a hire was read from the creator's connected account, those
+// readings stand in for the TikTok views, likes, comments and shares they
+// reported: self-reported figures are per platform, not per post, so part of
+// them can't be replaced. No framework imports, so node tests cover it.
 
-import { METRIC_KEYS, type MetricKey, type Metrics } from "./checkpoints.ts";
+import {
+  METRIC_KEYS,
+  lagosDate,
+  type MetricKey,
+  type Metrics,
+} from "./checkpoints.ts";
 import { koboToNairaString, textCell } from "./ledger-csv.ts";
+import { submittedReadings, type PostReading } from "./post-readings.ts";
+import { isTikTokLink, tiktokVideoId } from "./social-links.ts";
 
 export type PaidHire = {
   engagementId: string;
@@ -21,6 +31,8 @@ export type PaidHire = {
     createdAt: string;
     links: string[];
   }[];
+  /** Latest readings from the creator's connected account. */
+  connected: PostReading[];
 };
 
 export type Figures = Partial<Record<MetricKey, number>>;
@@ -30,9 +42,13 @@ export type ResultRow = {
   creatorName: string;
   status: string;
   figures: Figures;
-  /** The latest day any figure was captured; null with no figures. */
+  /** The latest day any figure was captured or read; null with no figures. */
   asOf: string | null;
   links: string[];
+  /** Where `figures` came from; "mixed" is connected and self-reported. */
+  source: "connected" | "self-reported" | "mixed";
+  /** Posts sent in that were read, whether or not `figures` uses them. */
+  connectedPosts: PostReading[];
   /** What the business paid for this creator; null once refunded. */
   spentKobo: number | null;
   costPerThousandKobo: number | null;
@@ -74,8 +90,8 @@ function add(into: Figures, figures: Figures) {
   }
 }
 
-/** The latest reading of each figure on each platform, added across platforms. */
-function latestFigures(reports: PaidHire["reports"]) {
+/** The latest self-reported reading of each figure on each platform. */
+function latestReported(reports: PaidHire["reports"]) {
   // Oldest first, so each later reading overwrites the one before.
   const ordered = [...reports].sort(
     (a, b) =>
@@ -91,31 +107,80 @@ function latestFigures(reports: PaidHire["reports"]) {
       platforms.set(platform, { ...platforms.get(platform), ...figures });
     }
   }
-  const total: Figures = {};
-  for (const figures of platforms.values()) add(total, figures);
-  return { figures: total, asOf };
+  return { platforms, asOf };
+}
+
+// What a connected read gives; every other figure stays self-reported.
+const CONNECTED_KEYS = ["views", "likes", "comments", "shares"] as const;
+
+/** True when there is a TikTok link and every one of them was read. */
+function allTikTokRead(links: string[], posts: PostReading[]): boolean {
+  const read = new Set<string | null>(posts.map((p) => p.postId));
+  const tiktok = links.filter(isTikTokLink);
+  // A link with no video ID gives null, which is never in `read`.
+  return tiktok.length > 0 && tiktok.every((l) => read.has(tiktokVideoId(l)));
+}
+
+/** A hire's figures, added across platforms, and where they came from. */
+function hireFigures(
+  reports: PaidHire["reports"],
+  links: string[],
+  posts: PostReading[],
+): Pick<ResultRow, "figures" | "asOf" | "source"> {
+  const { platforms, asOf } = latestReported(reports);
+  const connected = allTikTokRead(links, posts);
+  if (connected) {
+    for (const [platform, reported] of platforms) {
+      if (platform.toLowerCase() !== "tiktok") continue;
+      for (const key of CONNECTED_KEYS) delete reported[key];
+    }
+  }
+  const figures: Figures = {};
+  for (const reported of platforms.values()) add(figures, reported);
+  if (!connected) return { figures, asOf, source: "self-reported" };
+
+  const ownLeft = Object.keys(figures).length > 0;
+  for (const { views, likes, comments, shares } of posts) {
+    add(figures, { views, likes, comments, shares });
+  }
+  const readOn = lagosDate(
+    new Date(Math.max(...posts.map((p) => Date.parse(p.readAt)))),
+  );
+  return {
+    figures,
+    asOf: ownLeft && asOf && asOf > readOn ? asOf : readOn,
+    source: ownLeft ? "mixed" : "connected",
+  };
 }
 
 const hasFigures = (row: ResultRow) => Object.keys(row.figures).length > 0;
 
 export function campaignResults(hires: PaidHire[]): CampaignResultsData {
   const rows = hires.map((hire): ResultRow => {
-    const { figures, asOf } = latestFigures(hire.reports);
+    const oldestFirst = [...hire.reports].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+    const links = [...new Set(oldestFirst.flatMap((r) => r.links))];
+    const connectedPosts = submittedReadings(links, hire.connected);
+    const { figures, asOf, source } = hireFigures(
+      hire.reports,
+      links,
+      connectedPosts,
+    );
     const spentKobo =
       hire.status === "refunded"
         ? null
         : (hire.releasedKobo ?? hire.agreedPriceKobo) +
           (hire.businessFeeKobo ?? 0);
-    const oldestFirst = [...hire.reports].sort((a, b) =>
-      a.createdAt.localeCompare(b.createdAt),
-    );
     return {
       engagementId: hire.engagementId,
       creatorName: hire.creatorName,
       status: hire.status,
       figures,
       asOf,
-      links: [...new Set(oldestFirst.flatMap((r) => r.links))],
+      links,
+      source,
+      connectedPosts,
       spentKobo,
       costPerThousandKobo:
         spentKobo === null ? null : costPerThousand(spentKobo, figures.views),
@@ -156,6 +221,7 @@ const HEADER = [
   "Spent (NGN)",
   "Cost per 1000 views (NGN)",
   "Figures as of",
+  "Source",
   "Posts",
 ].join(",");
 
@@ -172,6 +238,7 @@ export function resultsToCsv(rows: ResultRow[]): string {
       money(r.spentKobo),
       money(r.costPerThousandKobo),
       textCell(r.asOf),
+      hasFigures(r) ? r.source : "",
       textCell(r.links.join(" ")),
     ].join(","),
   );
