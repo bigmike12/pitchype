@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, test } from "node:test";
 
 import type { Result } from "./db/refusal.ts";
+import { SocialCryptoError } from "./social-crypto.ts";
 import {
   matchPosts,
   readHirePosts,
@@ -418,11 +419,44 @@ describe("runSocialReads", () => {
     assert.ok(!logged.join(" ").includes(ACCESS));
   });
 
-  it("counts a skipped hire as neither read nor failed", async () => {
-    const { deps } = job({
-      a: { read: 0, unmatched: 0, skipped: "not_connected" },
+  for (const skipped of [
+    "not_connected",
+    "needs_reconnect",
+    "not_configured",
+    "engagement_locked",
+    "no_such_engagement",
+  ] as const) {
+    it(`counts a hire skipped as ${skipped} as neither`, async () => {
+      const { deps } = job({ a: { read: 0, unmatched: 0, skipped } });
+      assert.deepEqual(await runSocialReads(NOW, deps), {
+        hires: 0,
+        failed: 0,
+      });
     });
-    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 0, failed: 0 });
+  }
+
+  it("counts a hire it couldn't read as failed, and carries on", async () => {
+    const { deps, seen } = job({
+      a: { read: 0, unmatched: 0, skipped: "unavailable" },
+      b: done,
+    });
+    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 1, failed: 1 });
+    assert.deepEqual(seen, ["a", "b"]);
+  });
+
+  it("counts a stored token that can't be opened as failed", async () => {
+    const { deps: hire, calls } = fake();
+    hire.readStoredConnection = async () => {
+      throw new SocialCryptoError("fixed text");
+    };
+    const result = await runSocialReads(NOW, {
+      configured: () => true,
+      dueHires: async () => ["a"],
+      readHirePosts: (engagementId, now) =>
+        readHirePosts(engagementId, now, hire),
+    });
+    assert.deepEqual(result, { hires: 0, failed: 1 });
+    assert.deepEqual([calls.queries, calls.written], [[], []]);
   });
 
   it("does nothing where TikTok isn't set up", async () => {

@@ -243,7 +243,9 @@ async function realReadsDeps(): Promise<SocialReadsDeps> {
 
 /**
  * The daily job: one hire at a time, and one failing never stops the rest.
- * `hires` counts those read; a skipped hire is in neither count.
+ * `hires` counts those read. A hire that couldn't be read ("unavailable": TikTok
+ * didn't answer, or a stored token can't be opened) is `failed`, so the job
+ * never reports success for it. Any other skip is in neither count.
  */
 export async function runSocialReads(
   now: Date,
@@ -256,6 +258,8 @@ export async function runSocialReads(
     try {
       const { skipped } = await d.readHirePosts(engagementId, now);
       if (skipped === null) result.hires += 1;
+      // Already logged, with its step, where the read gave up.
+      else if (skipped === "unavailable") result.failed += 1;
     } catch (error) {
       result.failed += 1;
       console.error("tiktok post read failed: job", errorName(error));
