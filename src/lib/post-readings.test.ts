@@ -68,17 +68,26 @@ test("no not-matched line once nothing more will be read", () => {
 });
 
 test("a reading is expected only on a running hire with a working connection", () => {
-  const working = [{ platform: "tiktok", status: "connected" }] as const;
+  const working = {
+    platform: "tiktok" as const,
+    status: "connected" as const,
+    scopes: ["user.info.basic", "video.list"],
+  };
   for (const status of ["in_progress", "submitted", "denied"]) {
-    assert.equal(expectsReading(status, [...working]), true);
+    assert.equal(expectsReading(status, [working]), true);
   }
   for (const status of ["funded", "disputed", "accepted", "refunded"]) {
-    assert.equal(expectsReading(status, [...working]), false);
+    assert.equal(expectsReading(status, [working]), false);
   }
   assert.equal(expectsReading("in_progress", []), false);
   assert.equal(
+    expectsReading("in_progress", [{ ...working, status: "needs_reconnect" }]),
+    false,
+  );
+  // Connected, but the video list was declined: nothing will ever be read.
+  assert.equal(
     expectsReading("in_progress", [
-      { platform: "tiktok", status: "needs_reconnect" },
+      { ...working, scopes: ["user.info.basic"] },
     ]),
     false,
   );

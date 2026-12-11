@@ -44,15 +44,20 @@ export function readAgo(readAt: string, now: Date): string {
 
 /**
  * Whether a hire's unread links could still be read: it is running and the
- * creator's TikTok connection works.
+ * creator's TikTok connection works and may list their videos.
  */
 export function expectsReading(
   hireStatus: string,
-  connections: Pick<OwnSocialConnection, "platform" | "status">[],
+  connections: Pick<OwnSocialConnection, "platform" | "status" | "scopes">[],
 ): boolean {
   return (
     ["in_progress", "submitted", "denied"].includes(hireStatus) &&
-    connections.some((c) => c.platform === "tiktok" && c.status === "connected")
+    connections.some(
+      (c) =>
+        c.platform === "tiktok" &&
+        c.status === "connected" &&
+        c.scopes.includes("video.list"),
+    )
   );
 }
 
