@@ -3225,6 +3225,72 @@ export type Database = {
           },
         ]
       }
+      social_connections: {
+        Row: {
+          access_expires_at: string
+          access_token_enc: string
+          connected_at: string
+          external_id: string
+          handle: string
+          last_error: string | null
+          last_read_at: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          refresh_expires_at: string
+          refresh_token_enc: string
+          scopes: string[]
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_expires_at: string
+          access_token_enc: string
+          connected_at?: string
+          external_id: string
+          handle: string
+          last_error?: string | null
+          last_read_at?: string | null
+          platform: Database["public"]["Enums"]["social_platform"]
+          refresh_expires_at: string
+          refresh_token_enc: string
+          scopes?: string[]
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_expires_at?: string
+          access_token_enc?: string
+          connected_at?: string
+          external_id?: string
+          handle?: string
+          last_error?: string | null
+          last_read_at?: string | null
+          platform?: Database["public"]["Enums"]["social_platform"]
+          refresh_expires_at?: string
+          refresh_token_enc?: string
+          scopes?: string[]
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "social_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       submissions: {
         Row: {
           captured_on: string | null
@@ -3997,6 +4063,13 @@ export type Database = {
       delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
+      delete_social_connection: {
+        Args: {
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
+        Returns: undefined
+      }
       deliverable_kind_allowed: {
         Args: {
           kind: Database["public"]["Enums"]["deliverable_kind"]
@@ -4355,6 +4428,14 @@ export type Database = {
         Returns: string
       }
       mark_notifications_read: { Args: { ids?: string[] }; Returns: number }
+      mark_social_needs_reconnect: {
+        Args: {
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          reason: string
+        }
+        Returns: undefined
+      }
       median_views: { Args: { views: number[] }; Returns: number }
       move_rate_line: {
         Args: { dir: string; line: string }
@@ -4483,6 +4564,18 @@ export type Database = {
           reply: string
           reply_editable: boolean
           stars: number
+        }[]
+      }
+      own_social_connections: {
+        Args: never
+        Returns: {
+          connected_at: string
+          handle: string
+          last_error: string
+          last_read_at: string
+          platform: Database["public"]["Enums"]["social_platform"]
+          scopes: string[]
+          status: string
         }[]
       }
       pay_creator_debt: { Args: never; Returns: Json }
@@ -4817,6 +4910,20 @@ export type Database = {
         Returns: undefined
       }
       save_hub_links: { Args: { links: Json }; Returns: undefined }
+      save_social_connection: {
+        Args: {
+          access_enc: string
+          access_expires: string
+          account_handle: string
+          account_id: string
+          creator: string
+          granted_scopes: string[]
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          refresh_enc: string
+          refresh_expires: string
+        }
+        Returns: undefined
+      }
       screening_facts: { Args: { person: string }; Returns: Json }
       screening_state: { Args: { person: string }; Returns: string }
       search_creators: {
@@ -5043,6 +5150,17 @@ export type Database = {
         Returns: number
       }
       unread_message_count: { Args: never; Returns: number }
+      update_social_tokens: {
+        Args: {
+          access_enc: string
+          access_expires: string
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+          refresh_enc: string
+          refresh_expires: string
+        }
+        Returns: undefined
+      }
       valid_metrics: { Args: { m: Json }; Returns: boolean }
       valid_metrics_entry: { Args: { entry: Json }; Returns: boolean }
       valid_proposed_price: { Args: { price: number }; Returns: boolean }

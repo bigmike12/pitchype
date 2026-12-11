@@ -1,0 +1,147 @@
+// Data access for connected social accounts (migration 20261211100000). This
+// is the only code that handles the sealed tokens: it seals them on the way in
+// and opens them on the way out. A creator reads their own status through
+// their session; everything else is the service role, so every userId here
+// must come from the session or from our own rows, never from a request.
+//
+// A database error is reported by its code only: the details of a failed
+// constraint can quote the row, sealed tokens included.
+
+import { openToken, sealToken } from "@/lib/social-crypto";
+import {
+  mapOwnConnection,
+  mapStored,
+  type OwnSocialConnection,
+  type SocialPlatform,
+  type StoredConnection,
+} from "@/lib/social-rows";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createSessionClient } from "@/lib/supabase/server";
+
+import { refused, type Result } from "./refusal";
+
+export type { OwnSocialConnection, SocialPlatform, StoredConnection };
+
+/** The signed-in creator's connections, without tokens. */
+export async function ownSocialConnections(): Promise<OwnSocialConnection[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("own_social_connections");
+  if (error) throw new Error(`own social connections failed (${error.code})`);
+  return data.map(mapOwnConnection);
+}
+
+/** One creator's connection with its tokens opened; null if there is none. */
+export async function readStoredConnection(
+  userId: string,
+  platform: SocialPlatform,
+): Promise<StoredConnection | null> {
+  const { data, error } = await createAdminClient()
+    .from("social_connections")
+    .select(
+      "user_id, platform, external_id, handle, scopes, status, access_token_enc, refresh_token_enc, access_expires_at, refresh_expires_at, last_read_at",
+    )
+    .eq("user_id", userId)
+    .eq("platform", platform)
+    .maybeSingle();
+  if (error) throw new Error(`read social connection failed (${error.code})`);
+  return data === null ? null : mapStored(data, openToken);
+}
+
+/**
+ * Connects, or reconnects, a creator's account. Refused with
+ * handle_not_verified or account_connected_elsewhere.
+ */
+export async function saveSocialConnection(input: {
+  userId: string;
+  platform: SocialPlatform;
+  externalId: string;
+  handle: string;
+  scopes: string[];
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresAt: Date;
+  refreshExpiresAt: Date;
+}): Promise<Result<void>> {
+  const { error } = await createAdminClient().rpc("save_social_connection", {
+    creator: input.userId,
+    on_platform: input.platform,
+    account_id: input.externalId,
+    account_handle: input.handle,
+    granted_scopes: input.scopes,
+    access_enc: sealToken(input.accessToken),
+    refresh_enc: sealToken(input.refreshToken),
+    access_expires: input.accessExpiresAt.toISOString(),
+    refresh_expires: input.refreshExpiresAt.toISOString(),
+  });
+  if (error) {
+    // The function turns its own unique violation into the refusal; this
+    // covers one that reaches us raw.
+    if (error.code === "23505") {
+      return { ok: false, reason: "account_connected_elsewhere" };
+    }
+    return refused(error, "save social connection");
+  }
+  return { ok: true, value: undefined };
+}
+
+/**
+ * Stores the pair a refresh returned. Throws if it wasn't stored, including
+ * when the account was disconnected while TikTok was answering.
+ */
+export async function saveRefreshedTokens(
+  userId: string,
+  platform: SocialPlatform,
+  accessToken: string,
+  refreshToken: string,
+  accessExpiresAt: Date,
+  refreshExpiresAt: Date,
+): Promise<void> {
+  const { error } = await createAdminClient().rpc("update_social_tokens", {
+    creator: userId,
+    on_platform: platform,
+    access_enc: sealToken(accessToken),
+    refresh_enc: sealToken(refreshToken),
+    access_expires: accessExpiresAt.toISOString(),
+    refresh_expires: refreshExpiresAt.toISOString(),
+  });
+  if (error) throw new Error(`save refreshed tokens failed (${error.code})`);
+}
+
+/** `code` is a short one of ours (a-z, 0-9 and _), never a provider message. */
+export async function markNeedsReconnect(
+  userId: string,
+  platform: SocialPlatform,
+  code: string,
+): Promise<void> {
+  const { error } = await createAdminClient().rpc(
+    "mark_social_needs_reconnect",
+    { creator: userId, on_platform: platform, reason: code },
+  );
+  if (error) throw new Error(`mark needs reconnect failed (${error.code})`);
+}
+
+/** Deletes the stored tokens. Does nothing if there is no connection. */
+export async function disconnectSocialConnection(
+  userId: string,
+  platform: SocialPlatform,
+): Promise<void> {
+  const { error } = await createAdminClient().rpc("delete_social_connection", {
+    creator: userId,
+    on_platform: platform,
+  });
+  if (error) throw new Error(`disconnect failed (${error.code})`);
+}
+
+/** The one column the service role may write directly. */
+export async function touchLastRead(
+  userId: string,
+  platform: SocialPlatform,
+  at: Date,
+): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("social_connections")
+    .update({ last_read_at: at.toISOString() })
+    .eq("user_id", userId)
+    .eq("platform", platform);
+  if (error) throw new Error(`touch last read failed (${error.code})`);
+}

@@ -142,3 +142,9 @@ test("rating refusals say what went wrong", () => {
   assert.match(refusalText("rating_not_revealed"), /revealed/);
   assert.equal(refusalText("no_such_report"), "That report is already closed.");
 });
+
+test("the connected account refusals have words", () => {
+  for (const reason of ["handle_not_verified", "account_connected_elsewhere"]) {
+    assert.ok(isRefusal(reason), reason);
+  }
+});
