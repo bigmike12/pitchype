@@ -499,6 +499,7 @@ git commit -m "Add the TikTok boundary: sign-in, account, and video list"
 - `node --test` cannot resolve `@/` imports. Put the pure row mappers and their types in `src/lib/social-rows.ts` (relative `.ts` imports only) with the test in `src/lib/social-rows.test.ts`; `src/lib/db/social.ts` imports them.
 - `saveSocialConnection` returns the refusal codes `handle_not_verified` and `account_connected_elsewhere` (also map a unique violation 23505 to the latter).
 - From Task 3 as built: the service role may only select the table and update `last_read_at` directly (everything else goes through the functions); `last_error` must match `^[a-z0-9_]{1,64}$`. Read the migration `20261211100000_social_connections.sql` for the exact signatures.
+- Database errors: throw or return `error.code` only, never `message`, `details` or the error object (a constraint failure can carry part of a sealed token in `details`).
 - Add the new functions' types to `src/types/database.ts` by hand in the repo's generated style if types can't be regenerated, so `tsc` passes.
 
 **Files:**
