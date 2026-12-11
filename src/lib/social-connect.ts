@@ -5,17 +5,12 @@
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
+import { TIKTOK_SCOPES } from "./tiktok.ts";
+
 export const CONNECT_COOKIE = "pit_tiktok_connect";
 export const CONNECT_TTL_SECONDS = 600;
 
 const RANDOM_BYTES = 32;
-
-const ALL_SCOPES = [
-  "user.info.basic",
-  "user.info.profile",
-  "user.info.stats",
-  "video.list",
-];
 
 type ConnectState = { state: string; verifier: string };
 
@@ -26,7 +21,10 @@ export function newConnectState(): ConnectState {
   };
 }
 
-export function serialiseConnectState({ state, verifier }: ConnectState): string {
+export function serialiseConnectState({
+  state,
+  verifier,
+}: ConnectState): string {
   return JSON.stringify({ state, verifier });
 }
 
@@ -67,7 +65,7 @@ export function connectionStatusText(
   if (status === "needs_reconnect") {
     return "Reconnect TikTok to keep figures up to date";
   }
-  if (!ALL_SCOPES.every((scope) => scopes.includes(scope))) {
+  if (!TIKTOK_SCOPES.every((scope) => scopes.includes(scope))) {
     return "Connected, but TikTok didn't share follower and view figures";
   }
   return "Connected";
