@@ -1073,6 +1073,18 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "Read our answer",
       };
 
+    case "social_needs_reconnect":
+      return {
+        subject: "Your TikTok connection needs you",
+        blocks: [
+          p("We can no longer read your TikTok account."),
+          p(
+            "Reconnect TikTok to keep your figures up to date. Your campaigns and applications are not affected.",
+          ),
+        ],
+        button: "Reconnect TikTok",
+      };
+
     // Audience checks: a gap between views and followers, never why ----------
     case "audience_flagged": {
       const platform = platformLabel(d.platform);

@@ -44,6 +44,7 @@ export type TokenDeps = {
     userId: string,
     platform: "tiktok",
     code: string,
+    seenAccessExpiresAt: Date,
   ) => Promise<void>;
 };
 
@@ -112,7 +113,12 @@ export async function connectedAccessToken(
     return using(connection);
   }
   if (connection.refreshExpiresAt.getTime() <= now.getTime()) {
-    await d.markNeedsReconnect(userId, "tiktok", "refresh_expired");
+    await d.markNeedsReconnect(
+      userId,
+      "tiktok",
+      "refresh_expired",
+      connection.accessExpiresAt,
+    );
     return { ok: false, reason: "needs_reconnect" };
   }
 
@@ -130,7 +136,14 @@ export async function connectedAccessToken(
     if (current.connection.refreshToken !== connection.refreshToken) {
       return using(current.connection);
     }
-    await d.markNeedsReconnect(userId, "tiktok", "refresh_refused");
+    // The expiry from before the refresh: if anything has replaced the tokens
+    // since, the database leaves the connection alone.
+    await d.markNeedsReconnect(
+      userId,
+      "tiktok",
+      "refresh_refused",
+      connection.accessExpiresAt,
+    );
     return { ok: false, reason: "needs_reconnect" };
   }
 

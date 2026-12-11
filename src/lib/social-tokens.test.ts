@@ -60,6 +60,7 @@ function fakes(script: Script = {}) {
   const calls: string[] = [];
   const reads = script.reads ?? [stored()];
   let read = 0;
+  const marked: Date[] = [];
   const deps: TokenDeps = {
     readStoredConnection: async (userId, platform) => {
       calls.push(`read ${userId} ${platform}`);
@@ -77,11 +78,12 @@ function fakes(script: Script = {}) {
       calls.push(`save ${access} ${refresh}`);
       if (script.save) throw script.save;
     },
-    markNeedsReconnect: async (_userId, _platform, code) => {
+    markNeedsReconnect: async (_userId, _platform, code, seen) => {
       calls.push(`mark ${code}`);
+      marked.push(seen);
     },
   };
-  return { deps, calls };
+  return { deps, calls, marked };
 }
 
 const refused = () => new TikTokError("no", "refused", 400);
@@ -164,7 +166,10 @@ describe("connectedAccessToken", () => {
 
   it("marks the connection when a refresh is refused", async () => {
     const connection = stored({ accessExpiresAt: minutes(1) });
-    const { deps, calls } = fakes({ reads: [connection], refresh: refused() });
+    const { deps, calls, marked } = fakes({
+      reads: [connection],
+      refresh: refused(),
+    });
     assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
       ok: false,
       reason: "needs_reconnect",
@@ -175,6 +180,21 @@ describe("connectedAccessToken", () => {
       read,
       "mark refresh_refused",
     ]);
+    assert.deepEqual(marked, [minutes(1)]);
+  });
+
+  // The database changes the row only while it still has this expiry, so the
+  // value must be the one seen before TikTok was asked, not a later read's.
+  it("marks against the expiry it saw before asking TikTok", async () => {
+    const { deps, marked } = fakes({
+      reads: [
+        stored({ accessExpiresAt: minutes(1) }),
+        stored({ accessExpiresAt: minutes(60 * 24) }),
+      ],
+      refresh: refused(),
+    });
+    await connectedAccessToken("creator-1", NOW, deps);
+    assert.deepEqual(marked, [minutes(1)]);
   });
 
   it("uses the stored token when another process had already refreshed", async () => {
@@ -221,7 +241,7 @@ describe("connectedAccessToken", () => {
   }
 
   it("marks the connection when the refresh token has expired", async () => {
-    const { deps, calls } = fakes({
+    const { deps, calls, marked } = fakes({
       reads: [
         stored({
           accessExpiresAt: minutes(-60),
@@ -234,6 +254,7 @@ describe("connectedAccessToken", () => {
       reason: "needs_reconnect",
     });
     assert.deepEqual(calls, [read, "mark refresh_expired"]);
+    assert.deepEqual(marked, [minutes(-60)]);
   });
 
   it("says not_connected when the creator disconnected during the refresh", async () => {

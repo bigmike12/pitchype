@@ -1,5 +1,6 @@
 -- Proves the connected social accounts from 20261211100000_social_connections:
 -- that only the server can read the sealed tokens or change a connection, that
+-- the creator is told once when it stops working (20261211100400), that
 -- a connection is saved only for the creator's own verified handle, and that
 -- one account is held by one creator.
 -- Run with: supabase test db
@@ -7,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(43);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Bayo and Chidi are creators with a verified TikTok (bayocooks, chidistyles);
@@ -63,7 +64,7 @@ select ok(
        'public.save_social_connection(uuid, public.social_platform, text, text, text[], text, text, timestamptz, timestamptz)',
        'public.delete_social_connection(uuid, public.social_platform)',
        'public.update_social_tokens(uuid, public.social_platform, text, text, timestamptz, timestamptz)',
-       'public.mark_social_needs_reconnect(uuid, public.social_platform, text)'
+       'public.mark_social_needs_reconnect(uuid, public.social_platform, text, timestamptz)'
      ]) as f),
   'only the server may change a connection');
 
@@ -155,21 +156,77 @@ select throws_ok(
              'v1:a', 'v1:r', now(), now()) $$,
   '42501', null, 'the server cannot insert directly');
 
--- Needing a reconnect, and refreshing ---------------------------------------------
+-- Needing a reconnect --------------------------------------------------------------
+-- Bayo's connection is 'connected', its access token expiring at
+-- 2027-01-01 00:00:00+00. A mark changes it only from exactly that state.
+
+select throws_ok(
+  $$ select public.mark_social_needs_reconnect(
+       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'invalid token act.abc123',
+       '2027-01-01 00:00:00+00') $$,
+  '23514', null, 'last_error holds a short code, never a provider''s message');
 
 select lives_ok(
   $$ select public.mark_social_needs_reconnect(
-       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused') $$,
+       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused',
+       '2027-01-01 00:00:00.001+00') $$,
+  'a mark made against another expiry is accepted');
+
+reset role;
+select results_eq(
+  $$ select c.status, c.last_error,
+            (select count(*)::int from public.notifications n
+              where n.kind::text = 'social_needs_reconnect')
+       from public.social_connections c
+      where c.user_id = '00000000-0000-0000-0000-0000000c0002' $$,
+  $$ values ('connected', null::text, 0) $$,
+  'but a stale expiry changes nothing and tells nobody');
+set local role service_role;
+
+select lives_ok(
+  $$ select public.mark_social_needs_reconnect(
+       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused',
+       '2027-01-01 00:00:00+00') $$,
   'the server marks a connection');
 select results_eq(
   $$ select status, last_error from public.social_connections
       where user_id = '00000000-0000-0000-0000-0000000c0002' $$,
   $$ values ('needs_reconnect', 'refresh_refused') $$,
   'as needing a reconnect, with the code');
+
+reset role;
+select results_eq(
+  $$ select user_id, data, email_due_at is not null from public.notifications
+      where kind::text = 'social_needs_reconnect' $$,
+  $$ values ('00000000-0000-0000-0000-0000000c0002'::uuid,
+             '{"platform": "tiktok"}'::jsonb, true) $$,
+  'and tells the creator, and only the creator, by email too');
+set local role service_role;
+
+select lives_ok(
+  $$ select public.mark_social_needs_reconnect(
+       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_expired',
+       '2027-01-01 00:00:00+00') $$,
+  'marking it again is accepted');
+
+reset role;
+select results_eq(
+  $$ select c.last_error,
+            (select count(*)::int from public.notifications n
+              where n.kind::text = 'social_needs_reconnect')
+       from public.social_connections c
+      where c.user_id = '00000000-0000-0000-0000-0000000c0002' $$,
+  $$ values ('refresh_refused', 1) $$,
+  'but changes nothing and sends no second notice');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-0000000c0002"}';
 select throws_ok(
   $$ select public.mark_social_needs_reconnect(
-       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'invalid token act.abc123') $$,
-  '23514', null, 'last_error holds a short code, never a provider''s message');
+       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused',
+       '2027-01-01 00:00:00+00') $$,
+  '42501', 'permission denied for function mark_social_needs_reconnect',
+  'a creator cannot mark a connection, even their own');
 
 -- Reading, as people --------------------------------------------------------------
 
@@ -227,7 +284,18 @@ select throws_ok(
 
 -- Reconnecting replaces the row ------------------------------------------------------
 
-select public.mark_social_needs_reconnect('00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused');
+-- The refresh gave the token a new expiry. The app only knows it to the
+-- millisecond (a JavaScript date), so that is all a mark has to match.
+select public.update_social_tokens(
+  '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'v1:access-2', 'v1:refresh-2',
+  '2027-02-01 00:00:00.123456+00', '2027-07-01 00:00:00+00');
+select public.mark_social_needs_reconnect(
+  '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused',
+  '2027-02-01 00:00:00.123+00');
+select is(
+  (select status from public.social_connections
+    where user_id = '00000000-0000-0000-0000-0000000c0002'),
+  'needs_reconnect', 'an expiry that matches to the millisecond is the one the app saw');
 select lives_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'ext-1', 'bayocooks',
@@ -251,7 +319,7 @@ select lives_ok(
   'disconnecting twice is harmless');
 select lives_ok(
   $$ select public.mark_social_needs_reconnect(
-       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused') $$,
+       '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'refresh_refused', now()) $$,
   'marking a connection that is gone does nothing');
 select lives_ok(
   $$ select public.save_social_connection(

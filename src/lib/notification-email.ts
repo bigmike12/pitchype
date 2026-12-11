@@ -89,6 +89,8 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   audience_flagged: "always",
   audience_cleared: "always",
   audience_recheck_done: "always",
+  // Their figures stop updating until they act.
+  social_needs_reconnect: "always",
   // The person asked to be told by sending the request, and it's rare.
   feedback_shipped: "always",
   hype_reversed: "always",

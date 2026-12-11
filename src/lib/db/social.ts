@@ -107,15 +107,25 @@ export async function saveRefreshedTokens(
   if (error) throw new Error(`save refreshed tokens failed (${error.code})`);
 }
 
-/** `code` is a short one of ours (a-z, 0-9 and _), never a provider message. */
+/**
+ * Marks a connection TikTok no longer honours and tells the creator. Does
+ * nothing unless it is still connected with the access expiry the caller saw.
+ * `code` is a short one of ours (a-z, 0-9 and _), never a provider message.
+ */
 export async function markNeedsReconnect(
   userId: string,
   platform: SocialPlatform,
   code: string,
+  seenAccessExpiresAt: Date,
 ): Promise<void> {
   const { error } = await createAdminClient().rpc(
     "mark_social_needs_reconnect",
-    { creator: userId, on_platform: platform, reason: code },
+    {
+      creator: userId,
+      on_platform: platform,
+      reason: code,
+      seen_access_expires: seenAccessExpiresAt.toISOString(),
+    },
   );
   if (error) throw new Error(`mark needs reconnect failed (${error.code})`);
 }

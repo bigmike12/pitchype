@@ -157,6 +157,7 @@ test("missing facts never show 'undefined'", () => {
     "rating_revealed",
     "rating_reply",
     "rating_hidden",
+    "social_needs_reconnect",
   ]) {
     const d = describeNotification(row(kind));
     assert.ok(d, kind);
@@ -1172,4 +1173,17 @@ test("a removed rating gives the reason and never says whose it was", () => {
     );
     assert.doesNotMatch(`${d?.title} ${d?.body}`, /your rating|their rating/i);
   }
+});
+
+test("a TikTok connection that needs reconnecting leads to the platforms tab", () => {
+  const d = describeNotification(
+    row("social_needs_reconnect", { platform: "tiktok" }),
+    "influencer",
+  );
+  assert.equal(d?.title, "Your TikTok connection needs you");
+  assert.equal(
+    d?.body,
+    "Reconnect TikTok to keep your figures up to date. Your campaigns and applications are not affected.",
+  );
+  assert.equal(d?.href, "/profile#platforms");
 });

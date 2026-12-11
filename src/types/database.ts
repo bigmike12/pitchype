@@ -4434,6 +4434,7 @@ export type Database = {
           creator: string
           on_platform: Database["public"]["Enums"]["social_platform"]
           reason: string
+          seen_access_expires: string
         }
         Returns: undefined
       }
@@ -5367,6 +5368,7 @@ export type Database = {
         | "rating_revealed"
         | "rating_reply"
         | "rating_hidden"
+        | "social_needs_reconnect"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -5653,6 +5655,7 @@ export const Constants = {
         "rating_revealed",
         "rating_reply",
         "rating_hidden",
+        "social_needs_reconnect",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [
