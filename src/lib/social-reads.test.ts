@@ -354,6 +354,7 @@ describe("readTiktokAudience", () => {
     ["no_connection", "not_connected"],
     ["handle_changed", "handle_changed"],
     ["not_verified", "not_verified"],
+    ["too_few_to_clear", "too_few_to_clear"],
     ["not_allowed", "unavailable"],
   ] as const) {
     it(`does not count a read the database refused with ${refusal}`, async () => {

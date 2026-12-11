@@ -134,7 +134,7 @@ export async function disconnectSocialConnection(
 
 /**
  * Writes an audience check from what the connected account showed. Refused
- * with no_connection, handle_changed or not_verified.
+ * with no_connection, handle_changed, not_verified or too_few_to_clear.
  */
 export async function recordConnectedCheck(
   userId: string,

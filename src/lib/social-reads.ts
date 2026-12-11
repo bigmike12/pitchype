@@ -6,7 +6,8 @@
 //     sent. A missing figure is never a zero.
 //   - The database decides whether the check may be written: the connection
 //     still exists and the handle is the creator's verified one
-//     (record_connected_audience_check()).
+//     (record_connected_audience_check()). It also refuses to let a read with
+//     too few posts replace a low-views flag.
 //   - At most one read a day, counted only when a check was written.
 //   - Nothing here touches money.
 //
@@ -42,7 +43,8 @@ export type AudienceReadFailure =
   | "read_too_soon"
   | "missing_scope"
   | "handle_changed"
-  | "not_verified";
+  | "not_verified"
+  | "too_few_to_clear";
 
 export type AudienceReadResult =
   | { ok: true; value: { checkId: string } }
@@ -179,6 +181,7 @@ export async function readTiktokAudience(
         return failed("not_connected");
       case "handle_changed":
       case "not_verified":
+      case "too_few_to_clear":
         return failed(written.reason);
       default:
         console.error("tiktok read failed: record", written.reason);

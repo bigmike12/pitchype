@@ -140,6 +140,8 @@ const REFUSAL_TEXT = {
   handle_changed:
     "Your TikTok handle doesn’t match the one on your profile. Check both match, then try again.",
   // Audience checks
+  too_few_to_clear:
+    "TikTok shows too few recent videos to recheck your views. Request a recheck and we’ll look.",
   not_verified: "Verify this account first.",
   not_checked: "We haven’t checked this account’s views yet.",
   recheck_open:

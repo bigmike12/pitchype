@@ -17,6 +17,10 @@
 --      requests. It extends the orders of 20261204100200 (cut-off, platform,
 --      requests) and 20261211100000 (platform, connection). The users row is
 --      never locked.
+--   6. A connected read with fewer than 5 posts never replaces a low-views
+--      flag: the creator chooses when it runs and which videos are public, so
+--      it would be a way to shed the flag. Nothing is written and an open
+--      recheck stays open for an admin. Admin checks are not limited.
 
 -- A second source ----------------------------------------------------------------
 
@@ -126,7 +130,7 @@ begin
     elsif state_before = 'low_views' and state_after <> 'low_views' then
       flag_changed := true;
       -- 'fits', or 'not_enough_posts' when this check had too few posts to
-      -- say: the words differ (invariant 2).
+      -- say: the words differ (invariant 2 of 20261204100500).
       perform public.notify(
         creator,
         'audience_cleared',
@@ -187,6 +191,14 @@ begin
      or lower(account_handle) is distinct from lower(platform_handle)
   then
     raise exception 'handle_changed' using errcode = 'P0001';
+  end if;
+
+  -- Invariant 6. The locks above hold the state still until the write.
+  if cardinality(recent_views) < 5 and exists (
+    select 1 from public.creator_audience a
+     where a.user_id = creator and a.platform = on_platform and a.state = 'low_views'
+  ) then
+    raise exception 'too_few_to_clear' using errcode = 'P0001';
   end if;
 
   return public.write_audience_check(
