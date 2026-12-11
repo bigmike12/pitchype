@@ -18,9 +18,14 @@
 import type { Result } from "./db/refusal.ts";
 import { connectConfigured } from "./social-connect.ts";
 import { tiktokVideoId } from "./social-links.ts";
-import { connectedAccessToken, type TokenDeps } from "./social-tokens.ts";
+import {
+  connectedAccessToken,
+  usableConnection,
+  type TokenDeps,
+} from "./social-tokens.ts";
 import {
   TikTokError,
+  fetchAccount,
   queryVideos,
   refreshTokens,
   type TikTokVideo,
@@ -63,6 +68,7 @@ export type PostReadSkip =
   | "no_such_engagement"
   | "not_connected"
   | "needs_reconnect"
+  | "missing_scope"
   | "unavailable"
   | "engagement_locked";
 
@@ -78,6 +84,7 @@ export type HirePostsDeps = TokenDeps & {
   hireLinks: (engagementId: string) => Promise<string[]>;
   hireCreator: (engagementId: string) => Promise<string | null>;
   queryVideos: typeof queryVideos;
+  fetchAccount: typeof fetchAccount;
   recordPostSnapshots: (
     engagementId: string,
     rows: PostSnapshot[],
@@ -97,6 +104,7 @@ async function realDeps(): Promise<HirePostsDeps> {
     saveRefreshedTokens: social.saveRefreshedTokens,
     markNeedsReconnect: social.markNeedsReconnect,
     queryVideos,
+    fetchAccount,
     recordPostSnapshots: posts.recordPostSnapshots,
   };
 }
@@ -108,17 +116,21 @@ const skip = (skipped: PostReadSkip): HirePostsResult => ({
 });
 
 /**
- * The creator's own videos among `ids`, or null when TikTok couldn't answer.
- * TikTok's docs don't say whether a deleted or someone else's ID is left out or
- * fails the whole batch, so a refused batch is asked again one ID at a time. A
- * token TikTok no longer takes is refused too, so when nothing at all was
- * answered, that is no answer rather than "none of these are theirs".
+ * The creator's own videos, `unavailable` when TikTok couldn't answer, or
+ * `refused` when it took nothing from this token.
  */
-async function ownVideos(
+type OwnVideos = Map<string, TikTokVideo> | "refused" | "unavailable";
+
+/**
+ * Asks about `ids`. TikTok's docs don't say whether a deleted or someone else's
+ * ID is left out or fails the whole batch, so a refused batch is asked again one
+ * ID at a time. `refused` here means every request was.
+ */
+async function queryOwnVideos(
   deps: Pick<HirePostsDeps, "queryVideos">,
   accessToken: string,
   ids: string[],
-): Promise<Map<string, TikTokVideo> | null> {
+): Promise<OwnVideos> {
   const own = new Map<string, TikTokVideo>();
   let answered = false;
 
@@ -146,13 +158,33 @@ async function ownVideos(
   } catch (error) {
     if (!(error instanceof TikTokError)) throw error;
     console.error("tiktok post read failed: query", error.code);
-    return null;
+    return "unavailable";
   }
-  if (!answered) {
-    console.error("tiktok post read failed: query", "refused");
-    return null;
+  return answered ? own : "refused";
+}
+
+/**
+ * queryOwnVideos, telling a bad token apart from bad IDs: when every request was
+ * refused, the account is asked for. If TikTok gives it, the token is good and
+ * none of the IDs are the creator's.
+ */
+async function ownVideos(
+  deps: Pick<HirePostsDeps, "queryVideos" | "fetchAccount">,
+  accessToken: string,
+  ids: string[],
+): Promise<OwnVideos> {
+  const own = await queryOwnVideos(deps, accessToken, ids);
+  if (own !== "refused") return own;
+  try {
+    // No scopes named: only the account's ID is asked for.
+    await deps.fetchAccount(accessToken, []);
+  } catch (error) {
+    if (!(error instanceof TikTokError)) throw error;
+    if (error.code === "refused") return "refused";
+    console.error("tiktok post read failed: probe", error.code);
+    return "unavailable";
   }
-  return own;
+  return new Map();
 }
 
 /** Reads the figures of the TikTok posts submitted on one hire. */
@@ -175,11 +207,29 @@ export async function readHirePosts(
 
   const creator = await d.hireCreator(engagementId);
   if (creator === null) return skip("no_such_engagement");
-  const token = await connectedAccessToken(creator, now, d);
-  if (!token.ok) return skip(token.reason);
+  const stored = await usableConnection(creator, d);
+  if (!stored.ok) return skip(stored.reason);
+  // A creator can decline the video list and still connect.
+  if (!stored.connection.scopes.includes("video.list")) {
+    return skip("missing_scope");
+  }
 
-  const own = await ownVideos(d, token.accessToken, ids);
-  if (own === null) return skip("unavailable");
+  let token = await connectedAccessToken(creator, now, d);
+  if (!token.ok) return skip(token.reason);
+  let own = await ownVideos(d, token.accessToken, ids);
+  if (own === "refused") {
+    // The token may have been replaced or withdrawn: refresh once and retry.
+    token = await connectedAccessToken(creator, now, d, {
+      rejectedToken: token.accessToken,
+    });
+    if (!token.ok) return skip(token.reason);
+    own = await ownVideos(d, token.accessToken, ids);
+  }
+  if (own === "refused") {
+    console.error("tiktok post read failed: query", own);
+    return skip("unavailable");
+  }
+  if (own === "unavailable") return skip(own);
 
   const { matched, unmatched } = matchPosts(links, own);
   if (matched.length > 0) {

@@ -117,14 +117,23 @@ type Fake = {
   links?: string[];
   stored?: StoredConnection | null;
   configured?: boolean;
-  query?: (ids: string[]) => TikTokVideo[];
+  query?: (ids: string[], accessToken: string) => TikTokVideo[];
+  /** The account probe; throws to refuse the token. */
+  probe?: (accessToken: string) => void;
+  /** What refreshing does; without it, no refresh is expected. */
+  refresh?: () => void;
   record?: Result<void>;
 };
+
+const NEW_ACCESS = "new-access-secret";
 
 function fake(options: Fake = {}) {
   const calls = {
     links: 0,
     token: 0,
+    probes: [] as string[],
+    refreshes: 0,
+    marked: [] as string[],
     queries: [] as string[][],
     written: [] as { engagementId: string; rows: PostSnapshot[] }[],
   };
@@ -141,14 +150,30 @@ function fake(options: Fake = {}) {
       return options.stored === undefined ? connection : options.stored;
     },
     refreshTokens: async () => {
-      throw new Error("no refresh expected");
+      calls.refreshes += 1;
+      if (!options.refresh) throw new Error("no refresh expected");
+      options.refresh();
+      return {
+        accessToken: NEW_ACCESS,
+        refreshToken: "new-refresh-secret",
+        accessExpiresAt: connection.accessExpiresAt,
+        refreshExpiresAt: connection.refreshExpiresAt,
+        openId: "open-1",
+        grantedScopes: connection.scopes,
+      };
     },
     saveRefreshedTokens: async () => {},
-    markNeedsReconnect: async () => {},
+    markNeedsReconnect: async (_userId, _platform, code) => {
+      calls.marked.push(code);
+    },
     queryVideos: async (accessToken, ids) => {
-      assert.equal(accessToken, ACCESS);
       calls.queries.push(ids);
-      return query(ids);
+      return query(ids, accessToken);
+    },
+    fetchAccount: async (accessToken) => {
+      calls.probes.push(accessToken);
+      options.probe?.(accessToken);
+      return { openId: "open-1", handle: null, followerCount: null };
     },
     recordPostSnapshots: async (engagementId, rows) => {
       calls.written.push({ engagementId, rows });
@@ -160,6 +185,10 @@ function fake(options: Fake = {}) {
 
 const tiktokError = (code: ConstructorParameters<typeof TikTokError>[1]) =>
   new TikTokError("fixed text", code, 400);
+
+const refuse = (): never => {
+  throw tiktokError("refused");
+};
 
 describe("readHirePosts", () => {
   it("writes a reading for each of the creator's own videos", async () => {
@@ -269,19 +298,152 @@ describe("readHirePosts", () => {
     );
   });
 
-  it("calls it unavailable when TikTok refuses every ID", async () => {
+  it("leaves refused IDs unmatched when the token still works", async () => {
     const { deps, calls } = fake({
       links: numbers(2).map(linkOf),
-      query: () => {
-        throw tiktokError("refused");
+      query: refuse,
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 2,
+      skipped: null,
+    });
+    assert.deepEqual(calls.probes, [ACCESS]);
+    assert.deepEqual([calls.refreshes, calls.written], [0, []]);
+  });
+
+  // A token TikTok has stopped taking before its expiry.
+  const dead = (ids: string[], accessToken: string) => {
+    if (accessToken === ACCESS) throw tiktokError("refused");
+    return ids.map(videoOf);
+  };
+  const deadProbe = (accessToken: string) => {
+    if (accessToken === ACCESS) throw tiktokError("refused");
+  };
+
+  it("refreshes a refused token once and reads again", async () => {
+    const { deps, calls } = fake({
+      query: dead,
+      probe: deadProbe,
+      refresh: () => {},
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 0,
+      skipped: null,
+    });
+    assert.equal(calls.refreshes, 1);
+    assert.equal(calls.written.length, 1);
+  });
+
+  it("leaves refused IDs unmatched under the refreshed token too", async () => {
+    const { deps, calls } = fake({
+      query: refuse,
+      probe: deadProbe,
+      refresh: () => {},
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(calls.probes, [ACCESS, NEW_ACCESS]);
+    assert.equal(calls.refreshes, 1);
+  });
+
+  it("skips as needs_reconnect when the refresh is refused", async () => {
+    const { deps, calls } = fake({
+      query: refuse,
+      probe: refuse,
+      refresh: refuse,
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "needs_reconnect",
+    );
+    assert.deepEqual(calls.marked, ["refresh_refused"]);
+    assert.deepEqual(calls.written, []);
+  });
+
+  it("is unavailable when TikTok can't refresh the token", async () => {
+    const { deps, calls } = fake({
+      query: refuse,
+      probe: refuse,
+      refresh: () => {
+        throw tiktokError("unavailable");
+      },
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "unavailable",
+    );
+    assert.deepEqual([calls.marked, calls.written], [[], []]);
+  });
+
+  it("gives up after one refresh", async () => {
+    const { deps, calls } = fake({
+      query: refuse,
+      probe: refuse,
+      refresh: () => {},
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "unavailable",
+    );
+    assert.equal(calls.refreshes, 1);
+    assert.deepEqual(calls.written, []);
+    assert.ok(!logged.join(" ").includes("secret"));
+  });
+
+  for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
+    it(`writes nothing when the probe is ${code}`, async () => {
+      const { deps, calls } = fake({
+        query: refuse,
+        probe: () => {
+          throw tiktokError(code);
+        },
+      });
+      assert.equal(
+        (await readHirePosts("hire-1", NOW, deps)).skipped,
+        "unavailable",
+      );
+      assert.deepEqual([calls.refreshes, calls.written], [0, []]);
+      assert.ok(logged.some((line) => line.includes(code)));
+    });
+
+    it(`writes nothing when the retry is ${code}`, async () => {
+      const { deps, calls } = fake({
+        query: (_ids, accessToken) => {
+          throw tiktokError(accessToken === ACCESS ? "refused" : code);
+        },
+        probe: deadProbe,
+        refresh: () => {},
+      });
+      assert.equal(
+        (await readHirePosts("hire-1", NOW, deps)).skipped,
+        "unavailable",
+      );
+      assert.deepEqual(calls.written, []);
+    });
+  }
+
+  it("skips a connection without video.list before any TikTok call", async () => {
+    const { deps, calls } = fake({
+      stored: {
+        ...connection,
+        scopes: ["user.info.profile"],
+        accessExpiresAt: NOW,
       },
     });
     assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 0,
-      skipped: "unavailable",
+      skipped: "missing_scope",
     });
-    assert.deepEqual(calls.written, []);
+    assert.deepEqual(
+      [calls.refreshes, calls.queries, calls.written],
+      [0, [], []],
+    );
   });
 
   it("keeps the batches that answered when another is all refused", async () => {
@@ -422,6 +584,7 @@ describe("runSocialReads", () => {
   for (const skipped of [
     "not_connected",
     "needs_reconnect",
+    "missing_scope",
     "not_configured",
     "engagement_locked",
     "no_such_engagement",
