@@ -154,8 +154,8 @@ How it works is in CLAUDE.md §5, "Audience check".
   campaign can require "views fit the audience" (off by default). Only an
   actual flag excludes; creators with no figures, or too few posts, stay in.
 - **Recheck:** a creator can ask for a recheck of a checked platform, one open
-  request per platform and one per 7 days. The admin's next check answers
-  it, and the creator is told either way.
+  request per platform and one per 7 days. The next check answers it, an
+  admin's or a connected read (§7), and the creator is told either way.
 
 ## 7. Connected accounts (2026-12-11)
 

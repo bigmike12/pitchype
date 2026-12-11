@@ -36,8 +36,10 @@ creator is treated exactly as today.
 **Non-goals (this design)**
 - YouTube and Instagram (their own designs, after TikTok is live and reviewed).
 - X. It stays admin-recorded.
-- Pulling a creator's whole post history, or any post a creator didn't submit
-  for a campaign **(owner)**.
+- Pulling a creator's whole post history. For campaign analytics, only posts a
+  creator submitted for a hire are read **(owner)**. Audience checks are
+  separate: they read the account's recent public videos, submitted or not, and
+  keep only view counts (§5.3).
 - Connected figures for businesses to see before a hire, beyond the audience
   check that already exists.
 - Anything involving money. Snapshots and checks never change a ledger, an
@@ -266,4 +268,3 @@ Checked against TikTok's docs before building:
   every TikTok link on the hire was read.
 - **TikTok web redirect URIs must be https**, so the sign-in can't be tried on
   localhost.
-

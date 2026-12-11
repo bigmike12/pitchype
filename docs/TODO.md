@@ -899,23 +899,21 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
 - [ ] **You:** set the first cut-offs on `/admin/verification` once a
       handful of creators per platform have been checked, from what real
       checks show. Until then nothing is flagged.
-- [ ] **You:** start the TikTok app review now (Login Kit with all four
-      scopes, below); it can take weeks and connecting can't be used live
-      without it.
 - [x] Piece 2: TikTok connect (own design): the creator signs in with TikTok
       and we read followers and recent videos' views as a check (source
       `connected`); a recheck on a connected platform fetches at once. One
       boundary file and an entry in `docs/PROVIDERS.md`. Built 2026-12-11, with
       post figures on hires (design
       `docs/superpowers/specs/2026-12-11-social-connect-design.md`).
-- [ ] **You:** TikTok owner steps before launch: submit the app for review
-      with all four scopes (`user.info.basic`, `user.info.profile`,
+- [ ] **You:** TikTok owner steps before launch: start the app review now
+      (it can take weeks and connecting can't be used live without it), with
+      Login Kit and all four scopes (`user.info.basic`, `user.info.profile`,
       `user.info.stats`, `video.list`); register the redirect URI
       `https://<NEXT_PUBLIC_APP_URL host>/api/connect/tiktok/callback`; publish
       the privacy policy and data-deletion wording for connected accounts; set
       `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` and a freshly generated
       `SOCIAL_TOKEN_KEY` in each environment.
-- [ ] **You:** apply migrations `20261211100000` to `20261211100400` before the
+- [ ] **You:** apply migrations `20261211100000` to `20261211100500` before the
       code deploys (dry-run first); without them the creator profile, a campaign
       page with paid hires and a job page with TikTok links error.
 - [ ] Nothing has run against TikTok, and the new screens haven't been seen in
@@ -939,6 +937,21 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       page leads back to requests, not to that campaign page.
 - [ ] The daily `social-reads` job has no time budget: with many hires it could
       be cut off and miss the same tail every day.
+- [ ] Confirm in the sandbox which error codes a dead refresh token returns.
+      Only `invalid_grant` and `access_denied` count as refused; with any other,
+      the creator is never told to reconnect and the daily job keeps failing.
+- [ ] Confirm in the sandbox how the video query answers a deleted or private
+      ID (leaves it out, or refuses). Either is recorded as not found while the
+      token still works, so a TikTok fault refusing every video query would put
+      totals back to self-reported until the next good read.
+- [ ] The scopes a token refresh returns aren't saved. A creator who withdraws
+      `video.list` at TikTok has their posts stop counting and reads "not
+      matched" until they reconnect.
+- [ ] Retry a failed save of refreshed tokens once: TikTok rotates the pair, so
+      losing it forces the creator to reconnect.
+- [ ] The business isn't told a post was removed, only that it stops counting.
+      A post removed after the hire settles, or while the creator isn't
+      connected, isn't noticed and keeps its last figures.
 - [ ] A creator can make only their weakest videos private (leaving 5 or more
       recent ones) and a connected read clears a low-views flag. Before a
       platform has a cut-off, a read with fewer than 5 videos can also replace
