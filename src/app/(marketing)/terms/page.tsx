@@ -251,30 +251,6 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2>Connected accounts</h2>
-          <ul>
-            <li>
-              A creator can connect their TikTok account so we can read their
-              follower count and the views, likes, comments and shares of their
-              public videos. It is optional and read-only. You can only connect
-              your own account, and only the handle verified on your profile.
-            </li>
-            <li>
-              Figures read from a connected account are labelled as such,
-              including to businesses. They are the figures TikTok gives us at
-              the time we read them. We don’t guarantee that TikTok will be
-              available, or that a connection keeps working: if it stops, you
-              may need to connect again.
-            </li>
-            <li>
-              You can disconnect at any time, and we then delete the sign-in
-              tokens. Figures we have already read stay on record. TikTok’s own
-              terms apply to your TikTok account.
-            </li>
-          </ul>
-        </section>
-
-        <section>
           <h2>Ratings</h2>
           <ul>
             <li>
@@ -323,17 +299,16 @@ export default function TermsPage() {
           <h2>Follower counts, verification and audience checks</h2>
           <p>
             Follower counts are self-reported unless an admin has verified them
-            or they were read from a connected account, and each is labelled to
-            show which it is.
+            and each is labelled to show which it is.
           </p>
           <p className="mt-3">
             For a verified account we may also record the views of recent posts,
-            by an admin or from a connected account, and compare them with the
-            follower count. If views are low for the audience size, businesses
-            and our admins see a flag saying so. It is a note about the figures,
-            not a finding that followers or views are fake. A business can
-            choose to hire only creators whose views fit their audience, and a
-            creator can ask us to check again.
+            by an admin, and compare them with the follower count. If views are
+            low for the audience size, businesses and our admins see a flag
+            saying so. It is a note about the figures, not a finding that
+            followers or views are fake. A business can choose to hire only
+            creators whose views fit their audience, and a creator can ask us to
+            check again.
           </p>
         </section>
 

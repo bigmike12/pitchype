@@ -45,8 +45,7 @@ export default function PrivacyPage() {
               verification and audience checks: the one-time code you put in
               your bio, the follower count an admin records when they check it,
               and, for a verified account, the follower count and the views of
-              recent posts, recorded by an admin or read from a connected
-              account (see “Connected accounts” below);
+              recent posts, recorded by an admin;
             </li>
             <li>
               payments: payment references and amounts from our payment
@@ -103,47 +102,6 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2>Connected accounts</h2>
-          <p>
-            A creator can choose to connect their TikTok account. It is
-            optional: you never need it to apply, be hired or be paid. If you
-            connect:
-          </p>
-          <ul className="mt-3">
-            <li>
-              you sign in on TikTok’s own site and choose what to allow. We read
-              your TikTok username and display name, your follower count and,
-              for your public videos, their views, likes, comments and shares.
-              We can’t post, edit or message from your account;
-            </li>
-            <li>
-              we keep the sign-in tokens TikTok gives us so we can keep reading
-              those figures. They are stored encrypted, and no one using the
-              site can read them;
-            </li>
-            <li>
-              we read the follower count and the views of your recent public
-              videos for your audience check when you connect, when you ask us
-              to update your figures and when you ask for a recheck. We also
-              read the figures of the TikTok videos you submit as proof of work
-              on a hire, once when you submit them and daily while the hire is
-              open;
-            </li>
-            <li>
-              businesses you could work with, and our admins, can see your
-              audience figures and whether views look low for your audience
-              size. A business sees the figures for the videos you submitted on
-              its own hires. They are never shown on public pages;
-            </li>
-            <li>
-              you can disconnect at any time from your profile, and we then
-              delete the tokens. You can also remove our access in your TikTok
-              settings. Figures we have already read stay on record.
-            </li>
-          </ul>
-        </section>
-
-        <section>
           <h2>Why we collect it</h2>
           <p>
             To run accounts and campaigns, match creators to campaigns, hold and
@@ -192,11 +150,10 @@ export default function PrivacyPage() {
           <p>
             Our providers process data on our behalf: Supabase for the database,
             sign-in and file storage; Vercel for hosting; Paystack for payments
-            and payouts; Resend for email; PostHog for error reports; TikTok,
-            only if you connect your account; and, if you allow it, Google for
-            visitor statistics on our public pages. Some of these providers
-            handle data outside Nigeria. We don’t sell your details or use them
-            for advertising.
+            and payouts; Resend for email; PostHog for error reports; and, if
+            you allow it, Google for visitor statistics on our public pages.
+            Some of these providers handle data outside Nigeria. We don’t sell
+            your details or use them for advertising.
           </p>
         </section>
 
@@ -216,8 +173,8 @@ export default function PrivacyPage() {
           <p>
             You can change which emails you get in your account settings. A
             creator can hide their Hub page, turn off search indexing for their
-            profile, and disconnect a connected account. To see, correct or ask
-            us to delete what we hold about you, email{" "}
+            profile. To see, correct or ask us to delete what we hold about you,
+            email{" "}
             <a href={`mailto:${CONTACT_EMAIL}`} className="link">
               {CONTACT_EMAIL}
             </a>

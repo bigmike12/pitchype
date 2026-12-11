@@ -61,6 +61,8 @@ Details: README, "Deploy to Vercel".
       also still has no retention periods for payment, ledger, payout and
       dispute records. Update both pages (and their "Last updated" date)
       whenever a feature changes what we collect or the rules.
+      TikTok connect isn't in them because it isn't live: when it launches,
+      put the text in `docs/legal/connected-accounts.md` back.
 - [x] **You:** name PostHog as a processor in the privacy notice (error reports
       go to PostHog, see `docs/PROVIDERS.md`), and have the lawyer review the
       cross-border transfer. Then create the PostHog project and set
