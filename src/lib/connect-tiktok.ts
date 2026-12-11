@@ -116,9 +116,14 @@ function log(step: string, code: string) {
   console.error(`tiktok connect failed: ${step} ${code}`);
 }
 
+// What db/refusal.ts throws for a failed save. Only the database's code is
+// taken from it.
+const SAVE_FAILED = /^save social connection failed \(([A-Z0-9]+)\)$/;
+
 function errorCode(error: unknown): string {
   if (error instanceof TikTokError) return error.code;
-  return error instanceof Error ? error.name : "NonError";
+  if (!(error instanceof Error)) return "NonError";
+  return SAVE_FAILED.exec(error.message)?.[1] ?? error.name;
 }
 
 const failed = (reason: ConnectFailure) => ({ ok: false as const, reason });

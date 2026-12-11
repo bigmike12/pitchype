@@ -8,6 +8,7 @@ import {
   startConnectTiktok,
   type FinishConnectDeps,
 } from "./connect-tiktok.ts";
+import { refused } from "./db/refusal.ts";
 import { parseConnectState, serialiseConnectState } from "./social-connect.ts";
 import { SITE_URL } from "./site.ts";
 import { codeChallenge, TIKTOK_SCOPES, TikTokError } from "./tiktok.ts";
@@ -242,6 +243,27 @@ describe("finishConnectTiktok: refusals and failures", () => {
       reason: "failed",
     });
     assert.deepEqual(lines, ["tiktok connect failed: save not_allowed"]);
+  });
+
+  /** What db/social.ts throws for a database error that isn't a refusal. */
+  const databaseError = (code: string) => {
+    try {
+      refused({ code, message: `row ${ACCESS}` }, "save social connection");
+    } catch (error) {
+      return error as Error;
+    }
+    throw new Error("expected a throw");
+  };
+
+  it("logs the database code when saving fails", async (t) => {
+    const lines = captureLog(t);
+    const { deps } = fakes({ save: databaseError("23514") });
+    assert.deepEqual(await finishConnectTiktok(input(), deps), {
+      ok: false,
+      reason: "failed",
+    });
+    assert.deepEqual(lines, ["tiktok connect failed: save 23514"]);
+    assertNoSecrets(lines);
   });
 
   const thrown = {
