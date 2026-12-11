@@ -167,9 +167,10 @@ accounts".
   monthly fee and no other company holding creator data.
 - **Optional.** An unconnected creator is treated exactly as before, and admin
   checks carry on.
-- **Only posts a creator submits for a campaign are read** (owner), never their
-  history, and a link is trusted only when TikTok returns the video to the
-  creator's own sign-in.
+- **For campaign results, only the posts a creator submits are read** (owner),
+  and a link is trusted only when TikTok returns the video to the creator's own
+  sign-in. Separately, an audience check reads their recent public videos and
+  keeps only the view counts of up to 10 from the last 90 days.
 - **A connected read is an ordinary audience check,** so the same cut-offs and
   flag apply; one with too few videos can't clear a flag.
 - **Disconnecting deletes the tokens and keeps the figures already read:**
