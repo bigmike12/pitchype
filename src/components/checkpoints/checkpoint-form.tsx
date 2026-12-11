@@ -93,6 +93,7 @@ export function CheckpointForm({
           idPrefix={prefix}
           platforms={platforms}
           capturedOnRequired
+          period
           errors={state.errors}
         />
       )}

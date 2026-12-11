@@ -399,3 +399,24 @@ export function finalRequirementProblems(
   }
   return problems;
 }
+
+/**
+ * What a final submission reported beyond its links and screenshots, from the
+ * stored row. Every column is null unless the campaign asked for it.
+ */
+export function reportedWork(row: {
+  metrics: unknown;
+  captured_on: string | null;
+  report: string | null;
+}): {
+  metrics: Metrics | null;
+  capturedOn: string | null;
+  report: string | null;
+} {
+  const parsed = parseMetrics(row.metrics);
+  return {
+    metrics: parsed.ok ? parsed.metrics : null,
+    capturedOn: row.captured_on,
+    report: row.report,
+  };
+}

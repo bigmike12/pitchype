@@ -13,11 +13,14 @@ export function MetricsFields({
   idPrefix,
   platforms,
   capturedOnRequired,
+  period = false,
   errors,
 }: {
   idPrefix: string;
   platforms: Platform[];
   capturedOnRequired: boolean;
+  /** Ask which days the figures cover: checkpoints store it, final work doesn't. */
+  period?: boolean;
   errors?: {
     metrics?: string;
     capturedOn?: string;
@@ -69,22 +72,26 @@ export function MetricsFields({
           required={capturedOnRequired}
           error={errors?.capturedOn}
         />
-        <TextField
-          id={`${idPrefix}-from`}
-          name="periodFrom"
-          type="date"
-          label="Period from"
-          labelAside={<span className="text-muted">Optional</span>}
-          error={errors?.periodFrom}
-        />
-        <TextField
-          id={`${idPrefix}-to`}
-          name="periodTo"
-          type="date"
-          label="Period to"
-          labelAside={<span className="text-muted">Optional</span>}
-          error={errors?.periodTo}
-        />
+        {period && (
+          <>
+            <TextField
+              id={`${idPrefix}-from`}
+              name="periodFrom"
+              type="date"
+              label="Period from"
+              labelAside={<span className="text-muted">Optional</span>}
+              error={errors?.periodFrom}
+            />
+            <TextField
+              id={`${idPrefix}-to`}
+              name="periodTo"
+              type="date"
+              label="Period to"
+              labelAside={<span className="text-muted">Optional</span>}
+              error={errors?.periodTo}
+            />
+          </>
+        )}
       </div>
     </fieldset>
   );
