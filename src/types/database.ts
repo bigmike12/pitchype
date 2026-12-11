@@ -4188,6 +4188,7 @@ export type Database = {
         Returns: undefined
       }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_post_links: { Args: { hire: string }; Returns: string[] }
       hire_rateable: {
         Args: { engagement: string; person: string }
         Returns: string
@@ -4700,6 +4701,10 @@ export type Database = {
           reference: string
         }
         Returns: string
+      }
+      record_post_snapshots: {
+        Args: { hire: string; rows: Json }
+        Returns: undefined
       }
       record_reconciliation: {
         Args: { paystack_balance_kobo: number }

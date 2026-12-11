@@ -1,9 +1,20 @@
 // Run with: npm test
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, beforeEach, describe, it, test } from "node:test";
 
-import { matchPosts } from "./social-posts.ts";
-import type { TikTokVideo } from "./tiktok.ts";
+import type { Result } from "./db/refusal.ts";
+import {
+  matchPosts,
+  readHirePosts,
+  readHirePostsQuietly,
+  runSocialReads,
+  type HirePostsDeps,
+  type HirePostsResult,
+  type PostSnapshot,
+  type SocialReadsDeps,
+} from "./social-posts.ts";
+import type { StoredConnection } from "./social-rows.ts";
+import { TikTokError, type TikTokVideo } from "./tiktok.ts";
 
 const video: TikTokVideo = {
   id: "7300000000000000001",
@@ -60,5 +71,363 @@ test("two addresses of one video are matched once, by the first", () => {
   assert.deepEqual(matchPosts([mobile, link], own), {
     matched: [{ url: mobile, video }],
     unmatched: [],
+  });
+});
+
+// Reading a hire's posts ----------------------------------------------------------
+
+const NOW = new Date("2026-12-11T12:00:00Z");
+const ACCESS = "access-secret";
+
+const realConsoleError = console.error;
+let logged: string[] = [];
+
+beforeEach(() => {
+  logged = [];
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(" "));
+  };
+});
+
+afterEach(() => {
+  console.error = realConsoleError;
+});
+
+const idOf = (n: number) => `73000000000000${String(n).padStart(5, "0")}`;
+const linkOf = (n: number) => `https://www.tiktok.com/@ada/video/${idOf(n)}`;
+const videoOf = (id: string): TikTokVideo => ({ ...video, id });
+const numbers = (count: number) => Array.from({ length: count }, (_, i) => i);
+
+const connection: StoredConnection = {
+  userId: "creator-1",
+  platform: "tiktok",
+  externalId: "open-1",
+  handle: "ada",
+  scopes: ["video.list"],
+  status: "connected",
+  accessToken: ACCESS,
+  refreshToken: "refresh-secret",
+  accessExpiresAt: new Date(NOW.getTime() + 60 * 60_000),
+  refreshExpiresAt: new Date(NOW.getTime() + 30 * 24 * 60 * 60_000),
+  lastReadAt: null,
+};
+
+type Fake = {
+  links?: string[];
+  stored?: StoredConnection | null;
+  configured?: boolean;
+  query?: (ids: string[]) => TikTokVideo[];
+  record?: Result<void>;
+};
+
+function fake(options: Fake = {}) {
+  const calls = {
+    links: 0,
+    token: 0,
+    queries: [] as string[][],
+    written: [] as { engagementId: string; rows: PostSnapshot[] }[],
+  };
+  const query = options.query ?? ((ids: string[]) => ids.map(videoOf));
+  const deps: HirePostsDeps = {
+    configured: () => options.configured ?? true,
+    hireLinks: async () => {
+      calls.links += 1;
+      return options.links ?? [linkOf(1)];
+    },
+    hireCreator: async () => "creator-1",
+    readStoredConnection: async () => {
+      calls.token += 1;
+      return options.stored === undefined ? connection : options.stored;
+    },
+    refreshTokens: async () => {
+      throw new Error("no refresh expected");
+    },
+    saveRefreshedTokens: async () => {},
+    markNeedsReconnect: async () => {},
+    queryVideos: async (accessToken, ids) => {
+      assert.equal(accessToken, ACCESS);
+      calls.queries.push(ids);
+      return query(ids);
+    },
+    recordPostSnapshots: async (engagementId, rows) => {
+      calls.written.push({ engagementId, rows });
+      return options.record ?? { ok: true, value: undefined };
+    },
+  };
+  return { deps, calls };
+}
+
+const tiktokError = (code: ConstructorParameters<typeof TikTokError>[1]) =>
+  new TikTokError("fixed text", code, 400);
+
+describe("readHirePosts", () => {
+  it("writes a reading for each of the creator's own videos", async () => {
+    const other = "https://youtu.be/abc";
+    const { deps, calls } = fake({ links: [linkOf(1), other] });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(calls.written, [
+      {
+        engagementId: "hire-1",
+        rows: [
+          {
+            post_id: idOf(1),
+            url: linkOf(1),
+            views: 1200,
+            likes: 80,
+            comments: 6,
+            shares: 3,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("does nothing where TikTok isn't set up", async () => {
+    const { deps, calls } = fake({ configured: false });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 0,
+      skipped: "not_configured",
+    });
+    assert.deepEqual([calls.links, calls.token, calls.written], [0, 0, []]);
+  });
+
+  it("makes no token or TikTok call when no link names a video", async () => {
+    const { deps, calls } = fake({
+      links: ["https://vt.tiktok.com/ZSabc123/", "https://youtu.be/abc"],
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 2,
+      skipped: null,
+    });
+    assert.deepEqual([calls.token, calls.queries, calls.written], [0, [], []]);
+  });
+
+  it("skips a creator who hasn't connected", async () => {
+    const { deps, calls } = fake({ stored: null });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 0,
+      skipped: "not_connected",
+    });
+    assert.deepEqual([calls.queries, calls.written], [[], []]);
+  });
+
+  it("skips a connection that needs reconnecting", async () => {
+    const { deps, calls } = fake({
+      stored: { ...connection, status: "needs_reconnect" },
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "needs_reconnect",
+    );
+    assert.deepEqual([calls.queries, calls.written], [[], []]);
+  });
+
+  it("asks about each video once, 20 at a time", async () => {
+    const mobile = `https://m.tiktok.com/@ada/video/${idOf(0)}`;
+    const { deps, calls } = fake({
+      links: [...numbers(45).map(linkOf), mobile],
+    });
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      calls.queries.map((ids) => ids.length),
+      [20, 20, 5],
+    );
+    assert.equal(new Set(calls.queries.flat()).size, 45);
+    assert.equal(result.read, 45);
+    assert.equal(calls.written.length, 1);
+    assert.equal(calls.written[0].rows.length, 45);
+  });
+
+  it("retries a refused batch one ID at a time", async () => {
+    const { deps, calls } = fake({
+      links: numbers(3).map(linkOf),
+      query: (ids) => {
+        if (ids.includes(idOf(1))) throw tiktokError("refused");
+        return ids.map(videoOf);
+      },
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 2,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(
+      calls.queries.map((ids) => ids.length),
+      [3, 1, 1, 1],
+    );
+    assert.deepEqual(
+      calls.written[0].rows.map((row) => row.url),
+      [linkOf(0), linkOf(2)],
+    );
+  });
+
+  it("calls it unavailable when TikTok refuses every ID", async () => {
+    const { deps, calls } = fake({
+      links: numbers(2).map(linkOf),
+      query: () => {
+        throw tiktokError("refused");
+      },
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 0,
+      skipped: "unavailable",
+    });
+    assert.deepEqual(calls.written, []);
+  });
+
+  it("keeps the batches that answered when another is all refused", async () => {
+    const { deps } = fake({
+      links: numbers(21).map(linkOf),
+      query: (ids) => {
+        if (ids.includes(idOf(20))) throw tiktokError("refused");
+        return ids.map(videoOf);
+      },
+    });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 20,
+      unmatched: 1,
+      skipped: null,
+    });
+  });
+
+  for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
+    it(`writes nothing when a later batch is ${code}`, async () => {
+      const { deps, calls } = fake({
+        links: numbers(21).map(linkOf),
+        query: (ids) => {
+          if (ids.length === 1) throw tiktokError(code);
+          return ids.map(videoOf);
+        },
+      });
+      assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+        read: 0,
+        unmatched: 0,
+        skipped: "unavailable",
+      });
+      assert.deepEqual(calls.written, []);
+      assert.ok(logged.some((line) => line.includes(code)));
+      assert.ok(!logged.join(" ").includes(ACCESS));
+    });
+  }
+
+  it("writes nothing when a retry is rate limited", async () => {
+    const { deps, calls } = fake({
+      links: numbers(3).map(linkOf),
+      query: (ids) => {
+        if (ids.length > 1) throw tiktokError("refused");
+        if (ids[0] === idOf(2)) throw tiktokError("rate_limited");
+        return ids.map(videoOf);
+      },
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "unavailable",
+    );
+    assert.deepEqual(calls.written, []);
+  });
+
+  it("writes nothing when none of the videos are the creator's", async () => {
+    const { deps, calls } = fake({ query: () => [] });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(calls.written, []);
+  });
+
+  it("skips when the creator disconnected during the read", async () => {
+    const { deps } = fake({ record: { ok: false, reason: "no_connection" } });
+    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 0,
+      skipped: "not_connected",
+    });
+  });
+
+  it("skips a hire that has stopped running", async () => {
+    const { deps } = fake({
+      record: { ok: false, reason: "engagement_locked" },
+    });
+    assert.equal(
+      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      "engagement_locked",
+    );
+  });
+
+  it("fails on a refusal it doesn't expect", async () => {
+    const { deps } = fake({ record: { ok: false, reason: "not_allowed" } });
+    await assert.rejects(readHirePosts("hire-1", NOW, deps));
+  });
+});
+
+describe("readHirePostsQuietly", () => {
+  it("logs a failure by its kind and never throws", async () => {
+    const { deps } = fake();
+    deps.hireLinks = async () => {
+      throw new TypeError(`secret ${ACCESS}`);
+    };
+    await readHirePostsQuietly(() => "hire-1", NOW, deps);
+    assert.deepEqual(logged, ["tiktok post read failed: after TypeError"]);
+  });
+
+  it("reads nothing when the hire can't be found", async () => {
+    const { deps, calls } = fake();
+    await readHirePostsQuietly(async () => null, NOW, deps);
+    assert.equal(calls.links, 0);
+  });
+});
+
+describe("runSocialReads", () => {
+  const done: HirePostsResult = { read: 1, unmatched: 0, skipped: null };
+
+  function job(
+    results: Record<string, HirePostsResult | Error>,
+    configured = true,
+  ) {
+    const seen: string[] = [];
+    const deps: SocialReadsDeps = {
+      configured: () => configured,
+      dueHires: async () => Object.keys(results),
+      readHirePosts: async (engagementId) => {
+        seen.push(engagementId);
+        const result = results[engagementId];
+        if (result instanceof Error) throw result;
+        return result;
+      },
+    };
+    return { deps, seen };
+  }
+
+  it("carries on after one hire fails", async () => {
+    const { deps, seen } = job({
+      a: done,
+      b: new Error(`secret ${ACCESS}`),
+      c: done,
+    });
+    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 2, failed: 1 });
+    assert.deepEqual(seen, ["a", "b", "c"]);
+    assert.ok(!logged.join(" ").includes(ACCESS));
+  });
+
+  it("counts a skipped hire as neither read nor failed", async () => {
+    const { deps } = job({
+      a: { read: 0, unmatched: 0, skipped: "not_connected" },
+    });
+    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 0, failed: 0 });
+  });
+
+  it("does nothing where TikTok isn't set up", async () => {
+    const { deps, seen } = job({ a: done }, false);
+    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 0, failed: 0 });
+    assert.deepEqual(seen, []);
   });
 });
