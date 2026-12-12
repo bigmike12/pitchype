@@ -5,8 +5,8 @@ import { useActionState } from "react";
 import { PlatformIcon } from "@/components/creators/platform-icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
-// Types only: the module itself needs node:crypto.
 import { PLATFORM_RULES } from "@/lib/creator-profile";
+// Types only: the module itself needs node:crypto.
 import type { SocialCardView, SocialNotice } from "@/lib/social-card";
 import type { SocialPlatform } from "@/lib/social-rows";
 
