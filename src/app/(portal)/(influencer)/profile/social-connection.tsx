@@ -99,15 +99,16 @@ export function SocialConnection({
       ) : (
         <>
           <p className="max-w-xl text-sm text-body">
-            Connect your account and we’ll read your follower count and recent
-            video views from TikTok itself, for the view figures businesses see.
-            It’s optional, and you can disconnect at any time.
+            Connect your account and we’ll verify your handle and read your
+            follower count and recent video views from TikTok itself, for the
+            view figures businesses see. It’s optional, and you can disconnect
+            at any time.
           </p>
           {view.kind === "connect" ? (
             <ConnectLink label="Connect TikTok" />
           ) : (
             <p className="text-sm font-medium text-ink">
-              Verify your TikTok handle first, in the TikTok card below.
+              Add your TikTok handle first, in the TikTok card below.
             </p>
           )}
         </>

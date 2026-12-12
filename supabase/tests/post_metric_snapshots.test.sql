@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(61);
+select plan(63);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada and Bola are businesses, Efe is an admin. Chidi and Dayo have a connected
@@ -137,6 +137,14 @@ select throws_ok(
 
 reset role;
 update public.engagements set status = 'in_progress' where id = 'dd000000-0000-0000-0000-0000000e0001';
+set local role service_role;
+select lives_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001', '[]'::jsonb) $$,
+  'an empty reading raises nothing');
+reset role;
+select is(
+  (select count(*)::int from public.post_metric_snapshots where engagement_id = 'dd000000-0000-0000-0000-0000000e0001'),
+  0, 'and writes nothing');
 set local role service_role;
 select lives_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',

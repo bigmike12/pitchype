@@ -33,7 +33,8 @@ export type ConnectFailure =
   | "state"
   | "declined"
   | "missing_scope"
-  | "not_verified"
+  | "account_mismatch"
+  | "handle_taken"
   | "elsewhere"
   | "failed";
 
@@ -100,6 +101,8 @@ export type FinishConnectDeps = {
     refreshToken: string;
     accessExpiresAt: Date;
     refreshExpiresAt: Date;
+    /** What verifies the handle; null when TikTok didn't share it. */
+    followerCount: number | null;
   }) => Promise<{ ok: true } | { ok: false; reason: string }>;
 };
 
@@ -185,9 +188,13 @@ export async function finishConnectTiktok(
       refreshToken: tokens.refreshToken,
       accessExpiresAt: tokens.accessExpiresAt,
       refreshExpiresAt: tokens.refreshExpiresAt,
+      followerCount: account.followerCount,
     });
     if (saved.ok) return { ok: true };
-    if (saved.reason === "handle_not_verified") return failed("not_verified");
+    if (saved.reason === "handle_mismatch") return failed("account_mismatch");
+    if (saved.reason === "handle_verified_elsewhere") {
+      return failed("handle_taken");
+    }
     if (saved.reason === "account_connected_elsewhere") {
       return failed("elsewhere");
     }

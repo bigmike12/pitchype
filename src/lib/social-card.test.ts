@@ -38,17 +38,22 @@ const view = (overrides: Partial<Parameters<typeof socialCardView>[0]> = {}) =>
   });
 
 describe("socialCardView", () => {
-  it("asks for a verified handle before offering to connect", () => {
-    for (const platformHandle of ["ada.cooks", null]) {
+  it("asks for a TikTok handle before offering to connect", () => {
+    for (const verified of [true, false]) {
       assert.deepEqual(
-        view({ connection: null, platformHandle, verified: false }),
-        { kind: "verify_first" },
+        view({ connection: null, platformHandle: null, verified }),
+        { kind: "add_handle" },
       );
     }
   });
 
-  it("offers to connect a verified handle", () => {
-    assert.deepEqual(view({ connection: null }), { kind: "connect" });
+  // Connecting is what verifies the handle, so it can't wait for that.
+  it("offers to connect a handle whether or not it is verified", () => {
+    for (const verified of [true, false]) {
+      assert.deepEqual(view({ connection: null, verified }), {
+        kind: "connect",
+      });
+    }
   });
 
   it("shows the profile's handle, not the connection's stored one", () => {
@@ -125,8 +130,9 @@ describe("connectNotice", () => {
     declined: "You didn’t allow access, so TikTok isn’t connected.",
     missing_scope:
       "TikTok needs permission to share your profile name. Connect again and allow it.",
-    not_verified:
-      "Connect the account whose handle we’ve verified on your profile.",
+    account_mismatch:
+      "That TikTok account doesn’t match the handle on your profile. Check both match, then try again.",
+    handle_taken: "We couldn’t verify that handle. Contact us if it’s yours.",
     elsewhere:
       "That account can’t be connected here. Contact us if it’s yours.",
     failed: "We couldn’t connect TikTok. Please try again.",

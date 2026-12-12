@@ -3556,6 +3556,7 @@ export type Database = {
           rejection_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
+          source: string
           status: Database["public"]["Enums"]["verification_status"]
           submitted_at: string | null
           user_id: string
@@ -3571,6 +3572,7 @@ export type Database = {
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          source?: string
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
           user_id: string
@@ -3586,6 +3588,7 @@ export type Database = {
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          source?: string
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
           user_id?: string
@@ -5006,6 +5009,7 @@ export type Database = {
         Args: {
           access_enc: string
           access_expires: string
+          account_followers: number
           account_handle: string
           account_id: string
           creator: string
@@ -5256,6 +5260,15 @@ export type Database = {
       valid_metrics: { Args: { m: Json }; Returns: boolean }
       valid_metrics_entry: { Args: { entry: Json }; Returns: boolean }
       valid_proposed_price: { Args: { price: number }; Returns: boolean }
+      verify_by_connection: {
+        Args: {
+          creator: string
+          followers: number
+          handle: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
+        Returns: undefined
+      }
       viewer_sees_creator_details: { Args: never; Returns: boolean }
       void_strike: {
         Args: { reason: string; strike: string }

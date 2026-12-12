@@ -12,7 +12,7 @@ import type { OwnSocialConnection } from "./social-rows.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
 
 export type SocialCardView =
-  | { kind: "verify_first" }
+  | { kind: "add_handle" }
   | { kind: "connect" }
   | {
       kind: "connected";
@@ -33,7 +33,7 @@ export function socialCardView({
   connection: OwnSocialConnection | null;
   /** From the profile, never the connection, whose copy can go stale. */
   platformHandle: string | null;
-  /** Whether that handle is verified, which connecting and reading need. */
+  /** Whether that handle is verified, which reading needs (connecting verifies). */
   verified: boolean;
   /** Whether this environment can connect at all (connectConfigured()). */
   configured: boolean;
@@ -41,7 +41,8 @@ export function socialCardView({
   // Null means no card: there is nothing to show and nothing that would work.
   if (!connection) {
     if (!configured) return null;
-    return { kind: verified ? "connect" : "verify_first" };
+    // Connecting is what verifies the handle, so a handle is all it needs.
+    return { kind: platformHandle ? "connect" : "add_handle" };
   }
   const allGranted = TIKTOK_SCOPES.every((scope) =>
     connection.scopes.includes(scope),
@@ -70,7 +71,9 @@ const CONNECT_FAILURES: Record<Exclude<ConnectOutcome, "connected">, string> = {
   declined: "You didn’t allow access, so TikTok isn’t connected.",
   missing_scope:
     "TikTok needs permission to share your profile name. Connect again and allow it.",
-  not_verified: refusalText("handle_not_verified"),
+  account_mismatch:
+    "That TikTok account doesn’t match the handle on your profile. Check both match, then try again.",
+  handle_taken: refusalText("handle_verified_elsewhere"),
   elsewhere: refusalText("account_connected_elsewhere"),
   failed: "We couldn’t connect TikTok. Please try again.",
 };

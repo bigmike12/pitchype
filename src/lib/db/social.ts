@@ -48,8 +48,10 @@ export async function readStoredConnection(
 }
 
 /**
- * Connects, or reconnects, a creator's account. Refused with
- * handle_not_verified or account_connected_elsewhere.
+ * Connects, or reconnects, a creator's account, and verifies the handle with
+ * `followerCount` when it matches the profile's (no count, no verification).
+ * Refused with handle_mismatch, handle_verified_elsewhere or
+ * account_connected_elsewhere; a refusal saves and verifies nothing.
  */
 export async function saveSocialConnection(input: {
   userId: string;
@@ -61,6 +63,7 @@ export async function saveSocialConnection(input: {
   refreshToken: string;
   accessExpiresAt: Date;
   refreshExpiresAt: Date;
+  followerCount: number | null;
 }): Promise<Result<void>> {
   const { error } = await createAdminClient().rpc("save_social_connection", {
     creator: input.userId,
@@ -72,6 +75,9 @@ export async function saveSocialConnection(input: {
     refresh_enc: sealToken(input.refreshToken),
     access_expires: input.accessExpiresAt.toISOString(),
     refresh_expires: input.refreshExpiresAt.toISOString(),
+    // The generated type has no null for an argument; the function takes one
+    // ("no count shared") and then connects without verifying.
+    account_followers: input.followerCount as number,
   });
   if (error) {
     // The function turns its own unique violation into the refusal; this

@@ -12,7 +12,7 @@ export async function listOwnVerificationRequests(
   const { data, error } = await supabase
     .from("verification_requests")
     .select(
-      "id, platform, handle, code, status, submitted_at, expires_at, created_at, reviewed_at, follower_count_seen, rejection_reason",
+      "id, platform, handle, code, status, submitted_at, expires_at, created_at, reviewed_at, follower_count_seen, rejection_reason, source",
     )
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
@@ -30,6 +30,7 @@ export async function listOwnVerificationRequests(
     reviewedAt: r.reviewed_at,
     followerCountSeen: r.follower_count_seen,
     rejectionReason: r.rejection_reason,
+    source: r.source === "connected" ? "connected" : "bio_code",
   }));
 }
 

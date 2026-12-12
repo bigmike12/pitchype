@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  CONNECTED_VERIFICATION_TEXT,
   directoryQuery,
   followersSourceText,
   followersText,
@@ -341,6 +342,7 @@ test("verification: which step a creator sees", () => {
     handle: "bayocooks",
     code: "pitchype-7K3F9Q",
     status: "pending",
+    source: "bio_code",
     rejectionReason: null,
     submittedAt: null,
     expiresAt: "2026-11-10T12:00:00Z",
@@ -381,6 +383,7 @@ test("verification: which step a creator sees", () => {
   assert.deepEqual(reverifying.verified, {
     followerCount: 12_400,
     verifiedAt: "2026-08-02T12:00:00Z",
+    source: "bio_code",
   });
   assert.equal(
     reverifying.step.kind,
@@ -397,6 +400,15 @@ test("verification: which step a creator sees", () => {
 
   const otherHandle = verificationView([badge], "instagram", "newname", now);
   assert.equal(otherHandle.verified, null, "a badge belongs to its handle");
+
+  // Signing in with the platform verifies too, and says so.
+  const connected = view([{ ...badge, source: "connected" }]);
+  assert.deepEqual(connected.verified, {
+    followerCount: 12_400,
+    verifiedAt: "2026-08-02T12:00:00Z",
+    source: "connected",
+  });
+  assert.equal(CONNECTED_VERIFICATION_TEXT, "Verified by connecting");
 });
 
 test("about form: contact details are refused in bios", () => {

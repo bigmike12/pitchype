@@ -144,7 +144,12 @@ test("rating refusals say what went wrong", () => {
 });
 
 test("the connected account refusals have words", () => {
-  for (const reason of ["handle_not_verified", "account_connected_elsewhere"]) {
+  for (const reason of [
+    "handle_mismatch",
+    "handle_verified_elsewhere",
+    "account_connected_elsewhere",
+  ]) {
     assert.ok(isRefusal(reason), reason);
   }
+  assert.ok(!isRefusal("handle_not_verified"), "no longer raised");
 });
