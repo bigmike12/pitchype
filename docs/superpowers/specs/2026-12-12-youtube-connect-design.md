@@ -273,7 +273,7 @@ hierarchy and no plug-in registry; plain functions per platform. Reasons are in
 
 ## 8. Decisions
 
-### 8.1 Shorts (changed 2026-12-12; owner to confirm)
+### 8.1 Shorts (changed and confirmed by the owner 2026-12-12)
 
 The audience check counts **long videos, not Shorts** (`2026-11-27-audience-check-design.md`).
 The API has no Shorts flag, and Shorts can be up to 3 minutes for square or
@@ -292,7 +292,7 @@ Shorts as long videos, so it is replaced.
 - The rule lives in one function (`youtubeIsLongVideo()`), and the audience
   check shows the format it counted, as it does for TikTok.
 
-Owner: confirm this rule. It changes which views count for YouTube flags.
+Owner: confirmed 2026-12-12. It changes which views count for YouTube flags.
 
 ### 8.2 Settled by the owner, not reopened here
 
