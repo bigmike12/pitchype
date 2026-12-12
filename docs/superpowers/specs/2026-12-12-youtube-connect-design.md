@@ -289,6 +289,27 @@ Shorts as long videos, so it is replaced.
   counts, a vertical long video under 3 minutes does not.
 - The plan (Task 3) confirms that `fileDetails` can be read with
   `youtube.readonly`. If it can't, the rule is duration only (over 180 seconds).
+  **Checked against Google's documentation on 2026-12-12:**
+  - `videos.list` accepts `youtube.readonly` among its scopes, and
+    `fileDetails`, `processingDetails` and `suggestions` are owner-only ("This
+    data can only be retrieved by the video owner"); `videoStreams` carries
+    `widthPixels` and `heightPixels`. The page names no separate scope for
+    those parts, so the rule stands with `fileDetails` requested. Google does
+    not say what happens when the ids include a video the caller doesn't own
+    (an error for the whole call, or the part left out); Task 7's
+    owner-only reads must check this once against a real channel.
+  - Quota: `videos.list`, `channels.list` and `playlistItems.list` cost 1 unit
+    each; the page doesn't say `part` changes the cost.
+  - Shorts: up to three minutes when square or vertical and uploaded on or after
+    15 October 2024; 16:9 stays long-form. The Data API documents no Shorts
+    flag.
+  - Errors: 403 `quotaExceeded` and `dailyLimitExceeded` are quota; 403 or 429
+    `rateLimitExceeded` and 403 `userRateLimitExceeded` are rate limits.
+    Google says a refresh "may have expired or has been invalidated" and to
+    ask for consent again; the page does not print the HTTP status, so
+    `400 invalid_grant` as the refusal is the long-standing behaviour, not
+    something this page quotes. Google's web-server page doesn't mention PKCE
+    (its installed-app page documents `S256`).
 - The rule lives in one function (`youtubeIsLongVideo()`), and the audience
   check shows the format it counted, as it does for TikTok.
 
