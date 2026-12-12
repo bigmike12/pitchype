@@ -961,14 +961,76 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       recent ones) and a connected read clears a low-views flag. Before a
       platform has a cut-off, a read with fewer than 5 videos can also replace
       stored low figures.
-- [ ] Piece 3: YouTube connect, then Instagram connect (professional
-      accounts only), each its own design.
-- [ ] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9): make social
-      figures generic before TikTok ships (platform check, `record_post_snapshots`
-      platform, optional counts per post); a matching connected account
-      verifies the handle on every platform (including TikTok, which
-      currently needs an admin-verified handle first), then update CLAUDE.md
-      §12. Both are in the YouTube design (§5.5 to §5.7).
+- [x] Piece 3, YouTube connect: built 2026-12-12 on branch `social-connect`
+      (design `docs/superpowers/specs/2026-12-12-youtube-connect-design.md`;
+      boundary `src/lib/youtube.ts`, entry in `docs/PROVIDERS.md`). **Nothing
+      has run against Google, and the new screens haven't been seen in a
+      browser.** The owner steps and open items are below.
+- [ ] Instagram connect (professional accounts only), its own design.
+- [x] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9) and built: social
+      figures are generic (platform check, `record_post_snapshots` platform,
+      optional counts per post; migration `20261212100000`); a matching
+      connected account verifies the handle on every platform that can connect,
+      TikTok included, which no longer needs an admin-verified handle first
+      (`verify_by_connection()`, migration `20261212100100`). CLAUDE.md §5 and
+      §12 say so.
+- [ ] **You:** YouTube setup before launch. In Google Cloud, create a project,
+      enable YouTube Data API v3, and create an OAuth client of type web
+      application with the redirect URI
+      `https://<app host>/api/connect/youtube/callback`; set
+      `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` in each environment
+      (`SOCIAL_TOKEN_KEY` is shared with TikTok).
+- [ ] **You:** Google's OAuth verification. Check in the Cloud Console whether
+      `youtube.readonly` is a sensitive scope (expected, not confirmed); if so,
+      submit the verification with a demo video of the connect flow and what we
+      read, the privacy policy URL and the homepage. About 10 days is expected,
+      not promised, so start early. Then publish the app out of Testing: in
+      Testing, refresh tokens expire after about 7 days.
+- [ ] **You:** apply migrations `20261212100000` and `20261212100100` to the
+      hosted project after a dry run, together with TikTok's
+      `20261211100000` to `20261211100500`, which are still unapplied. Apply
+      them before the code deploys; the code calls
+      `save_social_connection()` with its new argument and sends a platform with
+      every post reading, so connecting and reading posts fail without them.
+- [ ] Restore the YouTube text in the privacy notice and terms when connect
+      launches, from `docs/legal/connected-accounts.md`, and check each line
+      against what the product does then.
+- [ ] Confirm with a real channel that `videos.list` with `part=fileDetails`
+      works for the owner's own videos under `youtube.readonly`. Google doesn't
+      say it does. If it doesn't, the audience read logs
+      `youtube read failed: videos fileDetails unknown` and writes nothing; the
+      fallback is a duration-only rule (over 180 seconds is long, everything
+      else left out).
+- [ ] Confirm in practice that a refused refresh returns `400 invalid_grant`
+      (Google's page doesn't print it) and that PKCE S256 is accepted on the web
+      flow (documented for installed apps). Only `invalid_grant` marks
+      `needs_reconnect`; anything else is treated as unavailable.
+- [ ] **Open owner decision:** an admin approving a bio-code request from
+      another creator for a handle that someone verified by connecting revokes
+      the connected verification (`review_handle_verification()` revokes every
+      verified row for the handle), and the admin queue
+      (`verifiedElsewhere` in `src/lib/db/verification.ts`) doesn't say the
+      holder verified by signing in. Decide whether a connected verification may
+      be moved this way, or whether the queue should say "verified by
+      connecting" first.
+- [ ] When a handle is already verified, connecting leaves a pending bio-code
+      request for it pending (it expires the request only when the connection
+      itself verifies); approving it later replaces the earlier verification.
+      Harmless, but an admin sees a request for a handle already verified.
+- [ ] Cleanups in the YouTube build: the `social-reads` job's per-platform
+      `hires` count counts a hire with no links on that platform as read; the
+      Disconnect and Update figures buttons on the two stacked cards need
+      platform-naming `aria-label`s, and the toasts don't name the platform;
+      the results footer sentence "At least means…" shows on single-creator
+      results where no "at least" is rendered; give "Google sent no refresh
+      token" its own log code (it logs as `exchange unknown`); starting a
+      connect without a handle ends in `?<platform>=failed`, which has no
+      word of its own; no test asserts that an unverified TikTok connection
+      never gets the YouTube sentence.
+- [ ] **You:** look at the new screens at 390px, which nobody has: the
+      Platforms tab with two stacked cards in every state, the
+      campaign results screen with "Not shared" and "at least", and the new
+      notices.
 - [ ] Phase 0: add a currency column (default `NGN`) to the money tables as its
       own plan with money-path tests, since `CLAUDE.md` §6 says money has one
       and the tables don't.

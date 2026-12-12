@@ -27,16 +27,16 @@ pgTAP suite 3,378 tests on a throwaway database. The newest migrations
 | Database | Built and tested | 71 tables, each with an explicit `enable row level security`; 115 migration files define `security definer` functions. CLAUDE.md requires `set search_path = ''` on them; I saw it used 500 times but didn't check each function. Money, settlement, escrow and ratings transitions are database functions. |
 | Auth and authorization | Built | `src/lib/auth.ts` is the one boundary; `src/proxy.ts` redirects; RLS and role checks inside functions decide access. One role per account. Service-role client is used only in `src/lib/db/*` and `src/lib/storage.ts`. |
 | Business onboarding and verification | Built; identity switched off | Onboarding steps exist. Dojah NIN/CAC checks are built and tested but turned off by an admin switch, and have never run against Dojah's sandbox. |
-| Creator onboarding and verification | Built | Handle-first sign-up, bio-code verification by an admin, follower ranges, optional identity step (off). |
+| Creator onboarding and verification | Built | Handle-first sign-up, bio-code verification by an admin, follower ranges, optional identity step (off). Since 2026-12-12 on branch `social-connect`: a matching connected TikTok or YouTube account also verifies the handle (built, never run against either provider). |
 | Creator profiles and discovery | Built | Public directory, portfolio, rate card, Creator Hub on its own domain, audience checks and a low-views flag, filters, ratings. |
 | Campaign lifecycle and applications | Built and tested | Fixed-price and pay-per-click campaigns, checkpoints, attachments, first-campaign review, applications with proposed prices or rates, approval at a locked rate. |
 | Messaging | Built | Realtime chat, contact-detail blocking, strikes, blocks. |
 | Money | Built, test mode only | Append-only ledger, escrow, 48-hour pay window, 7-day review and auto-release, disputes, refunds to a business wallet, payouts approved by an admin, daily reconciliation. Paystack only. The compliance question about holding funds is still open. |
 | Creator monetization | Partial | Hype (fan tips) and the rate card are built. No affiliate, storefront, discount codes or earnings dashboard. |
-| Social integrations | Partial | TikTok connect is built and merged but has never run against TikTok and its app review isn't started. YouTube is designed. Instagram isn't. Creators' other platforms are self-reported handles and bio-code verification. |
+| Social integrations | Partial | TikTok connect is built and merged but has never run against TikTok and its app review isn't started. YouTube connect is built (2026-12-12, on branch `social-connect`, not merged) on generic social figures, with verification by connecting; it has never run against Google, its OAuth verification isn't started, and nothing has been seen in a browser. Instagram isn't started. Creators' other platforms are self-reported handles and bio-code verification. |
 | Admin | Built | One page per job: campaigns, disputes, verification, standing, reports, feedback, identity, home creators, money (escrow, payouts, ledger, reconciliation, Hype). |
 | Analytics and reporting | Partial | Admin overview counts; per-campaign results table and CSV (self-reported plus connected figures); click dashboards for pay-per-click; Hub views and clicks. No business-wide analytics, no creator earnings or performance history screen. |
-| External integrations | Built | Paystack, Resend, Dojah, PostHog, Google Tag Manager, TikTok. `docs/PROVIDERS.md` lists each and how to replace it. |
+| External integrations | Built | Paystack, Resend, Dojah, PostHog, Google Tag Manager, TikTok, YouTube (built, unrun). `docs/PROVIDERS.md` lists each and how to replace it. |
 | Testing | Strong for logic, thin for flows | 106 unit-test files, 76 pgTAP files, a manual race-test script. 5 Playwright specs, almost all public pages and the sign-up and email-link pages. |
 | Deployment and monitoring | Partial | GitHub Actions run lint, types, unit tests, `npm audit`, build, pgTAP and Playwright. Seven daily Vercel crons. PostHog receives server errors and failed cron steps. |
 
@@ -46,11 +46,11 @@ pgTAP suite 3,378 tests on a throwaway database. The newest migrations
 disputes, checkpoints, per-click campaigns, the Hub with Hype, the rate card,
 ratings, audience checks, moderation, notifications and email.
 
-**Partly implemented:** social integrations (TikTok only, unproven), analytics
+**Partly implemented:** social integrations (TikTok and YouTube built, neither proven against its provider), analytics
 (per campaign only), creator monetization beyond Hype, verification (identity
 built but off).
 
-**Planned, not implemented:** YouTube connect (designed), Instagram connect,
+**Planned, not implemented:** Instagram connect,
 clicks per 1,000 followers (piece 4), affiliate links and commissions, product
 catalogs, storefronts, business teams, sales attribution, e-commerce
 integrations, AI features, multiple currencies or markets.
