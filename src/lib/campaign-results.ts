@@ -141,7 +141,13 @@ function hireFigures(
 
   const ownLeft = Object.keys(figures).length > 0;
   for (const { views, likes, comments, shares } of posts) {
-    add(figures, { views, likes, comments, shares });
+    // A count the platform hides adds nothing; it is never counted as zero.
+    add(figures, {
+      views,
+      likes: likes ?? undefined,
+      comments: comments ?? undefined,
+      shares: shares ?? undefined,
+    });
   }
   const readOn = lagosDate(
     new Date(Math.max(...posts.map((p) => Date.parse(p.readAt)))),

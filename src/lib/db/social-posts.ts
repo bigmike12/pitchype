@@ -1,5 +1,5 @@
 // Data access for the figures of posts submitted on a hire (migrations
-// 20261211100200 and 20261211100500). hirePostFigures() reads through the session, so the database
+// 20261211100200, 20261211100500 and 20261212100000). hirePostFigures() reads through the session, so the database
 // gives a person only their own hires. Everything else here is the service
 // role, acting for no one person, so every id must come from our own rows or
 // from an action the database has already checked, never straight from a
@@ -37,16 +37,9 @@ export async function hirePostFigures(
     if (error) throw new Error(`hire post figures failed (${error.code})`);
     for (const row of data) {
       const { views, likes, comments, shares } = row;
-      // Only found posts come back, and the database gives those all four
-      // counts; the column types can't say so.
-      if (
-        views === null ||
-        likes === null ||
-        comments === null ||
-        shares === null
-      ) {
-        continue;
-      }
+      // Only found posts come back, and the database gives those their views;
+      // the column types can't say so. The other counts may be hidden (null).
+      if (views === null) continue;
       const readings = byHire.get(row.engagement_id) ?? [];
       readings.push({
         postId: row.post_id,

@@ -11,9 +11,10 @@ export type PostReading = {
   postId: string;
   url: string;
   views: number;
-  likes: number;
-  comments: number;
-  shares: number;
+  // Null where the platform hides the count.
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
   readAt: string;
 };
 

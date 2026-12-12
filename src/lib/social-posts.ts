@@ -56,11 +56,21 @@ export function matchPosts(
 }
 
 /**
- * One row of record_post_snapshots(): a video's figures, or that TikTok no
- * longer returns it. The database keeps a miss only for a video it had.
+ * One row of record_post_snapshots(): a post's figures, or that the platform no
+ * longer returns it. A found row needs its views; a platform may hide the other
+ * counts (null, never zero). The database keeps a miss only for a post it had.
  */
-export type PostSnapshot = { post_id: string; url: string } & (
-  | { views: number; likes: number; comments: number; shares: number }
+export type PostSnapshot = {
+  platform: "tiktok" | "youtube";
+  post_id: string;
+  url: string;
+} & (
+  | {
+      views: number;
+      likes?: number | null;
+      comments?: number | null;
+      shares?: number | null;
+    }
   | { found: false }
 );
 
@@ -242,6 +252,7 @@ export async function readHirePosts(
   // Never empty: every video asked about was either matched or missed.
   const written = await d.recordPostSnapshots(engagementId, [
     ...matched.map(({ url, video }) => ({
+      platform: "tiktok" as const,
       post_id: video.id,
       url,
       views: video.views,
@@ -250,6 +261,7 @@ export async function readHirePosts(
       shares: video.shares,
     })),
     ...Array.from(missed, ([post_id, url]) => ({
+      platform: "tiktok" as const,
       post_id,
       url,
       found: false as const,

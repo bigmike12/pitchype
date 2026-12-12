@@ -243,6 +243,16 @@ test("one unread TikTok link keeps the hire self-reported, and still lists what 
   }
 });
 
+test("a count the platform hides is left out, never added as zero", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [video("1")])],
+      connected: [reading("1", 1000, { likes: null, comments: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 1000, shares: 2 });
+});
+
 test("with no TikTok self-report the connected figures are added", () => {
   const results = campaignResults([
     hire({

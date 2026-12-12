@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(61);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada and Bola are businesses, Efe is an admin. Chidi and Dayo have a connected
@@ -110,7 +110,7 @@ select throws_ok(
   '42501', null, 'the hire''s own creator cannot call the link list');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 999999, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 999999, "likes": 1, "comments": 1, "shares": 1}]') $$,
   '42501', null, 'nor record their own figures');
 
 -- The hire's links ----------------------------------------------------------------
@@ -132,7 +132,7 @@ update public.engagements set status = 'funded' where id = 'dd000000-0000-0000-0
 set local role service_role;
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 100, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 100, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'P0001', 'engagement_locked', 'a hire that has not started takes no reading');
 
 reset role;
@@ -140,8 +140,8 @@ update public.engagements set status = 'in_progress' where id = 'dd000000-0000-0
 set local role service_role;
 select lives_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 100, "likes": 10, "comments": 2, "shares": 1},
-         {"post_id": "2", "url": "https://www.tiktok.com/@chidi/video/2", "views": 5000000000, "likes": 20, "comments": 4, "shares": 3}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 100, "likes": 10, "comments": 2, "shares": 1},
+         {"platform": "tiktok", "post_id": "2", "url": "https://www.tiktok.com/@chidi/video/2", "views": 5000000000, "likes": 20, "comments": 4, "shares": 3}]') $$,
   'the same reading is stored once the hire is in progress');
 
 reset role;
@@ -161,7 +161,7 @@ update public.engagements set status = 'submitted' where id = 'dd000000-0000-000
 set local role service_role;
 select lives_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0003',
-       '[{"post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "views": 70, "likes": 7, "comments": 0, "shares": 0}]') $$,
+       '[{"platform": "tiktok", "post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "views": 70, "likes": 7, "comments": 0, "shares": 0}]') $$,
   'a hire waiting for review is still read');
 
 reset role;
@@ -169,7 +169,7 @@ update public.engagements set status = 'denied' where id = 'dd000000-0000-0000-0
 set local role service_role;
 select lives_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0003',
-       '[{"post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "views": 71, "likes": 7, "comments": 0, "shares": 0}]') $$,
+       '[{"platform": "tiktok", "post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "views": 71, "likes": 7, "comments": 0, "shares": 0}]') $$,
   'and so is one sent back');
 
 reset role;
@@ -177,7 +177,7 @@ update public.engagements set status = 'accepted' where id = 'dd000000-0000-0000
 set local role service_role;
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0003',
-       '[{"post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "views": 72, "likes": 7, "comments": 0, "shares": 0}]') $$,
+       '[{"platform": "tiktok", "post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "views": 72, "likes": 7, "comments": 0, "shares": 0}]') $$,
   'P0001', 'engagement_locked', 'reading stops once the hire is over');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0009', '[]') $$,
@@ -187,20 +187,20 @@ select throws_ok(
 
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "3", "url": "https://www.tiktok.com/@chidi/video/3", "views": 1, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "3", "url": "https://www.tiktok.com/@chidi/video/3", "views": 1, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'P0001', 'link_not_on_hire', 'a video the creator never submitted is not stored');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 1, "likes": 1, "comments": 1, "shares": 1},
-         {"post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 1, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 1, "likes": 1, "comments": 1, "shares": 1},
+         {"platform": "tiktok", "post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 1, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'P0001', 'link_not_on_hire', 'nor a link from another hire, even beside a good one');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "views": 1, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "views": 1, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'P0001', 'link_not_on_hire', 'nor a reading with no link');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": -1, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": -1, "likes": 1, "comments": 1, "shares": 1}]') $$,
   '23514', null, 'a count cannot be negative');
 
 reset role;
@@ -214,7 +214,7 @@ select is(
 set local role service_role;
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0002',
-       '[{"post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 5, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 5, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'P0001', 'no_connection', 'nothing is stored for a creator with no connection');
 
 reset role;
@@ -226,13 +226,13 @@ values
 set local role service_role;
 select lives_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0002',
-       '[{"post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 5, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 5, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'the same reading is stored once they are connected');
 
 select public.delete_social_connection('00000000-0000-0000-0000-0000000dd006', 'tiktok');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0002',
-       '[{"post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 6, "likes": 1, "comments": 1, "shares": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "views": 6, "likes": 1, "comments": 1, "shares": 1}]') $$,
   'P0001', 'no_connection', 'a read that finishes after a disconnect writes nothing');
 
 -- Append-only ---------------------------------------------------------------------
@@ -312,8 +312,8 @@ set local request.jwt.claims = '{}';
 set local role service_role;
 select lives_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false},
-         {"post_id": "8", "url": "https://example.com/chidi-blog", "found": false}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false},
+         {"platform": "tiktok", "post_id": "8", "url": "https://example.com/chidi-blog", "found": false}]') $$,
   'the server records that a post was not found');
 
 reset role;
@@ -339,7 +339,7 @@ reset role;
 set local request.jwt.claims = '{}';
 set local role service_role;
 select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-  '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false}]');
+  '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false}]');
 
 reset role;
 select is(
@@ -355,7 +355,7 @@ select throws_ok(
 
 set local role service_role;
 select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-  '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 150, "likes": 11, "comments": 2, "shares": 1}]');
+  '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 150, "likes": 11, "comments": 2, "shares": 1}]');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
@@ -372,23 +372,23 @@ set local request.jwt.claims = '{}';
 set local role service_role;
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@funke/video/7", "found": false}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@funke/video/7", "found": false}]') $$,
   'P0001', 'link_not_on_hire', 'a miss needs a link on the hire');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0003',
-       '[{"post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "found": false}]') $$,
+       '[{"platform": "tiktok", "post_id": "9", "url": "https://www.tiktok.com/@dayo/video/9", "found": false}]') $$,
   'P0001', 'engagement_locked', 'a hire that is over takes no miss');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0002',
-       '[{"post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "found": false}]') $$,
+       '[{"platform": "tiktok", "post_id": "7", "url": "https://www.tiktok.com/@funke/video/7", "found": false}]') $$,
   'P0001', 'no_connection', 'nor a creator who has disconnected');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "views": 1, "likes": 1, "comments": 1}]') $$,
-  '23514', null, 'a reading needs all four counts');
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "likes": 1, "comments": 1, "shares": 1}]') $$,
+  '23514', null, 'a found reading needs its views');
 select throws_ok(
   $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
-       '[{"post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false, "views": 1}]') $$,
+       '[{"platform": "tiktok", "post_id": "1", "url": "https://www.tiktok.com/@chidi/video/1", "found": false, "views": 1}]') $$,
   '23514', null, 'a miss has no counts');
 
 reset role;
@@ -405,6 +405,122 @@ select ok(
   has_function_privilege('authenticated', 'public.hire_post_figures(uuid[])', 'execute')
   and not has_function_privilege('anon', 'public.hire_post_figures(uuid[])', 'execute'),
   'and reading figures still for signed-in people');
+
+-- Any platform ------------------------------------------------------------------
+-- From 20261212100000: a row names its platform, a platform may leave likes,
+-- comments or shares out, and a post is told apart by platform and id.
+
+reset role;
+set local request.jwt.claims = '{}';
+select throws_ok(
+  $$ insert into public.social_connections
+       (user_id, platform, external_id, handle, access_token_enc, refresh_token_enc,
+        access_expires_at, refresh_expires_at)
+     values ('00000000-0000-0000-0000-0000000dd004', 'instagram', 'ext-ig', 'chidi',
+             'v1:a', 'v1:r', now(), now()) $$,
+  '23514', null, 'a connection is still refused for a platform that has no design');
+
+-- Chidi submits two YouTube videos on the same hire; video 2 shares its id with
+-- his TikTok post 2.
+insert into public.checkpoint_evidence (hire_checkpoint_id, engagement_id, author_id, links) values
+  ('dd000000-0000-0000-0000-0000000c0001', 'dd000000-0000-0000-0000-0000000e0001',
+   '00000000-0000-0000-0000-0000000dd004',
+   '{https://www.youtube.com/watch?v=2,https://www.youtube.com/watch?v=other}');
+
+set local role service_role;
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"platform": "youtube", "post_id": "2", "url": "https://www.youtube.com/watch?v=2", "views": 10}]') $$,
+  'P0001', 'no_connection', 'a YouTube row needs a YouTube connection, not just a TikTok one');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"post_id": "2", "url": "https://www.youtube.com/watch?v=2", "views": 10}]') $$,
+  'P0001', 'platform_required', 'a row with no platform is refused');
+
+reset role;
+select lives_ok(
+  $$ insert into public.social_connections
+       (user_id, platform, external_id, handle, access_token_enc, refresh_token_enc,
+        access_expires_at, refresh_expires_at)
+     values ('00000000-0000-0000-0000-0000000dd004', 'youtube', 'UC-chidi', 'chidi',
+             'v1:a', 'v1:r', now(), now()) $$,
+  'a YouTube connection is accepted');
+
+set local role service_role;
+select lives_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"platform": "youtube", "post_id": "2", "url": "https://www.youtube.com/watch?v=2", "views": 900}]') $$,
+  'a YouTube reading may have no likes, comments or shares');
+
+reset role;
+select results_eq(
+  $$ select platform::text, views, likes, comments, shares
+       from public.post_metric_snapshots
+      where engagement_id = 'dd000000-0000-0000-0000-0000000e0001' and platform = 'youtube' $$,
+  $$ values ('youtube', 900::bigint, null::bigint, null::bigint, null::bigint) $$,
+  'the hidden counts are stored as null, not zero');
+
+set local role service_role;
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"platform": "youtube", "post_id": "other", "url": "https://www.youtube.com/watch?v=other", "likes": 3}]') $$,
+  '23514', null, 'a found reading with no views is refused');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"platform": "youtube", "post_id": "2", "url": "https://www.youtube.com/watch?v=2", "found": false, "comments": 1}]') $$,
+  '23514', null, 'a miss carrying any count is refused');
+select throws_ok(
+  $$ select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+       '[{"platform": "youtube", "post_id": "2", "url": "https://www.youtube.com/watch?v=2", "views": 5, "likes": -1}]') $$,
+  '23514', null, 'a count below zero is refused, whichever platform');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
+select results_eq(
+  $$ select post_id, platform::text, views from public.hire_post_figures(
+       '{dd000000-0000-0000-0000-0000000e0001}') order by post_id, platform $$,
+  $$ values ('1', 'tiktok', 150::bigint),
+            ('2', 'tiktok', 5000000001::bigint),
+            ('2', 'youtube', 900::bigint) $$,
+  'the same id on two platforms is two posts, each with its own latest reading');
+
+reset role;
+set local request.jwt.claims = '{}';
+set local role service_role;
+select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+  '[{"platform": "youtube", "post_id": "2", "url": "https://www.youtube.com/watch?v=2", "found": false},
+    {"platform": "youtube", "post_id": "other", "url": "https://www.youtube.com/watch?v=other", "found": false}]');
+
+reset role;
+select is(
+  (select count(*) from public.post_metric_snapshots
+    where engagement_id = 'dd000000-0000-0000-0000-0000000e0001' and post_id = 'other'),
+  0::bigint, 'a YouTube miss on a post never read adds nothing');
+select is(
+  (select count(*) from public.post_metric_snapshots
+    where engagement_id = 'dd000000-0000-0000-0000-0000000e0001' and post_id = '2'
+      and platform = 'youtube' and not found),
+  1::bigint, 'a YouTube miss on a read post is written');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
+select results_eq(
+  $$ select post_id, platform::text from public.hire_post_figures(
+       '{dd000000-0000-0000-0000-0000000e0001}') order by post_id, platform $$,
+  $$ values ('1', 'tiktok'), ('2', 'tiktok') $$,
+  'the miss takes down only the YouTube video, not the TikTok post with the same id');
+
+reset role;
+set local request.jwt.claims = '{}';
+set local role service_role;
+select public.record_post_snapshots('dd000000-0000-0000-0000-0000000e0001',
+  '[{"platform": "tiktok", "post_id": "2", "url": "https://www.tiktok.com/@chidi/video/2", "found": false}]');
+reset role;
+select is(
+  (select count(*) from public.post_metric_snapshots
+    where engagement_id = 'dd000000-0000-0000-0000-0000000e0001' and post_id = '2'
+      and platform = 'youtube'),
+  2::bigint, 'a TikTok miss leaves the YouTube rows as they were');
 
 select * from finish();
 rollback;

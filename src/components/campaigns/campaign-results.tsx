@@ -65,7 +65,7 @@ function ConnectedPosts({ posts, now }: { posts: PostReading[]; now: Date }) {
           </p>
           <p className="text-body tabular-nums">
             {COLUMNS.map(
-              ({ key, label }) => `${label} ${count(post[key])}`,
+              ({ key, label }) => `${label} ${count(post[key] ?? undefined)}`,
             ).join(" · ")}
           </p>
         </li>

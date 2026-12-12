@@ -192,6 +192,7 @@ const refuse = (): never => {
 
 /** The row that says TikTok no longer returns a submitted video. */
 const missOf = (n: number) => ({
+  platform: "tiktok",
   post_id: idOf(n),
   url: linkOf(n),
   found: false,
@@ -211,6 +212,7 @@ describe("readHirePosts", () => {
         engagementId: "hire-1",
         rows: [
           {
+            platform: "tiktok",
             post_id: idOf(1),
             url: linkOf(1),
             views: 1200,
