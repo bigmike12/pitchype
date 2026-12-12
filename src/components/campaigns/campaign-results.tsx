@@ -1,7 +1,8 @@
 // How each creator on a fixed-price campaign is doing: their latest figures,
 // what they cost, and the CSV with everything else. A stacked list on a phone
 // and a table from 640px. Figures are the creator's own readings unless marked
-// connected (read from their TikTok account), and the words say which.
+// connected (read from their TikTok or YouTube account), and the words say
+// which.
 
 import { Download } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/campaign-results";
 import { formatNaira } from "@/lib/money";
 import { readAgo, type PostReading } from "@/lib/post-readings";
+import type { SocialPlatform } from "@/lib/social-rows";
 
 const COLUMNS = [
   { key: "views", label: "Views" },
@@ -26,11 +28,27 @@ const COLUMNS = [
 
 const count = (value: number | undefined) =>
   value === undefined ? "–" : value.toLocaleString("en-NG");
+/** A total that leaves out a count some creator's platform doesn't share. */
+const total = (value: number | undefined, partial: boolean) =>
+  partial && value !== undefined ? `at least ${count(value)}` : count(value);
 const cost = (kobo: number | null) => (kobo === null ? "–" : formatNaira(kobo));
+
+const PLATFORM_WORDS: Record<SocialPlatform, string> = {
+  tiktok: "TikTok",
+  youtube: "YouTube",
+};
+
+/** "TikTok", "YouTube" or "TikTok and YouTube", for the platforms in use. */
+function platformsIn(rows: ResultRow[]): string {
+  const used = (["tiktok", "youtube"] as const).filter((platform) =>
+    rows.some((row) => row.connectedPosts.some((p) => p.platform === platform)),
+  );
+  return used.map((platform) => PLATFORM_WORDS[platform]).join(" and ");
+}
 
 const SOURCE_WORDS: Record<ResultRow["source"], string | null> = {
   connected: "connected figures",
-  mixed: "includes connected TikTok figures",
+  mixed: "includes connected figures",
   "self-reported": null,
 };
 
@@ -48,28 +66,44 @@ function detail(row: ResultRow): string {
 }
 
 function ConnectedPosts({ posts, now }: { posts: PostReading[]; now: Date }) {
+  // Each platform numbers its own posts: "TikTok post 1", "YouTube video 1".
+  const seen: Record<SocialPlatform, number> = { tiktok: 0, youtube: 0 };
   return (
     <ul className="mt-2 space-y-1.5 text-[0.8125rem]">
-      {posts.map((post, index) => (
-        <li key={post.postId}>
-          <p className="text-muted">
-            <a
-              href={post.url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="link"
-            >
-              TikTok post {index + 1}
-            </a>{" "}
-            · Connected · read {readAgo(post.readAt, now)}
-          </p>
-          <p className="text-body tabular-nums">
-            {COLUMNS.map(
-              ({ key, label }) => `${label} ${count(post[key] ?? undefined)}`,
-            ).join(" · ")}
-          </p>
-        </li>
-      ))}
+      {posts.map((post) => {
+        const number = ++seen[post.platform];
+        const name =
+          post.platform === "tiktok"
+            ? `TikTok post ${number}`
+            : `YouTube video ${number}`;
+        // YouTube has no share count, so there is nothing to say about one.
+        const columns = COLUMNS.filter(
+          ({ key }) => !(post.platform === "youtube" && key === "shares"),
+        );
+        return (
+          <li key={`${post.platform}:${post.postId}`}>
+            <p className="text-muted">
+              <a
+                href={post.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="link"
+              >
+                {name}
+              </a>{" "}
+              · Connected · read {readAgo(post.readAt, now)}
+            </p>
+            <p className="text-body tabular-nums">
+              {columns
+                .map(({ key, label }) => {
+                  const value = post[key];
+                  return `${label} ${value === null ? "Not shared" : count(value)}`;
+                })
+                .join(" · ")}
+            </p>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -87,10 +121,11 @@ function Creator({ row, now }: { row: ResultRow; now: Date }) {
       {row.connectedPosts.length > 0 && (
         <>
           <ConnectedPosts posts={row.connectedPosts} now={now} />
-          {row.source === "self-reported" && (
+          {row.partlyRead.length > 0 && (
             <p className="mt-1 text-[0.8125rem] text-muted">
-              Not in their figures yet: some of their TikTok links haven’t been
-              read.
+              Not in their figures yet: some of their{" "}
+              {row.partlyRead.map((p) => PLATFORM_WORDS[p]).join(" and ")} links
+              haven’t been read.
             </p>
           )}
         </>
@@ -107,7 +142,7 @@ function intro(
   const connected = rows.some((row) => row.connectedPosts.length > 0);
   if (totals.reported === 0) {
     if (connected) {
-      return "No figures to total yet. Posts marked connected were read from the creator’s TikTok account.";
+      return `No figures to total yet. Posts marked connected were read from the creator’s ${platformsIn(rows)} account.`;
     }
     return asksForFigures
       ? "No creator has sent figures yet. They arrive with checkpoints and the final work."
@@ -115,7 +150,7 @@ function intro(
   }
   const creators = `${totals.reported} of ${totals.hires} ${totals.hires === 1 ? "creator has" : "creators have"}`;
   return connected
-    ? `${creators} figures. Anything marked connected was read from the creator’s TikTok account. All other figures are the creators’ own latest readings; we haven’t checked them with the platforms.`
+    ? `${creators} figures. Anything marked connected was read from the creator’s ${platformsIn(rows)} account. All other figures are the creators’ own latest readings; we haven’t checked them with the platforms.`
     : `${creators} sent figures. These are their own latest readings; we haven’t checked them with the platforms.`;
 }
 
@@ -207,7 +242,7 @@ export function CampaignResults({
                     key={key}
                     className={`${TABLE.td} text-right tabular-nums`}
                   >
-                    {count(totals.figures[key])}
+                    {total(totals.figures[key], totals.partial.includes(key))}
                   </td>
                 ))}
                 <td className={`${TABLE.td} text-right tabular-nums`}>
@@ -221,13 +256,18 @@ export function CampaignResults({
 
       {totals.reported > 0 && rows.length > 1 && (
         <p className="border-t border-hairline p-4 text-sm font-semibold text-ink sm:hidden">
-          All creators: {count(totals.figures.views)} views ·{" "}
-          {cost(totals.costPerThousandKobo)} per 1,000
+          All creators:{" "}
+          {total(totals.figures.views, totals.partial.includes("views"))} views
+          · {cost(totals.costPerThousandKobo)} per 1,000
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:px-5">
-        <p className="text-sm text-muted">Cost includes our fee.</p>
+        <p className="text-sm text-muted">
+          Cost includes our fee.
+          {totals.partial.length > 0 &&
+            " “At least” means a creator’s platform didn’t share every count."}
+        </p>
         <a
           href={`/business/campaigns/${campaignId}/results.csv`}
           className={buttonVariants({ variant: "secondary", size: "sm" })}

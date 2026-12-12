@@ -2,10 +2,12 @@
 // (checkpoint evidence and final submissions), and the same as CSV. Figures are
 // the creator's own readings of a platform's analytics on a day, so a later
 // reading replaces an earlier one; they are never added together. Where every
-// TikTok link on a hire was read from the creator's connected account, those
-// readings stand in for the TikTok views, likes, comments and shares they
-// reported: self-reported figures are per platform, not per post, so part of
-// them can't be replaced. No framework imports, so node tests cover it.
+// TikTok (or YouTube) link on a hire was read from the creator's connected
+// account, those readings stand in for the views, likes, comments and shares
+// they reported on that platform, count by count: a count replaces the
+// self-reported one only when every video has it. Self-reported figures are
+// per platform, not per post, so part of them can't be replaced. No framework
+// imports, so node tests cover it.
 
 import {
   METRIC_KEYS,
@@ -15,7 +17,13 @@ import {
 } from "./checkpoints.ts";
 import { koboToNairaString, textCell } from "./ledger-csv.ts";
 import { submittedReadings, type PostReading } from "./post-readings.ts";
-import { isTikTokLink, tiktokVideoId } from "./social-links.ts";
+import type { SocialPlatform } from "./social-rows.ts";
+import {
+  isTikTokLink,
+  isYoutubeLink,
+  tiktokVideoId,
+  youtubeVideoId,
+} from "./social-links.ts";
 
 export type PaidHire = {
   engagementId: string;
@@ -49,6 +57,13 @@ export type ResultRow = {
   source: "connected" | "self-reported" | "mixed";
   /** Posts sent in that were read, whether or not `figures` uses them. */
   connectedPosts: PostReading[];
+  /** Platforms where some links were read and some not, so none are used. */
+  partlyRead: SocialPlatform[];
+  /**
+   * Counts a connected platform hides on some video, with no self-reported
+   * figure to stand in: `figures` leaves them out, so a total is partial.
+   */
+  hiddenCounts: MetricKey[];
   /** What the business paid for this creator; null once refunded. */
   spentKobo: number | null;
   costPerThousandKobo: number | null;
@@ -59,6 +74,8 @@ export type CampaignResultsData = {
   /** Refunded hires are left out of every total. */
   totals: {
     figures: Figures;
+    /** Counts whose total leaves out a creator's hidden count: "at least". */
+    partial: MetricKey[];
     costPerThousandKobo: number | null;
     /** How many hires have at least one figure. */
     reported: number;
@@ -113,12 +130,33 @@ function latestReported(reports: PaidHire["reports"]) {
 // What a connected read gives; every other figure stays self-reported.
 const CONNECTED_KEYS = ["views", "likes", "comments", "shares"] as const;
 
-/** True when there is a TikTok link and every one of them was read. */
-function allTikTokRead(links: string[], posts: PostReading[]): boolean {
-  const read = new Set<string | null>(posts.map((p) => p.postId));
-  const tiktok = links.filter(isTikTokLink);
+const CONNECTED_PLATFORMS: SocialPlatform[] = ["tiktok", "youtube"];
+
+// Counts a platform doesn't have at all, so a null there hides nothing.
+const NO_SUCH_COUNT: Record<SocialPlatform, MetricKey[]> = {
+  tiktok: [],
+  youtube: ["shares"],
+};
+
+function platformLinks(platform: SocialPlatform, links: string[]): string[] {
+  return links.filter(platform === "tiktok" ? isTikTokLink : isYoutubeLink);
+}
+
+const videoId = (platform: SocialPlatform, link: string) =>
+  platform === "tiktok" ? tiktokVideoId(link) : youtubeVideoId(link);
+
+/** True when there is a link on `platform` and every one of them was read. */
+export function allRead(
+  platform: SocialPlatform,
+  links: string[],
+  readings: PostReading[],
+): boolean {
+  const read = new Set<string | null>(
+    readings.filter((r) => r.platform === platform).map((r) => r.postId),
+  );
+  const own = platformLinks(platform, links);
   // A link with no video ID gives null, which is never in `read`.
-  return tiktok.length > 0 && tiktok.every((l) => read.has(tiktokVideoId(l)));
+  return own.length > 0 && own.every((l) => read.has(videoId(platform, l)));
 }
 
 /** A hire's figures, added across platforms, and where they came from. */
@@ -126,36 +164,49 @@ function hireFigures(
   reports: PaidHire["reports"],
   links: string[],
   posts: PostReading[],
-): Pick<ResultRow, "figures" | "asOf" | "source"> {
+): Pick<ResultRow, "figures" | "asOf" | "source" | "hiddenCounts"> {
   const { platforms, asOf } = latestReported(reports);
-  const connected = allTikTokRead(links, posts);
-  if (connected) {
-    for (const [platform, reported] of platforms) {
-      if (platform.toLowerCase() !== "tiktok") continue;
-      for (const key of CONNECTED_KEYS) delete reported[key];
+  const replacements: Figures = {};
+  const hidden = new Set<MetricKey>();
+  const readTimes: number[] = [];
+
+  for (const platform of CONNECTED_PLATFORMS) {
+    if (!allRead(platform, links, posts)) continue;
+    const read = posts.filter((p) => p.platform === platform);
+    readTimes.push(...read.map((p) => Date.parse(p.readAt)));
+    const reported = [...platforms]
+      .filter(([name]) => name.toLowerCase() === platform)
+      .map(([, figures]) => figures);
+    for (const key of CONNECTED_KEYS) {
+      const counts = read.map((p) => p[key]);
+      if (counts.every((n): n is number => n !== null)) {
+        // The creator's own count for this platform is replaced, not added to.
+        for (const own of reported) delete own[key];
+        replacements[key] =
+          (replacements[key] ?? 0) + counts.reduce((sum, n) => sum + n, 0);
+      } else if (
+        !NO_SUCH_COUNT[platform].includes(key) &&
+        reported.every((own) => own[key] === undefined)
+      ) {
+        hidden.add(key);
+      }
     }
   }
+
   const figures: Figures = {};
   for (const reported of platforms.values()) add(figures, reported);
-  if (!connected) return { figures, asOf, source: "self-reported" };
+  if (readTimes.length === 0) {
+    return { figures, asOf, source: "self-reported", hiddenCounts: [] };
+  }
 
   const ownLeft = Object.keys(figures).length > 0;
-  for (const { views, likes, comments, shares } of posts) {
-    // A count the platform hides adds nothing; it is never counted as zero.
-    add(figures, {
-      views,
-      likes: likes ?? undefined,
-      comments: comments ?? undefined,
-      shares: shares ?? undefined,
-    });
-  }
-  const readOn = lagosDate(
-    new Date(Math.max(...posts.map((p) => Date.parse(p.readAt)))),
-  );
+  add(figures, replacements);
+  const readOn = lagosDate(new Date(Math.max(...readTimes)));
   return {
     figures,
     asOf: ownLeft && asOf && asOf > readOn ? asOf : readOn,
     source: ownLeft ? "mixed" : "connected",
+    hiddenCounts: METRIC_KEYS.filter((key) => hidden.has(key)),
   };
 }
 
@@ -167,12 +218,8 @@ export function campaignResults(hires: PaidHire[]): CampaignResultsData {
       a.createdAt.localeCompare(b.createdAt),
     );
     const links = [...new Set(oldestFirst.flatMap((r) => r.links))];
-    // Only TikTok readings count here until the results learn about YouTube.
-    const connectedPosts = submittedReadings(
-      links,
-      hire.connected.filter((reading) => reading.platform === "tiktok"),
-    );
-    const { figures, asOf, source } = hireFigures(
+    const connectedPosts = submittedReadings(links, hire.connected);
+    const { figures, asOf, source, hiddenCounts } = hireFigures(
       hire.reports,
       links,
       connectedPosts,
@@ -191,6 +238,12 @@ export function campaignResults(hires: PaidHire[]): CampaignResultsData {
       links,
       source,
       connectedPosts,
+      partlyRead: CONNECTED_PLATFORMS.filter(
+        (platform) =>
+          connectedPosts.some((p) => p.platform === platform) &&
+          !allRead(platform, links, connectedPosts),
+      ),
+      hiddenCounts,
       spentKobo,
       costPerThousandKobo:
         spentKobo === null ? null : costPerThousand(spentKobo, figures.views),
@@ -207,6 +260,9 @@ export function campaignResults(hires: PaidHire[]): CampaignResultsData {
     rows,
     totals: {
       figures,
+      partial: METRIC_KEYS.filter((key) =>
+        kept.some((row) => row.hiddenCounts.includes(key)),
+      ),
       costPerThousandKobo: costPerThousand(
         viewed.reduce((sum, r) => sum + (r.spentKobo ?? 0), 0),
         viewed.reduce((sum, r) => sum + (r.figures.views ?? 0), 0),
