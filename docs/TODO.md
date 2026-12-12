@@ -963,6 +963,20 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       stored low figures.
 - [ ] Piece 3: YouTube connect, then Instagram connect (professional
       accounts only), each its own design.
+- [ ] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9): make social
+      figures generic before TikTok ships (platform check, `record_post_snapshots`
+      platform, optional counts per post); a matching connected account
+      verifies the handle on every platform (including TikTok, which
+      currently needs an admin-verified handle first), then update CLAUDE.md
+      §12. Both are in the YouTube design (§5.5 to §5.7).
+- [ ] Phase 0: add a currency column (default `NGN`) to the money tables as its
+      own plan with money-path tests, since `CLAUDE.md` §6 says money has one
+      and the tables don't.
+- [ ] Phase 3 gate: decide how a business is owned (an organisation with
+      members, or the current single user) before any product catalog or
+      affiliate table is added.
+- [ ] Write down why `cray-payments` was left unmerged (the branch is on the
+      remote); nothing is deleted.
 - [ ] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
       shown on profiles (own design).
 - [ ] Browser check of the creator's recheck flow, which wasn't exercised in

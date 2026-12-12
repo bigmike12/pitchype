@@ -202,12 +202,12 @@ platform: *an account's audience figures* and *a post's figures over time.*
   file. Don't build an interface hierarchy or a plug-in registry.
 - **One daily read job for all platforms,** with a time budget, so a slow
   platform can't starve the others.
-- **Connect as proof of ownership (a decision for you).** Today a creator must
+- **Connect as proof of ownership (decided 2026-12-12, §9).** Today a creator must
   already have an admin-verified handle before connecting, and the connected
   account must match. For YouTube and Instagram, OAuth already proves the
   creator controls the account, so connecting could *be* verification and
   remove the admin step for those platforms. That changes a decided rule
-  (CLAUDE.md §12, Stage 3), so it's yours to decide, not mine.
+  (CLAUDE.md §12, Stage 3), so it was the owner's call, and they agreed.
 - **Instagram is the constrained one.** Professional accounts only, a Meta app
   review, and Reels as the one counted format. Treat it as its own design,
   after the shared shape is proven by YouTube.
@@ -237,7 +237,7 @@ not commitments, and each gets its own design before any build.
 - One migration to make social figures generic (§7), shared types, a daily job
   with a time budget.
 - YouTube connect (its design is written), then Instagram.
-- Decide connect-as-verification; show connected figures on the business hire
+- Connect-as-verification (decided, §9); show connected figures on the business hire
   page and the creator profile; an admin tool to release a connection.
 
 **Phase 2: creator monetization (vision stage 2)**
@@ -259,16 +259,22 @@ not commitments, and each gets its own design before any build.
 - Multi-currency and multi-market support (the currency column from Phase 0
   makes this a feature, not a rewrite), agency tools, external APIs.
 
-## 9. Decisions this assessment asks of you
+## 9. Decisions (made 2026-12-12)
 
-1. **Connect as verification** for YouTube and Instagram (§7): keep admin
-   verification first, or let a connected account verify the handle?
-2. **Do the generic social-figures migration now,** before TikTok ships (§7)?
-   My recommendation: yes.
-3. **Business ownership model:** schedule the decision before any catalog or
-   affiliate table is created (§4.1, Phase 3), or sooner?
-4. **Currency column:** add one, defaulted to NGN, in Phase 0?
-5. **The unmerged `cray-payments` branch:** keep, archive or delete?
+The owner asked me to go with my recommendations on all five. Two of them (2
+and 5) I hadn't stated a recommendation for in the first draft; what I chose is
+marked.
+
+| # | Question | Decision | Cost if wrong |
+|---|---|---|---|
+| 1 | Make social figures generic before TikTok ships | **Yes.** One migration and shared types as in §7, done in the YouTube build. | A migration that has to be undone before anything ships; nothing live is affected. |
+| 2 | Connect as verification | **Yes, on every platform that can connect, TikTok included** (my choice). A connection whose handle matches the profile verifies it; bio-code verification stays for X and for creators who don't connect. | The TikTok code that was built to require admin verification changes; a connection could verify a handle the admin would have refused (mitigated by one verified account per handle). |
+| 3 | Business ownership model | **Decide it before any catalog or affiliate table is created** (Phase 3 gate). Nothing is changed now. | If a catalog table is added first, it has to be re-keyed later. |
+| 4 | Currency column | **Add one, defaulted to NGN, in Phase 0,** as its own small plan, because it touches the ledger and payments (money-path tests required). | Money tables get a column nothing uses until a second currency exists. |
+| 5 | The unmerged `cray-payments` branch | **Keep it as it is, and write down that it is unmerged on purpose** (my choice: the least destructive; nothing is deleted). | A stale branch stays on the remote until someone archives it. |
+
+Where these land: 1 and 2 in the YouTube design (§5.5 to §5.7); 3 to 5 in
+`docs/TODO.md` §18 as Phase 0 and Phase 3 items.
 
 ## 10. What I did not verify
 

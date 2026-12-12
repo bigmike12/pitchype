@@ -7,6 +7,13 @@ Owner decisions are marked **(owner)**; everything else is a proposal, marked
 **(my call)**. Facts about Google's API marked **(to confirm)** must be checked
 against Google's current documentation before the build starts.
 
+**Scope, agreed 2026-12-12 (owner, following the engineering assessment):**
+this build is YouTube connect **plus** the shared pieces it needs, so the three
+connects work together: (1) social figures made generic before TikTok ships
+(§5.5, §5.7); (2) a connected account verifies the handle on every platform
+that can connect (§5.6), including a change to the TikTok code that hasn't
+shipped. Instagram follows as its own design.
+
 ## 1. Why
 
 TikTok connect reads a creator's follower count and recent video views from
@@ -100,12 +107,13 @@ YouTube post's views on the campaign results.
      redirect to the profile); exchange the code on the server with the
      verifier; read the channel (§5.2); store the tokens; redirect to the
      profile.
-- The creator must already have a verified YouTube handle on their profile,
-  and the channel's `@handle` must match it. A channel that doesn't match is
-  refused with the neutral message the TikTok flow uses. (The handle format is
-  already in `src/lib/creator-profile.ts`.)
+- The creator must have a YouTube handle on their profile (verified or not),
+  and the channel's `@handle` must match it. A match **verifies the handle**
+  (§5.6). A channel that doesn't match is refused with the neutral message the
+  TikTok flow uses. (The handle format is already in
+  `src/lib/creator-profile.ts`.)
 - A Google account can hold several channels (brand accounts). We use the
-  channel whose handle matches the verified one. If none matches, refuse.
+  channel whose handle matches the profile's. If none matches, refuse.
   **(my call)**
 - One YouTube channel per creator, and one creator per channel, as TikTok.
 - If the creator declines a permission, or the channel's subscriber count is
@@ -187,13 +195,52 @@ Reuse `social_connections` (migration `20261211100000`):
   found-row check on `post_metric_snapshots` so each count may be null, with
   the miss rule unchanged (a not-found row still carries no counts);
   `hire_post_figures` returns the counts as they are. The `platform` column is
-  already `social_platform`. This depends on the owner agreeing to make the
-  social figures generic before TikTok ships (assessment §9, question 2).
+  already `social_platform`. Agreed by the owner on 2026-12-12 (assessment §9),
+  to be done before TikTok ships.
 - Every new function keeps `security definer` and `set search_path = ''`, its
   grants, and pgTAP coverage for the YouTube rows, the miss rule and the
   ownership check.
 - Migration numbers: the next free ones after `20261211100500`. Apply them to
   the hosted database only after the owner's dry run.
+
+### 5.6 Verification by connecting (agreed 2026-12-12)
+
+Signing in with the platform already proves the creator controls the account,
+so a connection whose handle matches the profile's handle for that platform
+**verifies the handle**, with no bio code and no admin step.
+
+- **Decided by the owner**, replacing the rule that only an admin verifies
+  (CLAUDE.md §12, Stage 3). `CLAUDE.md` is updated when the code lands, not
+  before. Admin verification by bio code stays for X and for creators who don't
+  connect.
+- **How:** one database function (`verify_by_connection()`), called by the
+  connect callback after the match, writes the same verification record an
+  admin approval does, with the follower count the platform reported and a
+  source of "connected", so every reader of "verified" (directory badge,
+  "verified creators only", audience checks) keeps working unchanged. The
+  one-verified-account-per-handle rule applies as before: if another creator
+  holds the handle, the connection is refused, not verified.
+- **Applies to TikTok too.** The built TikTok flow requires an admin-verified
+  handle before connecting; the plan changes it to the same rule. TikTok hasn't
+  shipped, so no live data is affected.
+- **Disconnecting keeps the verification** while the handle is unchanged, as a
+  bio-code verification does (it isn't re-checked either). If a later read shows
+  the account's handle changed, the plan decides whether to flag it **(left to
+  the builder)**.
+- **The admin queue** keeps showing bio-code requests only; a connected
+  verification appears in the creator's verification history as "Verified by
+  connecting".
+
+### 5.7 Shared figures (agreed 2026-12-12)
+
+The platforms differ, so Pitchype owns the shape and each platform file maps
+into it: an account reading (followers, as-of time, source) and a post reading
+(platform, post id, URL, views, likes, comments, shares, found), where every
+count is optional. The database stores that shape for all platforms (§5.5), the
+daily read job reads every connected platform with a time budget, and the
+results table decides per platform whether every link was read. No interface
+hierarchy and no plug-in registry; plain functions per platform. Reasons are in
+`docs/ENGINEERING_ASSESSMENT.md` §7.
 
 ## 6. Google setup (owner steps)
 
@@ -249,6 +296,8 @@ views count for YouTube flags.
 - Read-only scope; no posting (owner, audience-check design).
 - Connected figures show to businesses and admins only.
 - The order: YouTube before Instagram.
+- Social figures are made generic before TikTok ships (2026-12-12).
+- A connected account verifies the handle (2026-12-12; §5.6).
 
 ## 9. Tests
 
