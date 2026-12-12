@@ -296,8 +296,10 @@ Shorts as long videos, so it is replaced.
     `widthPixels` and `heightPixels`. The page names no separate scope for
     those parts, so the rule stands with `fileDetails` requested. Google does
     not say what happens when the ids include a video the caller doesn't own
-    (an error for the whole call, or the part left out); Task 7's
-    owner-only reads must check this once against a real channel.
+    (an error for the whole call, or the part left out). So `fetchVideos`
+    requests `fileDetails` only with `includeFileDetails` (the audience check,
+    the creator's own uploads); reading submitted links never does, and their
+    dimensions are null.
   - Quota: `videos.list`, `channels.list` and `playlistItems.list` cost 1 unit
     each; the page doesn't say `part` changes the cost.
   - Shorts: up to three minutes when square or vertical and uploaded on or after

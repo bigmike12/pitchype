@@ -634,8 +634,8 @@ describe("fetchVideos", () => {
         likes: 30,
         comments: 4,
         durationSeconds: 180,
-        widthPixels: 1920,
-        heightPixels: 1080,
+        widthPixels: null,
+        heightPixels: null,
       },
     ]);
     const url = new URL(calls[0].url);
@@ -643,9 +643,11 @@ describe("fetchVideos", () => {
       `${url.origin}${url.pathname}`,
       "https://www.googleapis.com/youtube/v3/videos",
     );
+    // Not the owner's own uploads: no owner-only part, so no dimensions even
+    // if the answer carried some.
     assert.equal(
       query(calls[0]).get("part"),
-      "snippet,statistics,contentDetails,fileDetails",
+      "snippet,statistics,contentDetails",
     );
     assert.equal(query(calls[0]).get("id"), "vid1");
     assert.equal(headers(calls[0]).Authorization, `Bearer ${ACCESS}`);
@@ -675,9 +677,24 @@ describe("fetchVideos", () => {
     assert.equal((await fetchVideos(ACCESS, ["vid1"]))[0].views, null);
   });
 
+  it("asks for file details and reads the dimensions when told to", async () => {
+    stub({ items: [video] });
+    const [mapped] = await fetchVideos(ACCESS, ["vid1"], {
+      includeFileDetails: true,
+    });
+    assert.equal(
+      query(calls[0]).get("part"),
+      "snippet,statistics,contentDetails,fileDetails",
+    );
+    assert.equal(mapped.widthPixels, 1920);
+    assert.equal(mapped.heightPixels, 1080);
+  });
+
   it("has no dimensions when Google sends no file details", async () => {
     stub({ items: [{ ...video, fileDetails: undefined }] });
-    const [mapped] = await fetchVideos(ACCESS, ["vid1"]);
+    const [mapped] = await fetchVideos(ACCESS, ["vid1"], {
+      includeFileDetails: true,
+    });
     assert.equal(mapped.widthPixels, null);
     assert.equal(mapped.heightPixels, null);
   });

@@ -423,6 +423,7 @@ export function youtubeIsLongVideo(
 function readVideo(
   item: Record<string, unknown>,
   status: number,
+  includeFileDetails: boolean,
 ): YoutubeVideo {
   const id = item.id;
   const snippet = asObject(item.snippet);
@@ -446,7 +447,9 @@ function readVideo(
   }
 
   const statistics = asObject(item.statistics);
-  const streams = asObject(item.fileDetails)?.videoStreams;
+  const streams = includeFileDetails
+    ? asObject(item.fileDetails)?.videoStreams
+    : undefined;
   const stream = Array.isArray(streams) ? asObject(streams[0]) : null;
   const pixels = (value: unknown): number | null =>
     isCount(value) && value > 0 ? value : null;
@@ -465,21 +468,29 @@ function readVideo(
 
 /**
  * Figures for these videos, 50 ids a call. A video Google doesn't return
- * (deleted, private) is absent. The dimensions come from fileDetails, which
- * only the video's owner can read, so they are null for anyone else's video.
+ * (deleted, private) is absent. The width and height come from fileDetails,
+ * which only the video's owner can read, and Google doesn't say what a call
+ * does when an id isn't the caller's own. So fileDetails is requested only
+ * with `includeFileDetails` (the creator's own uploads); without it the
+ * dimensions are null and any other channel's video can be read safely.
  */
 export async function fetchVideos(
   accessToken: string,
   ids: string[],
+  options: { includeFileDetails?: boolean } = {},
 ): Promise<YoutubeVideo[]> {
+  const includeFileDetails = options.includeFileDetails === true;
+  const part = includeFileDetails
+    ? "snippet,statistics,contentDetails,fileDetails"
+    : "snippet,statistics,contentDetails";
   const videos: YoutubeVideo[] = [];
   for (let start = 0; start < ids.length; start += PAGE_SIZE) {
     const { status, body } = await dataRequest(accessToken, "videos", {
-      part: "snippet,statistics,contentDetails,fileDetails",
+      part,
       id: ids.slice(start, start + PAGE_SIZE).join(","),
     });
     for (const item of readItems(body, status)) {
-      videos.push(readVideo(item, status));
+      videos.push(readVideo(item, status, includeFileDetails));
     }
   }
   return videos;
