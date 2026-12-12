@@ -110,7 +110,7 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
       tiktok !== undefined &&
       verificationView(requests, "tiktok", tiktok.handle, now).verified !==
         null,
-    configured: connectConfigured(),
+    configured: connectConfigured(process.env, "tiktok"),
   });
 
   const tabs: ProfileTab[] = [

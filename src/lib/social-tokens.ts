@@ -1,18 +1,25 @@
-// A usable TikTok access token for a connected creator, shared by every read
-// (design: docs/superpowers/specs/2026-12-11-social-connect-design.md §5.2).
+// A usable access token for a connected creator on either platform, shared by
+// every read (design: docs/superpowers/specs/2026-12-11-social-connect-design.md
+// §5.2).
 //
-// TikTok rotates refresh tokens and the old one stops working at once, so two
-// processes refreshing together is normal: one wins and the other is refused.
-// A refusal therefore marks the connection only when the stored refresh token
-// is still the one that was refused. Being rate limited, an outage or an answer
-// we don't understand marks nothing.
+// A platform may rotate refresh tokens so the old one stops working at once
+// (TikTok does), so two processes refreshing together is normal: one wins and
+// the other is refused. A refusal therefore marks the connection only when the
+// stored refresh token is still the one that was refused. Being rate limited,
+// an outage or an answer we don't understand marks nothing.
 //
-// Logs carry a step and a code, never a token or anything TikTok sent. The
-// database and TikTok come in through `deps`, so node tests pass fakes.
+// Logs carry the platform, a step and a code, never a token or anything the
+// platform sent. The database and the platforms come in through `deps`, so node
+// tests pass fakes.
 
 import { SocialCryptoError } from "./social-crypto.ts";
-import type { StoredConnection } from "./social-rows.ts";
-import { TikTokError, refreshTokens, type TokenSet } from "./tiktok.ts";
+import type {
+  ProviderTokens,
+  SocialPlatform,
+  StoredConnection,
+} from "./social-rows.ts";
+import { refreshTokens as refreshTiktok } from "./tiktok.ts";
+import { refreshTokens as refreshYoutube } from "./youtube.ts";
 
 const REFRESH_MARGIN_MS = 5 * 60_000;
 
@@ -29,12 +36,15 @@ export type ConnectedToken =
 export type TokenDeps = {
   readStoredConnection: (
     userId: string,
-    platform: "tiktok",
+    platform: SocialPlatform,
   ) => Promise<StoredConnection | null>;
-  refreshTokens: (refreshToken: string) => Promise<TokenSet>;
+  refresh: Record<
+    SocialPlatform,
+    (refreshToken: string) => Promise<ProviderTokens>
+  >;
   saveRefreshedTokens: (
     userId: string,
-    platform: "tiktok",
+    platform: SocialPlatform,
     accessToken: string,
     refreshToken: string,
     accessExpiresAt: Date,
@@ -42,10 +52,16 @@ export type TokenDeps = {
   ) => Promise<void>;
   markNeedsReconnect: (
     userId: string,
-    platform: "tiktok",
+    platform: SocialPlatform,
     code: string,
     seenAccessExpiresAt: Date,
   ) => Promise<void>;
+};
+
+/** Each platform's refresh call, for the real deps of every reader. */
+export const providerRefresh: TokenDeps["refresh"] = {
+  tiktok: refreshTiktok,
+  youtube: refreshYoutube,
 };
 
 // Imported lazily because it loads the Supabase clients, which node tests cannot.
@@ -53,7 +69,7 @@ async function realDeps(): Promise<TokenDeps> {
   const social = await import("./db/social.ts");
   return {
     readStoredConnection: social.readStoredConnection,
-    refreshTokens,
+    refresh: providerRefresh,
     saveRefreshedTokens: social.saveRefreshedTokens,
     markNeedsReconnect: social.markNeedsReconnect,
   };
@@ -66,14 +82,15 @@ async function realDeps(): Promise<TokenDeps> {
  */
 export async function usableConnection(
   userId: string,
+  platform: SocialPlatform,
   deps: Pick<TokenDeps, "readStoredConnection">,
 ): Promise<UsableConnection> {
   let connection: StoredConnection | null;
   try {
-    connection = await deps.readStoredConnection(userId, "tiktok");
+    connection = await deps.readStoredConnection(userId, platform);
   } catch (error) {
     if (!(error instanceof SocialCryptoError)) throw error;
-    console.error("tiktok token failed: open", error.name);
+    console.error(`${platform} token failed: open`, error.name);
     return { ok: false, reason: "unavailable" };
   }
   if (connection === null) return { ok: false, reason: "not_connected" };
@@ -81,6 +98,15 @@ export async function usableConnection(
     return { ok: false, reason: "needs_reconnect" };
   }
   return { ok: true, connection };
+}
+
+// What both platforms' error classes look like, without importing either: the
+// refresh answered with an error we can classify by its `code`.
+function errorCode(error: unknown): string | null {
+  if (!(error instanceof Error)) return null;
+  const { code, status } = error as { code?: unknown; status?: unknown };
+  if (typeof code !== "string" || typeof status !== "number") return null;
+  return code;
 }
 
 const using = (connection: StoredConnection): ConnectedToken => ({
@@ -91,17 +117,18 @@ const using = (connection: StoredConnection): ConnectedToken => ({
 
 /**
  * The stored access token, refreshed first when under 5 minutes remain. Pass
- * `rejectedToken` when TikTok refused a token that looked unexpired: it is
+ * `rejectedToken` when the platform refused a token that looked unexpired: it is
  * refreshed unless another process has replaced it already.
  */
 export async function connectedAccessToken(
   userId: string,
+  platform: SocialPlatform,
   now: Date,
   deps?: TokenDeps,
   options: { rejectedToken?: string } = {},
 ): Promise<ConnectedToken> {
   const d = deps ?? (await realDeps());
-  const stored = await usableConnection(userId, d);
+  const stored = await usableConnection(userId, platform, d);
   if (!stored.ok) return stored;
   const { connection } = stored;
 
@@ -115,23 +142,24 @@ export async function connectedAccessToken(
   if (connection.refreshExpiresAt.getTime() <= now.getTime()) {
     await d.markNeedsReconnect(
       userId,
-      "tiktok",
+      platform,
       "refresh_expired",
       connection.accessExpiresAt,
     );
     return { ok: false, reason: "needs_reconnect" };
   }
 
-  let tokens: TokenSet;
+  let tokens: ProviderTokens;
   try {
-    tokens = await d.refreshTokens(connection.refreshToken);
+    tokens = await d.refresh[platform](connection.refreshToken);
   } catch (error) {
-    if (!(error instanceof TikTokError)) throw error;
-    if (error.code !== "refused") {
-      console.error("tiktok token failed: refresh", error.code);
+    const code = errorCode(error);
+    if (code === null) throw error;
+    if (code !== "refused") {
+      console.error(`${platform} token failed: refresh`, code);
       return { ok: false, reason: "unavailable" };
     }
-    const current = await usableConnection(userId, d);
+    const current = await usableConnection(userId, platform, d);
     if (!current.ok) return current;
     if (current.connection.refreshToken !== connection.refreshToken) {
       return using(current.connection);
@@ -140,7 +168,7 @@ export async function connectedAccessToken(
     // since, the database leaves the connection alone.
     await d.markNeedsReconnect(
       userId,
-      "tiktok",
+      platform,
       "refresh_refused",
       connection.accessExpiresAt,
     );
@@ -150,7 +178,7 @@ export async function connectedAccessToken(
   try {
     await d.saveRefreshedTokens(
       userId,
-      "tiktok",
+      platform,
       tokens.accessToken,
       tokens.refreshToken,
       tokens.accessExpiresAt,
@@ -158,10 +186,10 @@ export async function connectedAccessToken(
     );
   } catch (error) {
     // The creator may have disconnected while TikTok was answering.
-    const current = await usableConnection(userId, d);
+    const current = await usableConnection(userId, platform, d);
     if (!current.ok) return current;
     console.error(
-      "tiktok token failed: save",
+      `${platform} token failed: save`,
       error instanceof Error ? error.name : "NonError",
     );
     return { ok: false, reason: "unavailable" };

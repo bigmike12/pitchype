@@ -10,8 +10,12 @@
 // TikTok and the database come in through `deps`, so node tests pass fakes.
 
 import { readTiktokAudience } from "./social-reads.ts";
-import { connectedAccessToken, type TokenDeps } from "./social-tokens.ts";
-import { TikTokError, refreshTokens, revokeAccess } from "./tiktok.ts";
+import {
+  connectedAccessToken,
+  providerRefresh,
+  type TokenDeps,
+} from "./social-tokens.ts";
+import { TikTokError, revokeAccess } from "./tiktok.ts";
 
 export type DisconnectDeps = Omit<TokenDeps, "markNeedsReconnect"> & {
   revokeAccess: typeof revokeAccess;
@@ -26,7 +30,7 @@ async function realDeps(): Promise<DisconnectDeps> {
   const social = await import("./db/social.ts");
   return {
     readStoredConnection: social.readStoredConnection,
-    refreshTokens,
+    refresh: providerRefresh,
     saveRefreshedTokens: social.saveRefreshedTokens,
     revokeAccess,
     disconnectSocialConnection: social.disconnectSocialConnection,
@@ -45,7 +49,7 @@ export async function disconnectTiktok(
 ): Promise<void> {
   const d = deps ?? (await realDeps());
   try {
-    const token = await connectedAccessToken(userId, now, {
+    const token = await connectedAccessToken(userId, "tiktok", now, {
       ...d,
       // The row is about to go: marking it would only tell the creator about
       // their own disconnect.

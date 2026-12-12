@@ -47,10 +47,15 @@ function fakes(
         ? stored()
         : overrides.connection;
     },
-    refreshTokens: async () => {
-      calls.push(["refreshTokens"]);
-      if (overrides.refresh) throw overrides.refresh;
-      throw new Error("not expected");
+    refresh: {
+      tiktok: async () => {
+        calls.push(["refreshTokens"]);
+        if (overrides.refresh) throw overrides.refresh;
+        throw new Error("not expected");
+      },
+      youtube: async () => {
+        throw new Error("not expected");
+      },
     },
     saveRefreshedTokens: async () => {
       calls.push(["saveRefreshedTokens"]);

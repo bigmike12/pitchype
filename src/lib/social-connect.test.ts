@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { SITE_URL } from "./site.ts";
 import {
+  CONNECT_COOKIES,
   callbackMatches,
   connectConfigured,
+  connectCookieOptions,
+  connectResultUrl,
   connectionStatusText,
   newConnectState,
   parseConnectState,
@@ -74,25 +78,82 @@ describe("callbackMatches", () => {
 });
 
 describe("connectConfigured", () => {
-  const all = {
+  const tiktok = {
     TIKTOK_CLIENT_KEY: "key",
     TIKTOK_CLIENT_SECRET: "secret",
     SOCIAL_TOKEN_KEY: "token-key",
   };
+  const youtube = {
+    YOUTUBE_CLIENT_ID: "id",
+    YOUTUBE_CLIENT_SECRET: "secret",
+    SOCIAL_TOKEN_KEY: "token-key",
+  };
 
   it("is true when all three are set", () => {
-    assert.equal(connectConfigured(all), true);
+    assert.equal(connectConfigured(tiktok, "tiktok"), true);
+    assert.equal(connectConfigured(youtube, "youtube"), true);
   });
 
   it("is false when any one is missing or empty", () => {
-    for (const name of Object.keys(all)) {
-      assert.equal(connectConfigured({ ...all, [name]: "" }), false, name);
-      assert.equal(
-        connectConfigured({ ...all, [name]: undefined }),
-        false,
-        name,
-      );
+    for (const [platform, all] of [
+      ["tiktok", tiktok],
+      ["youtube", youtube],
+    ] as const) {
+      for (const name of Object.keys(all)) {
+        assert.equal(
+          connectConfigured({ ...all, [name]: "" }, platform),
+          false,
+          `${platform} ${name}`,
+        );
+        assert.equal(
+          connectConfigured({ ...all, [name]: undefined }, platform),
+          false,
+          `${platform} ${name}`,
+        );
+      }
     }
+  });
+
+  it("looks only at that platform's own variables", () => {
+    assert.equal(connectConfigured(tiktok, "youtube"), false);
+    assert.equal(connectConfigured(youtube, "tiktok"), false);
+    assert.equal(connectConfigured({ ...tiktok, ...youtube }, "tiktok"), true);
+    assert.equal(connectConfigured({ ...tiktok, ...youtube }, "youtube"), true);
+  });
+});
+
+describe("the cookie and the way back to the profile", () => {
+  it("names a different cookie for each platform", () => {
+    assert.equal(CONNECT_COOKIES.tiktok, "pit_tiktok_connect");
+    assert.equal(CONNECT_COOKIES.youtube, "pit_youtube_connect");
+  });
+
+  it("keeps the state cookie from scripts and cross-site posts", () => {
+    assert.deepEqual(connectCookieOptions("tiktok", 600), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/connect/tiktok",
+      maxAge: 600,
+    });
+    assert.deepEqual(connectCookieOptions("youtube", 0), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/connect/youtube",
+      maxAge: 0,
+    });
+  });
+
+  it("builds a fixed address on our own site", () => {
+    assert.equal(
+      connectResultUrl("tiktok", "account_mismatch"),
+      `${SITE_URL}/profile?tiktok=account_mismatch#platforms`,
+    );
+    assert.equal(
+      connectResultUrl("youtube", "connected"),
+      `${SITE_URL}/profile?youtube=connected#platforms`,
+    );
   });
 });
 

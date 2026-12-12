@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { SocialCryptoError } from "./social-crypto.ts";
-import type { StoredConnection } from "./social-rows.ts";
+import type {
+  ProviderTokens,
+  SocialPlatform,
+  StoredConnection,
+} from "./social-rows.ts";
 import { connectedAccessToken, type TokenDeps } from "./social-tokens.ts";
-import { TikTokError, type TokenSet } from "./tiktok.ts";
+import { TikTokError } from "./tiktok.ts";
+import { YoutubeError } from "./youtube.ts";
 
 const NOW = new Date("2026-12-11T12:00:00Z");
 const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
@@ -23,7 +28,17 @@ afterEach(() => {
   console.error = realConsoleError;
 });
 
-function stored(over: Partial<StoredConnection> = {}): StoredConnection {
+// Each case runs for both platforms, with that platform's own error class.
+const PLATFORMS: Record<
+  SocialPlatform,
+  (code: "refused" | "rate_limited" | "unavailable" | "unknown") => Error
+> = {
+  tiktok: (code) => new TikTokError("no", code, code === "refused" ? 400 : 503),
+  youtube: (code) =>
+    new YoutubeError("no", code, code === "refused" ? 400 : 503),
+};
+
+function baseStored(over: Partial<StoredConnection> = {}): StoredConnection {
   return {
     userId: "creator-1",
     platform: "tiktok",
@@ -40,27 +55,27 @@ function stored(over: Partial<StoredConnection> = {}): StoredConnection {
   };
 }
 
-const NEW_TOKENS: TokenSet = {
+const NEW_TOKENS: ProviderTokens = {
   accessToken: "access-new",
   refreshToken: "refresh-new",
   accessExpiresAt: minutes(60 * 24),
   refreshExpiresAt: minutes(60 * 24 * 365),
-  openId: "open-1",
   grantedScopes: ["user.info.basic", "video.list"],
 };
 
 type Script = {
   /** What each read of the stored connection finds; the last one repeats. */
   reads?: (StoredConnection | null | Error)[];
-  refresh?: TokenSet | Error;
+  refresh?: ProviderTokens | Error;
   save?: Error;
 };
 
-function fakes(script: Script = {}) {
+function baseFakes(script: Script, platform: SocialPlatform) {
   const calls: string[] = [];
-  const reads = script.reads ?? [stored()];
+  const reads = script.reads ?? [baseStored({ platform })];
   let read = 0;
   const marked: Date[] = [];
+  const refreshedBy: SocialPlatform[] = [];
   const deps: TokenDeps = {
     readStoredConnection: async (userId, platform) => {
       calls.push(`read ${userId} ${platform}`);
@@ -68,11 +83,21 @@ function fakes(script: Script = {}) {
       if (next instanceof Error) throw next;
       return next;
     },
-    refreshTokens: async (token) => {
-      calls.push(`refresh ${token}`);
-      const next = script.refresh ?? NEW_TOKENS;
-      if (next instanceof Error) throw next;
-      return next;
+    refresh: {
+      tiktok: async (token) => {
+        refreshedBy.push("tiktok");
+        calls.push(`refresh ${token}`);
+        const next = script.refresh ?? NEW_TOKENS;
+        if (next instanceof Error) throw next;
+        return next;
+      },
+      youtube: async (token) => {
+        refreshedBy.push("youtube");
+        calls.push(`refresh ${token}`);
+        const next = script.refresh ?? NEW_TOKENS;
+        if (next instanceof Error) throw next;
+        return next;
+      },
     },
     saveRefreshedTokens: async (_userId, _platform, access, refresh) => {
       calls.push(`save ${access} ${refresh}`);
@@ -83,223 +108,269 @@ function fakes(script: Script = {}) {
       marked.push(seen);
     },
   };
-  return { deps, calls, marked };
+  return { deps, calls, marked, refreshedBy };
 }
 
-const refused = () => new TikTokError("no", "refused", 400);
-const read = "read creator-1 tiktok";
+for (const platform of ["tiktok", "youtube"] as const) {
+  const stored = (over: Partial<StoredConnection> = {}) =>
+    baseStored({ platform, ...over });
+  const fakes = (script: Script = {}) => baseFakes(script, platform);
+  const access = (
+    userId: string,
+    now: Date,
+    deps: TokenDeps,
+    options?: { rejectedToken?: string },
+  ) => connectedAccessToken(userId, platform, now, deps, options);
+  const read = `read creator-1 ${platform}`;
 
-describe("connectedAccessToken", () => {
-  it("uses the stored token while 5 minutes or more remain", async () => {
-    const connection = stored({ accessExpiresAt: minutes(5) });
-    const { deps, calls } = fakes({ reads: [connection] });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: true,
-      accessToken: "access-old",
-      connection,
+  describe(`connectedAccessToken (${platform})`, () => {
+    it("uses the stored token while 5 minutes or more remain", async () => {
+      const connection = stored({ accessExpiresAt: minutes(5) });
+      const { deps, calls } = fakes({ reads: [connection] });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: true,
+        accessToken: "access-old",
+        connection,
+      });
+      assert.deepEqual(calls, [read]);
     });
-    assert.deepEqual(calls, [read]);
-  });
 
-  it("refreshes and stores the new pair under 5 minutes", async () => {
-    const { deps, calls } = fakes({
-      reads: [stored({ accessExpiresAt: minutes(4) })],
+    it("refreshes and stores the new pair under 5 minutes", async () => {
+      const { deps, calls } = fakes({
+        reads: [stored({ accessExpiresAt: minutes(4) })],
+      });
+      const result = await access("creator-1", NOW, deps);
+      assert.ok(result.ok);
+      assert.equal(result.accessToken, "access-new");
+      assert.equal(result.connection.refreshToken, "refresh-new");
+      assert.deepEqual(result.connection.scopes, [
+        "user.info.basic",
+        "video.list",
+      ]);
+      assert.deepEqual(calls, [
+        read,
+        "refresh refresh-old",
+        "save access-new refresh-new",
+      ]);
     });
-    const result = await connectedAccessToken("creator-1", NOW, deps);
-    assert.ok(result.ok);
-    assert.equal(result.accessToken, "access-new");
-    assert.equal(result.connection.refreshToken, "refresh-new");
-    assert.deepEqual(result.connection.scopes, [
-      "user.info.basic",
-      "video.list",
-    ]);
-    assert.deepEqual(calls, [
-      read,
-      "refresh refresh-old",
-      "save access-new refresh-new",
-    ]);
-  });
 
-  it("refreshes an unexpired token that TikTok has rejected", async () => {
-    const { deps, calls } = fakes();
-    const result = await connectedAccessToken("creator-1", NOW, deps, {
-      rejectedToken: "access-old",
+    it("refreshes an unexpired token that TikTok has rejected", async () => {
+      const { deps, calls } = fakes();
+      const result = await access("creator-1", NOW, deps, {
+        rejectedToken: "access-old",
+      });
+      assert.ok(result.ok);
+      assert.equal(result.accessToken, "access-new");
+      assert.equal(calls[1], "refresh refresh-old");
     });
-    assert.ok(result.ok);
-    assert.equal(result.accessToken, "access-new");
-    assert.equal(calls[1], "refresh refresh-old");
-  });
 
-  it("does not refresh when the rejected token has already been replaced", async () => {
-    const { deps, calls } = fakes({
-      reads: [stored({ accessToken: "access-other" })],
+    it("does not refresh when the rejected token has already been replaced", async () => {
+      const { deps, calls } = fakes({
+        reads: [stored({ accessToken: "access-other" })],
+      });
+      const result = await access("creator-1", NOW, deps, {
+        rejectedToken: "access-old",
+      });
+      assert.ok(result.ok);
+      assert.equal(result.accessToken, "access-other");
+      assert.deepEqual(calls, [read]);
     });
-    const result = await connectedAccessToken("creator-1", NOW, deps, {
-      rejectedToken: "access-old",
-    });
-    assert.ok(result.ok);
-    assert.equal(result.accessToken, "access-other");
-    assert.deepEqual(calls, [read]);
-  });
 
-  it("says not_connected when there is no connection", async () => {
-    const { deps, calls } = fakes({ reads: [null] });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "not_connected",
+    it("says not_connected when there is no connection", async () => {
+      const { deps, calls } = fakes({ reads: [null] });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "not_connected",
+      });
+      assert.deepEqual(calls, [read]);
     });
-    assert.deepEqual(calls, [read]);
-  });
 
-  it("does not call TikTok for a connection that needs reconnecting", async () => {
-    const { deps, calls } = fakes({
-      reads: [
-        stored({ status: "needs_reconnect", accessExpiresAt: minutes(0) }),
-      ],
+    it("does not call TikTok for a connection that needs reconnecting", async () => {
+      const { deps, calls } = fakes({
+        reads: [
+          stored({ status: "needs_reconnect", accessExpiresAt: minutes(0) }),
+        ],
+      });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "needs_reconnect",
+      });
+      assert.deepEqual(calls, [read]);
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "needs_reconnect",
-    });
-    assert.deepEqual(calls, [read]);
-  });
 
-  it("marks the connection when a refresh is refused", async () => {
-    const connection = stored({ accessExpiresAt: minutes(1) });
-    const { deps, calls, marked } = fakes({
-      reads: [connection],
-      refresh: refused(),
+    it("marks the connection when a refresh is refused", async () => {
+      const connection = stored({ accessExpiresAt: minutes(1) });
+      const { deps, calls, marked } = fakes({
+        reads: [connection],
+        refresh: PLATFORMS[platform]("refused"),
+      });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "needs_reconnect",
+      });
+      assert.deepEqual(calls, [
+        read,
+        "refresh refresh-old",
+        read,
+        "mark refresh_refused",
+      ]);
+      assert.deepEqual(marked, [minutes(1)]);
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "needs_reconnect",
-    });
-    assert.deepEqual(calls, [
-      read,
-      "refresh refresh-old",
-      read,
-      "mark refresh_refused",
-    ]);
-    assert.deepEqual(marked, [minutes(1)]);
-  });
 
-  // The database changes the row only while it still has this expiry, so the
-  // value must be the one seen before TikTok was asked, not a later read's.
-  it("marks against the expiry it saw before asking TikTok", async () => {
-    const { deps, marked } = fakes({
-      reads: [
-        stored({ accessExpiresAt: minutes(1) }),
-        stored({ accessExpiresAt: minutes(60 * 24) }),
-      ],
-      refresh: refused(),
+    // The database changes the row only while it still has this expiry, so the
+    // value must be the one seen before TikTok was asked, not a later read's.
+    it("marks against the expiry it saw before asking TikTok", async () => {
+      const { deps, marked } = fakes({
+        reads: [
+          stored({ accessExpiresAt: minutes(1) }),
+          stored({ accessExpiresAt: minutes(60 * 24) }),
+        ],
+        refresh: PLATFORMS[platform]("refused"),
+      });
+      await access("creator-1", NOW, deps);
+      assert.deepEqual(marked, [minutes(1)]);
     });
-    await connectedAccessToken("creator-1", NOW, deps);
-    assert.deepEqual(marked, [minutes(1)]);
-  });
 
-  it("uses the stored token when another process had already refreshed", async () => {
-    const { deps, calls } = fakes({
-      reads: [
-        stored({ accessExpiresAt: minutes(1) }),
-        stored({
-          accessToken: "access-theirs",
-          refreshToken: "refresh-theirs",
-        }),
-      ],
-      refresh: refused(),
+    it("uses the stored token when another process had already refreshed", async () => {
+      const { deps, calls } = fakes({
+        reads: [
+          stored({ accessExpiresAt: minutes(1) }),
+          stored({
+            accessToken: "access-theirs",
+            refreshToken: "refresh-theirs",
+          }),
+        ],
+        refresh: PLATFORMS[platform]("refused"),
+      });
+      const result = await access("creator-1", NOW, deps);
+      assert.ok(result.ok);
+      assert.equal(result.accessToken, "access-theirs");
+      assert.deepEqual(calls, [read, "refresh refresh-old", read]);
     });
-    const result = await connectedAccessToken("creator-1", NOW, deps);
-    assert.ok(result.ok);
-    assert.equal(result.accessToken, "access-theirs");
-    assert.deepEqual(calls, [read, "refresh refresh-old", read]);
-  });
 
-  it("says not_connected when the creator disconnected before a refusal", async () => {
-    const { deps, calls } = fakes({
-      reads: [stored({ accessExpiresAt: minutes(1) }), null],
-      refresh: refused(),
+    it("says not_connected when the creator disconnected before a refusal", async () => {
+      const { deps, calls } = fakes({
+        reads: [stored({ accessExpiresAt: minutes(1) }), null],
+        refresh: PLATFORMS[platform]("refused"),
+      });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "not_connected",
+      });
+      assert.ok(!calls.some((call) => call.startsWith("mark")));
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "not_connected",
-    });
-    assert.ok(!calls.some((call) => call.startsWith("mark")));
-  });
 
-  for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
-    it(`marks nothing when a refresh is ${code}`, async () => {
+    for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
+      it(`marks nothing when a refresh is ${code}`, async () => {
+        const { deps, calls } = fakes({
+          reads: [stored({ accessExpiresAt: minutes(1) })],
+          refresh: PLATFORMS[platform](code),
+        });
+        assert.deepEqual(await access("creator-1", NOW, deps), {
+          ok: false,
+          reason: "unavailable",
+        });
+        assert.deepEqual(calls, [read, "refresh refresh-old"]);
+      });
+    }
+
+    it("marks the connection when the refresh token has expired", async () => {
+      const { deps, calls, marked } = fakes({
+        reads: [
+          stored({
+            accessExpiresAt: minutes(-60),
+            refreshExpiresAt: minutes(0),
+          }),
+        ],
+      });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "needs_reconnect",
+      });
+      assert.deepEqual(calls, [read, "mark refresh_expired"]);
+      assert.deepEqual(marked, [minutes(-60)]);
+    });
+
+    it("says not_connected when the creator disconnected during the refresh", async () => {
+      const { deps } = fakes({
+        reads: [stored({ accessExpiresAt: minutes(1) }), null],
+        save: new Error("save refreshed tokens failed (P0001)"),
+      });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "not_connected",
+      });
+    });
+
+    it("says unavailable when the new pair can't be stored", async () => {
       const { deps, calls } = fakes({
         reads: [stored({ accessExpiresAt: minutes(1) })],
-        refresh: new TikTokError("later", code, 503),
+        save: new Error("save refreshed tokens failed (08006)"),
       });
-      assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
+      assert.deepEqual(await access("creator-1", NOW, deps), {
         ok: false,
         reason: "unavailable",
       });
-      assert.deepEqual(calls, [read, "refresh refresh-old"]);
+      assert.ok(!calls.some((call) => call.startsWith("mark")));
+      assert.equal(logged.length, 1);
+      assert.doesNotMatch(logged[0], /access-|refresh-(old|new)/);
     });
-  }
 
-  it("marks the connection when the refresh token has expired", async () => {
-    const { deps, calls, marked } = fakes({
-      reads: [
-        stored({
-          accessExpiresAt: minutes(-60),
-          refreshExpiresAt: minutes(0),
-        }),
-      ],
+    it("says unavailable, marking nothing, when a stored token can't be opened", async () => {
+      const { deps, calls } = fakes({
+        reads: [new SocialCryptoError("The stored token could not be opened")],
+      });
+      assert.deepEqual(await access("creator-1", NOW, deps), {
+        ok: false,
+        reason: "unavailable",
+      });
+      assert.deepEqual(calls, [read]);
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "needs_reconnect",
-    });
-    assert.deepEqual(calls, [read, "mark refresh_expired"]);
-    assert.deepEqual(marked, [minutes(-60)]);
-  });
 
-  it("says not_connected when the creator disconnected during the refresh", async () => {
-    const { deps } = fakes({
-      reads: [stored({ accessExpiresAt: minutes(1) }), null],
-      save: new Error("save refreshed tokens failed (P0001)"),
+    it("lets a database failure through", async () => {
+      const { deps } = fakes({
+        reads: [new Error("read social connection failed (08006)")],
+      });
+      await assert.rejects(
+        access("creator-1", NOW, deps),
+        /read social connection failed/,
+      );
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "not_connected",
-    });
-  });
 
-  it("says unavailable when the new pair can't be stored", async () => {
-    const { deps, calls } = fakes({
-      reads: [stored({ accessExpiresAt: minutes(1) })],
-      save: new Error("save refreshed tokens failed (08006)"),
+    it("refreshes through this platform's own refresher and no other", async () => {
+      const { deps, refreshedBy } = fakes({
+        reads: [stored({ accessExpiresAt: minutes(1) })],
+      });
+      await access("creator-1", NOW, deps);
+      assert.deepEqual(refreshedBy, [platform]);
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "unavailable",
-    });
-    assert.ok(!calls.some((call) => call.startsWith("mark")));
-    assert.equal(logged.length, 1);
-    assert.doesNotMatch(logged[0], /access-|refresh-(old|new)/);
-  });
 
-  it("says unavailable, marking nothing, when a stored token can't be opened", async () => {
-    const { deps, calls } = fakes({
-      reads: [new SocialCryptoError("The stored token could not be opened")],
+    it("stores the refreshed pair for this platform", async () => {
+      let saved: unknown[] = [];
+      const { deps } = fakes({
+        reads: [stored({ accessExpiresAt: minutes(1) })],
+      });
+      deps.saveRefreshedTokens = async (...args) => {
+        saved = args;
+      };
+      await access("creator-1", NOW, deps);
+      assert.deepEqual(saved, [
+        "creator-1",
+        platform,
+        "access-new",
+        "refresh-new",
+        NEW_TOKENS.accessExpiresAt,
+        NEW_TOKENS.refreshExpiresAt,
+      ]);
     });
-    assert.deepEqual(await connectedAccessToken("creator-1", NOW, deps), {
-      ok: false,
-      reason: "unavailable",
-    });
-    assert.deepEqual(calls, [read]);
-  });
 
-  it("lets a database failure through", async () => {
-    const { deps } = fakes({
-      reads: [new Error("read social connection failed (08006)")],
+    it("lets an error that isn't the provider's through", async () => {
+      const { deps, calls } = fakes({
+        reads: [stored({ accessExpiresAt: minutes(1) })],
+        refresh: new Error("boom"),
+      });
+      await assert.rejects(access("creator-1", NOW, deps), /boom/);
+      assert.ok(!calls.some((call) => call.startsWith("mark")));
     });
-    await assert.rejects(
-      connectedAccessToken("creator-1", NOW, deps),
-      /read social connection failed/,
-    );
   });
-});
+}

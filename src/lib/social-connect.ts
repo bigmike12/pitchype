@@ -1,29 +1,77 @@
-// The pure rules of connecting a TikTok account: the OAuth `state` and PKCE
+// The pure rules of connecting an account: the OAuth `state` and PKCE
 // verifier kept in a short-lived cookie, the check on the way back, and the
 // words for a connection's status. No `next/*` imports, so it runs under
 // `node --test`.
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
+import type { SocialPlatform } from "./social-rows.ts";
+import { SITE_URL } from "./site.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
 
-export const CONNECT_COOKIE = "pit_tiktok_connect";
+/** One state cookie per platform, so two sign-ins can't overwrite each other. */
+export const CONNECT_COOKIES: Record<SocialPlatform, string> = {
+  tiktok: "pit_tiktok_connect",
+  youtube: "pit_youtube_connect",
+};
 export const CONNECT_TTL_SECONDS = 600;
 
 const RANDOM_BYTES = 32;
 
+// The app's own keys for each platform; SOCIAL_TOKEN_KEY, which seals the
+// tokens, is shared.
+const CONNECT_ENV: Record<SocialPlatform, string[]> = {
+  tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "SOCIAL_TOKEN_KEY"],
+  youtube: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "SOCIAL_TOKEN_KEY"],
+};
+
 /**
- * Whether this environment can connect an account: TikTok's app keys and the
- * key that seals the tokens. Without all three, connecting isn't offered.
+ * Whether this environment can connect an account on a platform: its app keys
+ * and the key that seals the tokens. Without all three, connecting isn't
+ * offered.
  */
 export function connectConfigured(
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined>,
+  platform: SocialPlatform,
 ): boolean {
-  return [
-    env.TIKTOK_CLIENT_KEY,
-    env.TIKTOK_CLIENT_SECRET,
-    env.SOCIAL_TOKEN_KEY,
-  ].every(Boolean);
+  return CONNECT_ENV[platform].every((name) => Boolean(env[name]));
+}
+
+export type ConnectFailure =
+  | "state"
+  | "declined"
+  | "missing_scope"
+  | "account_mismatch"
+  | "handle_taken"
+  | "elsewhere"
+  | "failed";
+
+/** The value of `?tiktok=` or `?youtube=` on the profile after a sign-in. */
+export type ConnectOutcome = "connected" | ConnectFailure;
+
+export function connectResultUrl(
+  platform: SocialPlatform,
+  outcome: ConnectOutcome,
+): string {
+  return `${SITE_URL}/profile?${platform}=${outcome}#platforms`;
+}
+
+/**
+ * For the state cookie; a `maxAgeSeconds` of 0 clears it. "lax" so that it
+ * comes back with the navigation from the platform.
+ */
+export function connectCookieOptions(
+  platform: SocialPlatform,
+  maxAgeSeconds: number,
+) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    // Only that platform's two sign-in routes read it.
+    path: `/api/connect/${platform}`,
+    maxAge: maxAgeSeconds,
+  };
 }
 
 type ConnectState = { state: string; verifier: string };

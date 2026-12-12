@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 
 import {
-  connectCookieOptions,
-  connectResultUrl,
   finishConnectTiktok,
   startConnectTiktok,
   type FinishConnectDeps,
@@ -365,25 +363,6 @@ describe("startConnectTiktok", () => {
         },
       }),
       sentAway,
-    );
-  });
-});
-
-describe("the cookie and the way back to the profile", () => {
-  it("keeps the state cookie from scripts and cross-site posts", () => {
-    assert.deepEqual(connectCookieOptions(600), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/api/connect/tiktok",
-      maxAge: 600,
-    });
-  });
-
-  it("builds a fixed address on our own site", () => {
-    assert.equal(
-      connectResultUrl("account_mismatch"),
-      `${SITE_URL}/profile?tiktok=account_mismatch#platforms`,
     );
   });
 });

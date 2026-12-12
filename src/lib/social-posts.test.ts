@@ -149,18 +149,23 @@ function fake(options: Fake = {}) {
       calls.token += 1;
       return options.stored === undefined ? connection : options.stored;
     },
-    refreshTokens: async () => {
-      calls.refreshes += 1;
-      if (!options.refresh) throw new Error("no refresh expected");
-      options.refresh();
-      return {
-        accessToken: NEW_ACCESS,
-        refreshToken: "new-refresh-secret",
-        accessExpiresAt: connection.accessExpiresAt,
-        refreshExpiresAt: connection.refreshExpiresAt,
-        openId: "open-1",
-        grantedScopes: connection.scopes,
-      };
+    refresh: {
+      tiktok: async () => {
+        calls.refreshes += 1;
+        if (!options.refresh) throw new Error("no refresh expected");
+        options.refresh();
+        return {
+          accessToken: NEW_ACCESS,
+          refreshToken: "new-refresh-secret",
+          accessExpiresAt: connection.accessExpiresAt,
+          refreshExpiresAt: connection.refreshExpiresAt,
+          openId: "open-1",
+          grantedScopes: connection.scopes,
+        };
+      },
+      youtube: async () => {
+        throw new Error("not expected");
+      },
     },
     saveRefreshedTokens: async () => {},
     markNeedsReconnect: async (_userId, _platform, code) => {

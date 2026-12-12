@@ -22,6 +22,7 @@ import { connectConfigured } from "./social-connect.ts";
 import { tiktokVideoId } from "./social-links.ts";
 import {
   connectedAccessToken,
+  providerRefresh,
   usableConnection,
   type TokenDeps,
 } from "./social-tokens.ts";
@@ -29,7 +30,6 @@ import {
   TikTokError,
   fetchAccount,
   queryVideos,
-  refreshTokens,
   type TikTokVideo,
 } from "./tiktok.ts";
 
@@ -107,11 +107,11 @@ async function realDeps(): Promise<HirePostsDeps> {
   const social = await import("./db/social.ts");
   const posts = await import("./db/social-posts.ts");
   return {
-    configured: connectConfigured,
+    configured: () => connectConfigured(process.env, "tiktok"),
     hireLinks: posts.hireLinks,
     hireCreator: posts.hireCreator,
     readStoredConnection: social.readStoredConnection,
-    refreshTokens,
+    refresh: providerRefresh,
     saveRefreshedTokens: social.saveRefreshedTokens,
     markNeedsReconnect: social.markNeedsReconnect,
     queryVideos,
@@ -218,19 +218,19 @@ export async function readHirePosts(
 
   const creator = await d.hireCreator(engagementId);
   if (creator === null) return skip("no_such_engagement");
-  const stored = await usableConnection(creator, d);
+  const stored = await usableConnection(creator, "tiktok", d);
   if (!stored.ok) return skip(stored.reason);
   // A creator can decline the video list and still connect.
   if (!stored.connection.scopes.includes("video.list")) {
     return skip("missing_scope");
   }
 
-  let token = await connectedAccessToken(creator, now, d);
+  let token = await connectedAccessToken(creator, "tiktok", now, d);
   if (!token.ok) return skip(token.reason);
   let own = await ownVideos(d, token.accessToken, ids);
   if (own === "refused") {
     // The token may have been replaced or withdrawn: refresh once and retry.
-    token = await connectedAccessToken(creator, now, d, {
+    token = await connectedAccessToken(creator, "tiktok", now, d, {
       rejectedToken: token.accessToken,
     });
     if (!token.ok) return skip(token.reason);
@@ -307,7 +307,7 @@ export type SocialReadsDeps = {
 async function realReadsDeps(): Promise<SocialReadsDeps> {
   const posts = await import("./db/social-posts.ts");
   return {
-    configured: connectConfigured,
+    configured: () => connectConfigured(process.env, "tiktok"),
     dueHires: posts.hiresDueForPostReads,
     readHirePosts,
   };

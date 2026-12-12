@@ -13,6 +13,7 @@
 import {
   callbackMatches,
   connectConfigured,
+  type ConnectFailure,
   newConnectState,
   parseConnectState,
   serialiseConnectState,
@@ -28,37 +29,6 @@ import {
 
 /** Registered with TikTok, which wants it exactly: https, no query. */
 const REDIRECT_URI = `${SITE_URL}/api/connect/tiktok/callback`;
-
-export type ConnectFailure =
-  | "state"
-  | "declined"
-  | "missing_scope"
-  | "account_mismatch"
-  | "handle_taken"
-  | "elsewhere"
-  | "failed";
-
-/** The value of `?tiktok=` on the profile after a sign-in. */
-export type ConnectOutcome = "connected" | ConnectFailure;
-
-export function connectResultUrl(outcome: ConnectOutcome): string {
-  return `${SITE_URL}/profile?tiktok=${outcome}#platforms`;
-}
-
-/**
- * For the state cookie; a `maxAge` of 0 clears it. "lax" so that it comes back
- * with the navigation from TikTok.
- */
-export function connectCookieOptions(maxAge: number) {
-  return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    // Only the two sign-in routes read it.
-    path: "/api/connect/tiktok",
-    maxAge,
-  };
-}
 
 export type StartConnectDeps = {
   /** Redirects (by throwing) anyone who isn't a signed-in creator. */
@@ -76,7 +46,8 @@ export async function startConnectTiktok(
 ): Promise<{ location: string; cookie: string }> {
   const d = deps ?? (await realStartDeps());
   await d.requireCreator();
-  if (!connectConfigured()) throw new Error("TikTok connecting is not set up");
+  if (!connectConfigured(process.env, "tiktok"))
+    throw new Error("TikTok connecting is not set up");
   const connect = newConnectState();
   return {
     location: authorizeUrl({

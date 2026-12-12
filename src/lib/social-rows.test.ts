@@ -89,3 +89,10 @@ test("a status we don't know reads as needing a reconnect", () => {
   assert.equal(own.status, "needs_reconnect");
   assert.equal(stored.status, "needs_reconnect");
 });
+
+test("a YouTube connection maps like a TikTok one", () => {
+  const own = mapOwnConnection({ ...ownRow, platform: "youtube" });
+  assert.equal(own.platform, "youtube");
+  const stored = mapStored({ ...storedRow, platform: "youtube" }, (s) => s);
+  assert.equal(stored.platform, "youtube");
+});

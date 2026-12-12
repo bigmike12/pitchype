@@ -148,11 +148,16 @@ function fakes(script: Script = {}) {
       if (connection instanceof Error) throw connection;
       return connection;
     },
-    refreshTokens: async (token) => {
-      calls.push(`refresh ${token}`);
-      const next = script.refresh ?? NEW_TOKENS;
-      if (next instanceof Error) throw next;
-      return next;
+    refresh: {
+      tiktok: async (token) => {
+        calls.push(`refresh ${token}`);
+        const next = script.refresh ?? NEW_TOKENS;
+        if (next instanceof Error) throw next;
+        return next;
+      },
+      youtube: async () => {
+        throw new Error("not expected");
+      },
     },
     saveRefreshedTokens: async (_userId, _platform, access, refresh) => {
       calls.push("save");

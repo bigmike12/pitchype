@@ -31,6 +31,8 @@
 
 import { createHash } from "node:crypto";
 
+import type { ProviderTokens } from "./social-rows.ts";
+
 const AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
@@ -40,15 +42,6 @@ const PAGE_SIZE = 50;
 const REFRESH_DEFAULT_DAYS = 180;
 
 export const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
-
-// Declared here until the social-rows module owns it (Task 4).
-export type ProviderTokens = {
-  accessToken: string;
-  refreshToken: string;
-  accessExpiresAt: Date;
-  refreshExpiresAt: Date;
-  grantedScopes: string[];
-};
 
 /**
  * `refused`: Google said no to this token, grant or request. `quota`: the

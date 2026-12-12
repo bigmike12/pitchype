@@ -3,10 +3,9 @@
 // social-connect.ts, which needs node:crypto, so the client card takes the
 // result as props and imports only types from here.
 
-import type { ConnectOutcome } from "./connect-tiktok.ts";
 import { formatDate } from "./creator-profile.ts";
 import { refusalText } from "./refusals.ts";
-import { connectionStatusText } from "./social-connect.ts";
+import { connectionStatusText, type ConnectOutcome } from "./social-connect.ts";
 import type { AudienceReadFailure } from "./social-reads.ts";
 import type { OwnSocialConnection } from "./social-rows.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";

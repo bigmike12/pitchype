@@ -17,6 +17,7 @@
 import type { Result } from "./db/refusal.ts";
 import {
   connectedAccessToken,
+  providerRefresh,
   usableConnection,
   type TokenDeps,
   type TokenFailure,
@@ -25,7 +26,6 @@ import {
   TikTokError,
   fetchAccount,
   listVideos,
-  refreshTokens,
   type TikTokErrorCode,
   type TikTokVideo,
 } from "./tiktok.ts";
@@ -72,7 +72,7 @@ async function realDeps(): Promise<AudienceReadDeps> {
   const social = await import("./db/social.ts");
   return {
     readStoredConnection: social.readStoredConnection,
-    refreshTokens,
+    refresh: providerRefresh,
     saveRefreshedTokens: social.saveRefreshedTokens,
     markNeedsReconnect: social.markNeedsReconnect,
     fetchAccount,
@@ -136,7 +136,7 @@ export async function readTiktokAudience(
   const d = deps ?? (await realDeps());
 
   // Everything that needs no call to TikTok is decided first.
-  const stored = await usableConnection(userId, d);
+  const stored = await usableConnection(userId, "tiktok", d);
   if (!stored.ok) return stored;
   const { scopes, lastReadAt } = stored.connection;
   if (!NEEDED_SCOPES.every((scope) => scopes.includes(scope))) {
@@ -146,12 +146,12 @@ export async function readTiktokAudience(
     return failed("read_too_soon");
   }
 
-  let token = await connectedAccessToken(userId, now, d);
+  let token = await connectedAccessToken(userId, "tiktok", now, d);
   if (!token.ok) return token;
   let figures = await fetchFigures(d, token.accessToken, scopes);
   if (figures === "refused") {
     // The token may have been replaced or withdrawn: refresh once and retry.
-    token = await connectedAccessToken(userId, now, d, {
+    token = await connectedAccessToken(userId, "tiktok", now, d, {
       rejectedToken: token.accessToken,
     });
     if (!token.ok) return token;

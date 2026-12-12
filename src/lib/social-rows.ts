@@ -1,8 +1,20 @@
 // What a social_connections row means to the app. Pure, so it can be
 // unit-tested; lib/db/social.ts does the reading.
 
-/** The table's check constraint allows no other platform. */
-export type SocialPlatform = "tiktok";
+export type SocialPlatform = "tiktok" | "youtube";
+
+/**
+ * What a platform's refresh and code exchange give back, whichever platform:
+ * the token layer stores and reuses exactly this. TikTok's `TokenSet` is the
+ * same shape plus its open id.
+ */
+export type ProviderTokens = {
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresAt: Date;
+  refreshExpiresAt: Date;
+  grantedScopes: string[];
+};
 
 export type SocialStatus = "connected" | "needs_reconnect";
 
@@ -17,7 +29,7 @@ export type OwnSocialConnection = {
   lastError: string | null;
 };
 
-/** A connection with its tokens opened, for server code that calls TikTok. */
+/** A connection with its tokens opened, for server code that calls a platform. */
 export type StoredConnection = {
   userId: string;
   platform: SocialPlatform;
@@ -57,7 +69,7 @@ type StoredConnectionRow = {
   last_read_at: string | null;
 };
 
-// Anything but "connected" stops us calling TikTok for the account.
+// Anything but "connected" stops us calling the platform for the account.
 const statusOf = (value: string): SocialStatus =>
   value === "connected" ? "connected" : "needs_reconnect";
 
