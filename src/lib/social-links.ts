@@ -25,3 +25,44 @@ export function tiktokVideoId(url: string): string | null {
   const match = TIKTOK_VIDEO_PATH.exec(parsed.pathname);
   return match ? match[1] : null;
 }
+
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+]);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_SHORT_PATH = /^\/shorts\/([^/]+)\/?$/;
+const YOUTU_BE_PATH = /^\/([^/]+)\/?$/;
+
+/**
+ * The 11-character video ID in a link to one YouTube video (watch, Shorts or
+ * youtu.be); null for anything else: channels, playlists, other hosts, http.
+ * The ID is in the address, so no network call is needed.
+ */
+export function youtubeVideoId(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+
+  let id: string | null = null;
+  if (YOUTUBE_HOSTS.has(parsed.hostname)) {
+    if (/^\/watch\/?$/.test(parsed.pathname)) {
+      id = parsed.searchParams.get("v");
+    } else {
+      id = YOUTUBE_SHORT_PATH.exec(parsed.pathname)?.[1] ?? null;
+    }
+  } else if (parsed.hostname === "youtu.be") {
+    id = YOUTU_BE_PATH.exec(parsed.pathname)?.[1] ?? null;
+  }
+  return id !== null && YOUTUBE_ID.test(id) ? id : null;
+}
+
+/** A link to one YouTube video; other YouTube pages are not video links. */
+export function isYoutubeLink(url: string): boolean {
+  return youtubeVideoId(url) !== null;
+}

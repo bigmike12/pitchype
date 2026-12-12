@@ -167,7 +167,11 @@ export function campaignResults(hires: PaidHire[]): CampaignResultsData {
       a.createdAt.localeCompare(b.createdAt),
     );
     const links = [...new Set(oldestFirst.flatMap((r) => r.links))];
-    const connectedPosts = submittedReadings(links, hire.connected);
+    // Only TikTok readings count here until the results learn about YouTube.
+    const connectedPosts = submittedReadings(
+      links,
+      hire.connected.filter((reading) => reading.platform === "tiktok"),
+    );
     const { figures, asOf, source } = hireFigures(
       hire.reports,
       links,

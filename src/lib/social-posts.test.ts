@@ -7,15 +7,20 @@ import { SocialCryptoError } from "./social-crypto.ts";
 import {
   matchPosts,
   readHirePosts,
+  readTiktokPosts,
+  readYoutubePosts,
+  matchYoutubePosts,
   readHirePostsQuietly,
   runSocialReads,
   type HirePostsDeps,
   type HirePostsResult,
+  type HireReadResult,
   type PostSnapshot,
   type SocialReadsDeps,
 } from "./social-posts.ts";
 import type { StoredConnection } from "./social-rows.ts";
 import { TikTokError, type TikTokVideo } from "./tiktok.ts";
+import { YoutubeError, type YoutubeVideo } from "./youtube.ts";
 
 const video: TikTokVideo = {
   id: "7300000000000000001",
@@ -175,6 +180,9 @@ function fake(options: Fake = {}) {
       calls.queries.push(ids);
       return query(ids, accessToken);
     },
+    fetchVideos: async () => {
+      throw new Error("not expected");
+    },
     fetchAccount: async (accessToken) => {
       calls.probes.push(accessToken);
       options.probe?.(accessToken);
@@ -203,11 +211,11 @@ const missOf = (n: number) => ({
   found: false,
 });
 
-describe("readHirePosts", () => {
+describe("readTiktokPosts", () => {
   it("writes a reading for each of the creator's own videos", async () => {
     const other = "https://youtu.be/abc";
     const { deps, calls } = fake({ links: [linkOf(1), other] });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 1,
       unmatched: 1,
       skipped: null,
@@ -232,7 +240,7 @@ describe("readHirePosts", () => {
 
   it("does nothing where TikTok isn't set up", async () => {
     const { deps, calls } = fake({ configured: false });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 0,
       skipped: "not_configured",
@@ -244,7 +252,7 @@ describe("readHirePosts", () => {
     const { deps, calls } = fake({
       links: ["https://vt.tiktok.com/ZSabc123/", "https://youtu.be/abc"],
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 2,
       skipped: null,
@@ -254,7 +262,7 @@ describe("readHirePosts", () => {
 
   it("skips a creator who hasn't connected", async () => {
     const { deps, calls } = fake({ stored: null });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 0,
       skipped: "not_connected",
@@ -267,7 +275,7 @@ describe("readHirePosts", () => {
       stored: { ...connection, status: "needs_reconnect" },
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "needs_reconnect",
     );
     assert.deepEqual([calls.queries, calls.written], [[], []]);
@@ -278,7 +286,7 @@ describe("readHirePosts", () => {
     const { deps, calls } = fake({
       links: [...numbers(45).map(linkOf), mobile],
     });
-    const result = await readHirePosts("hire-1", NOW, deps);
+    const result = await readTiktokPosts("hire-1", NOW, deps);
     assert.deepEqual(
       calls.queries.map((ids) => ids.length),
       [20, 20, 5],
@@ -297,7 +305,7 @@ describe("readHirePosts", () => {
         return ids.map(videoOf);
       },
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 2,
       unmatched: 1,
       skipped: null,
@@ -323,7 +331,7 @@ describe("readHirePosts", () => {
       links: numbers(2).map(linkOf),
       query: refuse,
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 2,
       skipped: null,
@@ -351,7 +359,7 @@ describe("readHirePosts", () => {
       probe: deadProbe,
       refresh: () => {},
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 1,
       unmatched: 0,
       skipped: null,
@@ -366,7 +374,7 @@ describe("readHirePosts", () => {
       probe: deadProbe,
       refresh: () => {},
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 1,
       skipped: null,
@@ -386,7 +394,7 @@ describe("readHirePosts", () => {
       refresh: refuse,
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "needs_reconnect",
     );
     assert.deepEqual(calls.marked, ["refresh_refused"]);
@@ -402,7 +410,7 @@ describe("readHirePosts", () => {
       },
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "unavailable",
     );
     assert.deepEqual([calls.marked, calls.written], [[], []]);
@@ -415,7 +423,7 @@ describe("readHirePosts", () => {
       refresh: () => {},
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "unavailable",
     );
     assert.equal(calls.refreshes, 1);
@@ -432,7 +440,7 @@ describe("readHirePosts", () => {
         },
       });
       assert.equal(
-        (await readHirePosts("hire-1", NOW, deps)).skipped,
+        (await readTiktokPosts("hire-1", NOW, deps)).skipped,
         "unavailable",
       );
       assert.deepEqual([calls.refreshes, calls.written], [0, []]);
@@ -448,7 +456,7 @@ describe("readHirePosts", () => {
         refresh: () => {},
       });
       assert.equal(
-        (await readHirePosts("hire-1", NOW, deps)).skipped,
+        (await readTiktokPosts("hire-1", NOW, deps)).skipped,
         "unavailable",
       );
       assert.deepEqual(calls.written, []);
@@ -463,7 +471,7 @@ describe("readHirePosts", () => {
         accessExpiresAt: NOW,
       },
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 0,
       skipped: "missing_scope",
@@ -482,7 +490,7 @@ describe("readHirePosts", () => {
         return ids.map(videoOf);
       },
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 20,
       unmatched: 1,
       skipped: null,
@@ -498,7 +506,7 @@ describe("readHirePosts", () => {
           return ids.map(videoOf);
         },
       });
-      assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+      assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
         read: 0,
         unmatched: 0,
         skipped: "unavailable",
@@ -519,7 +527,7 @@ describe("readHirePosts", () => {
       },
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "unavailable",
     );
     assert.deepEqual(calls.written, []);
@@ -531,7 +539,7 @@ describe("readHirePosts", () => {
       links: numbers(2).map(linkOf),
       query: () => [videoOf(idOf(0))],
     });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 1,
       unmatched: 1,
       skipped: null,
@@ -542,7 +550,7 @@ describe("readHirePosts", () => {
 
   it("records the misses when nothing at all matched", async () => {
     const { deps, calls } = fake({ query: () => [] });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 1,
       skipped: null,
@@ -559,14 +567,14 @@ describe("readHirePosts", () => {
       links: [linkOf(1), mobile, short, "https://youtu.be/abc"],
       query: () => [],
     });
-    await readHirePosts("hire-1", NOW, deps);
+    await readTiktokPosts("hire-1", NOW, deps);
     assert.deepEqual(calls.written[0].rows, [missOf(1)]);
   });
 
   it("sends no miss for a video matched under another address", async () => {
     const mobile = `https://m.tiktok.com/@ada/video/${idOf(1)}`;
     const { deps, calls } = fake({ links: [mobile, linkOf(1)] });
-    await readHirePosts("hire-1", NOW, deps);
+    await readTiktokPosts("hire-1", NOW, deps);
     assert.deepEqual(
       calls.written[0].rows.map((row) => [row.url, "views" in row]),
       [[mobile, true]],
@@ -580,7 +588,7 @@ describe("readHirePosts", () => {
       },
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "unavailable",
     );
     assert.deepEqual(calls.written, []);
@@ -588,7 +596,7 @@ describe("readHirePosts", () => {
 
   it("skips when the creator disconnected during the read", async () => {
     const { deps } = fake({ record: { ok: false, reason: "no_connection" } });
-    assert.deepEqual(await readHirePosts("hire-1", NOW, deps), {
+    assert.deepEqual(await readTiktokPosts("hire-1", NOW, deps), {
       read: 0,
       unmatched: 0,
       skipped: "not_connected",
@@ -600,25 +608,28 @@ describe("readHirePosts", () => {
       record: { ok: false, reason: "engagement_locked" },
     });
     assert.equal(
-      (await readHirePosts("hire-1", NOW, deps)).skipped,
+      (await readTiktokPosts("hire-1", NOW, deps)).skipped,
       "engagement_locked",
     );
   });
 
   it("fails on a refusal it doesn't expect", async () => {
     const { deps } = fake({ record: { ok: false, reason: "not_allowed" } });
-    await assert.rejects(readHirePosts("hire-1", NOW, deps));
+    await assert.rejects(readTiktokPosts("hire-1", NOW, deps));
   });
 });
 
 describe("readHirePostsQuietly", () => {
   it("logs a failure by its kind and never throws", async () => {
     const { deps } = fake();
-    deps.hireLinks = async () => {
-      throw new TypeError(`secret ${ACCESS}`);
-    };
-    await readHirePostsQuietly(() => "hire-1", NOW, deps);
-    assert.deepEqual(logged, ["tiktok post read failed: after TypeError"]);
+    await readHirePostsQuietly(
+      () => {
+        throw new TypeError(`secret ${ACCESS}`);
+      },
+      NOW,
+      deps,
+    );
+    assert.deepEqual(logged, ["post read failed: after TypeError"]);
   });
 
   it("reads nothing when the hire can't be found", async () => {
@@ -626,21 +637,499 @@ describe("readHirePostsQuietly", () => {
     await readHirePostsQuietly(async () => null, NOW, deps);
     assert.equal(calls.links, 0);
   });
+
+  it("never throws when a platform's read does, and says which", async () => {
+    const { deps } = fake();
+    deps.hireLinks = async () => {
+      throw new TypeError(`secret ${ACCESS}`);
+    };
+    await readHirePostsQuietly(() => "hire-1", NOW, deps);
+    assert.deepEqual(logged, [
+      "tiktok post read failed: read TypeError",
+      "youtube post read failed: read TypeError",
+    ]);
+  });
+});
+
+// YouTube -------------------------------------------------------------------------
+
+const CHANNEL = "UCchannel0000000000000001";
+const ytId = (n: number) => `AAAAAAAAA${String(n).padStart(2, "0")}`;
+const ytLink = (n: number) => `https://www.youtube.com/watch?v=${ytId(n)}`;
+const ytVideo = (
+  n: number,
+  over: Partial<YoutubeVideo> = {},
+): YoutubeVideo => ({
+  id: ytId(n),
+  channelId: CHANNEL,
+  publishedAt: new Date("2026-12-01T10:00:00Z"),
+  views: 900,
+  likes: 40,
+  comments: 5,
+  durationSeconds: 300,
+  widthPixels: null,
+  heightPixels: null,
+  ...over,
+});
+const ytFound = (n: number, url = ytLink(n)) => ({
+  platform: "youtube",
+  post_id: ytId(n),
+  url,
+  views: 900,
+  likes: 40,
+  comments: 5,
+});
+const ytMiss = (n: number, url = ytLink(n)) => ({
+  platform: "youtube",
+  post_id: ytId(n),
+  url,
+  found: false,
+});
+
+describe("matchYoutubePosts", () => {
+  it("counts a video of the connected channel, without a share count", () => {
+    assert.deepEqual(matchYoutubePosts([ytLink(1)], [ytVideo(1)], CHANNEL), {
+      found: [ytFound(1)],
+      missed: [],
+      unmatched: [],
+    });
+  });
+
+  it("makes one post of one video linked three ways, by the first link", () => {
+    const short = `https://youtu.be/${ytId(1)}`;
+    const shorts = `https://www.youtube.com/shorts/${ytId(1)}`;
+    assert.deepEqual(
+      matchYoutubePosts([short, ytLink(1), shorts], [ytVideo(1)], CHANNEL),
+      { found: [ytFound(1, short)], missed: [], unmatched: [] },
+    );
+    assert.deepEqual(
+      matchYoutubePosts([short, ytLink(1)], [], CHANNEL).missed,
+      [ytMiss(1, short)],
+    );
+  });
+
+  it("does not count a video on another channel, and does not miss it", () => {
+    assert.deepEqual(
+      matchYoutubePosts(
+        [ytLink(1)],
+        [ytVideo(1, { channelId: "UCsomeoneelse" })],
+        CHANNEL,
+      ),
+      { found: [], missed: [], unmatched: [ytLink(1)] },
+    );
+  });
+
+  it("misses a linked video Google did not return", () => {
+    assert.deepEqual(
+      matchYoutubePosts([ytLink(1), ytLink(2)], [ytVideo(1)], CHANNEL),
+      { found: [ytFound(1)], missed: [ytMiss(2)], unmatched: [] },
+    );
+  });
+
+  it("stores a hidden like or comment count as null, never zero", () => {
+    const [row] = matchYoutubePosts(
+      [ytLink(1)],
+      [ytVideo(1, { likes: null, comments: null })],
+      CHANNEL,
+    ).found;
+    assert.deepEqual(row, { ...ytFound(1), likes: null, comments: null });
+  });
+
+  it("leaves a link that isn't a video unmatched", () => {
+    const channel = "https://www.youtube.com/@ada";
+    const playlist = "https://www.youtube.com/playlist?list=PLabcdefghijk";
+    assert.deepEqual(
+      matchYoutubePosts([channel, ytLink(1), playlist], [ytVideo(1)], CHANNEL),
+      { found: [ytFound(1)], missed: [], unmatched: [channel, playlist] },
+    );
+  });
+});
+
+const ytConnection: StoredConnection = {
+  ...connection,
+  platform: "youtube",
+  externalId: CHANNEL,
+  handle: "ada",
+  scopes: [],
+};
+
+type YoutubeFake = {
+  links?: string[];
+  stored?: StoredConnection | null;
+  configured?: boolean;
+  fetch?: (ids: string[], accessToken: string) => YoutubeVideo[];
+  refresh?: () => void;
+  record?: Result<void>;
+  /** A TikTok video the TikTok side returns, so both can be read together. */
+  tiktokQuery?: (ids: string[]) => TikTokVideo[];
+};
+
+function youtubeFake(options: YoutubeFake = {}) {
+  const { deps, calls } = fake({
+    links: options.links ?? [ytLink(1)],
+    configured: options.configured,
+    record: options.record,
+    query: options.tiktokQuery,
+    stored: null,
+  });
+  const youtubeCalls = {
+    fetches: [] as string[][],
+    tokens: [] as string[],
+    refreshes: 0,
+    marked: [] as string[],
+  };
+  deps.readStoredConnection = async (_userId, platform) => {
+    if (platform === "tiktok") return connection;
+    return options.stored === undefined ? ytConnection : options.stored;
+  };
+  deps.refresh.youtube = async () => {
+    youtubeCalls.refreshes += 1;
+    if (!options.refresh) throw new Error("no refresh expected");
+    options.refresh();
+    return {
+      accessToken: NEW_ACCESS,
+      refreshToken: "new-refresh-secret",
+      accessExpiresAt: ytConnection.accessExpiresAt,
+      refreshExpiresAt: ytConnection.refreshExpiresAt,
+      grantedScopes: [],
+    };
+  };
+  deps.markNeedsReconnect = async (_userId, platform, code) => {
+    youtubeCalls.marked.push(`${platform}:${code}`);
+  };
+  deps.fetchVideos = async (accessToken, ids, opts) => {
+    assert.equal(opts, undefined, "other channels' videos: no fileDetails");
+    youtubeCalls.fetches.push(ids);
+    youtubeCalls.tokens.push(accessToken);
+    return (options.fetch ?? ((got) => got.map((_, i) => ytVideo(i + 1))))(
+      ids,
+      accessToken,
+    );
+  };
+  return { deps, calls, youtubeCalls };
+}
+
+const youtubeError = (code: ConstructorParameters<typeof YoutubeError>[1]) =>
+  new YoutubeError("fixed text", code, 400);
+
+describe("readYoutubePosts", () => {
+  it("writes a reading for each of the creator's own videos", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [ytLink(1), "https://www.youtube.com/@ada", linkOf(1)],
+      fetch: () => [ytVideo(1)],
+    });
+    assert.deepEqual(await readYoutubePosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 0,
+      skipped: null,
+    });
+    assert.deepEqual(calls.written, [
+      { engagementId: "hire-1", rows: [ytFound(1)] },
+    ]);
+  });
+
+  it("asks once for a video linked more than one way", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({
+      links: [ytLink(1), `https://youtu.be/${ytId(1)}`],
+      fetch: () => [ytVideo(1)],
+    });
+    assert.equal((await readYoutubePosts("hire-1", NOW, deps)).read, 1);
+    assert.deepEqual(youtubeCalls.fetches, [[ytId(1)]]);
+    assert.equal(calls.written[0].rows.length, 1);
+  });
+
+  it("does nothing where YouTube isn't set up", async () => {
+    const { deps, calls } = youtubeFake({ configured: false });
+    assert.equal(
+      (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+      "not_configured",
+    );
+    assert.deepEqual([calls.links, calls.written], [0, []]);
+  });
+
+  it("makes no token or Google call when no link names a video", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({
+      links: ["https://www.youtube.com/@ada", linkOf(1)],
+    });
+    assert.deepEqual(await readYoutubePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 0,
+      skipped: null,
+    });
+    assert.deepEqual(
+      [calls.token, youtubeCalls.fetches, calls.written],
+      [0, [], []],
+    );
+  });
+
+  it("skips a creator with no YouTube connection", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({ stored: null });
+    assert.equal(
+      (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+      "not_connected",
+    );
+    assert.deepEqual([youtubeCalls.fetches, calls.written], [[], []]);
+  });
+
+  it("skips a connection that needs reconnecting", async () => {
+    const { deps, calls } = youtubeFake({
+      stored: { ...ytConnection, status: "needs_reconnect" },
+    });
+    assert.equal(
+      (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+      "needs_reconnect",
+    );
+    assert.deepEqual(calls.written, []);
+  });
+
+  it("does not count a video on another channel, nor miss it", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [ytLink(1), ytLink(2)],
+      fetch: () => [ytVideo(1, { channelId: "UCsomeoneelse" }), ytVideo(2)],
+    });
+    assert.deepEqual(await readYoutubePosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(calls.written[0].rows, [ytFound(2)]);
+  });
+
+  it("writes nothing when every video is another channel's", async () => {
+    const { deps, calls } = youtubeFake({
+      fetch: () => [ytVideo(1, { channelId: "UCsomeoneelse" })],
+    });
+    assert.deepEqual(await readYoutubePosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(calls.written, []);
+  });
+
+  it("sends a video Google no longer returns as not found", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [ytLink(1), ytLink(2)],
+      fetch: () => [ytVideo(1)],
+    });
+    await readYoutubePosts("hire-1", NOW, deps);
+    assert.deepEqual(calls.written[0].rows, [ytFound(1), ytMiss(2)]);
+  });
+
+  it("writes hidden counts as null", async () => {
+    const { deps, calls } = youtubeFake({
+      fetch: () => [ytVideo(1, { likes: null, comments: null })],
+    });
+    await readYoutubePosts("hire-1", NOW, deps);
+    assert.deepEqual(calls.written[0].rows, [
+      { ...ytFound(1), likes: null, comments: null },
+    ]);
+  });
+
+  it("refreshes a refused token once and reads again", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({
+      refresh: () => {},
+      fetch: (ids, accessToken) => {
+        if (accessToken === ACCESS) throw youtubeError("refused");
+        return ids.map((_, i) => ytVideo(i + 1));
+      },
+    });
+    assert.equal((await readYoutubePosts("hire-1", NOW, deps)).read, 1);
+    assert.deepEqual(youtubeCalls.tokens, [ACCESS, NEW_ACCESS]);
+    assert.equal(youtubeCalls.refreshes, 1);
+    assert.equal(calls.written.length, 1);
+  });
+
+  it("gives up quietly after one refresh, writing nothing", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({
+      refresh: () => {},
+      fetch: () => {
+        throw youtubeError("refused");
+      },
+    });
+    assert.equal(
+      (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+      "unavailable",
+    );
+    assert.equal(youtubeCalls.refreshes, 1);
+    assert.deepEqual([calls.written, youtubeCalls.marked], [[], []]);
+    assert.ok(!logged.join(" ").includes("secret"));
+  });
+
+  it("asks the creator to reconnect only when the refresh is refused", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({
+      refresh: () => {
+        throw youtubeError("refused");
+      },
+      fetch: () => {
+        throw youtubeError("refused");
+      },
+    });
+    assert.equal(
+      (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+      "needs_reconnect",
+    );
+    assert.deepEqual(youtubeCalls.marked, ["youtube:refresh_refused"]);
+    assert.deepEqual(calls.written, []);
+  });
+
+  for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
+    it(`writes no miss and marks nothing when Google is ${code}`, async () => {
+      const { deps, calls, youtubeCalls } = youtubeFake({
+        links: [ytLink(1), ytLink(2)],
+        fetch: () => {
+          throw youtubeError(code);
+        },
+      });
+      assert.equal(
+        (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+        "unavailable",
+      );
+      assert.deepEqual([calls.written, youtubeCalls.marked], [[], []]);
+      assert.ok(logged.some((line) => line.includes(code)));
+    });
+  }
+
+  it("stops on quota: nothing written, nothing marked, no refresh", async () => {
+    const { deps, calls, youtubeCalls } = youtubeFake({
+      fetch: () => {
+        throw youtubeError("quota");
+      },
+    });
+    assert.equal(
+      (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+      "quota",
+    );
+    assert.deepEqual([calls.written, youtubeCalls.marked], [[], []]);
+    assert.equal(youtubeCalls.refreshes, 0);
+  });
+
+  it("skips when the creator disconnected or the hire stopped during the read", async () => {
+    for (const [reason, skipped] of [
+      ["no_connection", "not_connected"],
+      ["engagement_locked", "engagement_locked"],
+    ] as const) {
+      const { deps } = youtubeFake({
+        record: { ok: false, reason },
+        fetch: () => [ytVideo(1)],
+      });
+      assert.equal(
+        (await readYoutubePosts("hire-1", NOW, deps)).skipped,
+        skipped,
+      );
+    }
+  });
+
+  it("fails on a refusal it doesn't expect", async () => {
+    const { deps } = youtubeFake({
+      record: { ok: false, reason: "not_allowed" },
+      fetch: () => [ytVideo(1)],
+    });
+    await assert.rejects(readYoutubePosts("hire-1", NOW, deps));
+  });
+});
+
+describe("readHirePosts", () => {
+  it("reads TikTok and YouTube links on one hire, each on its own account", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [linkOf(1), ytLink(1)],
+      fetch: () => [ytVideo(1)],
+    });
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual([result.tiktok.read, result.youtube.read], [1, 1]);
+    assert.deepEqual(
+      calls.written.map((w) => w.rows.map((r) => r.platform)),
+      [["tiktok"], ["youtube"]],
+    );
+  });
+
+  it("with no YouTube connection skips YouTube links and still reads TikTok", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [linkOf(1), ytLink(1)],
+      stored: null,
+    });
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      [result.tiktok.skipped, result.tiktok.read, result.youtube.skipped],
+      [null, 1, "not_connected"],
+    );
+    assert.deepEqual(
+      calls.written.map((w) => w.rows.map((r) => r.platform)),
+      [["tiktok"]],
+    );
+  });
+
+  it("a YouTube failure never stops or erases the TikTok read", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [linkOf(1), ytLink(1)],
+      fetch: () => {
+        throw new TypeError(`secret ${ACCESS}`);
+      },
+    });
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      [result.tiktok.read, result.youtube.skipped],
+      [1, "unavailable"],
+    );
+    assert.equal(calls.written.length, 1);
+    assert.deepEqual(logged, ["youtube post read failed: read TypeError"]);
+  });
+
+  it("a TikTok failure never stops the YouTube read", async () => {
+    const { deps, calls } = youtubeFake({
+      links: [linkOf(1), ytLink(1)],
+      fetch: () => [ytVideo(1)],
+      record: undefined,
+    });
+    const record = deps.recordPostSnapshots;
+    deps.recordPostSnapshots = async (id, rows) => {
+      if (rows[0].platform === "tiktok") {
+        return { ok: false, reason: "not_allowed" };
+      }
+      return record(id, rows);
+    };
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      [result.tiktok.skipped, result.youtube.read],
+      ["unavailable", 1],
+    );
+    assert.equal(calls.written.length, 1);
+  });
+
+  it("skips YouTube without a call when told its quota is spent", async () => {
+    const { deps, youtubeCalls } = youtubeFake({ links: [ytLink(1)] });
+    const result = await readHirePosts("hire-1", NOW, deps, {
+      skipYoutube: true,
+    });
+    assert.equal(result.youtube.skipped, "quota");
+    assert.deepEqual(youtubeCalls.fetches, []);
+  });
 });
 
 describe("runSocialReads", () => {
   const done: HirePostsResult = { read: 1, unmatched: 0, skipped: null };
+  const idle: HirePostsResult = { read: 0, unmatched: 0, skipped: null };
+  const both = (
+    tiktok: HirePostsResult,
+    youtube: HirePostsResult = idle,
+  ): HireReadResult => ({ tiktok, youtube });
+  const noneYet = {
+    tiktok: { hires: 0, failed: 0 },
+    youtube: { hires: 0, failed: 0 },
+    failed: 0,
+    youtubeQuotaStopped: false,
+  };
 
   function job(
-    results: Record<string, HirePostsResult | Error>,
+    results: Record<string, HireReadResult | Error>,
     configured = true,
   ) {
-    const seen: string[] = [];
+    const seen: { id: string; skipYoutube: boolean }[] = [];
     const deps: SocialReadsDeps = {
       configured: () => configured,
       dueHires: async () => Object.keys(results),
-      readHirePosts: async (engagementId) => {
-        seen.push(engagementId);
+      readHirePosts: async (engagementId, _now, options) => {
+        seen.push({ id: engagementId, skipYoutube: options.skipYoutube });
         const result = results[engagementId];
         if (result instanceof Error) throw result;
         return result;
@@ -651,12 +1140,20 @@ describe("runSocialReads", () => {
 
   it("carries on after one hire fails", async () => {
     const { deps, seen } = job({
-      a: done,
+      a: both(done),
       b: new Error(`secret ${ACCESS}`),
-      c: done,
+      c: both(done),
     });
-    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 2, failed: 1 });
-    assert.deepEqual(seen, ["a", "b", "c"]);
+    assert.deepEqual(await runSocialReads(NOW, deps), {
+      ...noneYet,
+      tiktok: { hires: 2, failed: 0 },
+      youtube: { hires: 2, failed: 0 },
+      failed: 1,
+    });
+    assert.deepEqual(
+      seen.map((s) => s.id),
+      ["a", "b", "c"],
+    );
     assert.ok(!logged.join(" ").includes(ACCESS));
   });
 
@@ -669,21 +1166,27 @@ describe("runSocialReads", () => {
     "no_such_engagement",
   ] as const) {
     it(`counts a hire skipped as ${skipped} as neither`, async () => {
-      const { deps } = job({ a: { read: 0, unmatched: 0, skipped } });
-      assert.deepEqual(await runSocialReads(NOW, deps), {
-        hires: 0,
-        failed: 0,
-      });
+      const skip = { read: 0, unmatched: 0, skipped };
+      const { deps } = job({ a: both(skip, skip) });
+      assert.deepEqual(await runSocialReads(NOW, deps), noneYet);
     });
   }
 
   it("counts a hire it couldn't read as failed, and carries on", async () => {
     const { deps, seen } = job({
-      a: { read: 0, unmatched: 0, skipped: "unavailable" },
-      b: done,
+      a: both({ read: 0, unmatched: 0, skipped: "unavailable" }),
+      b: both(done),
     });
-    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 1, failed: 1 });
-    assert.deepEqual(seen, ["a", "b"]);
+    assert.deepEqual(await runSocialReads(NOW, deps), {
+      ...noneYet,
+      tiktok: { hires: 1, failed: 1 },
+      youtube: { hires: 2, failed: 0 },
+      failed: 1,
+    });
+    assert.deepEqual(
+      seen.map((s) => s.id),
+      ["a", "b"],
+    );
   });
 
   it("counts a stored token that can't be opened as failed", async () => {
@@ -697,13 +1200,75 @@ describe("runSocialReads", () => {
       readHirePosts: (engagementId, now) =>
         readHirePosts(engagementId, now, hire),
     });
-    assert.deepEqual(result, { hires: 0, failed: 1 });
+    assert.deepEqual(result.tiktok, { hires: 0, failed: 1 });
+    assert.equal(result.failed, 1);
     assert.deepEqual([calls.queries, calls.written], [[], []]);
   });
 
-  it("does nothing where TikTok isn't set up", async () => {
-    const { deps, seen } = job({ a: done }, false);
-    assert.deepEqual(await runSocialReads(NOW, deps), { hires: 0, failed: 0 });
+  it("does nothing where neither platform is set up", async () => {
+    const { deps, seen } = job({ a: both(done) }, false);
+    assert.deepEqual(await runSocialReads(NOW, deps), noneYet);
     assert.deepEqual(seen, []);
+  });
+
+  it("counts YouTube hires apart from TikTok's", async () => {
+    const { deps } = job({
+      a: both(done, { read: 0, unmatched: 0, skipped: "unavailable" }),
+      b: both({ read: 0, unmatched: 0, skipped: "not_connected" }, done),
+    });
+    assert.deepEqual(await runSocialReads(NOW, deps), {
+      ...noneYet,
+      tiktok: { hires: 1, failed: 0 },
+      youtube: { hires: 1, failed: 1 },
+      failed: 1,
+    });
+  });
+
+  it("stops YouTube for the rest of the run on quota, and TikTok carries on", async () => {
+    const quota = { read: 0, unmatched: 0, skipped: "quota" as const };
+    const { deps, seen } = job({
+      a: both(done, done),
+      b: both(done, quota),
+      c: both(done, quota),
+    });
+    assert.deepEqual(await runSocialReads(NOW, deps), {
+      tiktok: { hires: 3, failed: 0 },
+      youtube: { hires: 1, failed: 0 },
+      failed: 0,
+      youtubeQuotaStopped: true,
+    });
+    assert.deepEqual(
+      seen.map((s) => s.skipYoutube),
+      [false, false, true],
+    );
+  });
+
+  it("runs the real reader through a quota failure without marking anything", async () => {
+    const {
+      deps: hire,
+      calls,
+      youtubeCalls,
+    } = youtubeFake({
+      links: [linkOf(1), ytLink(1)],
+      fetch: () => {
+        throw youtubeError("quota");
+      },
+    });
+    const result = await runSocialReads(NOW, {
+      configured: () => true,
+      dueHires: async () => ["a", "b"],
+      readHirePosts: (id, now, options) =>
+        readHirePosts(id, now, hire, options),
+    });
+    assert.deepEqual(result, {
+      tiktok: { hires: 2, failed: 0 },
+      youtube: { hires: 0, failed: 0 },
+      failed: 0,
+      youtubeQuotaStopped: true,
+    });
+    // One Google call for the whole run, and only TikTok figures written.
+    assert.equal(youtubeCalls.fetches.length, 1);
+    assert.deepEqual(youtubeCalls.marked, []);
+    assert.ok(calls.written.every((w) => w.rows[0].platform === "tiktok"));
   });
 });

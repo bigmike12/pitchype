@@ -181,6 +181,7 @@ const reading = (
   views: number,
   over: Partial<PaidHire["connected"][number]> = {},
 ): PaidHire["connected"][number] => ({
+  platform: "tiktok",
   postId,
   url: video(postId),
   views,

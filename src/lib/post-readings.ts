@@ -1,31 +1,53 @@
-// Figures read from a creator's connected TikTok account for the posts they
-// sent in on a hire. A post is told apart by TikTok's video ID, never by its
-// address, so two addresses of one video are one post. No framework imports,
+// Figures read from a creator's connected TikTok or YouTube account for the
+// posts they sent in on a hire. A post is told apart by its platform and the
+// platform's video ID, never by its address, so two addresses of one video are
+// one post. No framework imports,
 // so node tests cover it.
 
-import { isTikTokLink, tiktokVideoId } from "./social-links.ts";
-import type { OwnSocialConnection } from "./social-rows.ts";
+import {
+  isTikTokLink,
+  isYoutubeLink,
+  tiktokVideoId,
+  youtubeVideoId,
+} from "./social-links.ts";
+import type { OwnSocialConnection, SocialPlatform } from "./social-rows.ts";
 
 /** One row of hire_post_figures(). */
 export type PostReading = {
+  platform: SocialPlatform;
   postId: string;
   url: string;
   views: number;
-  // Null where the platform hides the count.
+  // Null where the platform hides the count or has no such count.
   likes: number | null;
   comments: number | null;
   shares: number | null;
   readAt: string;
 };
 
+/** Which platform's video a link names, and its ID; null for any other link. */
+function submittedPost(
+  url: string,
+): { platform: SocialPlatform; id: string } | null {
+  const tiktok = tiktokVideoId(url);
+  if (tiktok !== null) return { platform: "tiktok", id: tiktok };
+  const youtube = youtubeVideoId(url);
+  if (youtube !== null) return { platform: "youtube", id: youtube };
+  return null;
+}
+
 /** The latest reading of each video among `links`, in the order of the links. */
 export function submittedReadings(
   links: string[],
   readings: PostReading[],
 ): PostReading[] {
-  return [...new Set(links.map(tiktokVideoId))].flatMap((id) => {
+  const seen = new Set<string>();
+  return links.flatMap((link) => {
+    const post = submittedPost(link);
+    if (post === null || seen.has(`${post.platform}:${post.id}`)) return [];
+    seen.add(`${post.platform}:${post.id}`);
     const newestFirst = readings
-      .filter((r) => r.postId === id)
+      .filter((r) => r.platform === post.platform && r.postId === post.id)
       .sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt));
     return newestFirst.slice(0, 1);
   });
@@ -44,10 +66,12 @@ export function readAgo(readAt: string, now: Date): string {
 }
 
 /**
- * Whether a hire's unread links could still be read: it is running and the
- * creator's TikTok connection works and may list their videos.
+ * Whether a hire's unread links on `platform` could still be read: it is
+ * running and the creator's connection on that platform works. TikTok must also
+ * have been allowed to list their videos; YouTube has no such scope.
  */
 export function expectsReading(
+  platform: SocialPlatform,
   hireStatus: string,
   connections: Pick<OwnSocialConnection, "platform" | "status" | "scopes">[],
 ): boolean {
@@ -55,9 +79,9 @@ export function expectsReading(
     ["in_progress", "submitted", "denied"].includes(hireStatus) &&
     connections.some(
       (c) =>
-        c.platform === "tiktok" &&
+        c.platform === platform &&
         c.status === "connected" &&
-        c.scopes.includes("video.list"),
+        (platform === "youtube" || c.scopes.includes("video.list")),
     )
   );
 }
@@ -69,13 +93,13 @@ export function postReadLine(
   expected: boolean,
   now: Date,
 ): string | null {
-  if (!isTikTokLink(url)) return null;
+  if (!isTikTokLink(url) && !isYoutubeLink(url)) return null;
   const [reading] = submittedReadings([url], readings);
   if (reading) {
     return `Read from your account · ${readAgo(reading.readAt, now)}`;
   }
   if (!expected) return null;
-  return tiktokVideoId(url) === null
+  return submittedPost(url) === null
     ? "Not matched to your connected account. Use the full video link."
     : "Not matched to your connected account yet";
 }

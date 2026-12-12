@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { expectsReading, postReadLine, readAgo } from "./post-readings.ts";
+import {
+  expectsReading,
+  postReadLine,
+  readAgo,
+  submittedReadings,
+  type PostReading,
+} from "./post-readings.ts";
 
 const now = new Date("2026-12-11T12:00:00Z");
 const link = "https://www.tiktok.com/@ada/video/1";
-const readings = [
+const readings: PostReading[] = [
   {
+    platform: "tiktok",
     postId: "1",
     url: link,
     views: 10,
@@ -74,19 +81,21 @@ test("a reading is expected only on a running hire with a working connection", (
     scopes: ["user.info.basic", "video.list"],
   };
   for (const status of ["in_progress", "submitted", "denied"]) {
-    assert.equal(expectsReading(status, [working]), true);
+    assert.equal(expectsReading("tiktok", status, [working]), true);
   }
   for (const status of ["funded", "disputed", "accepted", "refunded"]) {
-    assert.equal(expectsReading(status, [working]), false);
+    assert.equal(expectsReading("tiktok", status, [working]), false);
   }
-  assert.equal(expectsReading("in_progress", []), false);
+  assert.equal(expectsReading("tiktok", "in_progress", []), false);
   assert.equal(
-    expectsReading("in_progress", [{ ...working, status: "needs_reconnect" }]),
+    expectsReading("tiktok", "in_progress", [
+      { ...working, status: "needs_reconnect" },
+    ]),
     false,
   );
   // Connected, but the video list was declined: nothing will ever be read.
   assert.equal(
-    expectsReading("in_progress", [
+    expectsReading("tiktok", "in_progress", [
       { ...working, scopes: ["user.info.basic"] },
     ]),
     false,
@@ -115,4 +124,96 @@ test("how long ago a post was read", () => {
   assert.equal(ago("2026-12-10T13:00:00Z"), "23 hours ago");
   assert.equal(ago("2026-12-10T12:00:00Z"), "1 day ago");
   assert.equal(ago("2026-12-01T12:00:00Z"), "10 days ago");
+});
+
+const yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+const youtubeReadings: PostReading[] = [
+  {
+    platform: "youtube",
+    postId: "dQw4w9WgXcQ",
+    url: yt,
+    views: 900,
+    likes: null,
+    comments: 4,
+    shares: null,
+    readAt: "2026-12-11T09:00:00Z",
+  },
+];
+
+test("a YouTube link says it was read, whichever address of the video it is", () => {
+  for (const url of [
+    yt,
+    "https://youtu.be/dQw4w9WgXcQ",
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+  ]) {
+    assert.equal(
+      postReadLine(url, youtubeReadings, true, now),
+      "Read from your account · 3 hours ago",
+    );
+  }
+});
+
+test("a YouTube video with no reading is not matched yet; a non-video YouTube link gets no line", () => {
+  assert.equal(
+    postReadLine("https://youtu.be/AAAAAAAAAAA", youtubeReadings, true, now),
+    "Not matched to your connected account yet",
+  );
+  assert.equal(
+    postReadLine("https://youtu.be/AAAAAAAAAAA", youtubeReadings, false, now),
+    null,
+  );
+  assert.equal(
+    postReadLine("https://www.youtube.com/@ada", youtubeReadings, true, now),
+    null,
+  );
+});
+
+test("a reading on one platform never answers a link on the other", () => {
+  const sameId = "https://www.tiktok.com/@ada/video/5";
+  const mixed: PostReading[] = [
+    { ...readings[0], postId: "5", url: sameId },
+    ...youtubeReadings,
+  ];
+  assert.equal(
+    postReadLine(
+      yt,
+      [{ ...youtubeReadings[0], platform: "tiktok" }],
+      true,
+      now,
+    ),
+    "Not matched to your connected account yet",
+  );
+  assert.deepEqual(
+    submittedReadings([sameId, yt, "https://youtu.be/dQw4w9WgXcQ"], mixed).map(
+      (r) => [r.platform, r.postId],
+    ),
+    [
+      ["tiktok", "5"],
+      ["youtube", "dQw4w9WgXcQ"],
+    ],
+  );
+});
+
+test("a YouTube reading is expected on any working connection, with no scope condition", () => {
+  const youtube = {
+    platform: "youtube" as const,
+    status: "connected" as const,
+    scopes: [] as string[],
+  };
+  assert.equal(expectsReading("youtube", "in_progress", [youtube]), true);
+  assert.equal(
+    expectsReading("youtube", "in_progress", [
+      { ...youtube, status: "needs_reconnect" },
+    ]),
+    false,
+  );
+  assert.equal(expectsReading("youtube", "accepted", [youtube]), false);
+  // The other platform's connection says nothing about this one.
+  const tiktok = {
+    platform: "tiktok" as const,
+    status: "connected" as const,
+    scopes: ["video.list"],
+  };
+  assert.equal(expectsReading("youtube", "in_progress", [tiktok]), false);
+  assert.equal(expectsReading("tiktok", "in_progress", [youtube]), false);
 });
