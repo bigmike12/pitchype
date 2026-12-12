@@ -162,9 +162,13 @@ Reuse `social_connections` (migration `20261211100000`):
   `snippet.channelId` equals the connection's `external_id`. Private videos
   of another channel are not returned at all. This replaces TikTok's
   `video/query` check and is the anti-goal's safeguard.
-- Figures: `viewCount`, `likeCount` and `commentCount`. Missing counts are
-  stored as null, not zero: a creator can hide likes, and comments can be off.
-  The CSV and the totals treat null as "not shared", not zero.
+- Figures: `viewCount`, `likeCount` and `commentCount`. YouTube has no share
+  count, and a creator can hide likes or turn comments off, so these are stored
+  as null, never zero. The CSV and the totals treat null as "not shared".
+  **This conflicts with the current schema:** a found row in
+  `post_metric_snapshots` must carry all four counts, shares included
+  (`20261211100500`). The constraint has to relax so counts are optional per
+  platform (§5.5). See `docs/ENGINEERING_ASSESSMENT.md` §4.2 and §7.
 - Snapshots: append-only, like TikTok's. A video the channel no longer returns
   (deleted, made private, or moved to another channel) gets a miss row, as
   `found = false`, with the same rule as `20261211100500_post_misses.sql`.
@@ -177,12 +181,14 @@ Reuse `social_connections` (migration `20261211100000`):
 
 ### 5.5 Database changes
 
-- Migration: widen the platform check on `social_connections`; in
-  `record_post_snapshots` and `hire_post_figures` (both written for TikTok,
-  `20261211100200` and `20261211100500`), accept `youtube` and read the
-  platform from the link rather than hard-coding `tiktok`; in
-  `post_metric_snapshots`, the `platform` column is already `social_platform`
-  and needs no change.
+- Migration: widen the platform check on `social_connections`; make
+  `record_post_snapshots` take the platform from each row instead of
+  hard-coding `tiktok` (in its connection lookup and its insert); relax the
+  found-row check on `post_metric_snapshots` so each count may be null, with
+  the miss rule unchanged (a not-found row still carries no counts);
+  `hire_post_figures` returns the counts as they are. The `platform` column is
+  already `social_platform`. This depends on the owner agreeing to make the
+  social figures generic before TikTok ships (assessment §9, question 2).
 - Every new function keeps `security definer` and `set search_path = ''`, its
   grants, and pgTAP coverage for the YouTube rows, the miss rule and the
   ownership check.
