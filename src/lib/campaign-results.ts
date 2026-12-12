@@ -201,6 +201,9 @@ function hireFigures(
 
   const ownLeft = Object.keys(figures).length > 0;
   add(figures, replacements);
+  // A count some platform hides can't be summed across platforms: what's left
+  // would read as the whole. It is left out, as for a single platform.
+  for (const key of hidden) delete figures[key];
   const readOn = lagosDate(new Date(Math.max(...readTimes)));
   return {
     figures,

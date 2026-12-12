@@ -15,6 +15,7 @@ import {
   type CampaignResultsData,
   type ResultRow,
 } from "@/lib/campaign-results";
+import type { MetricKey } from "@/lib/checkpoints";
 import { formatNaira } from "@/lib/money";
 import { readAgo, type PostReading } from "@/lib/post-readings";
 import type { SocialPlatform } from "@/lib/social-rows";
@@ -31,6 +32,9 @@ const count = (value: number | undefined) =>
 /** A total that leaves out a count some creator's platform doesn't share. */
 const total = (value: number | undefined, partial: boolean) =>
   partial && value !== undefined ? `at least ${count(value)}` : count(value);
+/** A row's count; one its platform doesn't share reads "Not shared". */
+const rowCount = (row: ResultRow, key: MetricKey) =>
+  row.hiddenCounts.includes(key) ? "Not shared" : count(row.figures[key]);
 const cost = (kobo: number | null) => (kobo === null ? "–" : formatNaira(kobo));
 
 const PLATFORM_WORDS: Record<SocialPlatform, string> = {
@@ -182,7 +186,7 @@ export function CampaignResults({
               {COLUMNS.map(({ key, label }) => (
                 <div key={key} className="flex justify-between gap-2">
                   <dt className="text-muted">{label}</dt>
-                  <dd className="text-ink">{count(row.figures[key])}</dd>
+                  <dd className="text-ink">{rowCount(row, key)}</dd>
                 </div>
               ))}
               <div className="col-span-2 flex justify-between gap-2">
@@ -222,7 +226,7 @@ export function CampaignResults({
                     key={key}
                     className={`${TABLE.td} text-right tabular-nums`}
                   >
-                    {count(row.figures[key])}
+                    {rowCount(row, key)}
                   </td>
                 ))}
                 <td className={`${TABLE.td} text-right tabular-nums`}>

@@ -600,3 +600,28 @@ test("the CSV leaves a hidden count empty, never 0, and has no per-post columns"
   assert.equal(cells[columns.indexOf("Source")], "connected");
   assert.equal(columns.length, 15);
 });
+
+test("a count one connected platform hides is left out of the row when another platform has it", () => {
+  const results = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "youtube", views: 500 }],
+          [video("1"), ytLink(YT1)],
+        ),
+      ],
+      // Both fully read; YouTube hides likes and the creator sent none.
+      connected: [reading("1", 1000), ytReading(YT1, 300, { likes: null })],
+    }),
+  ]);
+  const [row] = results.rows;
+  assert.deepEqual(row.hiddenCounts, ["likes"]);
+  // TikTok's likes alone would read as the whole, so none are shown.
+  assert.deepEqual(row.figures, { views: 1300, comments: 6, shares: 2 });
+  assert.deepEqual(results.totals.partial, ["likes"]);
+  assert.equal(results.totals.figures.likes, undefined);
+  assert.equal(row.costPerThousandKobo, Math.round(5_250_000_000 / 1300));
+  const [header, line] = resultsToCsv(results.rows).trimEnd().split("\r\n");
+  assert.equal(line.split(",")[header.split(",").indexOf("Likes")], "");
+});
