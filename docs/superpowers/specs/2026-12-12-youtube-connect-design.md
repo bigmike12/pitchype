@@ -273,22 +273,26 @@ hierarchy and no plug-in registry; plain functions per platform. Reasons are in
 
 ## 8. Decisions
 
-### 8.1 Shorts (owner to check)
+### 8.1 Shorts (changed 2026-12-12; owner to confirm)
 
 The audience check counts **long videos, not Shorts** (`2026-11-27-audience-check-design.md`).
-The API has no Shorts flag. YouTube has said Shorts can be up to 3 minutes
-since late 2024 **(to confirm)**, so no duration rule matches exactly.
+The API has no Shorts flag, and Shorts can be up to 3 minutes for square or
+vertical videos uploaded since 15 October 2024 (confirmed by search 2026-12-12).
+The first draft of this section proposed a 60-second rule; that would count most
+Shorts as long videos, so it is replaced.
 
-- **(my call)** A video of 60 seconds or less is treated as a Short and left
-  out. Videos over 60 seconds count. Known gap: Shorts between 61 seconds and
-  3 minutes count as long videos, which can inflate YouTube views a little.
-- Alternative: leave out everything up to 3 minutes. This drops real long
-  videos under 3 minutes, which are common for some creators.
-- Either way the rule lives in one function (`youtubeIsLongVideo()`), and the
-  audience check shows the format it counted, as it does for TikTok.
+- **(my call)** A video over 180 seconds is long. A video of up to 180 seconds
+  is long only when it is landscape (width greater than height), which needs
+  the owner-only `fileDetails` dimensions. If the dimensions aren't known, the
+  video is left out. Leaving a video out can only mean fewer counted videos, so
+  it can never cause a false flag. Known gap: a landscape video under 3 minutes
+  counts, a vertical long video under 3 minutes does not.
+- The plan (Task 3) confirms that `fileDetails` can be read with
+  `youtube.readonly`. If it can't, the rule is duration only (over 180 seconds).
+- The rule lives in one function (`youtubeIsLongVideo()`), and the audience
+  check shows the format it counted, as it does for TikTok.
 
-Owner: confirm the 60-second rule, or choose the alternative. It changes which
-views count for YouTube flags.
+Owner: confirm this rule. It changes which views count for YouTube flags.
 
 ### 8.2 Settled by the owner, not reopened here
 
@@ -302,7 +306,7 @@ views count for YouTube flags.
 ## 9. Tests
 
 - Unit: link parsing for each URL form and the rejects (plain channel pages,
-  playlists, other hosts, `http:`), `youtubeIsLongVideo()` at 60 and 61
+  playlists, other hosts, `http:`), `youtubeIsLongVideo()` at 180 and 181
   seconds, the channel-handle match, the refusal text, the quota stop, and
   null counts.
 - Unit, the reader: a fake `fetch` for each Google answer: success, 429,
@@ -332,4 +336,4 @@ views count for YouTube flags.
 - Matching channel by handle, refusing when none matches (§5.1).
 - Null, not zero, for hidden counts (§5.4).
 - Ownership by `channelId` (§5.4).
-- The 60-second Shorts rule as a proposal, for the owner to confirm (§8.1).
+- The 180-second, landscape-only Shorts rule as a proposal, for the owner to confirm (§8.1).
