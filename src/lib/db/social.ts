@@ -48,6 +48,26 @@ export async function readStoredConnection(
 }
 
 /**
+ * The handle the signed-in creator has on their profile for a platform, as
+ * stored (lower case, no "@"); null if they have none. Runs as the creator, so
+ * row level security keeps it to their own row.
+ */
+export async function profileHandle(
+  userId: string,
+  platform: SocialPlatform,
+): Promise<string | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("influencer_platforms")
+    .select("handle")
+    .eq("user_id", userId)
+    .eq("platform", platform)
+    .maybeSingle();
+  if (error) throw new Error(`profile handle lookup failed (${error.code})`);
+  return data?.handle ?? null;
+}
+
+/**
  * Connects, or reconnects, a creator's account, and verifies the handle with
  * `followerCount` when it matches the profile's (no count, no verification).
  * Refused with handle_mismatch, handle_verified_elsewhere or
