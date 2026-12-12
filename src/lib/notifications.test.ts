@@ -1187,3 +1187,27 @@ test("a TikTok connection that needs reconnecting leads to the platforms tab", (
   );
   assert.equal(d?.href, "/profile#platforms");
 });
+
+test("a YouTube connection that needs reconnecting names YouTube", () => {
+  const d = describeNotification(
+    row("social_needs_reconnect", { platform: "youtube" }),
+    "influencer",
+  );
+  assert.equal(d?.title, "Your YouTube connection needs you");
+  assert.equal(
+    d?.body,
+    "Reconnect YouTube to keep your figures up to date. Your campaigns and applications are not affected.",
+  );
+  assert.equal(d?.href, "/profile#platforms");
+});
+
+test("a reconnect notice with no or an unknown platform reads as TikTok", () => {
+  for (const facts of [{}, { platform: "myspace" }]) {
+    const d = describeNotification(
+      row("social_needs_reconnect", facts),
+      "influencer",
+    );
+    assert.equal(d?.title, "Your TikTok connection needs you");
+    assert.match(d?.body ?? "", /Reconnect TikTok/);
+  }
+});

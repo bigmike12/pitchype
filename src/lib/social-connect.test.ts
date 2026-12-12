@@ -157,6 +157,25 @@ describe("the cookie and the way back to the profile", () => {
   });
 });
 
+describe("connectionStatusText for YouTube", () => {
+  const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+
+  it("names YouTube in each state", () => {
+    assert.equal(
+      connectionStatusText("needs_reconnect", [YOUTUBE_SCOPE], "youtube"),
+      "Reconnect YouTube to keep figures up to date",
+    );
+    assert.equal(
+      connectionStatusText("connected", [], "youtube"),
+      "Connected, but YouTube didn't share subscriber and view figures",
+    );
+    assert.equal(
+      connectionStatusText("connected", [YOUTUBE_SCOPE], "youtube"),
+      "Connected",
+    );
+  });
+});
+
 describe("connectionStatusText", () => {
   it("says so when stats were declined", () => {
     assert.equal(

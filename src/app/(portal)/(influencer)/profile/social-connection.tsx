@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 // Types only: the module itself needs node:crypto.
 import type { SocialCardView, SocialNotice } from "@/lib/social-card";
+import type { SocialPlatform } from "@/lib/social-rows";
 
 import {
   disconnectSocialAction,
@@ -14,18 +15,32 @@ import {
   type SocialState,
 } from "./actions";
 
+const PLATFORM_NAME: Record<SocialPlatform, string> = {
+  tiktok: "TikTok",
+  youtube: "YouTube",
+};
+
+// What each platform lets us read, for the card's explanation.
+const READS: Record<SocialPlatform, string> = {
+  tiktok: "follower count and recent video views",
+  youtube: "subscriber count and recent long-video views",
+};
+
 /**
- * The creator's TikTok connection, above their platforms. Everything shown is
- * worked out on the server (lib/social-card.ts); this only draws it and runs
- * the two buttons. `notice` is how the last TikTok sign-in ended.
+ * One platform's connection, above the creator's platforms. Everything shown
+ * is worked out on the server (lib/social-card.ts); this only draws it and
+ * runs the two buttons. `notice` is how the last sign-in ended.
  */
 export function SocialConnection({
+  platform,
   view,
   notice,
 }: {
+  platform: SocialPlatform;
   view: SocialCardView;
   notice: SocialNotice | null;
 }) {
+  const name = PLATFORM_NAME[platform];
   // Held here, not in the forms, so a message survives the card changing.
   const [updated, updateAction, updating] = useActionState<
     SocialState,
@@ -40,9 +55,9 @@ export function SocialConnection({
     <div className="mb-4 space-y-3 rounded-card panel p-4 sm:p-5">
       <div className="flex items-center gap-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-card text-ink">
-          <PlatformIcon platform="tiktok" className="size-5" />
+          <PlatformIcon platform={platform} className="size-5" />
         </span>
-        <h3 className="min-w-0 font-semibold text-ink">Connected TikTok</h3>
+        <h3 className="min-w-0 font-semibold text-ink">Connected {name}</h3>
       </div>
 
       {notice && (
@@ -57,14 +72,14 @@ export function SocialConnection({
             <p className="break-all text-ink">
               {view.handle
                 ? `@${view.handle}`
-                : "You’ve removed TikTok from your platforms."}
+                : `You’ve removed ${name} from your platforms.`}
             </p>
             <p className="text-sm text-muted">{view.lastRead}</p>
           </div>
 
           {view.next === "verify" && (
             <p className="text-sm text-body">
-              We can’t read figures until your TikTok handle is verified. Verify
+              We can’t read figures until your {name} handle is verified. Verify
               it below, or disconnect.
             </p>
           )}
@@ -72,17 +87,17 @@ export function SocialConnection({
           <div className="flex flex-wrap gap-3">
             {view.next === "update" && (
               <form action={updateAction}>
-                <input type="hidden" name="platform" value="tiktok" />
+                <input type="hidden" name="platform" value={platform} />
                 <Button type="submit" disabled={updating || removing}>
                   {updating ? "Updating…" : "Update figures"}
                 </Button>
               </form>
             )}
             {view.next === "reconnect" && (
-              <ConnectLink label="Reconnect TikTok" />
+              <ConnectLink platform={platform} label={`Reconnect ${name}`} />
             )}
             <form action={removeAction}>
-              <input type="hidden" name="platform" value="tiktok" />
+              <input type="hidden" name="platform" value={platform} />
               <Button
                 type="submit"
                 variant="secondary"
@@ -94,23 +109,22 @@ export function SocialConnection({
           </div>
           <FormMessage status={updated.status} message={updated.message} />
           <p className="text-sm text-muted">
-            Disconnecting deletes the access TikTok gave us. Figures already
+            Disconnecting deletes the access {name} gave us. Figures already
             read stay.
           </p>
         </>
       ) : (
         <>
           <p className="max-w-xl text-sm text-body">
-            Connect your account and we’ll verify your handle and read your
-            follower count and recent video views from TikTok itself, for the
-            view figures businesses see. It’s optional, and you can disconnect
-            at any time.
+            Connect your account and we’ll verify your handle and read your{" "}
+            {READS[platform]} from {name} itself, for the view figures
+            businesses see. It’s optional, and you can disconnect at any time.
           </p>
           {view.kind === "connect" ? (
-            <ConnectLink label="Connect TikTok" />
+            <ConnectLink platform={platform} label={`Connect ${name}`} />
           ) : (
             <p className="text-sm font-medium text-ink">
-              Add your TikTok handle first, in the TikTok card below.
+              Add your {name} handle first, in the {name} card below.
             </p>
           )}
         </>
@@ -119,10 +133,16 @@ export function SocialConnection({
   );
 }
 
-function ConnectLink({ label }: { label: string }) {
+function ConnectLink({
+  platform,
+  label,
+}: {
+  platform: SocialPlatform;
+  label: string;
+}) {
   return (
     // A plain <a>, never next/link: a prefetch would overwrite the state cookie.
-    <a href="/api/connect/tiktok/start" className={buttonVariants()}>
+    <a href={`/api/connect/${platform}/start`} className={buttonVariants()}>
       {label}
     </a>
   );

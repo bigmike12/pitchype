@@ -526,3 +526,24 @@ test("a reconnect email says what to do and that nothing else changed", () => {
   assert.match(all(copy), /campaigns and applications are not affected/);
   assert.doesNotMatch(all(copy), /token|error|refused|expired/i);
 });
+
+test("a reconnect email names the platform in the facts, TikTok if none", () => {
+  const youtube = describeEmail(
+    row("social_needs_reconnect", { platform: "youtube" }),
+    "influencer",
+  )!;
+  assert.equal(youtube.subject, "Your YouTube connection needs you");
+  assert.equal(youtube.button, "Reconnect YouTube");
+  assert.equal(youtube.href, "/profile#platforms");
+  assert.match(all(youtube), /We can no longer read your YouTube account\./);
+  assert.match(all(youtube), /Reconnect YouTube to keep your figures/);
+  assert.doesNotMatch(all(youtube), /TikTok/);
+  for (const facts of [{}, { platform: "myspace" }]) {
+    const copy = describeEmail(
+      row("social_needs_reconnect", facts),
+      "influencer",
+    )!;
+    assert.equal(copy.subject, "Your TikTok connection needs you");
+    assert.equal(copy.button, "Reconnect TikTok");
+  }
+});

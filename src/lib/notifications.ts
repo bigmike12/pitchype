@@ -561,13 +561,15 @@ export function describeNotification(
         body: null,
         href: "/account/standing",
       };
-    // Only TikTok can be connected. Neutral words: never why it stopped.
-    case "social_needs_reconnect":
+    // Neutral words: never why it stopped.
+    case "social_needs_reconnect": {
+      const platform = connectedPlatformLabel(d.platform);
       return {
-        title: "Your TikTok connection needs you",
-        body: "Reconnect TikTok to keep your figures up to date. Your campaigns and applications are not affected.",
+        title: `Your ${platform} connection needs you`,
+        body: `Reconnect ${platform} to keep your figures up to date. Your campaigns and applications are not affected.`,
         href: "/profile#platforms",
       };
+    }
     // Views flags: neutral words, never why (we can show a gap, not prove it).
     case "audience_flagged": {
       const figures = audienceFigures(d);
@@ -650,6 +652,14 @@ export function platformLabel(value: unknown): string {
   return typeof value === "string" && value in PLATFORM_RULES
     ? PLATFORM_RULES[value as Platform].label
     : "social";
+}
+
+/**
+ * The platform a connection notice is about. Notices written before YouTube
+ * can be connected carry no platform, and TikTok was the only one then.
+ */
+export function connectedPlatformLabel(value: unknown): string {
+  return value === "youtube" ? "YouTube" : "TikTok";
 }
 
 /**

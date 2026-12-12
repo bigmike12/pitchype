@@ -7,6 +7,7 @@ import {
   socialCardView,
 } from "./social-card.ts";
 import type { OwnSocialConnection } from "./social-rows.ts";
+import { YOUTUBE_SCOPE } from "./youtube.ts";
 
 const SCOPES = [
   "user.info.basic",
@@ -30,6 +31,7 @@ const connection = (
 
 const view = (overrides: Partial<Parameters<typeof socialCardView>[0]> = {}) =>
   socialCardView({
+    platform: "tiktok",
     connection: connection(),
     platformHandle: "ada.cooks",
     verified: true,
@@ -140,7 +142,7 @@ describe("connectNotice", () => {
 
   it("has words for every way a sign-in can fail", () => {
     for (const [outcome, message] of Object.entries(failures)) {
-      assert.deepEqual(connectNotice(outcome, false), {
+      assert.deepEqual(connectNotice("tiktok", outcome, false), {
         status: "error",
         message,
       });
@@ -148,16 +150,130 @@ describe("connectNotice", () => {
   });
 
   it("says it's connected only while there is a connection", () => {
-    assert.deepEqual(connectNotice("connected", true), {
+    assert.deepEqual(connectNotice("tiktok", "connected", true), {
       status: "success",
       message: "TikTok connected.",
     });
-    assert.equal(connectNotice("connected", false), null);
+    assert.equal(connectNotice("tiktok", "connected", false), null);
   });
 
   it("shows nothing for a value we never send", () => {
     for (const value of [undefined, "", "nonsense", "toString", ["failed"]]) {
-      assert.equal(connectNotice(value, false), null);
+      assert.equal(connectNotice("tiktok", value, false), null);
+    }
+  });
+});
+
+describe("socialCardView for YouTube", () => {
+  const youtube = (
+    overrides: Partial<Parameters<typeof socialCardView>[0]> = {},
+  ) =>
+    socialCardView({
+      platform: "youtube",
+      connection: connection({
+        platform: "youtube",
+        scopes: [YOUTUBE_SCOPE],
+      }),
+      platformHandle: "adacooks",
+      verified: true,
+      configured: true,
+      ...overrides,
+    });
+
+  it("shows no card where YouTube isn't set up and nothing is connected", () => {
+    assert.equal(youtube({ connection: null, configured: false }), null);
+  });
+
+  it("asks for a handle first, and offers to connect once there is one", () => {
+    assert.deepEqual(youtube({ connection: null, platformHandle: null }), {
+      kind: "add_handle",
+    });
+    assert.deepEqual(youtube({ connection: null }), { kind: "connect" });
+  });
+
+  it("shows a connected channel with an update button", () => {
+    assert.deepEqual(youtube(), {
+      kind: "connected",
+      status: "Connected",
+      handle: "adacooks",
+      lastRead: "Last read on 9 Dec 2026",
+      next: "update",
+    });
+  });
+
+  it("offers a reconnect when Google stopped accepting the connection", () => {
+    const shown = youtube({
+      connection: connection({
+        platform: "youtube",
+        scopes: [YOUTUBE_SCOPE],
+        status: "needs_reconnect",
+      }),
+    });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "reconnect");
+    assert.equal(shown.status, "Reconnect YouTube to keep figures up to date");
+  });
+
+  it("offers a reconnect when the permission is missing", () => {
+    const shown = youtube({
+      connection: connection({ platform: "youtube", scopes: [] }),
+    });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "reconnect");
+    assert.match(shown.status, /YouTube didn't share/);
+  });
+
+  it("explains a connected channel whose handle isn't verified", () => {
+    const shown = youtube({ verified: false });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "verify");
+    assert.equal(
+      shown.status,
+      "Connected, but YouTube didn’t share your follower count, so your handle isn’t verified yet. Ask for a bio-code check instead.",
+    );
+  });
+
+  it("keeps a connection on show with only Disconnect when not set up", () => {
+    const shown = youtube({ configured: false });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "none");
+  });
+});
+
+describe("connectNotice for YouTube", () => {
+  const failures = {
+    state: "That sign-in didn’t finish. Press Connect YouTube to start again.",
+    declined: "You didn’t allow access, so YouTube isn’t connected.",
+    missing_scope:
+      "YouTube needs permission to read your channel. Connect again and allow it.",
+    account_mismatch:
+      "That YouTube channel doesn’t match the handle on your profile. Check both match, then try again.",
+    handle_taken: "We couldn’t verify that handle. Contact us if it’s yours.",
+    elsewhere:
+      "That account can’t be connected here. Contact us if it’s yours.",
+    failed: "We couldn’t connect YouTube. Please try again.",
+  };
+
+  it("has words for every way a sign-in can fail", () => {
+    for (const [outcome, message] of Object.entries(failures)) {
+      assert.deepEqual(connectNotice("youtube", outcome, false), {
+        status: "error",
+        message,
+      });
+    }
+  });
+
+  it("says it's connected only while there is a connection", () => {
+    assert.deepEqual(connectNotice("youtube", "connected", true), {
+      status: "success",
+      message: "YouTube connected.",
+    });
+    assert.equal(connectNotice("youtube", "connected", false), null);
+  });
+
+  it("shows nothing for a value we never send", () => {
+    for (const value of [undefined, "", "nonsense", "toString", ["failed"]]) {
+      assert.equal(connectNotice("youtube", value, false), null);
     }
   });
 });

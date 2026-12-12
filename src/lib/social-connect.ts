@@ -8,6 +8,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { SocialPlatform } from "./social-rows.ts";
 import { SITE_URL } from "./site.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
+import { YOUTUBE_SCOPE } from "./youtube.ts";
 
 /** One state cookie per platform, so two sign-ins can't overwrite each other. */
 export const CONNECT_COOKIES: Record<SocialPlatform, string> = {
@@ -123,12 +124,15 @@ export function callbackMatches(
 export function connectionStatusText(
   status: "connected" | "needs_reconnect",
   scopes: string[],
+  platform: SocialPlatform = "tiktok",
 ): string {
+  const name = platform === "youtube" ? "YouTube" : "TikTok";
   if (status === "needs_reconnect") {
-    return "Reconnect TikTok to keep figures up to date";
+    return `Reconnect ${name} to keep figures up to date`;
   }
-  if (!TIKTOK_SCOPES.every((scope) => scopes.includes(scope))) {
-    return "Connected, but TikTok didn't share follower and view figures";
+  const required = platform === "youtube" ? [YOUTUBE_SCOPE] : TIKTOK_SCOPES;
+  if (!required.every((scope) => scopes.includes(scope))) {
+    return `Connected, but ${name} didn't share ${platform === "youtube" ? "subscriber" : "follower"} and view figures`;
   }
   return "Connected";
 }
