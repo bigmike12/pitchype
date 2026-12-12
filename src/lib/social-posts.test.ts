@@ -669,6 +669,7 @@ const ytVideo = (
   durationSeconds: 300,
   widthPixels: null,
   heightPixels: null,
+  privacy: "public",
   ...over,
 });
 const ytFound = (n: number, url = ytLink(n)) => ({
@@ -716,6 +717,32 @@ describe("matchYoutubePosts", () => {
         CHANNEL,
       ),
       { found: [], missed: [], unmatched: [ytLink(1)] },
+    );
+  });
+
+  it("misses the channel's own video that has been made private", () => {
+    // Google still returns a private video to its owner.
+    assert.deepEqual(
+      matchYoutubePosts(
+        [ytLink(1)],
+        [ytVideo(1, { privacy: "private" })],
+        CHANNEL,
+      ),
+      { found: [], missed: [ytMiss(1)], unmatched: [] },
+    );
+  });
+
+  it("still counts an unlisted video, and leaves another channel's private one unmatched", () => {
+    assert.deepEqual(
+      matchYoutubePosts(
+        [ytLink(1), ytLink(2)],
+        [
+          ytVideo(1, { privacy: "unlisted" }),
+          ytVideo(2, { channelId: "UCsomeoneelse", privacy: "private" }),
+        ],
+        CHANNEL,
+      ),
+      { found: [ytFound(1)], missed: [], unmatched: [ytLink(2)] },
     );
   });
 

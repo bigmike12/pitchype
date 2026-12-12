@@ -426,6 +426,7 @@ function ytVideo(
     durationSeconds: short ? 45 : 600,
     widthPixels: short ? 1080 : 1920,
     heightPixels: short ? 1920 : 1080,
+    privacy: "public",
     ...rest,
   };
 }
@@ -570,6 +571,13 @@ describe("readYoutubeAudience", () => {
       videos: [ytVideo(1, 10), ytVideo(2, 20, { channelId: "UC-other" })],
     });
     assert.deepEqual(written[0][4], [10]);
+  });
+
+  it("leaves out an upload that has been made private", async () => {
+    const { written } = await runYt({
+      videos: [ytVideo(1, 10, { privacy: "private" }), ytVideo(2, 20)],
+    });
+    assert.deepEqual(written[0][4], [20]);
   });
 
   it("leaves out a video whose views are hidden", async () => {

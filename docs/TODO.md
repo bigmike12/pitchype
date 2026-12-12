@@ -992,6 +992,10 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       them before the code deploys; the code calls
       `save_social_connection()` with its new argument and sends a platform with
       every post reading, so connecting and reading posts fail without them.
+- [ ] Confirm with a real channel that `snippet.customUrl` from `channels.list`
+      is the "@handle". If it isn't (a legacy custom URL with no "@"), such
+      channels fail safe: they have no handle, so connecting ends with
+      `account_mismatch`.
 - [ ] Restore the YouTube text in the privacy notice and terms when connect
       launches, from `docs/legal/connected-accounts.md`, and check each line
       against what the product does then.

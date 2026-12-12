@@ -228,6 +228,20 @@ describe("finishConnectYoutube: connecting", () => {
     assert.ok(!names().includes("saveSocialConnection"));
   });
 
+  it("refuses as account_mismatch for a channel whose custom URL only looks like the handle", async () => {
+    // fetchChannels gives null for "@\u212Aelly" (Kelvin sign), which
+    // lower-cases to the profile's "kelly" but is not it.
+    const { deps, names } = fakes({
+      profileHandle: "kelly",
+      channels: [channel({ id: "UC-kelvin", handle: null })],
+    });
+    assert.deepEqual(await finishConnectYoutube(input(), deps), {
+      ok: false,
+      reason: "account_mismatch",
+    });
+    assert.ok(!names().includes("saveSocialConnection"));
+  });
+
   it("refuses as account_mismatch for a Google account with no channel", async () => {
     const { deps, names } = fakes({ channels: [] });
     assert.deepEqual(await finishConnectYoutube(input(), deps), {

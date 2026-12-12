@@ -3,7 +3,7 @@
 // social-connect.ts, which needs node:crypto, so the client card takes the
 // result as props and imports only types from here.
 
-import { formatDate } from "./creator-profile.ts";
+import { formatDate, PLATFORM_RULES } from "./creator-profile.ts";
 import { refusalText } from "./refusals.ts";
 import { connectionStatusText, type ConnectOutcome } from "./social-connect.ts";
 import type { AudienceReadFailure } from "./social-reads.ts";
@@ -78,15 +78,10 @@ export function socialCardView({
 
 export type SocialNotice = { status: "success" | "error"; message: string };
 
-const PLATFORM_NAME: Record<SocialPlatform, string> = {
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
-
 function connectFailures(
   platform: SocialPlatform,
 ): Record<Exclude<ConnectOutcome, "connected">, string> {
-  const name = PLATFORM_NAME[platform];
+  const name = PLATFORM_RULES[platform].label;
   return {
     state: `That sign-in didn’t finish. Press Connect ${name} to start again.`,
     declined: `You didn’t allow access, so ${name} isn’t connected.`,
@@ -113,7 +108,10 @@ export function connectNotice(
 ): SocialNotice | null {
   if (value === "connected") {
     return connected
-      ? { status: "success", message: `${PLATFORM_NAME[platform]} connected.` }
+      ? {
+          status: "success",
+          message: `${PLATFORM_RULES[platform].label} connected.`,
+        }
       : null;
   }
   const failures = connectFailures(platform);
@@ -129,7 +127,7 @@ export function connectNotice(
 function readFailures(
   platform: SocialPlatform,
 ): Record<AudienceReadFailure, string> {
-  const name = PLATFORM_NAME[platform];
+  const name = PLATFORM_RULES[platform].label;
   const isYoutube = platform === "youtube";
   const audience = isYoutube ? "subscriber" : "follower";
   return {

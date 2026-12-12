@@ -5,6 +5,7 @@
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
+import { PLATFORM_RULES } from "./creator-profile.ts";
 import type { SocialPlatform } from "./social-rows.ts";
 import { SITE_URL } from "./site.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
@@ -126,7 +127,7 @@ export function connectionStatusText(
   scopes: string[],
   platform: SocialPlatform = "tiktok",
 ): string {
-  const name = platform === "youtube" ? "YouTube" : "TikTok";
+  const name = PLATFORM_RULES[platform].label;
   if (status === "needs_reconnect") {
     return `Reconnect ${name} to keep figures up to date`;
   }

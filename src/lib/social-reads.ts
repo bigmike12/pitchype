@@ -137,6 +137,7 @@ export function recentQualifyingYoutubeViews(
     .filter(
       (video) =>
         video.channelId === channelId &&
+        video.privacy !== "private" &&
         video.views !== null &&
         video.publishedAt.getTime() >= oldest &&
         youtubeIsLongVideo(video),

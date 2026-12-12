@@ -91,9 +91,9 @@ export type PostSnapshot = {
  * A video is one post however it was linked (watch, Shorts, youtu.be), by its
  * first link. `found` has each counted video's figures; a hidden like or
  * comment count is null, and YouTube has no share count. `missed` has each
- * linked video Google did not return, by its first link. `unmatched` has the
- * links that are not a video, and videos on another channel, which are never a
- * miss: they were never the creator's.
+ * linked video Google did not return or that the channel has made private, by
+ * its first link. `unmatched` has the links that are not a video, and videos
+ * on another channel, which are never a miss: they were never the creator's.
  */
 export function matchYoutubePosts(
   links: string[],
@@ -116,7 +116,13 @@ export function matchYoutubePosts(
     const video = returned.get(id);
     if (video === undefined) {
       missed.set(id, { platform: "youtube", post_id: id, url, found: false });
-    } else if (video.channelId !== channelId || video.views === null) {
+    } else if (video.channelId !== channelId) {
+      unmatched.push(url);
+    } else if (video.privacy === "private") {
+      // Google still returns a private video to its owner; it is gone to
+      // everyone else, so it stops counting like a deleted one.
+      missed.set(id, { platform: "youtube", post_id: id, url, found: false });
+    } else if (video.views === null) {
       unmatched.push(url);
     } else {
       found.set(id, {

@@ -19,7 +19,8 @@
 //   Data API v3 (GET, Bearer token, scope youtube.readonly)
 //     https://www.googleapis.com/youtube/v3/{channels,playlistItems,videos}
 //     Each call costs 1 quota unit. videos.list's fileDetails part is
-//     owner-only: it gives the encoded width and height.
+//     owner-only: it gives the encoded width and height. The owner also gets
+//     their own private videos back, so `status.privacyStatus` is read.
 //     Errors are nested: {error: {code, message, errors: [{reason}]}}. A 403
 //     with quotaExceeded or dailyLimitExceeded is the daily quota; a 403 with
 //     rateLimitExceeded or userRateLimitExceeded, or a 429, is a rate limit.
@@ -303,9 +304,16 @@ export type YoutubeChannel = {
   uploadsPlaylistId: string | null;
 };
 
+// A channel's custom URL as YouTube writes a handle: "@" and 3 to 30 ASCII
+// characters. Anything else (a legacy custom URL with no "@", or letters that
+// lower-case into ASCII, like U+212A) is no handle, so it can never match a
+// profile's.
+const CHANNEL_HANDLE = /^@[A-Za-z0-9._-]{3,30}$/;
+
 /**
  * The channels of the connected Google account (a brand account can have
- * several). `handle` is the channel's @handle, lower-cased, without the @.
+ * several). `handle` is the channel's @handle, lower-cased, without the @,
+ * or null when its custom URL isn't one.
  */
 export async function fetchChannels(
   accessToken: string,
@@ -327,8 +335,8 @@ export async function fetchChannels(
     return {
       id,
       handle:
-        typeof customUrl === "string" && customUrl.replace(/^@/, "") !== ""
-          ? customUrl.replace(/^@/, "").toLowerCase()
+        typeof customUrl === "string" && CHANNEL_HANDLE.test(customUrl)
+          ? customUrl.slice(1).toLowerCase()
           : null,
       subscriberCount:
         statistics?.hiddenSubscriberCount === true
@@ -376,6 +384,8 @@ export type YoutubeVideo = {
   durationSeconds: number;
   widthPixels: number | null;
   heightPixels: number | null;
+  /** "public", "unlisted" or "private"; null when Google sent none. */
+  privacy: string | null;
 };
 
 // ISO 8601 as YouTube writes it: P1DT2H3M4S, PT3M, PT45S, P0D.
@@ -440,6 +450,7 @@ function readVideo(
   }
 
   const statistics = asObject(item.statistics);
+  const privacy = asObject(item.status)?.privacyStatus;
   const streams = includeFileDetails
     ? asObject(item.fileDetails)?.videoStreams
     : undefined;
@@ -456,12 +467,15 @@ function readVideo(
     durationSeconds,
     widthPixels: pixels(stream?.widthPixels),
     heightPixels: pixels(stream?.heightPixels),
+    privacy: typeof privacy === "string" && privacy !== "" ? privacy : null,
   };
 }
 
 /**
  * Figures for these videos, 50 ids a call. A video Google doesn't return
- * (deleted, private) is absent. The width and height come from fileDetails,
+ * (deleted, or private and not the caller's) is absent; the owner's own private
+ * video is returned, with `privacy` "private" (`status` is always requested for
+ * that), and callers treat it as gone. The width and height come from fileDetails,
  * which only the video's owner can read, and Google doesn't say what a call
  * does when an id isn't the caller's own. So fileDetails is requested only
  * with `includeFileDetails` (the creator's own uploads); without it the
@@ -474,8 +488,8 @@ export async function fetchVideos(
 ): Promise<YoutubeVideo[]> {
   const includeFileDetails = options.includeFileDetails === true;
   const part = includeFileDetails
-    ? "snippet,statistics,contentDetails,fileDetails"
-    : "snippet,statistics,contentDetails";
+    ? "snippet,statistics,contentDetails,status,fileDetails"
+    : "snippet,statistics,contentDetails,status";
   const videos: YoutubeVideo[] = [];
   for (let start = 0; start < ids.length; start += PAGE_SIZE) {
     const { status, body } = await dataRequest(accessToken, "videos", {

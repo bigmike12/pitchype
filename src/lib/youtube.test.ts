@@ -506,6 +506,24 @@ describe("fetchChannels", () => {
     assert.equal(query(calls[0]).get("mine"), "true");
   });
 
+  it("has no handle unless customUrl is an ASCII @handle", async () => {
+    // U+212A (Kelvin sign) lower-cases to ASCII k, so "@Kelly" would match the
+    // profile handle "kelly" without being it.
+    stub({
+      items: [
+        { ...channel, snippet: { customUrl: "@\u212Aelly" } },
+        { ...channel, id: "UC2", snippet: { customUrl: "adacooks" } },
+        { ...channel, id: "UC3", snippet: { customUrl: "@ab" } },
+        { ...channel, id: "UC4", snippet: {} },
+      ],
+    });
+    const channels = await fetchChannels(ACCESS);
+    assert.deepEqual(
+      channels.map((c) => c.handle),
+      [null, null, null, null],
+    );
+  });
+
   it("gives a null count when the subscriber count is hidden", async () => {
     stub({
       items: [
@@ -620,6 +638,7 @@ describe("fetchVideos", () => {
     snippet: { channelId: "UCabc123", publishedAt: "2026-12-01T10:00:00Z" },
     statistics: { viewCount: "1200", likeCount: "30", commentCount: "4" },
     contentDetails: { duration: "PT3M" },
+    status: { privacyStatus: "public" },
     fileDetails: { videoStreams: [{ widthPixels: 1920, heightPixels: 1080 }] },
   };
 
@@ -636,6 +655,7 @@ describe("fetchVideos", () => {
         durationSeconds: 180,
         widthPixels: null,
         heightPixels: null,
+        privacy: "public",
       },
     ]);
     const url = new URL(calls[0].url);
@@ -647,7 +667,7 @@ describe("fetchVideos", () => {
     // if the answer carried some.
     assert.equal(
       query(calls[0]).get("part"),
-      "snippet,statistics,contentDetails",
+      "snippet,statistics,contentDetails,status",
     );
     assert.equal(query(calls[0]).get("id"), "vid1");
     assert.equal(headers(calls[0]).Authorization, `Bearer ${ACCESS}`);
@@ -672,6 +692,18 @@ describe("fetchVideos", () => {
     assert.equal(videos[1].comments, null);
   });
 
+  it("maps the privacy status, and null when Google sends none", async () => {
+    stub({
+      items: [
+        { ...video, status: { privacyStatus: "private" } },
+        { ...video, id: "vid2", status: undefined },
+      ],
+    });
+    const videos = await fetchVideos(ACCESS, ["vid1", "vid2"]);
+    assert.equal(videos[0].privacy, "private");
+    assert.equal(videos[1].privacy, null);
+  });
+
   it("gives null views when Google sends no view count", async () => {
     stub({ items: [{ ...video, statistics: {} }] });
     assert.equal((await fetchVideos(ACCESS, ["vid1"]))[0].views, null);
@@ -684,7 +716,7 @@ describe("fetchVideos", () => {
     });
     assert.equal(
       query(calls[0]).get("part"),
-      "snippet,statistics,contentDetails,fileDetails",
+      "snippet,statistics,contentDetails,status,fileDetails",
     );
     assert.equal(mapped.widthPixels, 1920);
     assert.equal(mapped.heightPixels, 1080);

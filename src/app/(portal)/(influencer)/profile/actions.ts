@@ -9,6 +9,7 @@ import {
   parseAboutForm,
   parsePlatformForm,
   parseSampleForm,
+  PLATFORM_RULES,
   publishProblems,
   type AboutField,
   type PlatformField,
@@ -192,17 +193,12 @@ export async function requestAudienceRecheckAction(
     status: "success",
     message:
       answered && isSocialPlatform(platform)
-        ? `We’ve read your latest figures from ${PLATFORM_LABEL[platform]}.`
+        ? `We’ve read your latest figures from ${PLATFORM_RULES[platform].label}.`
         : "Recheck requested. We’ll let you know when it’s done.",
   };
 }
 
 // Connected accounts --------------------------------------------------------------------
-
-const PLATFORM_LABEL: Record<SocialPlatform, string> = {
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
 
 // The platform comes from a hidden field, so it is checked, never trusted.
 function isSocialPlatform(value: string): value is SocialPlatform {
@@ -210,7 +206,7 @@ function isSocialPlatform(value: string): value is SocialPlatform {
 }
 
 // The once-a-day limit counts only reads that wrote a check, and two presses
-// can both pass it; this caps how often one person makes us call TikTok.
+// can both pass it; this caps how often one person makes us call TikTok or YouTube.
 const isSocialReadRateLimited = createRateLimiter({
   name: "social-read",
   maxAttempts: 5,
@@ -273,7 +269,7 @@ export async function disconnectSocialAction(
   refresh();
   return {
     status: "success",
-    message: `${PLATFORM_LABEL[platform]} disconnected.`,
+    message: `${PLATFORM_RULES[platform].label} disconnected.`,
   };
 }
 

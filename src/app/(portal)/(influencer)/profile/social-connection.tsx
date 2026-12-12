@@ -6,6 +6,7 @@ import { PlatformIcon } from "@/components/creators/platform-icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 // Types only: the module itself needs node:crypto.
+import { PLATFORM_RULES } from "@/lib/creator-profile";
 import type { SocialCardView, SocialNotice } from "@/lib/social-card";
 import type { SocialPlatform } from "@/lib/social-rows";
 
@@ -14,11 +15,6 @@ import {
   updateSocialFiguresAction,
   type SocialState,
 } from "./actions";
-
-const PLATFORM_NAME: Record<SocialPlatform, string> = {
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
 
 // What each platform lets us read, for the card's explanation.
 const READS: Record<SocialPlatform, string> = {
@@ -40,7 +36,7 @@ export function SocialConnection({
   view: SocialCardView;
   notice: SocialNotice | null;
 }) {
-  const name = PLATFORM_NAME[platform];
+  const name = PLATFORM_RULES[platform].label;
   // Held here, not in the forms, so a message survives the card changing.
   const [updated, updateAction, updating] = useActionState<
     SocialState,
@@ -90,6 +86,7 @@ export function SocialConnection({
                 <input type="hidden" name="platform" value={platform} />
                 <Button type="submit" disabled={updating || removing}>
                   {updating ? "Updating…" : "Update figures"}
+                  <span className="sr-only"> {name}</span>
                 </Button>
               </form>
             )}
@@ -104,6 +101,7 @@ export function SocialConnection({
                 disabled={updating || removing}
               >
                 {removing ? "Disconnecting…" : "Disconnect"}
+                <span className="sr-only"> {name}</span>
               </Button>
             </form>
           </div>

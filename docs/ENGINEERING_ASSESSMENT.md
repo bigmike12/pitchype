@@ -17,7 +17,7 @@ work rather than the code in front of me, it says so. Statuses:
 
 At commit `75dee0f`, the last code commit, `npm test` passed 1,284 tests and the
 pgTAP suite 3,378 tests on a throwaway database. The newest migrations
-(`20261211100000` to `20261211100500`) have not been applied to hosted Supabase.
+(`20261211100000` to `20261211100500`, `20261212100000` and `20261212100100`) have not been applied to hosted Supabase.
 
 ## 1. What exists
 

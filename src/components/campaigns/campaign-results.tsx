@@ -12,10 +12,13 @@ import { TABLE } from "@/components/ui/table";
 import { formatDay } from "@/lib/campaign";
 import {
   resultStatusWords,
+  showsAtLeastNote,
+  showsTotals,
   type CampaignResultsData,
   type ResultRow,
 } from "@/lib/campaign-results";
 import type { MetricKey } from "@/lib/checkpoints";
+import { PLATFORM_RULES } from "@/lib/creator-profile";
 import { formatNaira } from "@/lib/money";
 import { readAgo, type PostReading } from "@/lib/post-readings";
 import type { SocialPlatform } from "@/lib/social-rows";
@@ -37,17 +40,12 @@ const rowCount = (row: ResultRow, key: MetricKey) =>
   row.hiddenCounts.includes(key) ? "Not shared" : count(row.figures[key]);
 const cost = (kobo: number | null) => (kobo === null ? "–" : formatNaira(kobo));
 
-const PLATFORM_WORDS: Record<SocialPlatform, string> = {
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
-
 /** "TikTok", "YouTube" or "TikTok and YouTube", for the platforms in use. */
 function platformsIn(rows: ResultRow[]): string {
   const used = (["tiktok", "youtube"] as const).filter((platform) =>
     rows.some((row) => row.connectedPosts.some((p) => p.platform === platform)),
   );
-  return used.map((platform) => PLATFORM_WORDS[platform]).join(" and ");
+  return used.map((platform) => PLATFORM_RULES[platform].label).join(" and ");
 }
 
 const SOURCE_WORDS: Record<ResultRow["source"], string | null> = {
@@ -128,8 +126,8 @@ function Creator({ row, now }: { row: ResultRow; now: Date }) {
           {row.partlyRead.length > 0 && (
             <p className="mt-1 text-[0.8125rem] text-muted">
               Not in their figures yet: some of their{" "}
-              {row.partlyRead.map((p) => PLATFORM_WORDS[p]).join(" and ")} links
-              haven’t been read.
+              {row.partlyRead.map((p) => PLATFORM_RULES[p].label).join(" and ")}{" "}
+              links haven’t been read.
             </p>
           )}
         </>
@@ -235,7 +233,7 @@ export function CampaignResults({
               </tr>
             ))}
           </tbody>
-          {totals.reported > 0 && rows.length > 1 && (
+          {showsTotals(results) && (
             <tfoot className="border-t border-hairline font-semibold text-ink">
               <tr>
                 <th scope="row" className={`${TABLE.td} text-left`}>
@@ -258,7 +256,7 @@ export function CampaignResults({
         </table>
       </div>
 
-      {totals.reported > 0 && rows.length > 1 && (
+      {showsTotals(results) && (
         <p className="border-t border-hairline p-4 text-sm font-semibold text-ink sm:hidden">
           All creators:{" "}
           {total(totals.figures.views, totals.partial.includes("views"))} views
@@ -269,7 +267,7 @@ export function CampaignResults({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:px-5">
         <p className="text-sm text-muted">
           Cost includes our fee.
-          {totals.partial.length > 0 &&
+          {showsAtLeastNote(results) &&
             " “At least” means a creator’s platform didn’t share every count."}
         </p>
         <a

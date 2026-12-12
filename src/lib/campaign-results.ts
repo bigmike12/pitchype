@@ -83,6 +83,14 @@ export type CampaignResultsData = {
   };
 };
 
+/** The "All creators" total shows only when it adds up more than one row. */
+export const showsTotals = ({ rows, totals }: CampaignResultsData) =>
+  totals.reported > 0 && rows.length > 1;
+
+/** The "At least" footnote explains the total, so it shows only with it. */
+export const showsAtLeastNote = (data: CampaignResultsData) =>
+  showsTotals(data) && data.totals.partial.length > 0;
+
 const STATUS_WORDS: Record<string, string> = {
   funded: "Not started",
   in_progress: "In progress",

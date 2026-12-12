@@ -4,6 +4,8 @@ import { test } from "node:test";
 import {
   campaignResults,
   resultsToCsv,
+  showsAtLeastNote,
+  showsTotals,
   type PaidHire,
 } from "./campaign-results.ts";
 
@@ -624,4 +626,32 @@ test("a count one connected platform hides is left out of the row when another p
   assert.equal(row.costPerThousandKobo, Math.round(5_250_000_000 / 1300));
   const [header, line] = resultsToCsv(results.rows).trimEnd().split("\r\n");
   assert.equal(line.split(",")[header.split(",").indexOf("Likes")], "");
+});
+
+test("the totals and the 'At least' note show only for more than one creator with figures", () => {
+  const partial = {
+    figures: {},
+    partial: ["likes" as const],
+    costPerThousandKobo: null,
+    hires: 2,
+  };
+  const row = campaignResults([hire()]).rows[0];
+  const data = (reported: number, rows: number, partialKeys = true) => ({
+    rows: Array.from({ length: rows }, () => row),
+    totals: {
+      ...partial,
+      partial: partialKeys ? partial.partial : [],
+      reported,
+    },
+  });
+  assert.equal(showsTotals(data(2, 2)), true);
+  assert.equal(showsAtLeastNote(data(2, 2)), true);
+  // One creator: there is no total row, so no note about it.
+  assert.equal(showsTotals(data(1, 1)), false);
+  assert.equal(showsAtLeastNote(data(1, 1)), false);
+  // Nobody reported: no total row.
+  assert.equal(showsAtLeastNote(data(0, 2)), false);
+  // Nothing partial: nothing to explain.
+  assert.equal(showsTotals(data(2, 2, false)), true);
+  assert.equal(showsAtLeastNote(data(2, 2, false)), false);
 });
