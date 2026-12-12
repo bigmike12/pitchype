@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 
 import {
-  disconnectTiktok,
-  readTiktokQuietly,
+  disconnectSocial,
+  readAudienceQuietly,
   type DisconnectDeps,
 } from "./social-actions.ts";
 import { SocialCryptoError } from "./social-crypto.ts";
 import type { StoredConnection } from "./social-rows.ts";
 import { TikTokError } from "./tiktok.ts";
+import { YoutubeError } from "./youtube.ts";
 
 const NOW = new Date("2026-12-11T12:00:00Z");
 const HOUR = 60 * 60_000;
@@ -40,11 +41,15 @@ function fakes(
   } = {},
 ) {
   const calls: unknown[][] = [];
+  const revoker = (platform: string) => async (token: string) => {
+    calls.push(["revokeAccess", platform, token]);
+    if (overrides.revoke) throw overrides.revoke;
+  };
   const deps: DisconnectDeps = {
-    readStoredConnection: async () => {
+    readStoredConnection: async (_userId, platform) => {
       if (overrides.connection instanceof Error) throw overrides.connection;
       return overrides.connection === undefined
-        ? stored()
+        ? stored({ platform })
         : overrides.connection;
     },
     refresh: {
@@ -54,16 +59,15 @@ function fakes(
         throw new Error("not expected");
       },
       youtube: async () => {
+        calls.push(["refreshTokens"]);
+        if (overrides.refresh) throw overrides.refresh;
         throw new Error("not expected");
       },
     },
     saveRefreshedTokens: async () => {
       calls.push(["saveRefreshedTokens"]);
     },
-    revokeAccess: async (token) => {
-      calls.push(["revokeAccess", token]);
-      if (overrides.revoke) throw overrides.revoke;
-    },
+    revokeAccess: { tiktok: revoker("tiktok"), youtube: revoker("youtube") },
     disconnectSocialConnection: async (userId, platform) => {
       calls.push(["delete", userId, platform]);
       if (overrides.remove) throw overrides.remove;
@@ -82,11 +86,23 @@ function captureLog(t: TestContext) {
 
 const DELETE = ["delete", "creator-1", "tiktok"];
 
-describe("disconnectTiktok", () => {
+describe("disconnectSocial", () => {
   it("withdraws the access at TikTok, then deletes the connection", async () => {
     const { deps, calls } = fakes();
-    await disconnectTiktok("creator-1", NOW, deps);
-    assert.deepEqual(calls, [["revokeAccess", "access-token-1"], DELETE]);
+    await disconnectSocial("creator-1", "tiktok", NOW, deps);
+    assert.deepEqual(calls, [
+      ["revokeAccess", "tiktok", "access-token-1"],
+      DELETE,
+    ]);
+  });
+
+  it("withdraws the access at Google for a YouTube connection", async () => {
+    const { deps, calls } = fakes();
+    await disconnectSocial("creator-1", "youtube", NOW, deps);
+    assert.deepEqual(calls, [
+      ["revokeAccess", "youtube", "access-token-1"],
+      ["delete", "creator-1", "youtube"],
+    ]);
   });
 
   it("deletes the connection when TikTok can't be told", async (t) => {
@@ -94,9 +110,19 @@ describe("disconnectTiktok", () => {
     const { deps, calls } = fakes({
       revoke: new TikTokError("TikTok is unavailable", "unavailable", 503),
     });
-    await disconnectTiktok("creator-1", NOW, deps);
+    await disconnectSocial("creator-1", "tiktok", NOW, deps);
     assert.deepEqual(calls.at(-1), DELETE);
     assert.ok(!lines.join("\n").includes("access-token-1"));
+  });
+
+  it("deletes the YouTube connection when Google can't be told", async (t) => {
+    const lines = captureLog(t);
+    const { deps, calls } = fakes({
+      revoke: new YoutubeError("Google is unavailable", "unavailable", 503),
+    });
+    await disconnectSocial("creator-1", "youtube", NOW, deps);
+    assert.deepEqual(calls.at(-1), ["delete", "creator-1", "youtube"]);
+    assert.deepEqual(lines, ["youtube disconnect failed: revoke unavailable"]);
   });
 
   it("deletes the connection when the tokens can't be opened", async (t) => {
@@ -106,17 +132,19 @@ describe("disconnectTiktok", () => {
       new Error("anything else"),
     ]) {
       const { deps, calls } = fakes({ connection });
-      await disconnectTiktok("creator-1", NOW, deps);
+      await disconnectSocial("creator-1", "tiktok", NOW, deps);
       assert.deepEqual(calls, [DELETE]);
     }
   });
 
-  it("deletes a connection that needs reconnecting without calling TikTok", async () => {
-    const { deps, calls } = fakes({
-      connection: stored({ status: "needs_reconnect" }),
-    });
-    await disconnectTiktok("creator-1", NOW, deps);
-    assert.deepEqual(calls, [DELETE]);
+  it("deletes a connection that needs reconnecting without calling the platform", async () => {
+    for (const platform of ["tiktok", "youtube"] as const) {
+      const { deps, calls } = fakes({
+        connection: stored({ platform, status: "needs_reconnect" }),
+      });
+      await disconnectSocial("creator-1", platform, NOW, deps);
+      assert.deepEqual(calls, [["delete", "creator-1", platform]]);
+    }
   });
 
   // The deps have no way to mark a connection: one that is being deleted must
@@ -127,22 +155,23 @@ describe("disconnectTiktok", () => {
       connection: stored({ accessExpiresAt: later(-HOUR) }),
       refresh: new TikTokError("TikTok refused the request", "refused", 400),
     });
-    await disconnectTiktok("creator-1", NOW, deps);
+    await disconnectSocial("creator-1", "tiktok", NOW, deps);
     assert.deepEqual(calls, [["refreshTokens"], DELETE]);
   });
 
   it("fails when the connection can't be deleted", async () => {
     const { deps } = fakes({ remove: new Error("disconnect failed (XX000)") });
-    await assert.rejects(disconnectTiktok("creator-1", NOW, deps));
+    await assert.rejects(disconnectSocial("creator-1", "tiktok", NOW, deps));
   });
 });
 
-describe("readTiktokQuietly", () => {
+describe("readAudienceQuietly", () => {
   it("passes on whether the daily limit applies", async () => {
     for (const options of [{}, { ignoreDailyLimit: true }]) {
       let passed: unknown;
-      const wrote = await readTiktokQuietly(
+      const wrote = await readAudienceQuietly(
         "creator-1",
+        "tiktok",
         options,
         async (...args) => {
           passed = args[2];
@@ -154,23 +183,27 @@ describe("readTiktokQuietly", () => {
     }
   });
 
-  it("answers false and logs the reason when the read is refused", async (t) => {
+  it("answers false and logs the platform and reason when the read is refused", async (t) => {
     const lines = captureLog(t);
-    const wrote = await readTiktokQuietly("creator-1", {}, async () => ({
-      ok: false,
-      reason: "too_few_to_clear",
-    }));
+    const wrote = await readAudienceQuietly(
+      "creator-1",
+      "youtube",
+      {},
+      async () => ({ ok: false, reason: "quota" }),
+    );
     assert.equal(wrote, false);
-    assert.deepEqual(lines, ["tiktok read failed: quiet too_few_to_clear"]);
+    assert.deepEqual(lines, ["youtube read failed: quiet quota"]);
   });
 
   it("logs nothing when there is no connection or it was read today", async (t) => {
     const lines = captureLog(t);
     for (const reason of ["not_connected", "read_too_soon"] as const) {
-      const wrote = await readTiktokQuietly("creator-1", {}, async () => ({
-        ok: false,
-        reason,
-      }));
+      const wrote = await readAudienceQuietly(
+        "creator-1",
+        "tiktok",
+        {},
+        async () => ({ ok: false, reason }),
+      );
       assert.equal(wrote, false);
     }
     assert.deepEqual(lines, []);
@@ -178,9 +211,14 @@ describe("readTiktokQuietly", () => {
 
   it("never throws, and never logs an error's words", async (t) => {
     const lines = captureLog(t);
-    const wrote = await readTiktokQuietly("creator-1", {}, async () => {
-      throw new Error("row quoting access-token-1");
-    });
+    const wrote = await readAudienceQuietly(
+      "creator-1",
+      "tiktok",
+      {},
+      async () => {
+        throw new Error("row quoting access-token-1");
+      },
+    );
     assert.equal(wrote, false);
     assert.deepEqual(lines, ["tiktok read failed: quiet Error"]);
   });

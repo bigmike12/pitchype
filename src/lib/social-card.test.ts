@@ -175,11 +175,41 @@ describe("readFailureText", () => {
     not_verified: "Verify this account first.",
     too_few_to_clear:
       "TikTok shows too few recent videos to recheck your views. Request a recheck and we’ll look.",
+    quota: "TikTok can’t be read right now. Try again tomorrow.",
+    no_follower_count:
+      "TikTok didn’t share your follower count, so we can’t read figures yet.",
   } as const;
 
   it("has words for every reason a read can fail", () => {
     for (const [reason, message] of Object.entries(words)) {
       assert.equal(readFailureText(reason as keyof typeof words), message);
+    }
+  });
+
+  it("names YouTube, and says what to do about an unverified handle", () => {
+    assert.equal(
+      readFailureText("quota", "youtube"),
+      "YouTube can’t be read right now. Try again tomorrow.",
+    );
+    assert.equal(
+      readFailureText("no_follower_count", "youtube"),
+      "YouTube didn’t share your subscriber count, so we can’t read figures yet.",
+    );
+    assert.equal(
+      readFailureText("needs_reconnect", "youtube"),
+      "Reconnect YouTube to keep figures up to date.",
+    );
+    assert.equal(
+      readFailureText("not_verified", "youtube"),
+      "Verify your YouTube handle first. If your channel hides its subscriber count, we can’t verify it by connecting.",
+    );
+    assert.equal(
+      readFailureText("too_few_to_clear", "youtube"),
+      "YouTube shows too few recent long videos to recheck your views. Request a recheck and we’ll look.",
+    );
+    for (const reason of Object.keys(words)) {
+      const text = readFailureText(reason as keyof typeof words, "youtube");
+      assert.ok(!text.includes("TikTok"), reason);
     }
   });
 });

@@ -7,7 +7,7 @@ import { formatDate } from "./creator-profile.ts";
 import { refusalText } from "./refusals.ts";
 import { connectionStatusText, type ConnectOutcome } from "./social-connect.ts";
 import type { AudienceReadFailure } from "./social-reads.ts";
-import type { OwnSocialConnection } from "./social-rows.ts";
+import type { OwnSocialConnection, SocialPlatform } from "./social-rows.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
 
 export type SocialCardView =
@@ -99,18 +99,38 @@ export function connectNotice(
   };
 }
 
-const READ_FAILURES: Record<AudienceReadFailure, string> = {
-  read_too_soon: "You can update figures once a day.",
-  needs_reconnect: "Reconnect TikTok to keep figures up to date.",
-  not_connected: refusalText("no_connection"),
-  unavailable: "Something went wrong. Try again.",
-  missing_scope:
-    "TikTok didn’t share your follower and view figures. Reconnect and allow everything it asks for.",
-  handle_changed: refusalText("handle_changed"),
-  not_verified: refusalText("not_verified"),
-  too_few_to_clear: refusalText("too_few_to_clear"),
+const PLATFORM_NAME: Record<SocialPlatform, string> = {
+  tiktok: "TikTok",
+  youtube: "YouTube",
 };
 
-export function readFailureText(reason: AudienceReadFailure): string {
-  return READ_FAILURES[reason];
+function readFailures(
+  platform: SocialPlatform,
+): Record<AudienceReadFailure, string> {
+  const name = PLATFORM_NAME[platform];
+  const isYoutube = platform === "youtube";
+  const audience = isYoutube ? "subscriber" : "follower";
+  return {
+    read_too_soon: "You can update figures once a day.",
+    needs_reconnect: `Reconnect ${name} to keep figures up to date.`,
+    not_connected: `Connect your ${name} account first.`,
+    unavailable: "Something went wrong. Try again.",
+    missing_scope: `${name} didn’t share your ${audience} and view figures. Reconnect and allow everything it asks for.`,
+    handle_changed: `Your ${name} handle doesn’t match the one on your profile. Check both match, then try again.`,
+    // Connecting verifies a YouTube handle only when the channel shows its
+    // subscriber count, so a creator who hides it needs to know why.
+    not_verified: isYoutube
+      ? "Verify your YouTube handle first. If your channel hides its subscriber count, we can’t verify it by connecting."
+      : "Verify this account first.",
+    too_few_to_clear: `${name} shows too few recent ${isYoutube ? "long videos" : "videos"} to recheck your views. Request a recheck and we’ll look.`,
+    quota: `${name} can’t be read right now. Try again tomorrow.`,
+    no_follower_count: `${name} didn’t share your ${audience} count, so we can’t read figures yet.`,
+  };
+}
+
+export function readFailureText(
+  reason: AudienceReadFailure,
+  platform: SocialPlatform = "tiktok",
+): string {
+  return readFailures(platform)[reason];
 }

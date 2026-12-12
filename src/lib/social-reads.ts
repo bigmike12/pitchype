@@ -1,9 +1,11 @@
-// Reading a connected TikTok account into an audience check (design:
-// docs/superpowers/specs/2026-12-11-social-connect-design.md §5.3).
+// Reading a connected TikTok or YouTube account into an audience check
+// (designs: docs/superpowers/specs/2026-12-11-social-connect-design.md §5.3 and
+// 2026-12-12-youtube-connect-design.md §5.3).
 //
 // Invariants:
-//   - A check is written only with a follower count and a handle TikTok really
-//     sent. A missing figure is never a zero.
+//   - A check is written only with a follower count and a handle the platform
+//     really sent. A missing figure is never a zero: a YouTube channel that
+//     hides its subscriber count is not read.
 //   - The database decides whether the check may be written: the connection
 //     still exists and the handle is the creator's verified one
 //     (record_connected_audience_check()). It also refuses to let a read with
@@ -11,8 +13,10 @@
 //   - At most one read a day, counted only when a check was written.
 //   - Nothing here touches money.
 //
-// Logs carry a step and a code, never a token or anything TikTok sent. The
-// database and TikTok come in through `deps`, so node tests pass fakes.
+// Logs carry a step and a code, never a token or anything the platform sent.
+// The database and the platforms come in through `deps`, so node tests pass
+// fakes. A spent YouTube quota is no fault of the connection: it never marks
+// one as needing a reconnect.
 
 import type { Result } from "./db/refusal.ts";
 import {
@@ -22,6 +26,7 @@ import {
   type TokenDeps,
   type TokenFailure,
 } from "./social-tokens.ts";
+import type { SocialPlatform } from "./social-rows.ts";
 import {
   TikTokError,
   fetchAccount,
@@ -29,6 +34,16 @@ import {
   type TikTokErrorCode,
   type TikTokVideo,
 } from "./tiktok.ts";
+import {
+  YOUTUBE_SCOPE,
+  YoutubeError,
+  fetchChannels,
+  fetchVideos,
+  listUploads,
+  youtubeIsLongVideo,
+  type YoutubeErrorCode,
+  type YoutubeVideo,
+} from "./youtube.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 // The same rule as an admin's check: up to 10 videos from the last 90 days.
@@ -44,31 +59,44 @@ export type AudienceReadFailure =
   | "missing_scope"
   | "handle_changed"
   | "not_verified"
-  | "too_few_to_clear";
+  | "too_few_to_clear"
+  | "quota"
+  | "no_follower_count";
 
 export type AudienceReadResult =
   | { ok: true; value: { checkId: string } }
   | { ok: false; reason: AudienceReadFailure };
 
-export type AudienceReadDeps = TokenDeps & {
-  fetchAccount: typeof fetchAccount;
-  listVideos: typeof listVideos;
+type WriteDeps = {
   recordConnectedCheck: (
     userId: string,
-    platform: "tiktok",
+    platform: SocialPlatform,
     handle: string,
     followerCount: number,
     recentViews: number[],
   ) => Promise<Result<{ checkId: string }>>;
   touchLastRead: (
     userId: string,
-    platform: "tiktok",
+    platform: SocialPlatform,
     at: Date,
   ) => Promise<void>;
 };
 
+export type AudienceReadDeps = TokenDeps &
+  WriteDeps & {
+    fetchAccount: typeof fetchAccount;
+    listVideos: typeof listVideos;
+  };
+
+export type YoutubeReadDeps = TokenDeps &
+  WriteDeps & {
+    fetchChannels: typeof fetchChannels;
+    listUploads: typeof listUploads;
+    fetchVideos: typeof fetchVideos;
+  };
+
 // Imported lazily because it loads the Supabase clients, which node tests cannot.
-async function realDeps(): Promise<AudienceReadDeps> {
+async function realDeps(): Promise<AudienceReadDeps & YoutubeReadDeps> {
   const social = await import("./db/social.ts");
   return {
     readStoredConnection: social.readStoredConnection,
@@ -77,6 +105,9 @@ async function realDeps(): Promise<AudienceReadDeps> {
     markNeedsReconnect: social.markNeedsReconnect,
     fetchAccount,
     listVideos,
+    fetchChannels,
+    listUploads,
+    fetchVideos,
     recordConnectedCheck: social.recordConnectedCheck,
     touchLastRead: social.touchLastRead,
   };
@@ -93,6 +124,26 @@ export function recentQualifyingViews(
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, MAX_VIDEOS)
     .map((video) => Math.min(video.views, MAX_COUNT));
+}
+
+/** The same figures for YouTube: long videos only, from the creator's channel. */
+export function recentQualifyingYoutubeViews(
+  videos: YoutubeVideo[],
+  channelId: string,
+  now: Date,
+): number[] {
+  const oldest = now.getTime() - MAX_AGE_MS;
+  return videos
+    .filter(
+      (video) =>
+        video.channelId === channelId &&
+        video.views !== null &&
+        video.publishedAt.getTime() >= oldest &&
+        youtubeIsLongVideo(video),
+    )
+    .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
+    .slice(0, MAX_VIDEOS)
+    .map((video) => Math.min(video.views ?? 0, MAX_COUNT));
 }
 
 export function canRead(lastReadAt: Date | null, now: Date): boolean {
@@ -190,5 +241,136 @@ export async function readTiktokAudience(
   }
 
   await d.touchLastRead(userId, "tiktok", now);
+  return { ok: true, value: written.value };
+}
+
+// YouTube ------------------------------------------------------------------------
+
+type YoutubeFigures =
+  | {
+      ok: true;
+      handle: string | null;
+      /** Null when the channel hides its subscriber count. */
+      followerCount: number | null;
+      videos: YoutubeVideo[];
+    }
+  | { ok: false; code: YoutubeErrorCode | "no_channel"; step: string };
+
+/**
+ * The connected channel and its recent long videos: three calls, one unit of
+ * quota each. The channel is found by its id, never its handle, and only the
+ * videos published in the last 90 days are asked about. The file details
+ * (which give a video's shape) are the owner's to read, and these are the
+ * creator's own uploads.
+ */
+async function fetchYoutubeFigures(
+  deps: YoutubeReadDeps,
+  accessToken: string,
+  channelId: string,
+  now: Date,
+): Promise<YoutubeFigures> {
+  let step = "channels";
+  try {
+    const channels = await deps.fetchChannels(accessToken);
+    const channel = channels.find((c) => c.id === channelId);
+    if (channel === undefined || channel.uploadsPlaylistId === null) {
+      return { ok: false, code: "no_channel", step };
+    }
+    const { handle, subscriberCount: followerCount } = channel;
+    if (followerCount === null) {
+      return { ok: true, handle, followerCount, videos: [] };
+    }
+
+    step = "uploads";
+    const uploads = await deps.listUploads(
+      accessToken,
+      channel.uploadsPlaylistId,
+      50,
+    );
+    const oldest = now.getTime() - MAX_AGE_MS;
+    const ids = uploads
+      .filter((upload) => upload.publishedAt.getTime() >= oldest)
+      .map((upload) => upload.videoId);
+
+    step = "videos fileDetails";
+    const videos = await deps.fetchVideos(accessToken, ids, {
+      includeFileDetails: true,
+    });
+    return { ok: true, handle, followerCount, videos };
+  } catch (error) {
+    if (error instanceof YoutubeError) {
+      return { ok: false, code: error.code, step };
+    }
+    throw error;
+  }
+}
+
+export async function readYoutubeAudience(
+  userId: string,
+  now: Date,
+  options: { ignoreDailyLimit?: boolean } = {},
+  deps?: YoutubeReadDeps,
+): Promise<AudienceReadResult> {
+  const d = deps ?? (await realDeps());
+
+  // Everything that needs no call to Google is decided first.
+  const stored = await usableConnection(userId, "youtube", d);
+  if (!stored.ok) return stored;
+  const { scopes, lastReadAt, externalId } = stored.connection;
+  if (!scopes.includes(YOUTUBE_SCOPE)) return failed("missing_scope");
+  if (!options.ignoreDailyLimit && !canRead(lastReadAt, now)) {
+    return failed("read_too_soon");
+  }
+
+  let token = await connectedAccessToken(userId, "youtube", now, d);
+  if (!token.ok) return token;
+  let figures = await fetchYoutubeFigures(
+    d,
+    token.accessToken,
+    externalId,
+    now,
+  );
+  if (!figures.ok && figures.code === "refused") {
+    // The token may have been replaced or withdrawn: refresh once and retry.
+    token = await connectedAccessToken(userId, "youtube", now, d, {
+      rejectedToken: token.accessToken,
+    });
+    if (!token.ok) return token;
+    figures = await fetchYoutubeFigures(d, token.accessToken, externalId, now);
+  }
+  if (!figures.ok) {
+    console.error(`youtube read failed: ${figures.step}`, figures.code);
+    return failed(figures.code === "quota" ? "quota" : "unavailable");
+  }
+
+  const { handle, followerCount } = figures;
+  if (followerCount === null) return failed("no_follower_count");
+  if (handle === null) {
+    console.error("youtube read failed: account", "missing_field");
+    return failed("unavailable");
+  }
+
+  const written = await d.recordConnectedCheck(
+    userId,
+    "youtube",
+    handle,
+    Math.min(followerCount, MAX_COUNT),
+    recentQualifyingYoutubeViews(figures.videos, externalId, now),
+  );
+  if (!written.ok) {
+    switch (written.reason) {
+      case "no_connection":
+        return failed("not_connected");
+      case "handle_changed":
+      case "not_verified":
+      case "too_few_to_clear":
+        return failed(written.reason);
+      default:
+        console.error("youtube read failed: record", written.reason);
+        return failed("unavailable");
+    }
+  }
+
+  await d.touchLastRead(userId, "youtube", now);
   return { ok: true, value: written.value };
 }

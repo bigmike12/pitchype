@@ -12,7 +12,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { finishConnectTiktok } from "@/lib/connect-tiktok";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
-import { readTiktokQuietly } from "@/lib/social-actions";
+import { readAudienceQuietly } from "@/lib/social-actions";
 import {
   CONNECT_COOKIES,
   connectCookieOptions,
@@ -43,7 +43,8 @@ export async function GET(request: NextRequest) {
   if (result.ok) {
     after(async () => {
       // A written check can flag or clear, which the creator is emailed about.
-      if (await readTiktokQuietly(user.id, {})) await sendDueEmailsSafely();
+      if (await readAudienceQuietly(user.id, "tiktok", {}))
+        await sendDueEmailsSafely();
     });
   }
 

@@ -27,14 +27,14 @@ export function SocialConnection({
   notice: SocialNotice | null;
 }) {
   // Held here, not in the forms, so a message survives the card changing.
-  const [updated, updateAction, updating] = useActionState<SocialState>(
-    updateSocialFiguresAction,
-    { status: "idle" },
-  );
-  const [removed, removeAction, removing] = useActionState<SocialState>(
-    disconnectSocialAction,
-    { status: "idle" },
-  );
+  const [updated, updateAction, updating] = useActionState<
+    SocialState,
+    FormData
+  >(updateSocialFiguresAction, { status: "idle" });
+  const [removed, removeAction, removing] = useActionState<
+    SocialState,
+    FormData
+  >(disconnectSocialAction, { status: "idle" });
 
   return (
     <div className="mb-4 space-y-3 rounded-card panel p-4 sm:p-5">
@@ -72,6 +72,7 @@ export function SocialConnection({
           <div className="flex flex-wrap gap-3">
             {view.next === "update" && (
               <form action={updateAction}>
+                <input type="hidden" name="platform" value="tiktok" />
                 <Button type="submit" disabled={updating || removing}>
                   {updating ? "Updating…" : "Update figures"}
                 </Button>
@@ -81,6 +82,7 @@ export function SocialConnection({
               <ConnectLink label="Reconnect TikTok" />
             )}
             <form action={removeAction}>
+              <input type="hidden" name="platform" value="tiktok" />
               <Button
                 type="submit"
                 variant="secondary"
