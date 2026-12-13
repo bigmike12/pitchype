@@ -7,9 +7,13 @@
 --   1. correct_connected_verification() revokes it, writes moderation_events
 --      and tells the creator. The revoked row keeps the correction on itself
 --      (corrected_at, corrected_by, correction_reason); no new table.
---   2. While a correction stands, verify_by_connection() verifies nothing for
---      that creator and handle, so reconnecting cannot undo it. The rightful
---      owner can now be verified by bio code, which an approval allows again.
+--   2. The correction also removes the creator's connection for that platform.
+--      While it stands, save_social_connection() refuses that creator and
+--      handle ('connection_corrected'), review_handle_verification() refuses
+--      to approve their bio-code request ('correction_in_force'), and
+--      verify_by_connection() verifies nothing, so neither signing in again nor
+--      a bio code can undo it. The rightful owner can connect the account, or
+--      be verified by bio code.
 --   3. lift_connection_correction() ends the block, with a written reason,
 --      records it and tells the creator they can verify by connecting again.
 --      It verifies nothing itself.
@@ -165,6 +169,12 @@ begin
          corrected_by = admin_id,
          correction_reason = clean_reason
    where r.id = request_id;
+
+  -- The account the creator connected is, by this correction, not theirs to
+  -- hold: removing the connection also frees it for its rightful owner, whom
+  -- save_social_connection() would otherwise refuse as account_connected_elsewhere.
+  delete from public.social_connections c
+   where c.user_id = req.user_id and c.platform = req.platform;
 
   insert into public.moderation_events (user_id, kind, actor_id, reason)
   values (req.user_id, 'connected_verification_corrected', admin_id, clean_reason);
@@ -331,6 +341,218 @@ begin
      order by s.audience_checked_at asc nulls first, s.verified_at, s.user_id, s.platform
      limit page_size
     offset page_offset;
+end;
+$$;
+
+-- save_social_connection(): as 20261212100100, plus the refusal above -------------
+
+create or replace function public.save_social_connection(
+  creator uuid,
+  on_platform public.social_platform,
+  account_id text,
+  account_handle text,
+  granted_scopes text[],
+  access_enc text,
+  refresh_enc text,
+  access_expires timestamptz,
+  refresh_expires timestamptz,
+  account_followers integer
+)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  platform_handle text;
+begin
+  select pl.handle into platform_handle
+    from public.influencer_platforms pl
+   where pl.user_id = creator and pl.platform = on_platform
+     for update;
+
+  if platform_handle is null
+     or lower(account_handle) is distinct from lower(platform_handle)
+  then
+    raise exception 'handle_mismatch' using errcode = 'P0001';
+  end if;
+
+  -- An admin corrected this creator's connected verification of this handle
+  -- and has not lifted it: nothing is saved, so the correction can't be
+  -- undone by signing in again.
+  if exists (
+    select 1 from public.verification_requests v
+     where v.user_id = creator and v.platform = on_platform
+       and v.handle = platform_handle
+       and v.corrected_at is not null and v.correction_lifted_at is null
+  ) then
+    raise exception 'connection_corrected' using errcode = 'P0001';
+  end if;
+
+  if exists (
+    select 1 from public.social_connections c
+     where c.platform = on_platform
+       and c.external_id = account_id
+       and c.user_id <> creator
+  ) then
+    raise exception 'account_connected_elsewhere' using errcode = 'P0001';
+  end if;
+
+  -- A verification records the count the platform gave, so without one there
+  -- is nothing to record: the connection is kept and the handle stays as it is.
+  if account_followers is not null then
+    perform public.verify_by_connection(creator, on_platform, platform_handle, account_followers);
+  end if;
+
+  -- Two creators saving the same account at once both pass the check above (they
+  -- lock different rows); the unique key stops the second one here.
+  begin
+    insert into public.social_connections
+      (user_id, platform, external_id, handle, scopes,
+       access_token_enc, refresh_token_enc, access_expires_at, refresh_expires_at)
+    values
+      (creator, on_platform, account_id, platform_handle, coalesce(granted_scopes, '{}'),
+       access_enc, refresh_enc, access_expires, refresh_expires)
+    on conflict (user_id, platform) do update
+      set external_id = excluded.external_id,
+          handle = excluded.handle,
+          scopes = excluded.scopes,
+          status = 'connected',
+          access_token_enc = excluded.access_token_enc,
+          refresh_token_enc = excluded.refresh_token_enc,
+          access_expires_at = excluded.access_expires_at,
+          refresh_expires_at = excluded.refresh_expires_at,
+          connected_at = now(),
+          last_error = null;
+  exception when unique_violation then
+    raise exception 'account_connected_elsewhere' using errcode = 'P0001';
+  end;
+end;
+$$;
+
+-- review_handle_verification(): as 20261213300000, plus the refusal above ------------
+
+create or replace function public.review_handle_verification(
+  request_id uuid,
+  approve boolean,
+  follower_count integer default null,
+  recent_views integer[] default null,
+  reject_reason text default null
+)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  admin_id uuid := public.current_user_id();
+  req_user uuid;
+  req_platform public.social_platform;
+  req public.verification_requests;
+begin
+  if admin_id is null or public.current_user_role() is distinct from 'admin' then
+    raise exception 'only admins review verifications' using errcode = '42501';
+  end if;
+
+  -- Which rows to lock. A request never changes creator or platform; its
+  -- status is read again under the locks below.
+  select r.user_id, r.platform into req_user, req_platform
+    from public.verification_requests r
+   where r.id = request_id;
+  if not found then
+    raise exception 'this request is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  -- Invariant 5's order: the cut-off row, the platform row, the request.
+  perform 1
+     from public.audience_cutoffs c
+    where c.platform = req_platform
+      for share;
+
+  perform 1
+     from public.influencer_platforms pl
+    where pl.user_id = req_user and pl.platform = req_platform
+      for update;
+  if not found then
+    -- The creator removed the platform; its release trigger ended the request.
+    raise exception 'this request is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  select * into req
+    from public.verification_requests r
+   where r.id = request_id
+     for update;
+  if req.id is null or req.status <> 'pending' or req.submitted_at is null then
+    raise exception 'this request is not waiting for review' using errcode = 'P0002';
+  end if;
+
+  if not approve then
+    if reject_reason is null or char_length(btrim(reject_reason)) not between 3 and 300 then
+      raise exception 'write the reason the creator will see' using errcode = '22023';
+    end if;
+
+    update public.verification_requests r
+       set status = 'rejected',
+           rejection_reason = btrim(reject_reason),
+           reviewed_by = admin_id,
+           reviewed_at = now()
+     where r.id = request_id;
+    return;
+  end if;
+
+  if follower_count is null or follower_count < 0 then
+    raise exception 'record the follower count you saw' using errcode = '22023';
+  end if;
+
+  -- The requester's connected verification of this handle was corrected and the
+  -- correction stands: a bio code is weaker proof of the same thing, so it
+  -- cannot undo it. Lifting the correction is the way back.
+  if exists (
+    select 1 from public.verification_requests c
+     where c.user_id = req.user_id and c.platform = req.platform
+       and c.handle = req.handle
+       and c.corrected_at is not null and c.correction_lifted_at is null
+  ) then
+    raise exception 'correction_in_force' using errcode = 'P0001';
+  end if;
+
+  -- A verification made by connecting the account is stronger evidence than a
+  -- bio code, so an approval never takes its badge: one handle, one verified
+  -- owner. If the connected owner is wrong, that is a dispute with its own
+  -- record, not an approval. A connection that lands between this check and
+  -- the update below is still never revoked (the update skips connected rows),
+  -- and the one-verified-per-handle index then refuses the approval as a
+  -- whole (23505), which the caller reads as the same refusal.
+  perform 1
+     from public.verification_requests r
+    where r.platform = req.platform
+      and r.handle = req.handle
+      and r.status = 'verified'
+      and r.source = 'connected'
+      for update;
+  if found then
+    raise exception 'held_by_connection' using errcode = 'P0001';
+  end if;
+
+  update public.verification_requests r
+     set status = 'revoked'
+   where r.platform = req.platform
+     and r.handle = req.handle
+     and r.status = 'verified'
+     and r.source <> 'connected';
+
+  update public.verification_requests r
+     set status = 'verified',
+         follower_count_seen = follower_count,
+         reviewed_by = admin_id,
+         reviewed_at = now()
+   where r.id = request_id;
+
+  if recent_views is not null then
+    perform public.write_audience_check(req.user_id, req.platform, follower_count, recent_views, admin_id);
+  end if;
 end;
 $$;
 

@@ -54,6 +54,7 @@ export type ConnectFailure =
   | "account_type_unsupported"
   | "handle_taken"
   | "elsewhere"
+  | "corrected"
   | "failed";
 
 /** The value of `?tiktok=` or `?youtube=` on the profile after a sign-in. */

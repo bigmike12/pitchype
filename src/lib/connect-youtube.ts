@@ -197,6 +197,7 @@ export async function finishConnectYoutube(
     if (saved.reason === "account_connected_elsewhere") {
       return failed("elsewhere");
     }
+    if (saved.reason === "connection_corrected") return failed("corrected");
     log("save", saved.reason);
     return failed("failed");
   } catch (error) {

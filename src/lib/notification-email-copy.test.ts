@@ -531,6 +531,7 @@ test("a correction email names the handle and platform, gives the reason and say
   assert.equal(copy.href, "/profile#platforms");
   assert.match(all(copy), /@ada on TikTok/);
   assert.match(all(copy), /Account belongs to someone else/);
+  assert.match(all(copy), /disconnected your TikTok account/);
   assert.match(all(copy), /write to us at hello@pitchype\.com/);
   assert.doesNotMatch(all(copy), /fake|bought|fraud/i);
 });

@@ -980,14 +980,22 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
 - [x] A connected owner who is wrong can be corrected (owner's decision
       2026-12-13, Option A; migrations `20261213300100`-`20261213300200`, pgTAP
       `connected_correction`): an admin removes the badge with a written reason
-      (`correct_connected_verification()`), the creator is told, and the same
-      creator can't verify that handle by connecting again until an admin lifts
-      it (`lift_connection_correction()`). Admin screens: "Verified by
-      connecting: correct it" on a verified platform and "Corrections in force"
-      on `/admin/verification`. Not seen in a browser. Still open: nothing
-      tells the person who reported it (there is no report flow for this);
-      whether a correction should also end the connection's reads (today the
-      figures stop because the handle isn't verified, and the connection stays).
+      (`correct_connected_verification()`), which also removes that creator's
+      connection for the platform and tells them. While it stands, they can't
+      verify that handle by connecting (`save_social_connection()` refuses
+      `connection_corrected`) or by bio code (`review_handle_verification()`
+      refuses `correction_in_force`), and the rightful owner can connect the
+      freed account. An admin lifts it with a written reason
+      (`lift_connection_correction()`). Admin screens: "Verified by connecting:
+      correct it" on a verified platform, a notice on a queue request from a
+      corrected creator, and "Corrections in force" on `/admin/verification`.
+      Not seen in a browser. Still open: there is no report flow for this, so
+      nobody tells the person who raised it; a corrected creator's earlier
+      figures (audience checks, post readings already stored) stay on record;
+      the token isn't revoked at the platform (the connection row is deleted;
+      the creator can revoke at the platform themselves); the correct form is
+      only on the paged "Verified platforms" list, so the row can be on
+      another page (the queue notice points there).
 - [x] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9) and built: social
       figures are generic (platform check, `record_post_snapshots` platform,
       optional counts per post; migration `20261212100000`); a matching

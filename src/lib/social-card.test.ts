@@ -138,6 +138,8 @@ describe("connectNotice", () => {
     handle_taken: "We couldn’t verify that handle. Contact us if it’s yours.",
     elsewhere:
       "That account can’t be connected here. Contact us if it’s yours.",
+    corrected:
+      "We removed the verified badge from this handle, so it can’t be connected for now. Contact us if you think that’s wrong.",
     failed: "We couldn’t connect TikTok. Please try again.",
   };
 
@@ -252,6 +254,8 @@ describe("connectNotice for YouTube", () => {
     handle_taken: "We couldn’t verify that handle. Contact us if it’s yours.",
     elsewhere:
       "That account can’t be connected here. Contact us if it’s yours.",
+    corrected:
+      "We removed the verified badge from this handle, so it can’t be connected for now. Contact us if you think that’s wrong.",
     failed: "We couldn’t connect YouTube. Please try again.",
   };
 
@@ -449,6 +453,8 @@ describe("connectNotice for Instagram", () => {
     handle_taken: "We couldn’t verify that handle. Contact us if it’s yours.",
     elsewhere:
       "That account can’t be connected here. Contact us if it’s yours.",
+    corrected:
+      "We removed the verified badge from this handle, so it can’t be connected for now. Contact us if you think that’s wrong.",
     failed: "We couldn’t connect Instagram. Please try again.",
   };
 

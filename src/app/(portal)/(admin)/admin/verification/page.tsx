@@ -166,9 +166,9 @@ function VerificationItem({ item }: { item: VerificationQueueItem }) {
               This handle is verified on another account,{" "}
               <strong>{item.verifiedElsewhere.displayName}</strong>, because
               they connected it. Verifying here would take that badge, so it
-              isn’t allowed. Reject this request. If you know their account
-              isn’t theirs, correct their verification first under “Verified
-              platforms” below.
+              isn’t allowed. If you know their account isn’t theirs, correct
+              their verification under “Verified platforms” below, then verify
+              here. Otherwise reject this request.
             </span>
           ) : (
             <span>
@@ -180,11 +180,26 @@ function VerificationItem({ item }: { item: VerificationQueueItem }) {
           )}
         </p>
       )}
+      {item.correctionInForce && (
+        <p className="mt-4 flex gap-2 rounded-card bg-brand-sun p-3 text-sm text-ink">
+          <TriangleAlert
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            You removed this creator’s connected badge for this handle, and the
+            correction still stands, so a bio code can’t verify it. Reject this
+            request, or lift the correction under “Corrections in force” below
+            if you’ve changed your mind.
+          </span>
+        </p>
+      )}
       <ReviewForm
         requestId={item.id}
         platform={item.platform}
         movesBadge={Boolean(item.verifiedElsewhere)}
         heldByConnection={item.verifiedElsewhere?.connected ?? false}
+        correctionInForce={item.correctionInForce}
       />
     </li>
   );

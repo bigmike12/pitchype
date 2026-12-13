@@ -116,6 +116,7 @@ function connectFailures(
         : `${name} can’t read that kind of account. Try another account.`,
     handle_taken: refusalText("handle_verified_elsewhere"),
     elsewhere: refusalText("account_connected_elsewhere"),
+    corrected: refusalText("connection_corrected"),
     failed: `We couldn’t connect ${name}. Please try again.`,
   };
 }

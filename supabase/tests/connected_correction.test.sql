@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(37);
 
 -- Setup, as the database owner ------------------------------------------------
 -- Ada verified "adacorr" on TikTok by connecting. Bayo asks for the same handle
@@ -30,6 +30,12 @@ insert into public.influencer_platforms (user_id, platform, handle, follower_ran
   ('00000000-0000-0000-0000-0000000dc002', 'tiktok', 'adacorr', '1k_5k'),
   ('00000000-0000-0000-0000-0000000dc003', 'tiktok', 'chikacorr', '1k_5k'),
   ('00000000-0000-0000-0000-0000000dc004', 'tiktok', 'delecorr', '1k_5k');
+
+insert into public.social_connections
+  (user_id, platform, external_id, handle, access_token_enc, refresh_token_enc, access_expires_at, refresh_expires_at)
+values
+  ('00000000-0000-0000-0000-0000000dc001', 'tiktok', 'tt-ada-account', 'adacorr', 'a', 'r', now() + interval '1 day', now() + interval '1 day'),
+  ('00000000-0000-0000-0000-0000000dc004', 'tiktok', 'tt-dele-account', 'delecorr', 'a', 'r', now() + interval '1 day', now() + interval '1 day');
 
 insert into public.verification_requests
   (user_id, platform, handle, code, status, source, submitted_at, follower_count_seen, reviewed_by, reviewed_at, expires_at)
@@ -108,6 +114,10 @@ select results_eq(
        from public.verification_requests where code = 'pitchype-DC0001' $$,
   $$ values ('revoked', 'connected', '00000000-0000-0000-0000-0000000dc009'::uuid, 'Account belongs to someone else') $$,
   'the verification is revoked and the correction kept on it');
+select is(
+  (select count(*)::int from public.social_connections
+    where user_id = '00000000-0000-0000-0000-0000000dc001' and platform = 'tiktok'),
+  0, 'the correction also removes the creator''s connection for that platform');
 select is(
   (select verified from public.creator_platform_status
     where user_id = '00000000-0000-0000-0000-0000000dc001' and platform = 'tiktok'),
@@ -204,6 +214,74 @@ select is(
     where user_id = '00000000-0000-0000-0000-0000000dc004' and platform = 'tiktok'
       and status = 'verified' and source = 'connected'),
   1, 'with a fresh connected verification');
+
+-- The block holds against signing in and against a bio code ------------------------
+
+-- Dele's correction was lifted, so connecting him is allowed; Ada's stands.
+select throws_ok(
+  $$ select public.save_social_connection(
+       '00000000-0000-0000-0000-0000000dc001', 'tiktok', 'tt-ada-account', 'adacorr',
+       '{user.info.basic}', 'a', 'r', now() + interval '1 day', now() + interval '1 day', 4200) $$,
+  'P0001', 'connection_corrected',
+  'signing in again is refused while the correction stands');
+select is(
+  (select count(*)::int from public.social_connections
+    where user_id = '00000000-0000-0000-0000-0000000dc001'),
+  0, 'and nothing is saved');
+
+-- The rightful owner can connect the same account now that it is free.
+select lives_ok(
+  $$ select public.save_social_connection(
+       '00000000-0000-0000-0000-0000000dc002', 'tiktok', 'tt-ada-account', 'adacorr',
+       '{user.info.basic}', 'a', 'r', now() + interval '1 day', now() + interval '1 day', null) $$,
+  'the rightful owner can connect the account the correction freed');
+
+-- A bio-code request from the corrected creator cannot be approved.
+insert into public.verification_requests
+  (user_id, platform, handle, code, status, source, submitted_at, expires_at)
+values
+  ('00000000-0000-0000-0000-0000000dc001', 'tiktok', 'adacorr', 'pitchype-DC0005', 'pending', 'bio_code',
+   now() - interval '1 hour', now() + interval '1 day');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "aaaaaaaa-0000-0000-0000-0000000dc009"}';
+
+select throws_ok(
+  $$ select public.review_handle_verification(
+       (select id from public.verification_requests where code = 'pitchype-DC0005'), true, 4100) $$,
+  'P0001', 'correction_in_force',
+  'a bio code cannot undo a correction either');
+
+-- Lifting it opens both ways again.
+select lives_ok(
+  $$ select public.lift_connection_correction(
+       (select id from public.verification_requests where code = 'pitchype-DC0001'), 'Checked, it is theirs') $$,
+  'the admin lifts Ada''s correction');
+
+reset role;
+
+select lives_ok(
+  $$ select public.save_social_connection(
+       '00000000-0000-0000-0000-0000000dc001', 'tiktok', 'tt-ada-other', 'adacorr',
+       '{user.info.basic}', 'a', 'r', now() + interval '1 day', now() + interval '1 day', null) $$,
+  'after the lift she can connect again');
+select is(
+  (select count(*)::int from public.social_connections
+    where user_id = '00000000-0000-0000-0000-0000000dc001'),
+  1, 'and the connection is saved');
+
+-- A different handle was never blocked.
+update public.influencer_platforms set handle = 'adanew'
+ where user_id = '00000000-0000-0000-0000-0000000dc003' and platform = 'tiktok';
+select lives_ok(
+  $$ select public.save_social_connection(
+       '00000000-0000-0000-0000-0000000dc003', 'tiktok', 'tt-chika-account', 'adanew',
+       '{user.info.basic}', 'a', 'r', now() + interval '1 day', now() + interval '1 day', 3100) $$,
+  'a creator with no correction connects and verifies as before');
+select is(
+  (select count(*)::int from public.verification_requests
+    where user_id = '00000000-0000-0000-0000-0000000dc003' and handle = 'adanew' and status = 'verified'),
+  1, 'with a verification on the new handle');
 
 select * from finish();
 rollback;

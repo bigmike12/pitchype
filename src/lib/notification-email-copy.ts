@@ -1062,7 +1062,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           ),
           ...quote("Why", note),
           p(
-            `Connecting ${platform} again won’t bring it back for now. If the account is yours, write to us at ${CONTACT_EMAIL} and we’ll take another look.`,
+            `We’ve also disconnected your ${platform} account, and connecting it again won’t bring the badge back for now. If the account is yours, write to us at ${CONTACT_EMAIL} and we’ll take another look.`,
           ),
         ],
         button: "Open your profile",

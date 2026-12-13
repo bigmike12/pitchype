@@ -162,6 +162,14 @@ export async function reviewVerificationAction(
       values,
     };
   }
+  if (outcome === "correction_in_force") {
+    return {
+      status: "error",
+      message:
+        "Nothing was saved: you removed this creator’s connected badge for this handle, and a bio code can’t undo that. Lift the correction first if you’ve changed your mind, or reject this request.",
+      values,
+    };
+  }
   sendEmailsAfterResponse();
   refresh();
   return { status: "success" };

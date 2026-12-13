@@ -348,6 +348,7 @@ describe("finishConnectInstagram: refusals and failures", () => {
     handle_mismatch: "account_mismatch",
     handle_verified_elsewhere: "handle_taken",
     account_connected_elsewhere: "elsewhere",
+    connection_corrected: "corrected",
   } as const;
   for (const [refusal, reason] of Object.entries(refusals)) {
     it(`reads ${refusal} as ${reason}`, async () => {

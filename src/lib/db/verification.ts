@@ -75,6 +75,8 @@ export type VerificationQueueItem = {
     slug: string | null;
     connected: boolean;
   } | null;
+  /** An admin corrected this creator's connected verification of this handle and it still stands. */
+  correctionInForce: boolean;
 };
 
 /** Requests waiting for an admin, oldest first. Admins only (RLS). */
@@ -108,6 +110,19 @@ export async function listVerificationQueue(): Promise<
     throw new Error(`verified handles lookup failed (${badges.error.code})`);
   }
 
+  const corrections = await supabase
+    .from("verification_requests")
+    .select("user_id, platform, handle")
+    .not("corrected_at", "is", null)
+    .is("correction_lifted_at", null)
+    .in(
+      "handle",
+      data.map((r) => r.handle),
+    );
+  if (corrections.error) {
+    throw new Error(`corrections lookup failed (${corrections.error.code})`);
+  }
+
   return data.map((r) => {
     const other = badges.data.find(
       (b) =>
@@ -125,6 +140,12 @@ export async function listVerificationQueue(): Promise<
         displayName: r.influencer_profiles?.display_name ?? "Unknown creator",
         slug: r.influencer_profiles?.slug ?? null,
       },
+      correctionInForce: corrections.data.some(
+        (c) =>
+          c.user_id === r.user_id &&
+          c.platform === r.platform &&
+          c.handle === r.handle,
+      ),
       verifiedElsewhere: other
         ? {
             displayName:
@@ -143,7 +164,9 @@ export async function listVerificationQueue(): Promise<
  * views: the handle wasn't the creator's verified one when the check was
  * written, or the database refused the figures. held_by_connection: another
  * creator verified this handle by connecting their account, and an approval
- * never takes that badge (owner's decision 2026-12-13). Every outcome but
+ * never takes that badge (owner's decision 2026-12-13). correction_in_force:
+ * an admin corrected this creator's connected verification of the handle and
+ * hasn't lifted it, so a bio code can't undo it. Every outcome but
  * done saves nothing, not even the verification (it's one transaction).
  */
 export type ReviewOutcome =
@@ -151,7 +174,8 @@ export type ReviewOutcome =
   | "not_waiting"
   | "not_verified"
   | "invalid_figures"
-  | "held_by_connection";
+  | "held_by_connection"
+  | "correction_in_force";
 
 export async function reviewVerification(
   requestId: string,
@@ -181,6 +205,9 @@ export async function reviewVerification(
   // The message is the database's own refusal. 23505 is the same refusal from
   // the one-verified-owner-per-handle index, when a connection lands between
   // the check and the approval.
+  if (error.code === "P0001" && error.message === "correction_in_force") {
+    return "correction_in_force";
+  }
   if (
     (error.code === "P0001" && error.message === "held_by_connection") ||
     error.code === "23505"
