@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
+import {
+  InstagramError,
+  type InstagramAccount,
+  type InstagramInsights,
+  type InstagramMedia,
+} from "./instagram.ts";
 import { SocialCryptoError } from "./social-crypto.ts";
 import {
   canRead,
+  readInstagramAudience,
   readTiktokAudience,
   readYoutubeAudience,
   recentQualifyingViews,
   type AudienceReadDeps,
+  type InstagramReadDeps,
   type YoutubeReadDeps,
 } from "./social-reads.ts";
 import type { ProviderTokens, StoredConnection } from "./social-rows.ts";
@@ -799,6 +807,428 @@ describe("readYoutubeAudience", () => {
   ] as const) {
     it(`does not count a read the database refused with ${refusal}`, async () => {
       const { result, calls } = await runYt({
+        record: { ok: false, reason: refusal },
+      });
+      assert.deepEqual(result, failed(reason));
+      assert.ok(!calls.some((c) => c.startsWith("touch")));
+    });
+  }
+});
+
+// Instagram ---------------------------------------------------------------------
+
+const IG_SCOPES = [
+  "instagram_business_basic",
+  "instagram_business_manage_insights",
+];
+
+function igStored(over: Partial<StoredConnection> = {}): StoredConnection {
+  return stored({
+    platform: "instagram",
+    externalId: "ig-1",
+    handle: "bayocooks",
+    scopes: IG_SCOPES,
+    // One token that is both access and refresh token.
+    accessToken: "ig-old",
+    refreshToken: "ig-old",
+    accessExpiresAt: new Date(NOW.getTime() + 30 * DAY),
+    refreshExpiresAt: new Date(NOW.getTime() + 30 * DAY),
+    ...over,
+  });
+}
+
+const IG_ACCOUNT: InstagramAccount = {
+  id: "ig-1",
+  username: "bayocooks",
+  accountType: "BUSINESS",
+  followers: 7000,
+};
+
+function igMedia(
+  daysOld: number,
+  over: Partial<InstagramMedia> & { post?: boolean } = {},
+): InstagramMedia {
+  const { post, ...rest } = over;
+  return {
+    id: `m-${daysOld}${post ? "-post" : ""}`,
+    permalink: "https://www.instagram.com/reel/x/",
+    shortcode: "x",
+    isReel: !post,
+    publishedAt: ago(daysOld * DAY),
+    ...rest,
+  };
+}
+
+type IgScript = {
+  connection?: StoredConnection | null;
+  account?: InstagramAccount;
+  media?: InstagramMedia[];
+  /** Views by media id; a missing id gets its position-based default. */
+  views?: Record<string, number | null>;
+  /** One per data call (account, media, insights), in turn. */
+  errors?: (Error | null)[];
+  record?: Awaited<ReturnType<InstagramReadDeps["recordConnectedCheck"]>>;
+};
+
+function igFakes(script: IgScript = {}) {
+  const calls: string[] = [];
+  const written: unknown[][] = [];
+  const errors = [...(script.errors ?? [])];
+  const media = script.media ?? [igMedia(1), igMedia(2)];
+  const connection =
+    script.connection === undefined ? igStored() : script.connection;
+  const next = () => {
+    const error = errors.shift();
+    if (error) throw error;
+  };
+  const deps: InstagramReadDeps = {
+    readStoredConnection: async () => connection,
+    refresh: {
+      tiktok: async () => {
+        throw new Error("not expected");
+      },
+      youtube: async () => {
+        throw new Error("not expected");
+      },
+      instagram: async (token) => {
+        calls.push(`refresh ${token}`);
+        return {
+          accessToken: "ig-new",
+          refreshToken: "ig-new",
+          accessExpiresAt: new Date(NOW.getTime() + 60 * DAY),
+          refreshExpiresAt: new Date(NOW.getTime() + 60 * DAY),
+          grantedScopes: [],
+        };
+      },
+    },
+    saveRefreshedTokens: async () => {
+      calls.push("save");
+    },
+    markNeedsReconnect: async (_userId, _platform, code) => {
+      calls.push(`mark ${code}`);
+    },
+    fetchInstagramAccount: async (token) => {
+      calls.push(`account ${token}`);
+      next();
+      return script.account ?? IG_ACCOUNT;
+    },
+    listInstagramMedia: async (token, options) => {
+      calls.push(`media ${token} ${options.limit}`);
+      next();
+      return media;
+    },
+    fetchInstagramInsights: async (token, ids) => {
+      calls.push(`insights ${token} ${ids.join(",")}`);
+      next();
+      const result = new Map<string, InstagramInsights | null>();
+      ids.forEach((id, i) => {
+        const views =
+          script.views && id in script.views ? script.views[id] : (i + 1) * 100;
+        result.set(id, {
+          views,
+          likes: null,
+          comments: null,
+          shares: null,
+        });
+      });
+      return result;
+    },
+    recordConnectedCheck: async (...args) => {
+      calls.push("record");
+      written.push(args);
+      return script.record ?? { ok: true, value: { checkId: "check-1" } };
+    },
+    touchLastRead: async (userId, platform, at) => {
+      calls.push(`touch ${userId} ${platform} ${at.toISOString()}`);
+    },
+  };
+  return { deps, calls, written };
+}
+
+const runIg = (
+  script: IgScript = {},
+  options?: { ignoreDailyLimit?: boolean },
+) => {
+  const fake = igFakes(script);
+  return readInstagramAudience("creator-1", NOW, options, fake.deps).then(
+    (result) => ({ result, ...fake }),
+  );
+};
+
+const igTouched = `touch creator-1 instagram ${NOW.toISOString()}`;
+const noWrite = (calls: string[]) =>
+  !calls.some((c) => /^(record|touch)/.test(c));
+
+describe("readInstagramAudience", () => {
+  it("records the followers and the views of the Reels, then counts the read", async () => {
+    const { result, calls, written } = await runIg();
+    assert.deepEqual(result, { ok: true, value: { checkId: "check-1" } });
+    // Newest first: m-1 gets 100, m-2 gets 200.
+    assert.deepEqual(written, [
+      ["creator-1", "instagram", "bayocooks", 7000, [100, 200]],
+    ]);
+    assert.deepEqual(calls, [
+      "account ig-old",
+      "media ig-old 25",
+      "insights ig-old m-1,m-2",
+      "record",
+      igTouched,
+    ]);
+  });
+
+  it("counts the 10 newest Reels of the last 90 days", async () => {
+    const media = Array.from({ length: 12 }, (_, i) => igMedia(i + 1));
+    const { result, written, calls } = await runIg({
+      // Shuffled: order must not matter.
+      media: [...media].reverse(),
+      views: Object.fromEntries(media.map((m, i) => [m.id, (i + 1) * 10])),
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(written[0][4], [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+    // Only the 10 are asked about.
+    assert.ok(
+      calls.includes(
+        `insights ig-old ${media
+          .slice(0, 10)
+          .map((m) => m.id)
+          .join(",")}`,
+      ),
+    );
+  });
+
+  it("leaves feed posts out", async () => {
+    const { written, calls } = await runIg({
+      media: [
+        igMedia(1, { post: true }),
+        igMedia(2),
+        igMedia(3, { post: true }),
+      ],
+    });
+    assert.deepEqual(written[0][4], [100]);
+    assert.ok(calls.includes("insights ig-old m-2"));
+  });
+
+  it("leaves out a Reel older than 90 days", async () => {
+    const { written, calls } = await runIg({
+      media: [igMedia(1), igMedia(90), igMedia(91)],
+    });
+    assert.deepEqual(written[0][4], [100, 200]);
+    assert.ok(calls.includes("insights ig-old m-1,m-90"));
+  });
+
+  it("leaves out a Reel whose views are unavailable, never counting it as 0", async () => {
+    const { result, written } = await runIg({
+      media: [igMedia(1), igMedia(2), igMedia(3)],
+      views: { "m-1": null, "m-2": 50, "m-3": 60 },
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(written[0][4], [50, 60]);
+  });
+
+  it("leaves out a Reel whose insights couldn't be had", async () => {
+    const fake = igFakes({ media: [igMedia(1), igMedia(2)] });
+    const original = fake.deps.fetchInstagramInsights;
+    fake.deps.fetchInstagramInsights = async (token, ids) => {
+      const map = await original(token, ids);
+      map.set("m-1", null);
+      return map;
+    };
+    const result = await readInstagramAudience(
+      "creator-1",
+      NOW,
+      undefined,
+      fake.deps,
+    );
+    assert.equal(result.ok, true);
+    assert.deepEqual(fake.written[0][4], [200]);
+  });
+
+  it("writes nothing and says unavailable when every Reel's views are missing", async () => {
+    const { result, calls } = await runIg({
+      views: { "m-1": null, "m-2": null },
+    });
+    assert.deepEqual(result, failed("unavailable"));
+    assert.ok(noWrite(calls));
+    assert.equal(logged.length, 1);
+    assert.ok(logged[0].includes("instagram read failed"));
+  });
+
+  it("caps a view count at what the column holds", async () => {
+    const { written } = await runIg({
+      media: [igMedia(1)],
+      views: { "m-1": 3_000_000_000 },
+    });
+    assert.deepEqual(written[0][4], [2_147_483_647]);
+  });
+
+  it("still writes the check with fewer than 5 Reels", async () => {
+    const { result, written, calls } = await runIg({
+      media: [igMedia(1), igMedia(2, { post: true })],
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(written[0][4], [100]);
+    assert.ok(calls.includes(igTouched));
+  });
+
+  it("writes a check with no views when there are no recent Reels, asking for no insights", async () => {
+    const { result, written, calls } = await runIg({
+      media: [igMedia(200), igMedia(1, { post: true })],
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(written[0][4], []);
+    assert.ok(!calls.some((c) => c.startsWith("insights")));
+  });
+
+  it("writes nothing when the account shows no follower count", async () => {
+    const { result, calls } = await runIg({
+      account: { ...IG_ACCOUNT, followers: null },
+    });
+    assert.deepEqual(result, failed("no_follower_count"));
+    assert.ok(!calls.some((c) => /^(media|insights|record|touch)/.test(c)));
+  });
+
+  it("never writes a check without a username", async () => {
+    const { result, calls } = await runIg({
+      account: { ...IG_ACCOUNT, username: null },
+    });
+    assert.deepEqual(result, failed("unavailable"));
+    assert.ok(noWrite(calls));
+  });
+
+  it("writes nothing when the account's username is no longer the verified handle", async () => {
+    const { result, calls } = await runIg({
+      account: { ...IG_ACCOUNT, username: "renamed" },
+    });
+    assert.deepEqual(result, failed("not_verified"));
+    assert.ok(!calls.some((c) => /^(media|insights|record|touch)/.test(c)));
+  });
+
+  it("compares the username without regard to case", async () => {
+    const { result } = await runIg({
+      account: { ...IG_ACCOUNT, username: "BayoCooks" },
+    });
+    assert.equal(result.ok, true);
+  });
+
+  it("refreshes once and retries when Instagram rejects an unexpired token", async () => {
+    const { result, calls } = await runIg({
+      errors: [null, new InstagramError("no", "refused", 400)],
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(calls, [
+      "account ig-old",
+      "media ig-old 25",
+      "refresh ig-old",
+      "save",
+      "account ig-new",
+      "media ig-new 25",
+      "insights ig-new m-1,m-2",
+      "record",
+      igTouched,
+    ]);
+  });
+
+  it("marks the connection when that refresh is refused too", async () => {
+    const fake = igFakes({
+      errors: [new InstagramError("no", "refused", 400)],
+    });
+    fake.deps.refresh.instagram = async () => {
+      throw new InstagramError("no", "refused", 400);
+    };
+    const result = await readInstagramAudience(
+      "creator-1",
+      NOW,
+      undefined,
+      fake.deps,
+    );
+    assert.deepEqual(result, failed("needs_reconnect"));
+    assert.ok(fake.calls.some((c) => c.startsWith("mark")));
+    assert.ok(noWrite(fake.calls));
+  });
+
+  it("gives up, marking nothing, when the retry is refused as well", async () => {
+    const { result, calls } = await runIg({
+      errors: [
+        new InstagramError("no", "refused", 400),
+        null,
+        null,
+        new InstagramError("no", "refused", 400),
+      ],
+    });
+    assert.deepEqual(result, failed("unavailable"));
+    assert.equal(calls.filter((c) => c.startsWith("refresh")).length, 1);
+    assert.ok(!calls.some((c) => /^(mark|record|touch)/.test(c)));
+  });
+
+  for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
+    for (const at of [0, 1, 2]) {
+      it(`writes nothing and marks nothing when Instagram is ${code} (call ${at})`, async () => {
+        const errors: (Error | null)[] = [null, null, null];
+        errors[at] = new InstagramError("later", code, 500);
+        const { result, calls } = await runIg({ errors });
+        assert.deepEqual(result, failed("unavailable"));
+        assert.ok(!calls.some((c) => /^(refresh|mark|record|touch)/.test(c)));
+        assert.equal(logged.length, 1);
+        assert.ok(logged[0].includes(code));
+        assert.ok(!logged[0].includes("ig-old"));
+      });
+    }
+  }
+
+  it("asks the creator to reconnect when the insights call is not permitted", async () => {
+    const { result, calls } = await runIg({
+      errors: [null, null, new InstagramError("denied", "permission", 400)],
+    });
+    assert.deepEqual(result, failed("missing_scope"));
+    assert.ok(!calls.some((c) => /^(refresh|mark|record|touch)/.test(c)));
+  });
+
+  it("reads nothing without the insights permission on the connection", async () => {
+    const { result, calls } = await runIg({
+      connection: igStored({ scopes: ["instagram_business_basic"] }),
+    });
+    assert.deepEqual(result, failed("missing_scope"));
+    assert.deepEqual(calls, []);
+  });
+
+  it("refuses a second read within a day, calling nothing", async () => {
+    const { result, calls } = await runIg({
+      connection: igStored({ lastReadAt: ago(60_000) }),
+    });
+    assert.deepEqual(result, failed("read_too_soon"));
+    assert.deepEqual(calls, []);
+  });
+
+  it("can be told to ignore the daily limit", async () => {
+    const { result } = await runIg(
+      { connection: igStored({ lastReadAt: ago(60_000) }) },
+      { ignoreDailyLimit: true },
+    );
+    assert.equal(result.ok, true);
+  });
+
+  it("says not_connected without a connection", async () => {
+    const { result } = await runIg({ connection: null });
+    assert.deepEqual(result, failed("not_connected"));
+  });
+
+  it("says needs_reconnect for a connection already marked", async () => {
+    const { result, calls } = await runIg({
+      connection: igStored({ status: "needs_reconnect" }),
+    });
+    assert.deepEqual(result, failed("needs_reconnect"));
+    assert.deepEqual(calls, []);
+  });
+
+  for (const [refusal, reason] of [
+    ["no_connection", "not_connected"],
+    ["handle_changed", "handle_changed"],
+    ["not_verified", "not_verified"],
+    ["too_few_to_clear", "too_few_to_clear"],
+    ["not_allowed", "unavailable"],
+  ] as const) {
+    it(`does not count a read the database refused with ${refusal}`, async () => {
+      const { result, calls } = await runIg({
         record: { ok: false, reason: refusal },
       });
       assert.deepEqual(result, failed(reason));

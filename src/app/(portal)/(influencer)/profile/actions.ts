@@ -44,9 +44,13 @@ import {
 } from "@/lib/profile-photo";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { refusalText } from "@/lib/refusals";
-import { disconnectSocial, readAudienceQuietly } from "@/lib/social-actions";
+import {
+  READERS,
+  disconnectSocial,
+  isSocialPlatform,
+  readAudienceQuietly,
+} from "@/lib/social-actions";
 import { readFailureText } from "@/lib/social-card";
-import { readTiktokAudience, readYoutubeAudience } from "@/lib/social-reads";
 import type { SocialPlatform } from "@/lib/social-rows";
 import {
   deleteCover,
@@ -182,7 +186,7 @@ export async function requestAudienceRecheckAction(
     logFailure("audience recheck", error);
     return { status: "error", message: SAVE_FAILED };
   }
-  // A connected TikTok or YouTube account is read at once, which answers the
+  // A connected TikTok, YouTube or Instagram account is read at once, which answers the
   // request. If it can't be, the request stays open for an admin.
   const answered =
     isSocialPlatform(platform) &&
@@ -200,13 +204,9 @@ export async function requestAudienceRecheckAction(
 
 // Connected accounts --------------------------------------------------------------------
 
-// The platform comes from a hidden field, so it is checked, never trusted.
-function isSocialPlatform(value: string): value is SocialPlatform {
-  return value === "tiktok" || value === "youtube";
-}
-
 // The once-a-day limit counts only reads that wrote a check, and two presses
-// can both pass it; this caps how often one person makes us call TikTok or YouTube.
+// can both pass it; this caps how often one person makes us call TikTok,
+// YouTube or Instagram (one limit for all three).
 const isSocialReadRateLimited = createRateLimiter({
   name: "social-read",
   maxAttempts: 5,
@@ -231,9 +231,7 @@ export async function updateSocialFiguresAction(
         message: "That’s a lot of tries. Wait an hour, then try again.",
       };
     }
-    const read =
-      platform === "youtube" ? readYoutubeAudience : readTiktokAudience;
-    const result = await read(user.id, new Date());
+    const result = await READERS[platform](user.id, new Date(), {});
     if (!result.ok) {
       // The connection may now need reconnecting, or be gone.
       refresh();

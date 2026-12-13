@@ -40,7 +40,8 @@
 // Not confirmed (built to fail safe):
 //   - Error codes. Graph's usual 190 (invalid or expired token) is read as
 //     refused; 4, 17, 32 and 613 as rate limits; HTTP 429 as a rate limit;
-//     5xx as unavailable; anything else as unknown. Meta's Instagram pages
+//     5xx as unavailable; 10 and 200 to 299 as a permission error; anything
+//     else as unknown. Meta's Instagram pages
 //     list none of these.
 //   - Whether the refresh call has a documented error for a token under 24
 //     hours old; it reads as unknown.
@@ -82,6 +83,7 @@ export type InstagramErrorCode =
   | "quota"
   | "rate_limited"
   | "unavailable"
+  | "permission"
   | "unsupported_account"
   | "unknown";
 
@@ -102,6 +104,7 @@ const MESSAGES: Record<InstagramErrorCode, string> = {
   quota: "The Instagram quota is used up",
   rate_limited: "Instagram is limiting requests",
   unavailable: "Instagram is unavailable",
+  permission: "Instagram did not allow this request",
   unsupported_account: "This Instagram account type is not supported",
   unknown: "Instagram gave an unexpected response",
 };
@@ -158,6 +161,12 @@ async function send(url: string, init: RequestInit): Promise<Answer> {
 
 const RATE_CODES = [4, 17, 32, 613];
 
+// Graph's permission errors: 10, and 200 to 299. Not confirmed for Instagram,
+// but it is how a token without `instagram_business_manage_insights` should be
+// refused. The reader asks the creator to reconnect.
+const isPermissionCode = (code: unknown) =>
+  typeof code === "number" && (code === 10 || (code >= 200 && code <= 299));
+
 function errorCode(answer: Answer): InstagramErrorCode {
   const { status, body } = answer;
   const graphCode = asObject(body?.error)?.code;
@@ -166,6 +175,7 @@ function errorCode(answer: Answer): InstagramErrorCode {
   }
   if (status >= 500) return "unavailable";
   if (graphCode === 190) return "refused";
+  if (isPermissionCode(graphCode)) return "permission";
   return "unknown";
 }
 

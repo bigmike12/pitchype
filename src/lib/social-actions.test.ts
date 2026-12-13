@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 
 import {
+  READERS,
   disconnectSocial,
+  isSocialPlatform,
   readAudienceQuietly,
   type DisconnectDeps,
 } from "./social-actions.ts";
@@ -111,6 +113,21 @@ describe("disconnectSocial", () => {
     assert.deepEqual(calls, [
       ["revokeAccess", "youtube", "access-token-1"],
       ["delete", "creator-1", "youtube"],
+    ]);
+  });
+
+  it("deletes an Instagram connection's tokens; there is nothing to tell Instagram", async () => {
+    // A token with weeks left isn't refreshed first.
+    const { deps, calls } = fakes({
+      connection: stored({
+        platform: "instagram",
+        accessExpiresAt: later(30 * 24 * HOUR),
+      }),
+    });
+    await disconnectSocial("creator-1", "instagram", NOW, deps);
+    assert.deepEqual(calls, [
+      ["revokeAccess", "instagram", "access-token-1"],
+      ["delete", "creator-1", "instagram"],
     ]);
   });
 
@@ -230,5 +247,38 @@ describe("readAudienceQuietly", () => {
     );
     assert.equal(wrote, false);
     assert.deepEqual(lines, ["tiktok read failed: quiet Error"]);
+  });
+});
+
+describe("isSocialPlatform and READERS", () => {
+  it("accepts exactly the platforms that can connect", () => {
+    for (const platform of ["tiktok", "youtube", "instagram"]) {
+      assert.equal(isSocialPlatform(platform), true);
+    }
+    for (const value of [
+      "",
+      "x",
+      "TikTok",
+      "toString",
+      "__proto__",
+      "constructor",
+    ]) {
+      assert.equal(isSocialPlatform(value), false);
+    }
+  });
+
+  it("has a reader of its own for each platform", () => {
+    const readers = new Set(Object.values(READERS));
+    assert.equal(readers.size, 3);
+    assert.deepEqual(Object.keys(READERS).sort(), [
+      "instagram",
+      "tiktok",
+      "youtube",
+    ]);
+  });
+
+  it("never gives Instagram the TikTok reader", () => {
+    assert.notEqual(READERS.instagram, READERS.tiktok);
+    assert.notEqual(READERS.instagram, READERS.youtube);
   });
 });

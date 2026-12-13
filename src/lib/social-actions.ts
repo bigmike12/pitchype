@@ -1,4 +1,4 @@
-// What happens to a connection (TikTok or YouTube) outside the sign-in:
+// What happens to a connection (TikTok, YouTube or Instagram) outside the sign-in:
 // disconnecting, and the read that follows a connect or a recheck request.
 //
 // Invariants:
@@ -10,6 +10,7 @@
 // The platforms and the database come in through `deps`, so node tests pass fakes.
 
 import {
+  readInstagramAudience,
   readTiktokAudience,
   readYoutubeAudience,
   type AudienceReadResult,
@@ -89,13 +90,17 @@ type Reader = (
   options: { ignoreDailyLimit?: boolean },
 ) => Promise<AudienceReadResult>;
 
-const READERS: Record<SocialPlatform, Reader> = {
+/** One reader per platform; a new platform fails to compile until it has one. */
+export const READERS: Record<SocialPlatform, Reader> = {
   tiktok: readTiktokAudience,
   youtube: readYoutubeAudience,
-  // The Instagram audience read arrives with its own task; until then nothing
-  // can connect Instagram, so this is never reached with a connection.
-  instagram: async () => ({ ok: false, reason: "not_connected" }),
+  instagram: readInstagramAudience,
 };
+
+/** The platform comes from a hidden field, so it is checked, never trusted. */
+export function isSocialPlatform(value: string): value is SocialPlatform {
+  return Object.hasOwn(READERS, value);
+}
 
 /**
  * A read nobody is waiting on the words of: it never throws. True when a check

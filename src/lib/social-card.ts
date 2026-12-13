@@ -132,6 +132,12 @@ function readFailures(
   const name = PLATFORM_RULES[platform].label;
   const isYoutube = platform === "youtube";
   const audience = isYoutube ? "subscriber" : "follower";
+  const noun =
+    platform === "youtube"
+      ? "long videos"
+      : platform === "instagram"
+        ? "Reels"
+        : "videos";
   return {
     read_too_soon: "You can update figures once a day.",
     needs_reconnect: `Reconnect ${name} to keep figures up to date.`,
@@ -144,7 +150,7 @@ function readFailures(
     not_verified: isYoutube
       ? "Verify your YouTube handle first. If your channel hides its subscriber count, we can’t verify it by connecting."
       : "Verify this account first.",
-    too_few_to_clear: `${name} shows too few recent ${isYoutube ? "long videos" : "videos"} to recheck your views. Request a recheck and we’ll look.`,
+    too_few_to_clear: `${name} shows too few recent ${noun} to recheck your views. Request a recheck and we’ll look.`,
     quota: `${name} can’t be read right now. Try again tomorrow.`,
     no_follower_count: `${name} didn’t share your ${audience} count, so we can’t read figures yet.`,
   };

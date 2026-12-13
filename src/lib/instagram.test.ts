@@ -247,6 +247,15 @@ describe("fetchInsights", () => {
     stubEach([{ status: 400, body: { error: { code: 190, message: "x" } } }]);
     assert.equal(await code(fetchInsights(LONG, ["a"])), "refused");
   });
+  it("fails with permission when the connection may not read insights", async () => {
+    for (const graphCode of [10, 200, 230, 299]) {
+      stubEach([{ status: 403, body: { error: { code: graphCode, message: "x" } } }]);
+      assert.equal(await code(fetchInsights(LONG, ["a"])), "permission");
+    }
+    // Neighbouring codes are not permission errors.
+    stubEach([{ status: 400, body: { error: { code: 300, message: "x" } } }]);
+    assert.equal((await fetchInsights(LONG, ["a"])).get("a"), null);
+  });
 });
 
 describe("instagramShortcode", () => {

@@ -1,6 +1,7 @@
-// Reading a connected TikTok or YouTube account into an audience check
-// (designs: docs/superpowers/specs/2026-12-11-social-connect-design.md §5.3 and
-// 2026-12-12-youtube-connect-design.md §5.3).
+// Reading a connected TikTok, YouTube or Instagram account into an audience
+// check (designs: docs/superpowers/specs/2026-12-11-social-connect-design.md
+// §5.3, 2026-12-12-youtube-connect-design.md §5.3 and
+// 2026-12-13-instagram-connect-design.md).
 //
 // Invariants:
 //   - A check is written only with a follower count and a handle the platform
@@ -19,6 +20,15 @@
 // one as needing a reconnect.
 
 import type { Result } from "./db/refusal.ts";
+import {
+  INSTAGRAM_SCOPES,
+  InstagramError,
+  fetchAccount as fetchInstagramAccount,
+  fetchInsights as fetchInstagramInsights,
+  listMedia as listInstagramMedia,
+  type InstagramErrorCode,
+  type InstagramMedia,
+} from "./instagram.ts";
 import {
   connectedAccessToken,
   providerRefresh,
@@ -95,8 +105,17 @@ export type YoutubeReadDeps = TokenDeps &
     fetchVideos: typeof fetchVideos;
   };
 
+export type InstagramReadDeps = TokenDeps &
+  WriteDeps & {
+    fetchInstagramAccount: typeof fetchInstagramAccount;
+    listInstagramMedia: typeof listInstagramMedia;
+    fetchInstagramInsights: typeof fetchInstagramInsights;
+  };
+
 // Imported lazily because it loads the Supabase clients, which node tests cannot.
-async function realDeps(): Promise<AudienceReadDeps & YoutubeReadDeps> {
+async function realDeps(): Promise<
+  AudienceReadDeps & YoutubeReadDeps & InstagramReadDeps
+> {
   const social = await import("./db/social.ts");
   return {
     readStoredConnection: social.readStoredConnection,
@@ -108,6 +127,9 @@ async function realDeps(): Promise<AudienceReadDeps & YoutubeReadDeps> {
     fetchChannels,
     listUploads,
     fetchVideos,
+    fetchInstagramAccount,
+    listInstagramMedia,
+    fetchInstagramInsights,
     recordConnectedCheck: social.recordConnectedCheck,
     touchLastRead: social.touchLastRead,
   };
@@ -373,5 +395,182 @@ export async function readYoutubeAudience(
   }
 
   await d.touchLastRead(userId, "youtube", now);
+  return { ok: true, value: written.value };
+}
+
+// Instagram ----------------------------------------------------------------------
+
+// The permission that insights need; the connect route refuses a connection
+// without both, but a creator can also withdraw one at Instagram afterwards.
+const INSTAGRAM_INSIGHTS_SCOPE = INSTAGRAM_SCOPES[1];
+
+const sameHandle = (a: string, b: string) =>
+  a.replace(/^@/, "").toLowerCase() === b.replace(/^@/, "").toLowerCase();
+
+/** The Reels a check counts: the newest 10 from the last 90 days. */
+export function recentInstagramReels(
+  media: InstagramMedia[],
+  now: Date,
+): InstagramMedia[] {
+  const oldest = now.getTime() - MAX_AGE_MS;
+  return media
+    .filter((item) => item.isReel && item.publishedAt.getTime() >= oldest)
+    .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
+    .slice(0, MAX_VIDEOS);
+}
+
+type InstagramFigures =
+  | {
+      ok: true;
+      username: string | null;
+      /** Null when Instagram shows no follower count. */
+      followers: number | null;
+      /** Views of the counted Reels, newest first; a Reel with none is left out. */
+      views: number[];
+      /** How many Reels were asked about. */
+      asked: number;
+    }
+  | { ok: false; code: InstagramErrorCode; step: string };
+
+/**
+ * The connected account, its newest posts and the insights of just the Reels
+ * a check counts: three calls (the insights are one call per Reel). A
+ * private account without a follower count is stopped before the posts.
+ */
+async function fetchInstagramFigures(
+  deps: InstagramReadDeps,
+  accessToken: string,
+  connectedHandle: string,
+  now: Date,
+): Promise<InstagramFigures> {
+  let step = "account";
+  try {
+    const account = await deps.fetchInstagramAccount(accessToken);
+    const { username, followers } = account;
+    // Nothing more is asked of an account that can't be written anyway.
+    if (
+      followers === null ||
+      username === null ||
+      !sameHandle(username, connectedHandle)
+    ) {
+      return { ok: true, username, followers, views: [], asked: 0 };
+    }
+
+    step = "media";
+    const media = await deps.listInstagramMedia(accessToken, { limit: 25 });
+    const reels = recentInstagramReels(media, now);
+    if (reels.length === 0) {
+      return { ok: true, username, followers, views: [], asked: 0 };
+    }
+
+    step = "insights";
+    const insights = await deps.fetchInstagramInsights(
+      accessToken,
+      reels.map((reel) => reel.id),
+    );
+    const views: number[] = [];
+    for (const reel of reels) {
+      // Views Instagram doesn't give are left out, never counted as zero.
+      const seen = insights.get(reel.id)?.views;
+      if (seen !== null && seen !== undefined) {
+        views.push(Math.min(seen, MAX_COUNT));
+      }
+    }
+    return { ok: true, username, followers, views, asked: reels.length };
+  } catch (error) {
+    if (error instanceof InstagramError) {
+      return { ok: false, code: error.code, step };
+    }
+    throw error;
+  }
+}
+
+export async function readInstagramAudience(
+  userId: string,
+  now: Date,
+  options: { ignoreDailyLimit?: boolean } = {},
+  deps?: InstagramReadDeps,
+): Promise<AudienceReadResult> {
+  const d = deps ?? (await realDeps());
+
+  // Everything that needs no call to Instagram is decided first.
+  const stored = await usableConnection(userId, "instagram", d);
+  if (!stored.ok) return stored;
+  const { scopes, lastReadAt, handle: connectedHandle } = stored.connection;
+  if (!scopes.includes(INSTAGRAM_INSIGHTS_SCOPE))
+    return failed("missing_scope");
+  if (!options.ignoreDailyLimit && !canRead(lastReadAt, now)) {
+    return failed("read_too_soon");
+  }
+
+  let token = await connectedAccessToken(userId, "instagram", now, d);
+  if (!token.ok) return token;
+  let figures = await fetchInstagramFigures(
+    d,
+    token.accessToken,
+    connectedHandle,
+    now,
+  );
+  if (!figures.ok && figures.code === "refused") {
+    // The token may have been replaced or withdrawn: refresh once and retry.
+    token = await connectedAccessToken(userId, "instagram", now, d, {
+      rejectedToken: token.accessToken,
+    });
+    if (!token.ok) return token;
+    figures = await fetchInstagramFigures(
+      d,
+      token.accessToken,
+      connectedHandle,
+      now,
+    );
+  }
+  if (!figures.ok) {
+    console.error(`instagram read failed: ${figures.step}`, figures.code);
+    // The connection can't read insights: the creator has to reconnect.
+    return failed(
+      figures.code === "permission" ? "missing_scope" : "unavailable",
+    );
+  }
+
+  const { username, followers } = figures;
+  if (followers === null) return failed("no_follower_count");
+  if (username === null) {
+    console.error("instagram read failed: account", "missing_field");
+    return failed("unavailable");
+  }
+  // The account was matched to the profile's handle when it connected; if its
+  // username has changed since, it is no longer the verified one.
+  if (!sameHandle(username, connectedHandle)) {
+    return failed("not_verified");
+  }
+  // Reels were found but none shows views: that is Instagram not giving us the
+  // figure, not a creator with no views.
+  if (figures.asked > 0 && figures.views.length === 0) {
+    console.error("instagram read failed: insights", "views_unavailable");
+    return failed("unavailable");
+  }
+
+  const written = await d.recordConnectedCheck(
+    userId,
+    "instagram",
+    username,
+    Math.min(followers, MAX_COUNT),
+    figures.views,
+  );
+  if (!written.ok) {
+    switch (written.reason) {
+      case "no_connection":
+        return failed("not_connected");
+      case "handle_changed":
+      case "not_verified":
+      case "too_few_to_clear":
+        return failed(written.reason);
+      default:
+        console.error("instagram read failed: record", written.reason);
+        return failed("unavailable");
+    }
+  }
+
+  await d.touchLastRead(userId, "instagram", now);
   return { ok: true, value: written.value };
 }
