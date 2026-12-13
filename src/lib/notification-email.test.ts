@@ -77,6 +77,8 @@ test("money and deadline kinds always send", () => {
     "portfolio_sample_hidden",
     "cover_removed",
     "hub_background_removed",
+    "connected_verification_corrected",
+    "connected_verification_restored",
     "campaign_attachment_removed",
     "appeal_answered",
     "click_cap_reached",
@@ -101,6 +103,8 @@ test("money and deadline kinds always send", () => {
     "audience_recheck_done",
     "rating_hidden",
     "social_needs_reconnect",
+    "connected_verification_corrected",
+    "connected_verification_restored",
   ];
   for (const kind of always) {
     assert.equal(wantsEmail(kind, ALL_OFF), true, kind);

@@ -549,6 +549,18 @@ export function describeNotification(
         body: note,
         href: "/my-page#hub-look",
       };
+    case "connected_verification_corrected":
+      return {
+        title: `We removed the verified badge from your ${platformLabel(d.platform)} handle`,
+        body: note,
+        href: "/profile#platforms",
+      };
+    case "connected_verification_restored":
+      return {
+        title: `You can verify your ${platformLabel(d.platform)} handle by connecting again`,
+        body: note,
+        href: "/profile#platforms",
+      };
     case "profile_restored":
       return {
         title: "Your profile is back in the directory",

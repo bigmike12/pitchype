@@ -514,6 +514,45 @@ test("rating emails call it a hire for businesses and a job for creators", () =>
   }
 });
 
+test("a correction email names the handle and platform, gives the reason and says how to appeal", () => {
+  const copy = describeEmail(
+    row("connected_verification_corrected", {
+      platform: "tiktok",
+      handle: "ada",
+      note: "Account belongs to someone else",
+    }),
+    "influencer",
+  )!;
+  assert.equal(
+    copy.subject,
+    "We removed the verified badge from your TikTok handle",
+  );
+  assert.equal(copy.button, "Open your profile");
+  assert.equal(copy.href, "/profile#platforms");
+  assert.match(all(copy), /@ada on TikTok/);
+  assert.match(all(copy), /Account belongs to someone else/);
+  assert.match(all(copy), /write to us at hello@pitchype\.com/);
+  assert.doesNotMatch(all(copy), /fake|bought|fraud/i);
+});
+
+test("a lifted correction email says they can connect again", () => {
+  const copy = describeEmail(
+    row("connected_verification_restored", {
+      platform: "youtube",
+      handle: "ada",
+      note: "It was theirs",
+    }),
+    "influencer",
+  )!;
+  assert.equal(
+    copy.subject,
+    "You can verify your YouTube handle by connecting again",
+  );
+  assert.equal(copy.button, "Connect YouTube");
+  assert.match(all(copy), /@ada on YouTube/);
+  assert.match(all(copy), /It was theirs/);
+});
+
 test("a reconnect email says what to do and that nothing else changed", () => {
   const copy = describeEmail(
     row("social_needs_reconnect", { platform: "tiktok" }),

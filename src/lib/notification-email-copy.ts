@@ -1051,6 +1051,38 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         ],
         button: "Update your page",
       };
+    case "connected_verification_corrected": {
+      const platform = platformLabel(d.platform);
+      const handle = text(d.handle);
+      return {
+        subject: `We removed the verified badge from your ${platform} handle`,
+        blocks: [
+          p(
+            `We’ve removed the verified badge from ${handle ? `@${handle}` : "your handle"} on ${platform}.`,
+          ),
+          ...quote("Why", note),
+          p(
+            `Connecting ${platform} again won’t bring it back for now. If the account is yours, write to us at ${CONTACT_EMAIL} and we’ll take another look.`,
+          ),
+        ],
+        button: "Open your profile",
+      };
+    }
+    case "connected_verification_restored": {
+      const platform = platformLabel(d.platform);
+      const handle = text(d.handle);
+      return {
+        subject: `You can verify your ${platform} handle by connecting again`,
+        blocks: [
+          p(
+            `We’ve looked again at ${handle ? `@${handle}` : "your handle"} on ${platform}, and you can verify it by connecting your account.`,
+          ),
+          ...quote("Why", note),
+          p(`Connect ${platform} from your profile to get the badge back.`),
+        ],
+        button: `Connect ${platform}`,
+      };
+    }
     case "profile_restored":
       return {
         subject: "You’re back in the directory",

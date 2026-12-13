@@ -161,17 +161,30 @@ function VerificationItem({ item }: { item: VerificationQueueItem }) {
             className="mt-0.5 size-4 shrink-0"
             aria-hidden="true"
           />
-          <span>
-            This handle is verified on another account,{" "}
-            <strong>{item.verifiedElsewhere.displayName}</strong>. Verifying
-            here removes their badge. Only do it if this code is in the bio now.
-          </span>
+          {item.verifiedElsewhere.connected ? (
+            <span>
+              This handle is verified on another account,{" "}
+              <strong>{item.verifiedElsewhere.displayName}</strong>, because
+              they connected it. Verifying here would take that badge, so it
+              isn’t allowed. Reject this request. If you know their account
+              isn’t theirs, correct their verification first under “Verified
+              platforms” below.
+            </span>
+          ) : (
+            <span>
+              This handle is verified on another account,{" "}
+              <strong>{item.verifiedElsewhere.displayName}</strong>. Verifying
+              here removes their badge. Only do it if this code is in the bio
+              now.
+            </span>
+          )}
         </p>
       )}
       <ReviewForm
         requestId={item.id}
         platform={item.platform}
         movesBadge={Boolean(item.verifiedElsewhere)}
+        heldByConnection={item.verifiedElsewhere?.connected ?? false}
       />
     </li>
   );

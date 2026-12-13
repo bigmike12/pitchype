@@ -977,13 +977,17 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       `admin_approval_keeps_connected_badge`): approving a bio-code request for
       a handle a connection verified refuses with `held_by_connection`
       (admin screen words in `admin/actions.ts`). Rejecting is unchanged.
-- [ ] A connected owner who is wrong (someone connected an account that isn't
-      theirs, or a handle changed hands): there is no way to correct it yet.
-      Needs a separate dispute and revocation process with an audit trail
-      (who, why, when, notice to the creator; probably an admin function that
-      revokes with a written reason and writes `moderation_events`). Design it
-      before anyone asks for it; until then it is a manual database change with
-      a written record, per CLAUDE.md §11.
+- [x] A connected owner who is wrong can be corrected (owner's decision
+      2026-12-13, Option A; migrations `20261213300100`-`20261213300200`, pgTAP
+      `connected_correction`): an admin removes the badge with a written reason
+      (`correct_connected_verification()`), the creator is told, and the same
+      creator can't verify that handle by connecting again until an admin lifts
+      it (`lift_connection_correction()`). Admin screens: "Verified by
+      connecting: correct it" on a verified platform and "Corrections in force"
+      on `/admin/verification`. Not seen in a browser. Still open: nothing
+      tells the person who reported it (there is no report flow for this);
+      whether a correction should also end the connection's reads (today the
+      figures stop because the handle isn't verified, and the connection stays).
 - [x] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9) and built: social
       figures are generic (platform check, `record_post_snapshots` platform,
       optional counts per post; migration `20261212100000`); a matching

@@ -16,6 +16,7 @@ import {
   type AudienceFigures,
 } from "@/lib/audience";
 import { creatorClickRates } from "@/lib/db/click-rate";
+import { listConnectionCorrections } from "@/lib/db/verification";
 import {
   listAudienceCutoffs,
   listAudienceRechecks,
@@ -38,6 +39,7 @@ import {
   AudienceCutoffForm,
   SharedCheckForms,
 } from "./audience-forms";
+import { ConnectionCorrections, CorrectVerificationForm } from "./corrections";
 
 /** The section the verified-platforms pager jumps back to. */
 export const VERIFIED_PLATFORMS_ANCHOR = "verified-platforms";
@@ -50,10 +52,11 @@ export async function AudienceSections({
   checksPage: number;
   checksHref: (page: number) => string;
 }) {
-  const [rechecks, cutoffs, verified] = await Promise.all([
+  const [rechecks, cutoffs, verified, corrections] = await Promise.all([
     listAudienceRechecks(),
     listAudienceCutoffs(),
     verifiedPage(checksPage),
+    listConnectionCorrections(),
   ]);
 
   // One call for the creators on this page, not one per row.
@@ -66,6 +69,7 @@ export async function AudienceSections({
       <RecheckRequests rechecks={rechecks} />
       <Cutoffs cutoffs={cutoffs} />
       <VerifiedPlatforms {...verified} clickRates={clickRates} hrefFor={checksHref} />
+      <ConnectionCorrections corrections={corrections} />
     </>
   );
 }
@@ -260,6 +264,17 @@ function VerifiedPlatforms({
                     idPrefix="verified"
                   />
                 </details>
+                {p.connected && (
+                  <details className="mt-2">
+                    <summary className="link w-fit cursor-pointer text-sm font-medium">
+                      Verified by connecting: correct it
+                    </summary>
+                    <CorrectVerificationForm
+                      requestId={p.verificationId}
+                      idPrefix="correct"
+                    />
+                  </details>
+                )}
               </li>
             ))}
           </ul>

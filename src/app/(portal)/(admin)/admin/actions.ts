@@ -34,7 +34,12 @@ import {
   hideRating,
   unhideRating,
 } from "@/lib/db/ratings";
-import { reviewVerification, type ReviewOutcome } from "@/lib/db/verification";
+import {
+  correctConnectedVerification,
+  liftConnectionCorrection,
+  reviewVerification,
+  type ReviewOutcome,
+} from "@/lib/db/verification";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, type FormState } from "@/lib/form-data";
 import { answerAppeal, liftSuspension, voidStrike } from "@/lib/db/moderation";
@@ -160,6 +165,39 @@ export async function reviewVerificationAction(
   sendEmailsAfterResponse();
   refresh();
   return { status: "success" };
+}
+
+// Correcting a connected verification -----------------------------------------------------
+
+/**
+ * Ends a verification the creator earned by connecting their account, with a
+ * reason they read. They can't get it back by connecting again until an admin
+ * lifts the correction (`lift_connection_correction`). A refused or stale
+ * request does nothing: the list shows what is true after the refresh.
+ */
+export async function correctConnectedVerificationAction(
+  form: FormData,
+): Promise<void> {
+  await requireRole("admin");
+  const requestId = text(form, "requestId");
+  const reason = takedownReason(form);
+  if (!UUID.test(requestId) || !reason) return;
+  await correctConnectedVerification(requestId, reason);
+  sendEmailsAfterResponse();
+  refresh();
+}
+
+/** Lets the creator verify the handle by connecting again; verifies nothing itself. */
+export async function liftConnectionCorrectionAction(
+  form: FormData,
+): Promise<void> {
+  await requireRole("admin");
+  const requestId = text(form, "requestId");
+  const reason = takedownReason(form);
+  if (!UUID.test(requestId) || !reason) return;
+  await liftConnectionCorrection(requestId, reason);
+  sendEmailsAfterResponse();
+  refresh();
 }
 
 // Audience checks ------------------------------------------------------------------------

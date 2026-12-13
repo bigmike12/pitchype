@@ -3547,6 +3547,12 @@ export type Database = {
       verification_requests: {
         Row: {
           code: string
+          correction_lift_reason: string | null
+          correction_lifted_at: string | null
+          correction_lifted_by: string | null
+          correction_reason: string | null
+          corrected_at: string | null
+          corrected_by: string | null
           created_at: string
           expires_at: string
           follower_count_seen: number | null
@@ -3563,6 +3569,12 @@ export type Database = {
         }
         Insert: {
           code: string
+          correction_lift_reason?: string | null
+          correction_lifted_at?: string | null
+          correction_lifted_by?: string | null
+          correction_reason?: string | null
+          corrected_at?: string | null
+          corrected_by?: string | null
           created_at?: string
           expires_at: string
           follower_count_seen?: number | null
@@ -3579,6 +3591,12 @@ export type Database = {
         }
         Update: {
           code?: string
+          correction_lift_reason?: string | null
+          correction_lifted_at?: string | null
+          correction_lifted_by?: string | null
+          correction_reason?: string | null
+          corrected_at?: string | null
+          corrected_by?: string | null
           created_at?: string
           expires_at?: string
           follower_count_seen?: number | null
@@ -4015,6 +4033,10 @@ export type Database = {
         Returns: boolean
       }
       contact_detail_kind: { Args: { body: string }; Returns: string }
+      correct_connected_verification: {
+        Args: { reason: string; request_id: string }
+        Returns: undefined
+      }
       count_qualifying_creators: { Args: { campaign: string }; Returns: number }
       create_app_user: {
         Args: { requested_role: Database["public"]["Enums"]["user_role"] }
@@ -4394,6 +4416,10 @@ export type Database = {
         }
         Returns: Json
       }
+      lift_connection_correction: {
+        Args: { reason: string; request_id: string }
+        Returns: undefined
+      }
       list_audience_rechecks: {
         Args: never
         Returns: {
@@ -4489,6 +4515,19 @@ export type Database = {
           stars: number
         }[]
       }
+      list_connection_corrections: {
+        Args: never
+        Returns: {
+          corrected_at: string
+          display_name: string
+          handle: string
+          platform: Database["public"]["Enums"]["social_platform"]
+          reason: string
+          request_id: string
+          slug: string
+          user_id: string
+        }[]
+      }
       list_verified_platforms: {
         Args: { page_offset?: number; page_size?: number }
         Returns: {
@@ -4502,6 +4541,8 @@ export type Database = {
           state: string
           total_count: number
           user_id: string
+          verification_id: string
+          verification_source: string
           verified_follower_count: number
         }[]
       }
@@ -5403,6 +5444,8 @@ export type Database = {
         | "rating_unhidden"
         | "campaign_attachment_removed"
         | "hub_background_removed"
+        | "connected_verification_corrected"
+        | "connected_verification_restored"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -5468,6 +5511,8 @@ export type Database = {
         | "rate_request_lapsed"
         | "hub_background_removed"
         | "social_needs_reconnect"
+        | "connected_verification_corrected"
+        | "connected_verification_restored"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -5689,6 +5734,8 @@ export const Constants = {
         "rating_unhidden",
         "campaign_attachment_removed",
         "hub_background_removed",
+        "connected_verification_corrected",
+        "connected_verification_restored",
       ],
       notification_kind: [
         "application_received",
@@ -5755,6 +5802,8 @@ export const Constants = {
         "rate_request_lapsed",
         "hub_background_removed",
         "social_needs_reconnect",
+        "connected_verification_corrected",
+        "connected_verification_restored",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [

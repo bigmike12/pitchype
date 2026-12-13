@@ -158,6 +158,8 @@ test("missing facts never show 'undefined'", () => {
     "rating_reply",
     "rating_hidden",
     "social_needs_reconnect",
+    "connected_verification_corrected",
+    "connected_verification_restored",
   ]) {
     const d = describeNotification(row(kind));
     assert.ok(d, kind);
@@ -664,6 +666,35 @@ test("a taken-down sample and a removed cover say why, and link to the editor", 
   assert.equal(background?.title, "We removed your page background");
   assert.equal(background?.body, "Shows a phone number");
   assert.equal(background?.href, "/my-page#hub-look");
+});
+
+test("a corrected connected verification names the platform, says why and links to the platforms tab", () => {
+  const corrected = describeNotification(
+    row("connected_verification_corrected", {
+      platform: "instagram",
+      handle: "ada",
+      note: "Account belongs to someone else",
+    }),
+  );
+  assert.equal(
+    corrected?.title,
+    "We removed the verified badge from your Instagram handle",
+  );
+  assert.equal(corrected?.body, "Account belongs to someone else");
+  assert.equal(corrected?.href, "/profile#platforms");
+  const restored = describeNotification(
+    row("connected_verification_restored", {
+      platform: "youtube",
+      handle: "ada",
+      note: "It was theirs",
+    }),
+  );
+  assert.equal(
+    restored?.title,
+    "You can verify your YouTube handle by connecting again",
+  );
+  assert.equal(restored?.body, "It was theirs");
+  assert.equal(restored?.href, "/profile#platforms");
 });
 
 test("a removed attachment names the campaign, says why, and links to it", () => {

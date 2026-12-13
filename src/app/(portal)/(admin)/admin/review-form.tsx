@@ -18,11 +18,17 @@ export function ReviewForm({
   requestId,
   platform,
   movesBadge,
+  heldByConnection = false,
 }: {
   requestId: string;
   platform: Platform;
   /** Another account holds this handle's badge; verifying moves it here. */
   movesBadge: boolean;
+  /**
+   * Another account holds it because it connected the account: the database
+   * refuses an approval, so the button isn't offered. Rejecting still is.
+   */
+  heldByConnection?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<ReviewState, FormData>(
     reviewVerificationAction,
@@ -59,10 +65,17 @@ export function ReviewForm({
       />
       <FormMessage status={state.status} message={state.message} />
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" name="decision" value="verify" disabled={pending}>
-          {movesBadge
-            ? "Verify and move the badge here"
-            : "Code is there: verify"}
+        <Button
+          type="submit"
+          name="decision"
+          value="verify"
+          disabled={pending || heldByConnection}
+        >
+          {heldByConnection
+            ? "Held by a connected account"
+            : movesBadge
+              ? "Verify and move the badge here"
+              : "Code is there: verify"}
         </Button>
         <Button
           type="submit"

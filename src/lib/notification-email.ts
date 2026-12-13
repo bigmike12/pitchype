@@ -79,6 +79,8 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   portfolio_sample_hidden: "always",
   cover_removed: "always",
   hub_background_removed: "always",
+  connected_verification_corrected: "always",
+  connected_verification_restored: "always",
   campaign_attachment_removed: "always",
   profile_restored: "always",
   appeal_answered: "always",
