@@ -1043,8 +1043,19 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       affiliate table is added.
 - [ ] Write down why `cray-payments` was left unmerged (the branch is on the
       remote); nothing is deleted.
-- [ ] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
-      shown on profiles (own design).
+- [x] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
+      shown on profiles (own design). Built 2026-12-13.
+- [ ] Owner browser check of clicks per 1,000 followers at 390px: the
+      business creator page, an applicant card and the admin verified-platforms
+      list, each in the three states (figure, "Not enough hires yet", "Not
+      enough followers yet").
+- [ ] Apply migration `20261213100000` to hosted before this code deploys: the
+      business creator and applications pages read `creator_click_rates()`, and
+      without it they throw (as ratings would). Making the figure fail soft
+      if the function errors is an option.
+- [ ] The minimums for clicks per 1,000 followers (3 hires, 1,000 followers)
+      live in the migration and in `src/lib/click-rate.ts`; change them
+      together.
 - [ ] Browser check of the creator's recheck flow, which wasn't exercised in
       a browser: press "Request a recheck", see the open and too-soon states,
       answer it as an admin, see the bell notice, check at 390px, and check

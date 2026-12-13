@@ -1,6 +1,6 @@
 # Clicks per 1,000 followers (piece 4 of the audience check)
 
-Date: 2026-12-13. Status: approved by the owner 2026-12-13; plan next. Builds on the audience check (`docs/superpowers/specs/2026-11-27-audience-check-design.md`), the connected accounts (`docs/superpowers/specs/2026-12-12-youtube-connect-design.md`) and pay per click (`docs/superpowers/specs/2026-11-18-pay-per-click-design.md`).
+Date: 2026-12-13. Status: built 2026-12-13. Two deviations: the gate is the no-argument `viewer_sees_creator_details()` (not `(creator)`), and clicks are counted from `tracked_links.billable_clicks` of settled, started hires rather than `link_clicks` rows. Builds on the audience check (`docs/superpowers/specs/2026-11-27-audience-check-design.md`), the connected accounts (`docs/superpowers/specs/2026-12-12-youtube-connect-design.md`) and pay per click (`docs/superpowers/specs/2026-11-18-pay-per-click-design.md`).
 
 ## Intent
 
