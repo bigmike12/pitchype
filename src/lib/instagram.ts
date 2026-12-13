@@ -27,7 +27,8 @@
 //     /me?fields=user_id,username,account_type,followers_count
 //       (account_type: Business or Media_Creator per the docs; compared
 //       case-insensitively by callers, returned as sent here)
-//     /me/media?fields=id,permalink,shortcode,media_product_type,timestamp
+//     /me/media?fields=id,permalink,media_type,timestamp (a Reel is a
+//       /reel/ permalink; media_product_type is not requested, see below)
 //     /<media id>/insights?metric=views,likes,comments,shares
 //       Answer {data: [{name, period: "lifetime", values: [{value}]}]}.
 //       Unavailable metrics are absent or the data set is empty, never 0.
@@ -45,8 +46,9 @@
 //     hours old; it reads as unknown.
 //   - The /me/media edge's field list and paging; the docs page covers only
 //     the media node. `media_product_type` is documented as Facebook Login
-//     only; if absent, a media is not a Reel here (so it is never counted:
-//     fewer posts, never a false flag).
+//     only, so it is not requested (an unsupported field rejects the whole
+//     call with (#100)); `shortcode` is not requested either. A Reel is
+//     recognised by its /reel/ permalink (or the field, if ever returned).
 //   - The `account_type` spelling (BUSINESS, MEDIA_CREATOR, or mixed case).
 //   - Any revoke endpoint: none found, so revokeAccess is a no-op and the
 //     disconnect action deletes the stored token.
@@ -334,27 +336,31 @@ export async function listMedia(
 ): Promise<InstagramMedia[]> {
   const body = ok(
     await get(accessToken, "/me/media", {
-      fields: "id,permalink,shortcode,media_product_type,timestamp",
+      fields: "id,permalink,media_type,timestamp",
       limit: String(options.limit),
     }),
   );
   if (!Array.isArray(body.data)) fail("unknown");
-  const media = body.data.map((item): InstagramMedia => {
+  const media: InstagramMedia[] = [];
+  for (const item of body.data) {
     const row = asObject(item);
     const id = text(row?.id);
     const permalink = text(row?.permalink);
     const timestamp = text(row?.timestamp);
-    if (id === null || permalink === null || timestamp === null) fail("unknown");
+    // A malformed item is skipped, not a reason to lose the whole list.
+    if (id === null || permalink === null || timestamp === null) continue;
     const publishedAt = new Date(timestamp);
-    if (Number.isNaN(publishedAt.getTime())) fail("unknown");
-    return {
+    if (Number.isNaN(publishedAt.getTime())) continue;
+    media.push({
       id,
       permalink,
-      shortcode: text(row?.shortcode) ?? instagramShortcode(permalink),
-      isReel: row?.media_product_type === "REELS",
+      shortcode: instagramShortcode(permalink),
+      isReel:
+        row?.media_product_type === "REELS" ||
+        /^https?:\/\/(www\.)?instagram\.com\/reel\//.test(permalink),
       publishedAt,
-    };
-  });
+    });
+  }
   return media.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
 }
 
@@ -384,7 +390,10 @@ export async function fetchInsights(
       continue;
     }
     const data = answer.body?.data;
-    if (!Array.isArray(data)) fail("unknown", answer.status);
+    if (!Array.isArray(data)) {
+      result.set(id, null);
+      continue;
+    }
     const figures: InstagramInsights = {
       views: null,
       likes: null,

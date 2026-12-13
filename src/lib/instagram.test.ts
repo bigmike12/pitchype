@@ -81,6 +81,7 @@ describe("tokens", () => {
     assert.equal(second.origin + second.pathname, "https://graph.instagram.com/access_token");
     assert.equal(second.searchParams.get("grant_type"), "ig_exchange_token");
     assert.equal(second.searchParams.get("access_token"), SHORT);
+    assert.equal((calls[1].init.headers as Record<string, string> | undefined)?.Authorization, undefined);
     assert.equal(t.accessToken, LONG);
     assert.equal(t.refreshToken, LONG);
     assert.equal(t.accessExpiresAt.getTime(), t.refreshExpiresAt.getTime());
@@ -163,7 +164,7 @@ describe("fetchAccount", () => {
 });
 
 describe("listMedia", () => {
-  it("marks reels, extracts shortcodes, sorts newest first", async () => {
+  it("marks reels by permalink, extracts shortcodes, sorts newest first", async () => {
     stubEach([
       {
         body: {
@@ -171,16 +172,22 @@ describe("listMedia", () => {
             { id: "1", permalink: "https://www.instagram.com/p/AAA/", media_product_type: "FEED", timestamp: "2026-12-01T10:00:00+0000" },
             { id: "2", permalink: "https://www.instagram.com/reel/BBB/", media_product_type: "REELS", timestamp: "2026-12-05T10:00:00+0000" },
             { id: "3", permalink: "https://www.instagram.com/reel/CCC/", timestamp: "2026-12-03T10:00:00+0000" },
+            { id: "4", permalink: "https://www.instagram.com/p/DDD/", timestamp: "2026-12-02T10:00:00+0000" },
+            { id: "5", timestamp: "2026-12-02T10:00:00+0000" },
+            { id: "6", permalink: "https://www.instagram.com/p/EEE/", timestamp: "nope" },
           ],
         },
       },
     ]);
     const m = await listMedia(LONG, { limit: 10 });
-    assert.deepEqual(m.map((x) => x.id), ["2", "3", "1"]);
-    assert.deepEqual(m.map((x) => x.isReel), [true, false, false]);
+    assert.deepEqual(m.map((x) => x.id), ["2", "3", "4", "1"]);
+    assert.deepEqual(m.map((x) => x.isReel), [true, true, false, false]);
     assert.equal(m[0].shortcode, "BBB");
     assert.equal(m[0].publishedAt.toISOString(), "2026-12-05T10:00:00.000Z");
-    assert.equal(new URL(calls[0].url).searchParams.get("limit"), "10");
+    const u = new URL(calls[0].url);
+    assert.equal(u.searchParams.get("limit"), "10");
+    assert.ok(!u.searchParams.get("fields")!.includes("shortcode"));
+    assert.ok(!u.searchParams.get("fields")!.includes("media_product_type"));
   });
 });
 
@@ -198,6 +205,16 @@ describe("fetchInsights", () => {
     assert.equal(r.get("c"), null);
     assert.equal(r.get("d"), null);
     assert.ok(!calls[0].url.includes("impressions"));
+  });
+  it("maps a body without a data array to null", async () => {
+    stubEach([{ body: { nope: true } }]);
+    assert.equal((await fetchInsights(LONG, ["a"])).get("a"), null);
+  });
+  it("throws on an outage or rate limit", async () => {
+    stubEach([{ status: 503 }]);
+    assert.equal(await code(fetchInsights(LONG, ["a"])), "unavailable");
+    stubEach([{ status: 400, body: { error: { code: 17, message: "x" } } }]);
+    assert.equal(await code(fetchInsights(LONG, ["a"])), "rate_limited");
   });
   it("still fails on a refused token", async () => {
     stubEach([{ status: 400, body: { error: { code: 190, message: "x" } } }]);
