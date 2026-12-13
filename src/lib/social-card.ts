@@ -90,6 +90,8 @@ function connectFailures(
         ? "YouTube needs permission to read your channel. Connect again and allow it."
         : "TikTok needs permission to share your profile name. Connect again and allow it.",
     account_mismatch: `That ${platform === "youtube" ? "YouTube channel" : "TikTok account"} doesn’t match the handle on your profile. Check both match, then try again.`,
+    account_type_unsupported:
+      "Instagram only lets us read Business and Creator accounts. Switch your account to one of those in Instagram, then try again.",
     handle_taken: refusalText("handle_verified_elsewhere"),
     elsewhere: refusalText("account_connected_elsewhere"),
     failed: `We couldn’t connect ${name}. Please try again.`,

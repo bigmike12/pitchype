@@ -51,6 +51,7 @@ export type ConnectFailure =
   | "declined"
   | "missing_scope"
   | "account_mismatch"
+  | "account_type_unsupported"
   | "handle_taken"
   | "elsewhere"
   | "failed";
