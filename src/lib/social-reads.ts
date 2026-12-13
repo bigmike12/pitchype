@@ -12,6 +12,10 @@
 //     (record_connected_audience_check()). It also refuses to let a read with
 //     too few posts replace a low-views flag.
 //   - At most one read a day, counted only when a check was written.
+//   - An Instagram read counts only Reels whose views Instagram gave. When
+//     fewer than half of the Reels asked about have views, nothing is written:
+//     the median of a skewed few could set or clear a flag wrongly. The trade-off
+//     is that a creator whose Reels often hide insights is not read that day.
 //   - Nothing here touches money.
 //
 // Logs carry a step and a code, never a token or anything the platform sent.
@@ -543,9 +547,9 @@ export async function readInstagramAudience(
   if (!sameHandle(username, connectedHandle)) {
     return failed("not_verified");
   }
-  // Reels were found but none shows views: that is Instagram not giving us the
-  // figure, not a creator with no views.
-  if (figures.asked > 0 && figures.views.length === 0) {
+  // Instagram gave views for under half of the Reels: not a creator with few
+  // views, but figures we can't trust the median of.
+  if (figures.views.length * 2 < figures.asked) {
     console.error("instagram read failed: insights", "views_unavailable");
     return failed("unavailable");
   }

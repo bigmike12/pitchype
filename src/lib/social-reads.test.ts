@@ -1053,6 +1053,31 @@ describe("readInstagramAudience", () => {
     assert.ok(logged[0].includes("instagram read failed"));
   });
 
+  // A read that lost many Reels' views would set the median on a skewed few.
+  for (const [asked, usable, writes] of [
+    [10, 4, false],
+    [10, 5, true],
+    [3, 2, true],
+    [3, 1, false],
+  ] as const) {
+    it(`${writes ? "writes" : "refuses"} a read with ${usable} of ${asked} Reels' views`, async () => {
+      const media = Array.from({ length: asked }, (_, i) => igMedia(i + 1));
+      const { result, written, calls } = await runIg({
+        media,
+        views: Object.fromEntries(
+          media.map((m, i) => [m.id, i < usable ? (i + 1) * 10 : null]),
+        ),
+      });
+      if (writes) {
+        assert.equal(result.ok, true);
+        assert.equal((written[0][4] as number[]).length, usable);
+      } else {
+        assert.deepEqual(result, failed("unavailable"));
+        assert.ok(noWrite(calls));
+      }
+    });
+  }
+
   it("caps a view count at what the column holds", async () => {
     const { written } = await runIg({
       media: [igMedia(1)],
@@ -1175,7 +1200,7 @@ describe("readInstagramAudience", () => {
     }
   }
 
-  it("asks the creator to reconnect when the insights call is not permitted", async () => {
+  it("asks the creator to reconnect when every Reel's insights are not permitted", async () => {
     const { result, calls } = await runIg({
       errors: [null, null, new InstagramError("denied", "permission", 400)],
     });

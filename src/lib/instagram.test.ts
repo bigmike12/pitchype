@@ -247,14 +247,39 @@ describe("fetchInsights", () => {
     stubEach([{ status: 400, body: { error: { code: 190, message: "x" } } }]);
     assert.equal(await code(fetchInsights(LONG, ["a"])), "refused");
   });
-  it("fails with permission when the connection may not read insights", async () => {
+  it("maps a permission error on one media to null and goes on", async () => {
+    // Meta can say "Not enough viewers" (#10) for a single low-view Reel.
+    stubEach([
+      { status: 403, body: { error: { code: 10, message: "x" } } },
+      { body: { data: [{ name: "views", values: [{ value: 9 }] }] } },
+      { status: 400, body: { error: { code: 230, message: "x" } } },
+    ]);
+    const r = await fetchInsights(LONG, ["a", "b", "c"]);
+    assert.equal(r.get("a"), null);
+    assert.deepEqual(r.get("b"), { views: 9, likes: null, comments: null, shares: null });
+    assert.equal(r.get("c"), null);
+  });
+  it("fails with permission only when every media was refused", async () => {
     for (const graphCode of [10, 200, 230, 299]) {
-      stubEach([{ status: 403, body: { error: { code: graphCode, message: "x" } } }]);
-      assert.equal(await code(fetchInsights(LONG, ["a"])), "permission");
+      stubEach([
+        { status: 403, body: { error: { code: graphCode, message: "x" } } },
+        { status: 403, body: { error: { code: graphCode, message: "x" } } },
+      ]);
+      assert.equal(await code(fetchInsights(LONG, ["a", "b"])), "permission");
     }
     // Neighbouring codes are not permission errors.
     stubEach([{ status: 400, body: { error: { code: 300, message: "x" } } }]);
     assert.equal((await fetchInsights(LONG, ["a"])).get("a"), null);
+  });
+  it("asks for nothing and fails nothing when no media is given", async () => {
+    assert.equal((await fetchInsights(LONG, [])).size, 0);
+  });
+  it("still stops at a token error after a permission error", async () => {
+    stubEach([
+      { status: 403, body: { error: { code: 10, message: "x" } } },
+      { status: 400, body: { error: { code: 190, message: "x" } } },
+    ]);
+    assert.equal(await code(fetchInsights(LONG, ["a", "b"])), "refused");
   });
 });
 

@@ -386,12 +386,18 @@ export type InstagramInsights = {
   shares: number | null;
 };
 
-/** One call per media. A media whose insights can't be had maps to null. */
+/**
+ * One call per media. A media whose insights can't be had maps to null,
+ * including one Meta won't show insights for ("Not enough viewers", code 10).
+ * Only when every media is refused is that a permission error: the connection
+ * itself can't read insights.
+ */
 export async function fetchInsights(
   accessToken: string,
   mediaIds: string[],
 ): Promise<Map<string, InstagramInsights | null>> {
   const result = new Map<string, InstagramInsights | null>();
+  let denied = 0;
   for (const id of mediaIds) {
     const answer = await get(accessToken, `/${encodeURIComponent(id)}/insights`, {
       metric: "views,likes,comments,shares",
@@ -400,7 +406,8 @@ export async function fetchInsights(
       // Token, rate and outage problems stop the run; anything else is just
       // "no insights for this one".
       const code = errorCode(answer);
-      if (code !== "unknown") fail(code, answer.status);
+      if (code === "permission") denied += 1;
+      else if (code !== "unknown") fail(code, answer.status);
       result.set(id, null);
       continue;
     }
@@ -432,5 +439,6 @@ export async function fetchInsights(
     }
     result.set(id, any ? figures : null);
   }
+  if (mediaIds.length > 0 && denied === mediaIds.length) fail("permission");
   return result;
 }

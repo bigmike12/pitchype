@@ -186,8 +186,8 @@ export async function requestAudienceRecheckAction(
     logFailure("audience recheck", error);
     return { status: "error", message: SAVE_FAILED };
   }
-  // A connected TikTok, YouTube or Instagram account is read at once, which answers the
-  // request. If it can't be, the request stays open for an admin.
+  // A connected account is read at once, which answers the request. If it
+  // can't be, the request stays open for an admin.
   const answered =
     isSocialPlatform(platform) &&
     (await readAudienceQuietly(user.id, platform, { ignoreDailyLimit: true }));
