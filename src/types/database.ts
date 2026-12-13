@@ -4024,6 +4024,16 @@ export type Database = {
         Args: { campaign: string; engagement: string; started: string }
         Returns: undefined
       }
+      creator_click_rates: {
+        Args: { creators: string[] }
+        Returns: {
+          clicks: number
+          followers: number
+          hires: number
+          rate_tenths: number
+          user_id: string
+        }[]
+      }
       creator_completed_jobs: { Args: { creator: string }; Returns: number }
       creator_media_keys: {
         Args: { creators: string[] }
