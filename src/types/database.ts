@@ -4030,7 +4030,7 @@ export type Database = {
           clicks: number
           followers: number
           hires: number
-          rate_tenths: number
+          rate_tenths: number | null
           user_id: string
         }[]
       }
