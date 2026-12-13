@@ -1,7 +1,7 @@
 // How each creator on a fixed-price campaign is doing: their latest figures,
 // what they cost, and the CSV with everything else. A stacked list on a phone
 // and a table from 640px. Figures are the creator's own readings unless marked
-// connected (read from their TikTok or YouTube account), and the words say
+// connected (read from their TikTok, YouTube or Instagram account), and the words say
 // which.
 
 import { Download } from "lucide-react";
@@ -40,10 +40,13 @@ const rowCount = (row: ResultRow, key: MetricKey) =>
   row.hiddenCounts.includes(key) ? "Not shared" : count(row.figures[key]);
 const cost = (kobo: number | null) => (kobo === null ? "–" : formatNaira(kobo));
 
-/** "TikTok", "YouTube" or "TikTok and YouTube", for the platforms in use. */
+/** "TikTok and YouTube" and the like, for the platforms in use. */
 function platformsIn(rows: ResultRow[]): string {
-  const used = (["tiktok", "youtube"] as const).filter((platform) =>
-    rows.some((row) => row.connectedPosts.some((p) => p.platform === platform)),
+  const used = (["tiktok", "youtube", "instagram"] as const).filter(
+    (platform) =>
+      rows.some((row) =>
+        row.connectedPosts.some((p) => p.platform === platform),
+      ),
   );
   return used.map((platform) => PLATFORM_RULES[platform].label).join(" and ");
 }
@@ -68,7 +71,8 @@ function detail(row: ResultRow): string {
 }
 
 function ConnectedPosts({ posts, now }: { posts: PostReading[]; now: Date }) {
-  // Each platform numbers its own posts: "TikTok post 1", "YouTube video 1".
+  // Each platform numbers its own posts: "TikTok post 1", "YouTube video 1",
+  // "Instagram post 1".
   const seen: Record<SocialPlatform, number> = {
     tiktok: 0,
     youtube: 0,
@@ -78,10 +82,8 @@ function ConnectedPosts({ posts, now }: { posts: PostReading[]; now: Date }) {
     <ul className="mt-2 space-y-1.5 text-[0.8125rem]">
       {posts.map((post) => {
         const number = ++seen[post.platform];
-        const name =
-          post.platform === "tiktok"
-            ? `TikTok post ${number}`
-            : `YouTube video ${number}`;
+        const label = PLATFORM_RULES[post.platform].label;
+        const name = `${label} ${post.platform === "youtube" ? "video" : "post"} ${number}`;
         // YouTube has no share count, so there is nothing to say about one.
         const columns = COLUMNS.filter(
           ({ key }) => !(post.platform === "youtube" && key === "shares"),

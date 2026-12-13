@@ -54,7 +54,11 @@ import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
 import { expectsReading, postReadLine } from "@/lib/post-readings";
 import { CONTACT_EMAIL } from "@/lib/site";
-import { isTikTokLink, isYoutubeLink } from "@/lib/social-links";
+import {
+  isInstagramLink,
+  isTikTokLink,
+  isYoutubeLink,
+} from "@/lib/social-links";
 
 import {
   deleteHireRatingAction,
@@ -141,14 +145,19 @@ async function Job({ params }: { params: Params }) {
     ? await listCheckpointEvents(engagement.id)
     : [];
   const now = new Date();
-  // Under each TikTok or YouTube link sent in: whether it was read from their
+  // Under each TikTok, YouTube or Instagram link sent in: whether it was read from their
   // account.
   const sentLinks = [
     ...rounds.flatMap((round) => round.links),
     ...checkpointRows.flatMap((row) => row.evidence.flatMap((e) => e.links)),
   ];
   const linkNotes: Record<string, string> = {};
-  if (sentLinks.some((link) => isTikTokLink(link) || isYoutubeLink(link))) {
+  if (
+    sentLinks.some(
+      (link) =>
+        isTikTokLink(link) || isYoutubeLink(link) || isInstagramLink(link),
+    )
+  ) {
     const [figures, connections] = await Promise.all([
       hirePostFigures([engagement.id]),
       ownSocialConnections(),
@@ -156,12 +165,17 @@ async function Job({ params }: { params: Params }) {
     const expected = {
       tiktok: expectsReading("tiktok", engagement.status, connections),
       youtube: expectsReading("youtube", engagement.status, connections),
+      instagram: expectsReading("instagram", engagement.status, connections),
     };
     for (const link of sentLinks) {
       const line = postReadLine(
         link,
         figures.get(engagement.id) ?? [],
-        isYoutubeLink(link) ? expected.youtube : expected.tiktok,
+        isYoutubeLink(link)
+          ? expected.youtube
+          : isInstagramLink(link)
+            ? expected.instagram
+            : expected.tiktok,
         now,
       );
       if (line) linkNotes[link] = line;

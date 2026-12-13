@@ -628,6 +628,152 @@ test("a count one connected platform hides is left out of the row when another p
   assert.equal(line.split(",")[header.split(",").indexOf("Likes")], "");
 });
 
+// Instagram ----------------------------------------------------------------
+
+const igLink = (code: string, kind = "reel") =>
+  `https://www.instagram.com/${kind}/${code}/`;
+const IG1 = "C1aaaaaaaaa";
+const IG2 = "C2bbbbbbbbb";
+
+const igReading = (
+  postId: string,
+  views: number,
+  over: Partial<PaidHire["connected"][number]> = {},
+): PaidHire["connected"][number] => ({
+  platform: "instagram",
+  postId,
+  url: igLink(postId),
+  views,
+  likes: 30,
+  comments: 4,
+  shares: 2,
+  readAt: "2026-12-10T09:00:00Z",
+  ...over,
+});
+
+const igReport = (links = [igLink(IG1), igLink(IG2)]) =>
+  report(
+    "2026-12-08",
+    [{ platform: "Instagram", views: 9999, likes: 99, comments: 9, shares: 7 }],
+    links,
+  );
+
+test("two Instagram links with one unread keep the self-reported figures", () => {
+  const [row] = campaignResults([
+    hire({ reports: [igReport()], connected: [igReading(IG1, 1000)] }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 9999,
+    likes: 99,
+    comments: 9,
+    shares: 7,
+  });
+  assert.equal(row.source, "self-reported");
+  assert.equal(row.connectedPosts.length, 1);
+  assert.deepEqual(row.partlyRead, ["instagram"]);
+});
+
+test("two Instagram links both read replace the self-reported figures", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [igReport()],
+      connected: [igReading(IG1, 1000), igReading(IG2, 400)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 1400,
+    likes: 60,
+    comments: 8,
+    shares: 4,
+  });
+  assert.equal(row.source, "connected");
+  assert.deepEqual(row.partlyRead, []);
+  assert.deepEqual(row.hiddenCounts, []);
+  assert.equal(row.asOf, "2026-12-10");
+});
+
+test("a /p/ and a /reel/ link to one shortcode are one post", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [igReport([igLink(IG1, "p"), igLink(IG1, "reel")])],
+      connected: [igReading(IG1, 1000)],
+    }),
+  ]).rows;
+  assert.equal(row.connectedPosts.length, 1);
+  assert.equal(row.figures.views, 1000);
+  assert.equal(row.source, "connected");
+});
+
+test("Instagram shares that are null make the count Not shared and the total at least", () => {
+  const results = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [igLink(IG1)])],
+      connected: [igReading(IG1, 1000, { shares: null })],
+    }),
+    hire({
+      engagementId: "e2",
+      reports: [report("2026-12-08", [{ platform: "x", shares: 5 }])],
+    }),
+  ]);
+  const first = results.rows.find((r) => r.engagementId === "e1")!;
+  assert.deepEqual(first.hiddenCounts, ["shares"]);
+  assert.equal(first.figures.shares, undefined);
+  assert.equal(first.figures.views, 1000);
+  assert.deepEqual(results.totals.partial, ["shares"]);
+  assert.equal(showsAtLeastNote(results), true);
+});
+
+test("Instagram likes and comments that are null are hidden too", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [igLink(IG1)])],
+      connected: [igReading(IG1, 1000, { likes: null, comments: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.hiddenCounts, ["likes", "comments"]);
+  assert.deepEqual(row.figures, { views: 1000, shares: 2 });
+});
+
+test("a link that only looks like Instagram is not read", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "instagram", views: 700 }],
+          [`https://instagram.com.evil.test/reel/${IG1}/`],
+        ),
+      ],
+      connected: [igReading(IG1, 5000)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 700 });
+  assert.deepEqual(row.connectedPosts, []);
+});
+
+test("a hire with TikTok and Instagram links is judged per platform and count", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [
+            { platform: "TikTok", views: 700, likes: 70 },
+            { platform: "Instagram", views: 500, likes: 50 },
+          ],
+          [video("1"), igLink(IG1)],
+        ),
+      ],
+      // Both fully read; Instagram hides shares and none were self-reported.
+      connected: [reading("1", 1000), igReading(IG1, 300, { shares: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.hiddenCounts, ["shares"]);
+  // TikTok's shares alone would read as the whole, so none are shown.
+  assert.deepEqual(row.figures, { views: 1300, likes: 50, comments: 7 });
+  assert.equal(row.source, "connected");
+});
+
 test("the totals and the 'At least' note show only for more than one creator with figures", () => {
   const partial = {
     figures: {},

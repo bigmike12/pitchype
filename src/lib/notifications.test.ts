@@ -1201,6 +1201,19 @@ test("a YouTube connection that needs reconnecting names YouTube", () => {
   assert.equal(d?.href, "/profile#platforms");
 });
 
+test("an Instagram connection that needs reconnecting names Instagram", () => {
+  const d = describeNotification(
+    row("social_needs_reconnect", { platform: "instagram" }),
+    "influencer",
+  );
+  assert.equal(d?.title, "Your Instagram connection needs you");
+  assert.equal(
+    d?.body,
+    "Reconnect Instagram to keep your figures up to date. Your campaigns and applications are not affected.",
+  );
+  assert.equal(d?.href, "/profile#platforms");
+});
+
 test("a reconnect notice with no or an unknown platform reads as TikTok", () => {
   for (const facts of [{}, { platform: "myspace" }]) {
     const d = describeNotification(

@@ -659,7 +659,9 @@ export function platformLabel(value: unknown): string {
  * can be connected carry no platform, and TikTok was the only one then.
  */
 export function connectedPlatformLabel(value: unknown): string {
-  return value === "youtube" ? "YouTube" : "TikTok";
+  return value === "youtube" || value === "instagram"
+    ? PLATFORM_RULES[value].label
+    : "TikTok";
 }
 
 /**

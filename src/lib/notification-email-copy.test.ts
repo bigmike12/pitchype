@@ -538,6 +538,17 @@ test("a reconnect email names the platform in the facts, TikTok if none", () => 
   assert.match(all(youtube), /We can no longer read your YouTube account\./);
   assert.match(all(youtube), /Reconnect YouTube to keep your figures/);
   assert.doesNotMatch(all(youtube), /TikTok/);
+  const instagram = describeEmail(
+    row("social_needs_reconnect", { platform: "instagram" }),
+    "influencer",
+  )!;
+  assert.equal(instagram.subject, "Your Instagram connection needs you");
+  assert.equal(instagram.button, "Reconnect Instagram");
+  assert.match(
+    all(instagram),
+    /We can no longer read your Instagram account\./,
+  );
+  assert.doesNotMatch(all(instagram), /TikTok/);
   for (const facts of [{}, { platform: "myspace" }]) {
     const copy = describeEmail(
       row("social_needs_reconnect", facts),

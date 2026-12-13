@@ -2,7 +2,7 @@
 // (checkpoint evidence and final submissions), and the same as CSV. Figures are
 // the creator's own readings of a platform's analytics on a day, so a later
 // reading replaces an earlier one; they are never added together. Where every
-// TikTok (or YouTube) link on a hire was read from the creator's connected
+// TikTok, YouTube or Instagram link on a hire was read from the creator's connected
 // account, those readings stand in for the views, likes, comments and shares
 // they reported on that platform, count by count: a count replaces the
 // self-reported one only when every video has it. Self-reported figures are
@@ -19,6 +19,8 @@ import { koboToNairaString, textCell } from "./ledger-csv.ts";
 import { submittedReadings, type PostReading } from "./post-readings.ts";
 import type { SocialPlatform } from "./social-rows.ts";
 import {
+  instagramShortcode,
+  isInstagramLink,
   isTikTokLink,
   isYoutubeLink,
   tiktokVideoId,
@@ -138,7 +140,11 @@ function latestReported(reports: PaidHire["reports"]) {
 // What a connected read gives; every other figure stays self-reported.
 const CONNECTED_KEYS = ["views", "likes", "comments", "shares"] as const;
 
-const CONNECTED_PLATFORMS: SocialPlatform[] = ["tiktok", "youtube"];
+const CONNECTED_PLATFORMS: SocialPlatform[] = [
+  "tiktok",
+  "youtube",
+  "instagram",
+];
 
 // Counts a platform doesn't have at all, so a null there hides nothing.
 const NO_SUCH_COUNT: Record<SocialPlatform, MetricKey[]> = {
@@ -147,12 +153,24 @@ const NO_SUCH_COUNT: Record<SocialPlatform, MetricKey[]> = {
   instagram: [],
 };
 
+const IS_LINK: Record<SocialPlatform, (link: string) => boolean> = {
+  tiktok: isTikTokLink,
+  youtube: isYoutubeLink,
+  instagram: isInstagramLink,
+};
+
+const POST_ID: Record<SocialPlatform, (link: string) => string | null> = {
+  tiktok: tiktokVideoId,
+  youtube: youtubeVideoId,
+  instagram: instagramShortcode,
+};
+
 function platformLinks(platform: SocialPlatform, links: string[]): string[] {
-  return links.filter(platform === "tiktok" ? isTikTokLink : isYoutubeLink);
+  return links.filter(IS_LINK[platform]);
 }
 
 const videoId = (platform: SocialPlatform, link: string) =>
-  platform === "tiktok" ? tiktokVideoId(link) : youtubeVideoId(link);
+  POST_ID[platform](link);
 
 /** True when there is a link on `platform` and every one of them was read. */
 export function allRead(
