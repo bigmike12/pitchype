@@ -558,7 +558,7 @@ describe("connectedAccessToken (instagram)", () => {
       assert.match(logged[0], new RegExp(`instagram.*${code}`));
     });
 
-    it(`marks nothing and is unavailable when ${code} comes after expiry`, async () => {
+    it(`marks refresh_expired without refreshing again when ${code} comes after the token expired`, async () => {
       const { deps, calls } = fakes({
         reads: [stored(days(-1))],
         refresh: PLATFORMS.instagram(code),

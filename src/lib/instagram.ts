@@ -50,6 +50,9 @@
 //     only, so it is not requested (an unsupported field rejects the whole
 //     call with (#100)); `shortcode` is not requested either. A Reel is
 //     recognised by its /reel/ permalink (or the field, if ever returned).
+//   - Whether `user_id` is always returned by /me; the connection's external
+//     id is `user_id ?? id`, so if it is omitted the same account would be
+//     stored under another id.
 //   - The `account_type` spelling (BUSINESS, MEDIA_CREATOR, or mixed case).
 //   - Any revoke endpoint: none found, so revokeAccess is a no-op and the
 //     disconnect action deletes the stored token.
@@ -353,9 +356,11 @@ export function instagramShortcode(permalink: string): string | null {
 
 /**
  * Newest first. `complete` says the list is every post the account has: Graph
- * returned fewer than `limit` items and none was skipped as malformed. It is
- * judged on what Graph returned, not on what is left after skipping, so a
- * full page with one bad item is still not complete.
+ * returned fewer than `limit` items, none was skipped as malformed and none
+ * has a permalink we can't read a shortcode from (that item stays in `media`,
+ * but a link matched against the list could be wrongly missed). It is judged
+ * on what Graph returned, not on what is left after skipping, so a full page
+ * with one bad item is still not complete.
  */
 export async function listMedia(
   accessToken: string,
@@ -390,7 +395,10 @@ export async function listMedia(
   }
   return {
     media: media.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime()),
-    complete: body.data.length < options.limit && media.length === body.data.length,
+    complete:
+      body.data.length < options.limit &&
+      media.length === body.data.length &&
+      media.every((m) => m.shortcode !== null),
   };
 }
 

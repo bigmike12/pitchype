@@ -1095,8 +1095,8 @@ professional account; none can be settled by reading docs):
 - [ ] **You:** look at the Instagram card at 390px on `/profile#platforms`
       with all three platforms configured: three stacked cards in every state
       (not connected, connected with Update figures and Disconnect, needs
-      reconnect, unverified after a rename with its Instagram line and
-      Reconnect link, removed handle); the longest Instagram notices
+      reconnect, unverified after changing the profile handle, with its
+      Instagram line and Reconnect link, removed handle); the longest Instagram notices
       (unsupported account, missing permission) wrapping; a TikTok-only
       creator seeing no Instagram card and unchanged TikTok and YouTube
       cards; a screen reader reading "Update figures Instagram" and
@@ -1112,6 +1112,19 @@ professional account; none can be settled by reading docs):
       reads Connected until the next read marks `needs_reconnect`
       (`refresh_expired`). Consider a daily job (or a check on the card) if
       idle connections matter.
+- [ ] A Graph per-user rate-limit code (e.g. 17) is read as `rate_limited`,
+      which stops Instagram reads for every creator for the rest of the run.
+      Confirm the codes and consider splitting a per-user limit from an
+      app-wide one.
+- [ ] A submitted link of the profile-scoped form
+      `instagram.com/<user>/reel/<code>` isn't recognised by `social-links.ts`,
+      so it is simply not read (never recorded as a miss).
+- [ ] The Instagram connection's external id is `user_id ?? id`: if Meta omits
+      `user_id` the same account would be stored under another id. Confirm
+      against a real `/me` answer.
+- [ ] A per-Reel Graph code 10 ("not enough viewers", unconfirmed) on every
+      Reel reads as `missing_scope` ("reconnect"), which reconnecting can't
+      fix. If the first live read shows this, split it out.
 - [ ] Small things from the Instagram build: media items Graph returns
       malformed are skipped silently (no log or count); a creator with exactly
       50 posts always reads as possibly cut short, so a deleted post keeps

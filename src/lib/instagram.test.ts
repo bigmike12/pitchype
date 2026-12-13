@@ -251,6 +251,20 @@ describe("listMedia completeness", () => {
     const { media, complete } = await listMedia(LONG, { limit: 5 });
     assert.deepEqual([media.length, complete], [2, false]);
   });
+
+  it("is not complete when a short page had a permalink with no readable shortcode", async () => {
+    // A profile-scoped permalink: the item is kept, but a link matched against
+    // this list could be wrongly missed, so the list is not complete.
+    const unreadable = {
+      id: "u",
+      permalink: "https://www.instagram.com/someone/reel/CODE/",
+      timestamp: "2026-12-01T10:00:00+0000",
+    };
+    stubEach([{ body: { data: [...page(2), unreadable] } }]);
+    const { media, complete } = await listMedia(LONG, { limit: 5 });
+    assert.deepEqual([media.length, complete], [3, false]);
+    assert.equal(media.find((m) => m.id === "u")?.shortcode, null);
+  });
 });
 
 describe("fetchInsights", () => {
