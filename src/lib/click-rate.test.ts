@@ -42,3 +42,22 @@ test("the label has no decoration", () => {
   assert.match(label, /14\.0 clicks per 1,000 followers/);
   assert.equal(CLICK_RATE_MIN_FOLLOWERS, 1000);
 });
+
+test("fix round 1: exact wording for each case", () => {
+  const few: ClickRate = { clicks: 10, hires: 2, followers: 5000, rateTenths: null };
+  const small: ClickRate = { clicks: 10, hires: 3, followers: 999, rateTenths: null };
+  assert.equal(clickRateText(few), "Not enough hires yet");
+  assert.equal(clickRateLabel(few), "Not enough hires yet");
+  assert.equal(clickRateNote(few), "From 2 settled pay-per-click hires. At least 3 are needed.");
+  assert.equal(clickRateText(small), "Not enough followers yet");
+  assert.equal(clickRateLabel(small), "Not enough followers yet");
+  assert.equal(
+    clickRateNote(small),
+    "From 3 settled pay-per-click hires. Needs at least 1,000 verified followers.",
+  );
+  assert.equal(clickRateLabel(rate(140)), "14.0 clicks per 1,000 followers across hires");
+  assert.equal(
+    clickRateNote(rate(140)),
+    "From 3 settled pay-per-click hires, on 10,000 verified followers.",
+  );
+});

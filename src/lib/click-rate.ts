@@ -17,7 +17,11 @@ export const CLICK_RATE_MIN_FOLLOWERS = 1000;
 const number = new Intl.NumberFormat("en-NG");
 
 export function clickRateText(rate: ClickRate): string {
-  if (rate.rateTenths === null) return "Not enough hires yet";
+  if (rate.rateTenths === null) {
+    return rate.hires < CLICK_RATE_MIN_HIRES
+      ? "Not enough hires yet"
+      : "Not enough followers yet";
+  }
   const whole = Math.trunc(rate.rateTenths / 10);
   const tenth = rate.rateTenths % 10;
   return `${number.format(whole)}.${tenth} clicks per 1,000 followers`;
@@ -25,7 +29,7 @@ export function clickRateText(rate: ClickRate): string {
 
 export function clickRateLabel(rate: ClickRate): string {
   if (rate.rateTenths === null) return clickRateText(rate);
-  return `Average ${clickRateText(rate)}`;
+  return `${clickRateText(rate)} across hires`;
 }
 
 export function clickRateNote(rate: ClickRate): string {
@@ -33,7 +37,10 @@ export function clickRateNote(rate: ClickRate): string {
     rate.hires === 1 ? "hire" : "hires"
   }`;
   if (rate.rateTenths === null) {
-    return `From ${hires}. At least ${CLICK_RATE_MIN_HIRES} are needed.`;
+    if (rate.hires < CLICK_RATE_MIN_HIRES) {
+      return `From ${hires}. At least ${CLICK_RATE_MIN_HIRES} are needed.`;
+    }
+    return `From ${hires}. Needs at least ${number.format(CLICK_RATE_MIN_FOLLOWERS)} verified followers.`;
   }
-  return `From ${hires}, on ${number.format(rate.followers)} verified followers`;
+  return `From ${hires}, on ${number.format(rate.followers)} verified followers.`;
 }
