@@ -74,6 +74,13 @@ export const INSTAGRAM_SCOPES = [
 ] as const;
 
 /**
+ * The permission insights (views, likes, ...) need. The connect route refuses a
+ * connection without both scopes, but a creator can withdraw one at Instagram
+ * afterwards.
+ */
+export const INSTAGRAM_INSIGHTS_SCOPE = INSTAGRAM_SCOPES[1];
+
+/**
  * `refused`: a revoked, expired or invalid token only. `quota` is kept for
  * symmetry with YoutubeErrorCode and not produced. `unsupported_account` is for
  * the connect module to raise for a personal account.
@@ -344,11 +351,16 @@ export function instagramShortcode(permalink: string): string | null {
   return match?.[1] ?? null;
 }
 
-/** Newest first. */
+/**
+ * Newest first. `complete` says the list is every post the account has: Graph
+ * returned fewer than `limit` items and none was skipped as malformed. It is
+ * judged on what Graph returned, not on what is left after skipping, so a
+ * full page with one bad item is still not complete.
+ */
 export async function listMedia(
   accessToken: string,
   options: { limit: number },
-): Promise<InstagramMedia[]> {
+): Promise<{ media: InstagramMedia[]; complete: boolean }> {
   const body = ok(
     await get(accessToken, "/me/media", {
       fields: "id,permalink,media_type,timestamp",
@@ -376,7 +388,10 @@ export async function listMedia(
       publishedAt,
     });
   }
-  return media.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+  return {
+    media: media.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime()),
+    complete: body.data.length < options.limit && media.length === body.data.length,
+  };
 }
 
 export type InstagramInsights = {

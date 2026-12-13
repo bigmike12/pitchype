@@ -32,7 +32,7 @@
 import type { Result } from "./db/refusal.ts";
 import {
   InstagramError,
-  INSTAGRAM_SCOPES,
+  INSTAGRAM_INSIGHTS_SCOPE,
   fetchInsights,
   listMedia,
   type InstagramInsights,
@@ -554,6 +554,8 @@ export async function readYoutubePosts(
 type InstagramAnswer =
   | {
       media: InstagramMedia[];
+      // Everything the account has, judged by listMedia on what Graph returned.
+      complete: boolean;
       insights: Map<string, InstagramInsights | null>;
     }
   | "refused"
@@ -567,7 +569,7 @@ async function askInstagram(
   links: string[],
 ): Promise<InstagramAnswer> {
   try {
-    const media = await deps.listMedia(accessToken, {
+    const { media, complete } = await deps.listMedia(accessToken, {
       limit: INSTAGRAM_MEDIA_LIMIT,
     });
     // Insights are one call per post, so only the posts the links name.
@@ -576,7 +578,7 @@ async function askInstagram(
       named.length > 0
         ? await deps.fetchInsights(accessToken, named)
         : new Map<string, InstagramInsights | null>();
-    return { media, insights };
+    return { media, complete, insights };
   } catch (error) {
     if (!(error instanceof InstagramError)) throw error;
     switch (error.code) {
@@ -612,7 +614,7 @@ export async function readInstagramPosts(
   const stored = await usableConnection(creator, "instagram", d);
   if (!stored.ok) return skip(stored.reason);
   // A creator can withdraw the insights permission after connecting.
-  if (!stored.connection.scopes.includes(INSTAGRAM_SCOPES[1])) {
+  if (!stored.connection.scopes.includes(INSTAGRAM_INSIGHTS_SCOPE)) {
     return skip("missing_scope");
   }
 
@@ -640,8 +642,7 @@ export async function readInstagramPosts(
     postLinks,
     answer.media,
     answer.insights,
-    // A list under the limit is every post the account has.
-    answer.media.length < INSTAGRAM_MEDIA_LIMIT,
+    answer.complete,
   );
   const rows = [...found, ...missed];
   if (rows.length > 0) {

@@ -1,10 +1,9 @@
-// Figures read from a creator's connected TikTok, YouTube or Instagram account for the
-// posts they sent in on a hire. A post is told apart by its platform and the
-// platform's video ID, never by its address, so two addresses of one video are
-// one post. No framework imports,
-// so node tests cover it.
+// Figures read from a creator's connected TikTok, YouTube or Instagram account
+// for the posts they sent in on a hire. A post is told apart by its platform
+// and the platform's video ID, never by its address, so two addresses of one
+// video are one post. No framework imports, so node tests cover it.
 
-import { INSTAGRAM_SCOPES } from "./instagram.ts";
+import { INSTAGRAM_INSIGHTS_SCOPE } from "./instagram.ts";
 import {
   instagramShortcode,
   isInstagramLink,
@@ -89,7 +88,7 @@ export function expectsReading(
         c.status === "connected" &&
         (platform === "youtube" ||
           c.scopes.includes(
-            platform === "tiktok" ? "video.list" : INSTAGRAM_SCOPES[1],
+            platform === "tiktok" ? "video.list" : INSTAGRAM_INSIGHTS_SCOPE,
           )),
     )
   );

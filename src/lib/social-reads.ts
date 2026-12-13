@@ -25,7 +25,7 @@
 
 import type { Result } from "./db/refusal.ts";
 import {
-  INSTAGRAM_SCOPES,
+  INSTAGRAM_INSIGHTS_SCOPE,
   InstagramError,
   fetchAccount as fetchInstagramAccount,
   fetchInsights as fetchInstagramInsights,
@@ -404,10 +404,6 @@ export async function readYoutubeAudience(
 
 // Instagram ----------------------------------------------------------------------
 
-// The permission that insights need; the connect route refuses a connection
-// without both, but a creator can also withdraw one at Instagram afterwards.
-const INSTAGRAM_INSIGHTS_SCOPE = INSTAGRAM_SCOPES[1];
-
 const sameHandle = (a: string, b: string) =>
   a.replace(/^@/, "").toLowerCase() === b.replace(/^@/, "").toLowerCase();
 
@@ -461,7 +457,9 @@ async function fetchInstagramFigures(
     }
 
     step = "media";
-    const media = await deps.listInstagramMedia(accessToken, { limit: 25 });
+    const { media } = await deps.listInstagramMedia(accessToken, {
+      limit: 25,
+    });
     const reels = recentInstagramReels(media, now);
     if (reels.length === 0) {
       return { ok: true, username, followers, views: [], asked: 0 };

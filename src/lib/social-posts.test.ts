@@ -1480,6 +1480,8 @@ type InstagramFake = {
   stored?: StoredConnection | null;
   configured?: boolean;
   media?: (accessToken: string) => InstagramMedia[];
+  /** What listMedia says; by default, whether fewer than the limit came back. */
+  complete?: boolean;
   insights?: (
     ids: string[],
     accessToken: string,
@@ -1522,7 +1524,8 @@ function instagramFake(options: InstagramFake = {}) {
   };
   deps.listMedia = async (accessToken, { limit }) => {
     igCalls.lists.push({ limit, accessToken });
-    return (options.media ?? (() => [igMedia(1)]))(accessToken);
+    const media = (options.media ?? (() => [igMedia(1)]))(accessToken);
+    return { media, complete: options.complete ?? media.length < limit };
   };
   deps.fetchInsights = async (accessToken, ids) => {
     igCalls.insights.push(ids);
@@ -1756,6 +1759,36 @@ describe("readInstagramPosts", () => {
     });
     await readInstagramPosts("hire-1", NOW, cutShort.deps);
     assert.deepEqual(cutShort.calls.written[0].rows, [igFound(1)]);
+  });
+
+  it("sends no miss when a full page of 50 had one malformed item (49 left) and a link is absent", async () => {
+    // Graph returned 50 and listMedia skipped one: older posts may exist, so
+    // the absent link is unmatched, not a miss.
+    const { deps, calls } = instagramFake({
+      links: [igLink(1), igLink(2)],
+      media: () => [
+        igMedia(1),
+        ...Array.from({ length: 48 }, (_, i) => igMedia(i + 3)),
+      ],
+      complete: false,
+      insights: () => igInsights(1),
+    });
+    assert.deepEqual(await readInstagramPosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(calls.written[0].rows, [igFound(1)]);
+  });
+
+  it("treats a short list with a skipped malformed item as incomplete: no miss", async () => {
+    const { deps, calls } = instagramFake({
+      links: [igLink(1), igLink(2)],
+      media: () => [igMedia(1)],
+      complete: false,
+    });
+    await readInstagramPosts("hire-1", NOW, deps);
+    assert.deepEqual(calls.written[0].rows, [igFound(1)]);
   });
 
   it("writes nothing when every link is another account's or too old", async () => {

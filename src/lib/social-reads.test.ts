@@ -915,7 +915,7 @@ function igFakes(script: IgScript = {}) {
     listInstagramMedia: async (token, options) => {
       calls.push(`media ${token} ${options.limit}`);
       next();
-      return media;
+      return { media, complete: true };
     },
     fetchInstagramInsights: async (token, ids) => {
       calls.push(`insights ${token} ${ids.join(",")}`);

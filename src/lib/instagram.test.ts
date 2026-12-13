@@ -206,7 +206,10 @@ describe("listMedia", () => {
         },
       },
     ]);
-    const m = await listMedia(LONG, { limit: 10 });
+    const { media: m, complete } = await listMedia(LONG, { limit: 10 });
+    // Items 5 and 6 are malformed and skipped, so the list is not complete even
+    // though Graph returned fewer than the limit.
+    assert.equal(complete, false);
     assert.deepEqual(m.map((x) => x.id), ["2", "3", "4", "1"]);
     assert.deepEqual(m.map((x) => x.isReel), [true, true, false, false]);
     assert.equal(m[0].shortcode, "BBB");
@@ -215,6 +218,38 @@ describe("listMedia", () => {
     assert.equal(u.searchParams.get("limit"), "10");
     assert.ok(!u.searchParams.get("fields")!.includes("shortcode"));
     assert.ok(!u.searchParams.get("fields")!.includes("media_product_type"));
+  });
+});
+
+describe("listMedia completeness", () => {
+  const item = (n: number) => ({
+    id: String(n),
+    permalink: `https://www.instagram.com/p/C${n}/`,
+    timestamp: "2026-12-01T10:00:00+0000",
+  });
+  const page = (count: number) => Array.from({ length: count }, (_, i) => item(i));
+
+  it("is complete when Graph returned fewer than the limit and none was skipped", async () => {
+    stubEach([{ body: { data: page(3) } }]);
+    const { media, complete } = await listMedia(LONG, { limit: 5 });
+    assert.deepEqual([media.length, complete], [3, true]);
+  });
+
+  it("is not complete when Graph returned a full page", async () => {
+    stubEach([{ body: { data: page(5) } }]);
+    assert.equal((await listMedia(LONG, { limit: 5 })).complete, false);
+  });
+
+  it("is not complete when a full page had one malformed item, though fewer remain", async () => {
+    stubEach([{ body: { data: [...page(4), { id: "x" }] } }]);
+    const { media, complete } = await listMedia(LONG, { limit: 5 });
+    assert.deepEqual([media.length, complete], [4, false]);
+  });
+
+  it("is not complete when a short page had a malformed item (safe side)", async () => {
+    stubEach([{ body: { data: [...page(2), { id: "x" }] } }]);
+    const { media, complete } = await listMedia(LONG, { limit: 5 });
+    assert.deepEqual([media.length, complete], [2, false]);
   });
 });
 
