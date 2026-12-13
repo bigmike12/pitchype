@@ -131,6 +131,7 @@ select results_eq(
 
 reset role;
 set local request.jwt.claims = '{}';
+-- Assumes X has no connect design; when it gets one, pick another unsupported value or widen deliberately.
 select throws_ok(
   $$ insert into public.social_connections
        (user_id, platform, external_id, handle, access_token_enc, refresh_token_enc,

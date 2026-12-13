@@ -32,6 +32,7 @@ insert into public.influencer_profiles (user_id, display_name, state, city) valu
 insert into public.influencer_platforms (user_id, platform, handle, follower_range) values
   ('00000000-0000-0000-0000-0000000c0002', 'tiktok', 'bayocooks', '5k_10k'),
   ('00000000-0000-0000-0000-0000000c0002', 'instagram', 'bayocooks', '5k_10k'),
+  ('00000000-0000-0000-0000-0000000c0002', 'x', 'bayocooks', '5k_10k'),
   ('00000000-0000-0000-0000-0000000c0003', 'tiktok', 'chidistyles', '1k_5k'),
   ('00000000-0000-0000-0000-0000000c0005', 'tiktok', 'efeeats', '1k_5k');
 
@@ -103,11 +104,12 @@ select throws_ok(
        '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'ext-1', null,
        array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
   'P0001', 'handle_mismatch', 'refuses an account with no handle');
+-- Assumes X has no connect design; when it gets one, pick another unsupported value or widen deliberately.
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0002', 'x', 'x-1', 'bayocooks',
        array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
-  'P0001', 'handle_mismatch', 'refuses a platform the creator has no handle for (X)');
+  '23514', null, 'refuses a platform that has no connection design (X)');
 
 select lives_ok(
   $$ select public.save_social_connection(
