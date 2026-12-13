@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  CLICK_RATE_MIN_FOLLOWERS,
+  CLICK_RATE_MIN_HIRES,
+  clickRateLabel,
+  clickRateNote,
+  clickRateText,
+  type ClickRate,
+} from "./click-rate.ts";
+
+const rate = (rateTenths: number | null, hires = 3): ClickRate => ({
+  clicks: 140,
+  hires,
+  followers: 10000,
+  rateTenths,
+});
+
+test("the figure is worded to one decimal, always plural", () => {
+  assert.equal(clickRateText(rate(140)), "14.0 clicks per 1,000 followers");
+  assert.equal(clickRateText(rate(5)), "0.5 clicks per 1,000 followers");
+  assert.equal(clickRateText(rate(10)), "1.0 clicks per 1,000 followers");
+});
+
+test("no figure reads as not enough hires", () => {
+  assert.equal(clickRateText(rate(null, 2)), "Not enough hires yet");
+});
+
+test("the note counts hires and followers", () => {
+  assert.match(clickRateNote(rate(140)), /From 3 settled pay-per-click hires/);
+  assert.match(clickRateNote(rate(140, 1)), /From 1 settled pay-per-click hire(?!s)/);
+  assert.match(clickRateNote(rate(140)), /10,000 verified followers/);
+  const none = clickRateNote(rate(null, 2));
+  assert.match(none, /2 settled pay-per-click hires/);
+  assert.match(none, new RegExp(`${CLICK_RATE_MIN_HIRES}`));
+});
+
+test("the label has no decoration", () => {
+  const label = clickRateLabel(rate(140));
+  assert.ok(!label.includes("·") && !label.includes("★"));
+  assert.match(label, /14\.0 clicks per 1,000 followers/);
+  assert.equal(CLICK_RATE_MIN_FOLLOWERS, 1000);
+});
