@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, test } from "node:test";
 
 import type { Result } from "./db/refusal.ts";
+import {
+  INSTAGRAM_SCOPES,
+  InstagramError,
+  type InstagramInsights,
+  type InstagramMedia,
+} from "./instagram.ts";
 import { SocialCryptoError } from "./social-crypto.ts";
 import {
   matchPosts,
@@ -10,6 +16,8 @@ import {
   readTiktokPosts,
   readYoutubePosts,
   matchYoutubePosts,
+  matchInstagramPosts,
+  readInstagramPosts,
   readHirePostsQuietly,
   runSocialReads,
   type HirePostsDeps,
@@ -184,6 +192,12 @@ function fake(options: Fake = {}) {
       return query(ids, accessToken);
     },
     fetchVideos: async () => {
+      throw new Error("not expected");
+    },
+    listMedia: async () => {
+      throw new Error("not expected");
+    },
+    fetchInsights: async () => {
       throw new Error("not expected");
     },
     fetchAccount: async (accessToken) => {
@@ -650,6 +664,7 @@ describe("readHirePostsQuietly", () => {
     assert.deepEqual(logged, [
       "tiktok post read failed: read TypeError",
       "youtube post read failed: read TypeError",
+      "instagram post read failed: read TypeError",
     ]);
   });
 });
@@ -1139,27 +1154,43 @@ describe("readHirePosts", () => {
 describe("runSocialReads", () => {
   const done: HirePostsResult = { read: 1, unmatched: 0, skipped: null };
   const idle: HirePostsResult = { read: 0, unmatched: 0, skipped: null };
+  const notConnected: HirePostsResult = {
+    read: 0,
+    unmatched: 0,
+    skipped: "not_connected",
+  };
   const both = (
     tiktok: HirePostsResult,
     youtube: HirePostsResult = idle,
-  ): HireReadResult => ({ tiktok, youtube });
+    instagram: HirePostsResult = notConnected,
+  ): HireReadResult => ({ tiktok, youtube, instagram });
   const noneYet = {
     tiktok: { hires: 0, failed: 0 },
     youtube: { hires: 0, failed: 0 },
+    instagram: { hires: 0, failed: 0 },
     failed: 0,
     youtubeQuotaStopped: false,
+    instagramQuotaStopped: false,
   };
 
   function job(
     results: Record<string, HireReadResult | Error>,
     configured = true,
   ) {
-    const seen: { id: string; skipYoutube: boolean }[] = [];
+    const seen: {
+      id: string;
+      skipYoutube: boolean;
+      skipInstagram: boolean;
+    }[] = [];
     const deps: SocialReadsDeps = {
       configured: () => configured,
       dueHires: async () => Object.keys(results),
       readHirePosts: async (engagementId, _now, options) => {
-        seen.push({ id: engagementId, skipYoutube: options.skipYoutube });
+        seen.push({
+          id: engagementId,
+          skipYoutube: options.skipYoutube,
+          skipInstagram: options.skipInstagram,
+        });
         const result = results[engagementId];
         if (result instanceof Error) throw result;
         return result;
@@ -1262,9 +1293,9 @@ describe("runSocialReads", () => {
       c: both(done, quota),
     });
     assert.deepEqual(await runSocialReads(NOW, deps), {
+      ...noneYet,
       tiktok: { hires: 3, failed: 0 },
       youtube: { hires: 1, failed: 0 },
-      failed: 0,
       youtubeQuotaStopped: true,
     });
     assert.deepEqual(
@@ -1291,14 +1322,616 @@ describe("runSocialReads", () => {
         readHirePosts(id, now, hire, options),
     });
     assert.deepEqual(result, {
+      ...noneYet,
       tiktok: { hires: 2, failed: 0 },
-      youtube: { hires: 0, failed: 0 },
-      failed: 0,
+      // No Instagram link on either hire, so nothing was asked of Instagram.
+      instagram: { hires: 2, failed: 0 },
       youtubeQuotaStopped: true,
     });
     // One Google call for the whole run, and only TikTok figures written.
     assert.equal(youtubeCalls.fetches.length, 1);
     assert.deepEqual(youtubeCalls.marked, []);
     assert.ok(calls.written.every((w) => w.rows[0].platform === "tiktok"));
+  });
+});
+
+// Instagram ------------------------------------------------------------------------
+
+const igCode = (n: number) => `Cabc${String(n).padStart(3, "0")}`;
+const igLink = (n: number) => `https://www.instagram.com/reel/${igCode(n)}/`;
+const igMedia = (
+  n: number,
+  over: Partial<InstagramMedia> = {},
+): InstagramMedia => ({
+  id: `media-${n}`,
+  permalink: igLink(n),
+  shortcode: igCode(n),
+  isReel: true,
+  publishedAt: new Date("2026-12-01T10:00:00Z"),
+  ...over,
+});
+const igFigures = (
+  over: Partial<InstagramInsights> = {},
+): InstagramInsights => ({
+  views: 1200,
+  likes: 80,
+  comments: 6,
+  shares: 3,
+  ...over,
+});
+const igInsights = (...ns: number[]) =>
+  new Map<string, InstagramInsights | null>(
+    ns.map((n) => [`media-${n}`, igFigures()]),
+  );
+const igFound = (n: number, url = igLink(n)) => ({
+  platform: "instagram",
+  post_id: igCode(n),
+  url,
+  views: 1200,
+  likes: 80,
+  comments: 6,
+  shares: 3,
+});
+const igMiss = (n: number, url = igLink(n)) => ({
+  platform: "instagram",
+  post_id: igCode(n),
+  url,
+  found: false,
+});
+
+describe("matchInstagramPosts", () => {
+  it("counts a post the creator's own media list returned", () => {
+    assert.deepEqual(
+      matchInstagramPosts([igLink(1)], [igMedia(1)], igInsights(1)),
+      { found: [igFound(1)], missed: [], unmatched: [] },
+    );
+  });
+
+  it("keeps a hidden count null, never zero", () => {
+    const insights = new Map([
+      ["media-1", igFigures({ likes: null, comments: null, shares: null })],
+    ]);
+    const [row] = matchInstagramPosts(
+      [igLink(1)],
+      [igMedia(1)],
+      insights,
+    ).found;
+    assert.deepEqual(row, {
+      platform: "instagram",
+      post_id: igCode(1),
+      url: igLink(1),
+      views: 1200,
+      likes: null,
+      comments: null,
+      shares: null,
+    });
+  });
+
+  it("treats /reel/ and /p/ links to one shortcode as one post, by the first link", () => {
+    const post = `https://www.instagram.com/p/${igCode(1)}/`;
+    assert.deepEqual(
+      matchInstagramPosts([igLink(1), post], [igMedia(1)], igInsights(1)),
+      { found: [igFound(1)], missed: [], unmatched: [] },
+    );
+    assert.deepEqual(
+      matchInstagramPosts([post, igLink(1)], [igMedia(1)], igInsights(1)).found,
+      [igFound(1, post)],
+    );
+  });
+
+  it("calls a link not in the creator's media unmatched, never a miss", () => {
+    // Another account's media, or one older than the window we read.
+    assert.deepEqual(
+      matchInstagramPosts([igLink(1), igLink(2)], [igMedia(1)], igInsights(1)),
+      { found: [igFound(1)], missed: [], unmatched: [igLink(2)] },
+    );
+  });
+
+  it("calls it a miss only when the whole media list was read", () => {
+    assert.deepEqual(
+      matchInstagramPosts([igLink(2)], [igMedia(1)], igInsights(1), true),
+      { found: [], missed: [igMiss(2)], unmatched: [] },
+    );
+  });
+
+  it("leaves out a post whose views Instagram didn't give", () => {
+    const insights = new Map<string, InstagramInsights | null>([
+      ["media-1", null],
+      ["media-2", igFigures({ views: null })],
+    ]);
+    assert.deepEqual(
+      matchInstagramPosts(
+        [igLink(1), igLink(2)],
+        [igMedia(1), igMedia(2)],
+        insights,
+        true,
+      ),
+      { found: [], missed: [], unmatched: [igLink(1), igLink(2)] },
+    );
+  });
+
+  it("never counts a look-alike address or a page that isn't a post", () => {
+    const lookAlike = `https://notinstagram.com/p/${igCode(1)}/`;
+    const profile = "https://www.instagram.com/ada/";
+    assert.deepEqual(
+      matchInstagramPosts(
+        [lookAlike, profile],
+        [igMedia(1)],
+        igInsights(1),
+        true,
+      ),
+      { found: [], missed: [], unmatched: [lookAlike, profile] },
+    );
+  });
+});
+
+const igConnection: StoredConnection = {
+  ...connection,
+  platform: "instagram",
+  externalId: "ig-1",
+  handle: "ada",
+  scopes: [...INSTAGRAM_SCOPES],
+  accessExpiresAt: new Date(NOW.getTime() + 30 * 24 * 60 * 60_000),
+  refreshExpiresAt: new Date(NOW.getTime() + 30 * 24 * 60 * 60_000),
+};
+
+type InstagramFake = {
+  links?: string[];
+  stored?: StoredConnection | null;
+  configured?: boolean;
+  media?: (accessToken: string) => InstagramMedia[];
+  insights?: (
+    ids: string[],
+    accessToken: string,
+  ) => Map<string, InstagramInsights | null>;
+  refresh?: () => void;
+  record?: Result<void>;
+};
+
+function instagramFake(options: InstagramFake = {}) {
+  const { deps, calls } = fake({
+    links: options.links ?? [igLink(1)],
+    configured: options.configured,
+    record: options.record,
+    stored: null,
+  });
+  const igCalls = {
+    lists: [] as { limit: number; accessToken: string }[],
+    insights: [] as string[][],
+    refreshes: 0,
+    marked: [] as string[],
+  };
+  deps.readStoredConnection = async (_userId, platform) => {
+    if (platform === "tiktok") return connection;
+    return options.stored === undefined ? igConnection : options.stored;
+  };
+  deps.refresh.instagram = async () => {
+    igCalls.refreshes += 1;
+    if (!options.refresh) throw new Error("no refresh expected");
+    options.refresh();
+    return {
+      accessToken: NEW_ACCESS,
+      refreshToken: NEW_ACCESS,
+      accessExpiresAt: igConnection.accessExpiresAt,
+      refreshExpiresAt: igConnection.refreshExpiresAt,
+      grantedScopes: [...INSTAGRAM_SCOPES],
+    };
+  };
+  deps.markNeedsReconnect = async (_userId, platform, code) => {
+    igCalls.marked.push(`${platform}:${code}`);
+  };
+  deps.listMedia = async (accessToken, { limit }) => {
+    igCalls.lists.push({ limit, accessToken });
+    return (options.media ?? (() => [igMedia(1)]))(accessToken);
+  };
+  deps.fetchInsights = async (accessToken, ids) => {
+    igCalls.insights.push(ids);
+    return (
+      options.insights ?? ((got) => igInsights(...got.map((_, i) => i + 1)))
+    )(ids, accessToken);
+  };
+  return { deps, calls, igCalls };
+}
+
+const instagramError = (
+  code: ConstructorParameters<typeof InstagramError>[1],
+) => new InstagramError("fixed text", code, 400);
+
+describe("readInstagramPosts", () => {
+  it("writes a reading for each of the creator's own posts, asking insights only for those", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      links: [
+        igLink(1),
+        igLink(2),
+        "https://www.instagram.com/ada/",
+        linkOf(1),
+      ],
+      // Short, so complete: the post that isn't in it is sent as a miss (the
+      // database drops it unless it had been read before).
+      media: () => [igMedia(1), igMedia(3)],
+      insights: () => igInsights(1),
+    });
+    assert.deepEqual(await readInstagramPosts("hire-1", NOW, deps), {
+      read: 1,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(igCalls.insights, [["media-1"]]);
+    assert.deepEqual(calls.written, [
+      { engagementId: "hire-1", rows: [igFound(1), igMiss(2)] },
+    ]);
+  });
+
+  it("reads the newest 50 posts: the window a hire's links are looked for in", async () => {
+    const { deps, igCalls } = instagramFake();
+    await readInstagramPosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      igCalls.lists.map((l) => l.limit),
+      [50],
+    );
+  });
+
+  it("asks once for a post linked as both /reel/ and /p/", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      links: [igLink(1), `https://www.instagram.com/p/${igCode(1)}/`],
+    });
+    assert.equal((await readInstagramPosts("hire-1", NOW, deps)).read, 1);
+    assert.deepEqual(igCalls.insights, [["media-1"]]);
+    assert.equal(calls.written[0].rows.length, 1);
+  });
+
+  it("does nothing where Instagram isn't set up", async () => {
+    const { deps, calls, igCalls } = instagramFake({ configured: false });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "not_configured",
+    );
+    assert.deepEqual([calls.links, igCalls.lists], [0, []]);
+  });
+
+  it("opens no token and asks nothing when no link is an Instagram post", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      links: ["https://www.instagram.com/ada/", linkOf(1), ytLink(1)],
+    });
+    assert.deepEqual(await readInstagramPosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 0,
+      skipped: null,
+    });
+    assert.deepEqual(
+      [calls.token, igCalls.lists, igCalls.insights, calls.written],
+      [0, [], [], []],
+    );
+  });
+
+  it("skips without a call when the creator isn't connected", async () => {
+    const { deps, calls, igCalls } = instagramFake({ stored: null });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "not_connected",
+    );
+    assert.deepEqual([igCalls.lists, calls.written], [[], []]);
+  });
+
+  it("skips a connection that needs to be remade", async () => {
+    const { deps, igCalls } = instagramFake({
+      stored: { ...igConnection, status: "needs_reconnect" },
+    });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "needs_reconnect",
+    );
+    assert.deepEqual(igCalls.lists, []);
+  });
+
+  it("skips a connection without the insights permission", async () => {
+    const { deps, igCalls } = instagramFake({
+      stored: { ...igConnection, scopes: [INSTAGRAM_SCOPES[0]] },
+    });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "missing_scope",
+    );
+    assert.deepEqual(igCalls.lists, []);
+  });
+
+  it("refreshes once and retries when Instagram refuses the token", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      refresh: () => {},
+      media: (accessToken) => {
+        if (accessToken === ACCESS) throw instagramError("refused");
+        return [igMedia(1)];
+      },
+    });
+    assert.equal((await readInstagramPosts("hire-1", NOW, deps)).read, 1);
+    assert.deepEqual(
+      igCalls.lists.map((l) => l.accessToken),
+      [ACCESS, NEW_ACCESS],
+    );
+    assert.equal(igCalls.refreshes, 1);
+    assert.equal(calls.written.length, 1);
+  });
+
+  it("gives up as unavailable when it is refused again, marking nothing", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      refresh: () => {},
+      media: () => {
+        throw instagramError("refused");
+      },
+    });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "unavailable",
+    );
+    assert.equal(igCalls.refreshes, 1);
+    assert.deepEqual([calls.written, igCalls.marked], [[], []]);
+  });
+
+  for (const code of ["quota", "rate_limited"] as const) {
+    it(`stops on ${code} without writing, marking or recording a miss`, async () => {
+      const { deps, calls, igCalls } = instagramFake({
+        media: () => {
+          throw instagramError(code);
+        },
+      });
+      assert.equal(
+        (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+        "quota",
+      );
+      assert.deepEqual([calls.written, igCalls.marked], [[], []]);
+      assert.equal(igCalls.refreshes, 0);
+    });
+  }
+
+  it("a rate limit in the insights calls also stops the read, with no misses", async () => {
+    const { deps, calls } = instagramFake({
+      // A short list, so a missing post would be a miss if the read finished.
+      links: [igLink(1), igLink(2)],
+      media: () => [igMedia(1)],
+      insights: () => {
+        throw instagramError("rate_limited");
+      },
+    });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "quota",
+    );
+    assert.deepEqual(calls.written, []);
+  });
+
+  for (const code of [
+    "unavailable",
+    "unknown",
+    "unsupported_account",
+  ] as const) {
+    it(`records no miss when the read failed with ${code}`, async () => {
+      const { deps, calls, igCalls } = instagramFake({
+        links: [igLink(1), igLink(2)],
+        insights: () => {
+          throw instagramError(code);
+        },
+      });
+      assert.equal(
+        (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+        "unavailable",
+      );
+      assert.deepEqual([calls.written, igCalls.marked], [[], []]);
+      assert.deepEqual(logged, [`instagram post read failed: query ${code}`]);
+    });
+  }
+
+  it("takes a permission error as a missing permission and writes nothing", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      insights: () => {
+        throw instagramError("permission");
+      },
+    });
+    assert.equal(
+      (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+      "missing_scope",
+    );
+    assert.deepEqual([calls.written, igCalls.marked], [[], []]);
+  });
+
+  it("sends a miss for a post a complete list no longer has, and none when the list may be cut short", async () => {
+    const complete = instagramFake({
+      links: [igLink(1), igLink(2)],
+      media: () => [igMedia(1)],
+    });
+    assert.deepEqual(await readInstagramPosts("hire-1", NOW, complete.deps), {
+      read: 1,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual(complete.calls.written[0].rows, [igFound(1), igMiss(2)]);
+
+    // Fifty posts back is the limit we asked for: older ones may exist.
+    const cutShort = instagramFake({
+      links: [igLink(1), igLink(2)],
+      media: () => [
+        igMedia(1),
+        ...Array.from({ length: 49 }, (_, i) => igMedia(i + 3)),
+      ],
+      insights: () => igInsights(1),
+    });
+    await readInstagramPosts("hire-1", NOW, cutShort.deps);
+    assert.deepEqual(cutShort.calls.written[0].rows, [igFound(1)]);
+  });
+
+  it("writes nothing when every link is another account's or too old", async () => {
+    const { deps, calls, igCalls } = instagramFake({
+      links: [igLink(2)],
+      media: () => Array.from({ length: 50 }, (_, i) => igMedia(i + 10)),
+    });
+    assert.deepEqual(await readInstagramPosts("hire-1", NOW, deps), {
+      read: 0,
+      unmatched: 1,
+      skipped: null,
+    });
+    assert.deepEqual([calls.written, igCalls.insights], [[], []]);
+  });
+
+  it("skips when the connection or the hire changed while Instagram answered", async () => {
+    for (const reason of ["no_connection", "engagement_locked"] as const) {
+      const { deps } = instagramFake({ record: { ok: false, reason } });
+      assert.equal(
+        (await readInstagramPosts("hire-1", NOW, deps)).skipped,
+        reason === "no_connection" ? "not_connected" : "engagement_locked",
+      );
+    }
+  });
+
+  it("fails on a refusal it doesn't expect", async () => {
+    const { deps } = instagramFake({
+      record: { ok: false, reason: "not_allowed" },
+    });
+    await assert.rejects(readInstagramPosts("hire-1", NOW, deps));
+  });
+});
+
+describe("readHirePosts with Instagram", () => {
+  it("reads all three platforms on one hire, each on its own account", async () => {
+    const { deps, calls } = instagramFake({
+      links: [linkOf(1), igLink(1)],
+    });
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      [result.tiktok.read, result.youtube.read, result.instagram.read],
+      [1, 0, 1],
+    );
+    assert.deepEqual(
+      calls.written.map((w) => w.rows.map((r) => r.platform)),
+      [["tiktok"], ["instagram"]],
+    );
+  });
+
+  it("an Instagram failure never stops or erases the TikTok read", async () => {
+    const { deps, calls } = instagramFake({
+      links: [linkOf(1), igLink(1)],
+      media: () => {
+        throw new TypeError(`secret ${ACCESS}`);
+      },
+    });
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      [result.tiktok.read, result.instagram.skipped],
+      [1, "unavailable"],
+    );
+    assert.equal(calls.written.length, 1);
+    assert.deepEqual(logged, ["instagram post read failed: read TypeError"]);
+  });
+
+  it("a TikTok failure never stops the Instagram read", async () => {
+    const { deps, calls } = instagramFake({ links: [linkOf(1), igLink(1)] });
+    const record = deps.recordPostSnapshots;
+    deps.recordPostSnapshots = async (id, rows) =>
+      rows[0].platform === "tiktok"
+        ? { ok: false, reason: "not_allowed" }
+        : record(id, rows);
+    const result = await readHirePosts("hire-1", NOW, deps);
+    assert.deepEqual(
+      [result.tiktok.skipped, result.instagram.read],
+      ["unavailable", 1],
+    );
+    assert.equal(calls.written.length, 1);
+  });
+
+  it("skips Instagram without a call when told its limit is spent", async () => {
+    const { deps, igCalls } = instagramFake();
+    const result = await readHirePosts("hire-1", NOW, deps, {
+      skipInstagram: true,
+    });
+    assert.equal(result.instagram.skipped, "quota");
+    assert.deepEqual(igCalls.lists, []);
+  });
+});
+
+describe("runSocialReads with Instagram", () => {
+  const done: HirePostsResult = { read: 1, unmatched: 0, skipped: null };
+  const quota: HirePostsResult = { read: 0, unmatched: 0, skipped: "quota" };
+  const notConnected: HirePostsResult = {
+    read: 0,
+    unmatched: 0,
+    skipped: "not_connected",
+  };
+
+  it("stops Instagram for the rest of the run on a spent limit; the others carry on", async () => {
+    const seen: boolean[] = [];
+    const results: Record<string, HireReadResult> = {
+      a: { tiktok: done, youtube: done, instagram: done },
+      b: { tiktok: done, youtube: done, instagram: quota },
+      c: { tiktok: done, youtube: done, instagram: quota },
+    };
+    const answer = await runSocialReads(NOW, {
+      configured: () => true,
+      dueHires: async () => Object.keys(results),
+      readHirePosts: async (id, _now, options) => {
+        seen.push(options.skipInstagram);
+        return results[id];
+      },
+    });
+    assert.deepEqual(answer, {
+      tiktok: { hires: 3, failed: 0 },
+      youtube: { hires: 3, failed: 0 },
+      instagram: { hires: 1, failed: 0 },
+      failed: 0,
+      youtubeQuotaStopped: false,
+      instagramQuotaStopped: true,
+    });
+    assert.deepEqual(seen, [false, false, true]);
+  });
+
+  it("counts an Instagram hire that couldn't be read as failed", async () => {
+    const answer = await runSocialReads(NOW, {
+      configured: () => true,
+      dueHires: async () => ["a"],
+      readHirePosts: async () => ({
+        tiktok: notConnected,
+        youtube: notConnected,
+        instagram: { read: 0, unmatched: 0, skipped: "unavailable" },
+      }),
+    });
+    assert.deepEqual(answer.instagram, { hires: 0, failed: 1 });
+    assert.equal(answer.failed, 1);
+  });
+
+  it("runs the real reader through a rate limit without marking anything", async () => {
+    const {
+      deps: hire,
+      calls,
+      igCalls,
+    } = instagramFake({
+      links: [igLink(1)],
+      media: () => {
+        throw instagramError("rate_limited");
+      },
+    });
+    const answer = await runSocialReads(NOW, {
+      configured: (platform) => platform === "instagram",
+      dueHires: async () => ["a", "b"],
+      readHirePosts: (id, now, options) =>
+        readHirePosts(id, now, hire, options),
+    });
+    assert.equal(answer.failed, 0);
+    assert.equal(answer.instagramQuotaStopped, true);
+    // One Instagram call for the whole run.
+    assert.equal(igCalls.lists.length, 1);
+    assert.deepEqual([igCalls.marked, calls.written], [[], []]);
+  });
+
+  it("does nothing where no platform is set up", async () => {
+    let asked = 0;
+    const answer = await runSocialReads(NOW, {
+      configured: () => false,
+      dueHires: async () => {
+        asked += 1;
+        return ["a"];
+      },
+      readHirePosts: async () => {
+        throw new Error("not expected");
+      },
+    });
+    assert.equal(asked, 0);
+    assert.equal(answer.failed, 0);
   });
 });

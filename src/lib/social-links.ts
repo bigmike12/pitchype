@@ -1,3 +1,5 @@
+import { instagramShortcode as shortcodeIn } from "./instagram.ts";
+
 // Reads the video ID from a TikTok link a creator submitted. Short links
 // (vt.tiktok.com) are not resolved: they would need a network call.
 const TIKTOK_HOSTS = new Set(["tiktok.com", "www.tiktok.com", "m.tiktok.com"]);
@@ -65,4 +67,31 @@ export function youtubeVideoId(url: string): string | null {
 /** A link to one YouTube video; other YouTube pages are not video links. */
 export function isYoutubeLink(url: string): boolean {
   return youtubeVideoId(url) !== null;
+}
+
+const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com"]);
+const INSTAGRAM_POST_PATH = /^\/(?:reel|p|tv)\//;
+
+/**
+ * The shortcode in a link to one Instagram post or Reel; null for anything
+ * else. instagram.ts's extractor isn't anchored to the start of the address, so
+ * the host and the start of the path are checked here first, and it is shown
+ * only the path (never the query, where an address can hide another link).
+ */
+export function instagramShortcode(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || !INSTAGRAM_HOSTS.has(parsed.hostname))
+    return null;
+  if (!INSTAGRAM_POST_PATH.test(parsed.pathname)) return null;
+  return shortcodeIn(`https://instagram.com${parsed.pathname}`);
+}
+
+/** A link to one Instagram post or Reel. */
+export function isInstagramLink(url: string): boolean {
+  return instagramShortcode(url) !== null;
 }

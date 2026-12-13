@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  instagramShortcode,
+  isInstagramLink,
   isYoutubeLink,
   tiktokVideoId,
   youtubeVideoId,
@@ -98,6 +100,40 @@ describe("youtubeVideoId", () => {
     ]) {
       assert.equal(youtubeVideoId(url), null, url);
       assert.equal(isYoutubeLink(url), false, url);
+    }
+  });
+});
+
+describe("instagramShortcode", () => {
+  it("reads a reel, a post and an older video link", () => {
+    for (const [url, code] of [
+      ["https://www.instagram.com/reel/Abc_-1/", "Abc_-1"],
+      ["https://instagram.com/reel/Abc_-1", "Abc_-1"],
+      ["https://www.instagram.com/p/XyZ/?igsh=1", "XyZ"],
+      ["https://WWW.Instagram.COM/p/XyZ/", "XyZ"],
+      ["https://www.instagram.com/tv/T1/", "T1"],
+    ] as const) {
+      assert.equal(instagramShortcode(url), code, url);
+      assert.equal(isInstagramLink(url), true, url);
+    }
+  });
+
+  it("refuses look-alike hosts, plain http and pages that aren't one post", () => {
+    for (const url of [
+      "https://notinstagram.com/p/abc/",
+      "https://instagram.com.evil.com/p/abc/",
+      "https://evil.com/instagram.com/p/abc/",
+      "https://www.instagram.com/x/instagram.com/p/abc/",
+      "https://www.instagram.com/explore/?u=instagram.com/p/abc/",
+      "https://l.instagram.com/p/abc/",
+      "http://www.instagram.com/p/abc/",
+      "https://www.instagram.com/ada.lagos/",
+      "https://www.instagram.com/stories/ada/123/",
+      "https://www.tiktok.com/p/abc/",
+      "not a url",
+    ]) {
+      assert.equal(instagramShortcode(url), null, url);
+      assert.equal(isInstagramLink(url), false, url);
     }
   });
 });

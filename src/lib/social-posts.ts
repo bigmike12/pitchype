@@ -1,23 +1,26 @@
-// Which of a hire's submitted links are the creator's own TikTok or YouTube
-// videos, and reading their figures (designs:
-// docs/superpowers/specs/2026-12-11-social-connect-design.md §5.4 and
-// docs/superpowers/specs/2026-12-12-youtube-connect-design.md §5.4, §7).
+// Which of a hire's submitted links are the creator's own TikTok, YouTube or
+// Instagram posts, and reading their figures (designs:
+// docs/superpowers/specs/2026-12-11-social-connect-design.md §5.4,
+// docs/superpowers/specs/2026-12-12-youtube-connect-design.md §5.4, §7 and
+// docs/superpowers/specs/2026-12-13-instagram-connect-design.md).
 //
 // Invariants:
 //   - A TikTok figure is written only for a video TikTok returned to the
 //     creator's own token. A YouTube figure is written only for a video Google
-//     returned whose channel is the connected channel. record_post_snapshots()
+//     returned whose channel is the connected channel. An Instagram figure is
+//     written only for a post in the creator's own media list (that list is the
+//     proof of ownership). record_post_snapshots()
 //     also checks that the link is on the hire, the hire is still running and
 //     the creator is still connected.
-//   - A read the platform didn't finish writes nothing, and a failed Google call
-//     is never recorded as a miss.
+//   - A read the platform didn't finish writes nothing, and a failed Google or
+//     Instagram call is never recorded as a miss.
 //   - A video a finished read didn't return is sent as not found, so a post that
 //     was deleted or made private stops counting. A YouTube video that came
 //     back on another channel is not the creator's: it is neither counted nor
 //     sent as not found.
 //   - The platforms are read independently: one failing never stops or erases
-//     the other. A spent YouTube quota stops YouTube for the day's run only; it
-//     never marks a connection.
+//     the others. A spent YouTube quota or Instagram rate limit stops that
+//     platform for the day's run only; it never marks a connection.
 //   - A post read never touches last_read_at: that is the daily limit on
 //     audience reads.
 //   - Nothing here touches money, an engagement or a notification.
@@ -27,8 +30,21 @@
 // fakes.
 
 import type { Result } from "./db/refusal.ts";
+import {
+  InstagramError,
+  INSTAGRAM_SCOPES,
+  fetchInsights,
+  listMedia,
+  type InstagramInsights,
+  type InstagramMedia,
+} from "./instagram.ts";
 import { connectConfigured } from "./social-connect.ts";
-import { tiktokVideoId, youtubeVideoId } from "./social-links.ts";
+import {
+  instagramShortcode,
+  isInstagramLink,
+  tiktokVideoId,
+  youtubeVideoId,
+} from "./social-links.ts";
 import type { SocialPlatform } from "./social-rows.ts";
 import {
   connectedAccessToken,
@@ -72,7 +88,7 @@ export function matchPosts(
  * counts (null, never zero). The database keeps a miss only for a post it had.
  */
 export type PostSnapshot = {
-  platform: "tiktok" | "youtube";
+  platform: "tiktok" | "youtube" | "instagram";
   post_id: string;
   url: string;
 } & (
@@ -142,6 +158,90 @@ export function matchYoutubePosts(
   };
 }
 
+/**
+ * How many of the creator's newest posts one Instagram read looks through, the
+ * same bound as the 50 uploads YouTube looks through. A link to a post older
+ * than that is not matched, and a list that comes back full may be cut short.
+ */
+const INSTAGRAM_MEDIA_LIMIT = 50;
+
+/** The media of `media` that the links name, each once. */
+function mediaNamedBy(links: string[], media: InstagramMedia[]) {
+  const byCode = new Map(media.map((item) => [item.shortcode, item]));
+  const named = new Set<InstagramMedia>();
+  for (const url of links) {
+    const code = instagramShortcode(url);
+    const item = code === null ? undefined : byCode.get(code);
+    if (item !== undefined) named.add(item);
+  }
+  return [...named];
+}
+
+/**
+ * Which of the submitted links are the connected account's own posts. A link
+ * counts only when its shortcode is in `media`, the account's own media list;
+ * `/reel/` and `/p/` links to one shortcode are one post, by the first link.
+ * `found` has each counted post's figures (a hidden count is null, never zero).
+ * A post whose insights Instagram didn't give, or gave no views for, is
+ * `unmatched`: nothing is written, so an earlier reading stays.
+ *
+ * A link not in the list is `unmatched` (another account's post, or older than
+ * the window read). Only when `listComplete` (the list is everything the account
+ * has, not cut off at the limit) is it `missed`: the post is gone from the
+ * account. The database keeps a miss only for a post it had found, so a link
+ * that was never the creator's costs nothing.
+ */
+export function matchInstagramPosts(
+  links: string[],
+  media: InstagramMedia[],
+  insights: Map<string, InstagramInsights | null>,
+  listComplete = false,
+): { found: PostSnapshot[]; missed: PostSnapshot[]; unmatched: string[] } {
+  const byCode = new Map(media.map((item) => [item.shortcode, item]));
+  const found: PostSnapshot[] = [];
+  const missed: PostSnapshot[] = [];
+  const unmatched: string[] = [];
+  const seen = new Set<string>();
+  for (const url of new Set(links)) {
+    const code = instagramShortcode(url);
+    if (code === null) {
+      unmatched.push(url);
+      continue;
+    }
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const item = byCode.get(code);
+    if (item === undefined) {
+      if (listComplete) {
+        missed.push({
+          platform: "instagram",
+          post_id: code,
+          url,
+          found: false,
+        });
+      } else {
+        unmatched.push(url);
+      }
+      continue;
+    }
+    const figures = insights.get(item.id);
+    if (figures === null || figures === undefined || figures.views === null) {
+      unmatched.push(url);
+      continue;
+    }
+    found.push({
+      platform: "instagram",
+      post_id: code,
+      url,
+      views: figures.views,
+      likes: figures.likes,
+      comments: figures.comments,
+      shares: figures.shares,
+    });
+  }
+  return { found, missed, unmatched };
+}
+
 export type PostReadSkip =
   | "not_configured"
   | "quota"
@@ -166,6 +266,8 @@ export type HirePostsDeps = TokenDeps & {
   queryVideos: typeof queryVideos;
   fetchAccount: typeof fetchAccount;
   fetchVideos: typeof fetchVideos;
+  listMedia: typeof listMedia;
+  fetchInsights: typeof fetchInsights;
   recordPostSnapshots: (
     engagementId: string,
     rows: PostSnapshot[],
@@ -187,6 +289,8 @@ async function realDeps(): Promise<HirePostsDeps> {
     queryVideos,
     fetchAccount,
     fetchVideos,
+    listMedia,
+    fetchInsights,
     recordPostSnapshots: posts.recordPostSnapshots,
   };
 }
@@ -440,23 +544,143 @@ export async function readYoutubePosts(
   };
 }
 
+/**
+ * The creator's media and the insights of the posts the links name, or why not:
+ * `refused` when Instagram took nothing from this token, `quota` when it is
+ * limiting requests, `missing_scope` when it won't give insights to this
+ * connection, `unavailable` for any other failure. A failed call never gives a
+ * list, so it can never become a miss.
+ */
+type InstagramAnswer =
+  | {
+      media: InstagramMedia[];
+      insights: Map<string, InstagramInsights | null>;
+    }
+  | "refused"
+  | "quota"
+  | "missing_scope"
+  | "unavailable";
+
+async function askInstagram(
+  deps: Pick<HirePostsDeps, "listMedia" | "fetchInsights">,
+  accessToken: string,
+  links: string[],
+): Promise<InstagramAnswer> {
+  try {
+    const media = await deps.listMedia(accessToken, {
+      limit: INSTAGRAM_MEDIA_LIMIT,
+    });
+    // Insights are one call per post, so only the posts the links name.
+    const named = mediaNamedBy(links, media).map((item) => item.id);
+    const insights =
+      named.length > 0
+        ? await deps.fetchInsights(accessToken, named)
+        : new Map<string, InstagramInsights | null>();
+    return { media, insights };
+  } catch (error) {
+    if (!(error instanceof InstagramError)) throw error;
+    switch (error.code) {
+      case "refused":
+        return "refused";
+      case "quota":
+      case "rate_limited":
+        return "quota";
+      case "permission":
+        return "missing_scope";
+      default:
+        console.error("instagram post read failed: query", error.code);
+        return "unavailable";
+    }
+  }
+}
+
+/** Reads the figures of the Instagram posts submitted on one hire. */
+export async function readInstagramPosts(
+  engagementId: string,
+  now: Date,
+  deps?: HirePostsDeps,
+): Promise<HirePostsResult> {
+  const d = deps ?? (await realDeps());
+  if (!d.configured("instagram")) return skip("not_configured");
+
+  const postLinks = (await d.hireLinks(engagementId)).filter(isInstagramLink);
+  // Nothing to look for, so no token is opened or refreshed.
+  if (postLinks.length === 0) return { read: 0, unmatched: 0, skipped: null };
+
+  const creator = await d.hireCreator(engagementId);
+  if (creator === null) return skip("no_such_engagement");
+  const stored = await usableConnection(creator, "instagram", d);
+  if (!stored.ok) return skip(stored.reason);
+  // A creator can withdraw the insights permission after connecting.
+  if (!stored.connection.scopes.includes(INSTAGRAM_SCOPES[1])) {
+    return skip("missing_scope");
+  }
+
+  let token = await connectedAccessToken(creator, "instagram", now, d);
+  if (!token.ok) return skip(token.reason);
+
+  let answer = await askInstagram(d, token.accessToken, postLinks);
+  if (answer === "refused") {
+    // The token may have been replaced or withdrawn: refresh once and retry.
+    token = await connectedAccessToken(creator, "instagram", now, d, {
+      rejectedToken: token.accessToken,
+    });
+    if (!token.ok) return skip(token.reason);
+    answer = await askInstagram(d, token.accessToken, postLinks);
+  }
+  if (answer === "refused") {
+    console.error("instagram post read failed: query", answer);
+    return skip("unavailable");
+  }
+  if (answer === "quota") return skip("quota");
+  if (answer === "missing_scope") return skip("missing_scope");
+  if (answer === "unavailable") return skip("unavailable");
+
+  const { found, missed, unmatched } = matchInstagramPosts(
+    postLinks,
+    answer.media,
+    answer.insights,
+    // A list under the limit is every post the account has.
+    answer.media.length < INSTAGRAM_MEDIA_LIMIT,
+  );
+  const rows = [...found, ...missed];
+  if (rows.length > 0) {
+    const written = await d.recordPostSnapshots(engagementId, rows);
+    if (!written.ok) {
+      // Both can change while Instagram is answering.
+      if (written.reason === "no_connection") return skip("not_connected");
+      if (written.reason === "engagement_locked") {
+        return skip("engagement_locked");
+      }
+      throw new Error(`record post snapshots refused (${written.reason})`);
+    }
+  }
+  return {
+    read: found.length,
+    unmatched: unmatched.length + missed.length,
+    skipped: null,
+  };
+}
+
 /** What reading one hire did on each platform. */
 export type HireReadResult = {
   tiktok: HirePostsResult;
   youtube: HirePostsResult;
+  instagram: HirePostsResult;
 };
 
 /**
- * Reads a hire's TikTok and YouTube links, each only where the creator has
- * connected that account. A platform that throws is logged by its kind and
- * counts as unavailable; the other is read all the same. `skipYoutube` is for
- * the daily job once Google's quota is spent.
+ * Reads a hire's TikTok, YouTube and Instagram links, each only where the
+ * creator has connected that account. A platform that throws is logged by its
+ * kind and counts as unavailable; the others are read all the same.
+ * `skipYoutube` and `skipInstagram` are for the daily job once Google's quota or
+ * Instagram's rate limit is spent.
  */
 export async function readHirePosts(
   engagementId: string,
   now: Date,
   deps?: HirePostsDeps,
-  options: { skipYoutube?: boolean } = {},
+  options: { skipYoutube?: boolean; skipInstagram?: boolean } = {},
 ): Promise<HireReadResult> {
   const d = deps ?? (await realDeps());
   const attempt = async (
@@ -476,7 +700,12 @@ export async function readHirePosts(
   const youtube = options.skipYoutube
     ? skip("quota")
     : await attempt("youtube", () => readYoutubePosts(engagementId, now, d));
-  return { tiktok, youtube };
+  const instagram = options.skipInstagram
+    ? skip("quota")
+    : await attempt("instagram", () =>
+        readInstagramPosts(engagementId, now, d),
+      );
+  return { tiktok, youtube, instagram };
 }
 
 /**
@@ -502,7 +731,7 @@ export type SocialReadsDeps = {
   readHirePosts: (
     engagementId: string,
     now: Date,
-    options: { skipYoutube: boolean },
+    options: { skipYoutube: boolean; skipInstagram: boolean },
   ) => Promise<HireReadResult>;
 };
 
@@ -525,7 +754,8 @@ type PlatformCounts = { hires: number; failed: number };
  * opened) is `failed`, so the job never reports success for it; `failed` is the
  * total, a hire the job itself choked on included. Any other skip is in neither
  * count. A spent YouTube quota stops YouTube for the rest of the run
- * (`youtubeQuotaStopped`); TikTok carries on.
+ * (`youtubeQuotaStopped`) and a spent Instagram rate limit stops Instagram the
+ * same way (`instagramQuotaStopped`); the other platforms carry on.
  */
 export async function runSocialReads(
   now: Date,
@@ -533,23 +763,34 @@ export async function runSocialReads(
 ): Promise<{
   tiktok: PlatformCounts;
   youtube: PlatformCounts;
+  instagram: PlatformCounts;
   failed: number;
   youtubeQuotaStopped: boolean;
+  instagramQuotaStopped: boolean;
 }> {
   const d = deps ?? (await realReadsDeps());
   const result = {
     tiktok: { hires: 0, failed: 0 },
     youtube: { hires: 0, failed: 0 },
+    instagram: { hires: 0, failed: 0 },
     failed: 0,
     youtubeQuotaStopped: false,
+    instagramQuotaStopped: false,
   };
-  if (!d.configured("tiktok") && !d.configured("youtube")) return result;
+  if (
+    !d.configured("tiktok") &&
+    !d.configured("youtube") &&
+    !d.configured("instagram")
+  ) {
+    return result;
+  }
   for (const engagementId of await d.dueHires()) {
     try {
       const read = await d.readHirePosts(engagementId, now, {
         skipYoutube: result.youtubeQuotaStopped,
+        skipInstagram: result.instagramQuotaStopped,
       });
-      for (const platform of ["tiktok", "youtube"] as const) {
+      for (const platform of ["tiktok", "youtube", "instagram"] as const) {
         const { skipped } = read[platform];
         if (skipped === null) result[platform].hires += 1;
         // Already logged, with its step, where the read gave up.
@@ -559,6 +800,9 @@ export async function runSocialReads(
         }
       }
       if (read.youtube.skipped === "quota") result.youtubeQuotaStopped = true;
+      if (read.instagram.skipped === "quota") {
+        result.instagramQuotaStopped = true;
+      }
     } catch (error) {
       result.failed += 1;
       console.error("post read failed: job", errorName(error));

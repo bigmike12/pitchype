@@ -1,10 +1,13 @@
-// Figures read from a creator's connected TikTok or YouTube account for the
+// Figures read from a creator's connected TikTok, YouTube or Instagram account for the
 // posts they sent in on a hire. A post is told apart by its platform and the
 // platform's video ID, never by its address, so two addresses of one video are
 // one post. No framework imports,
 // so node tests cover it.
 
+import { INSTAGRAM_SCOPES } from "./instagram.ts";
 import {
+  instagramShortcode,
+  isInstagramLink,
   isTikTokLink,
   isYoutubeLink,
   tiktokVideoId,
@@ -33,6 +36,8 @@ function submittedPost(
   if (tiktok !== null) return { platform: "tiktok", id: tiktok };
   const youtube = youtubeVideoId(url);
   if (youtube !== null) return { platform: "youtube", id: youtube };
+  const instagram = instagramShortcode(url);
+  if (instagram !== null) return { platform: "instagram", id: instagram };
   return null;
 }
 
@@ -68,7 +73,8 @@ export function readAgo(readAt: string, now: Date): string {
 /**
  * Whether a hire's unread links on `platform` could still be read: it is
  * running and the creator's connection on that platform works. TikTok must also
- * have been allowed to list their videos; YouTube has no such scope.
+ * have been allowed to list their videos and Instagram to give insights;
+ * YouTube has no such scope.
  */
 export function expectsReading(
   platform: SocialPlatform,
@@ -81,7 +87,10 @@ export function expectsReading(
       (c) =>
         c.platform === platform &&
         c.status === "connected" &&
-        (platform === "youtube" || c.scopes.includes("video.list")),
+        (platform === "youtube" ||
+          c.scopes.includes(
+            platform === "tiktok" ? "video.list" : INSTAGRAM_SCOPES[1],
+          )),
     )
   );
 }
@@ -93,7 +102,9 @@ export function postReadLine(
   expected: boolean,
   now: Date,
 ): string | null {
-  if (!isTikTokLink(url) && !isYoutubeLink(url)) return null;
+  if (!isTikTokLink(url) && !isYoutubeLink(url) && !isInstagramLink(url)) {
+    return null;
+  }
   const [reading] = submittedReadings([url], readings);
   if (reading) {
     return `Read from your account · ${readAgo(reading.readAt, now)}`;

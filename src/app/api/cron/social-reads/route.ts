@@ -4,14 +4,16 @@ import { runSocialReads } from "@/lib/social-posts";
 import { authorised } from "../authorised";
 
 // Daily post figures: for each running hire of a creator with a connected
-// TikTok or YouTube account, reads the figures of the posts they submitted on
-// that platform. Safe to call twice (a reading is appended and the latest
-// counts) and does nothing where a platform isn't set up (see
+// TikTok, YouTube or Instagram account, reads the figures of the posts they
+// submitted on that platform. Safe to call twice (a reading is appended and the
+// latest counts) and does nothing where a platform isn't set up (see
 // src/lib/social-posts.ts). The answer counts hires per platform and says
-// whether YouTube's daily quota ran out (`youtubeQuotaStopped`, which is not a
-// failure: it stops YouTube for the run and nothing else). The status is 500
-// when any hire failed or couldn't be read, so the scheduler's log shows it. Vercel Cron calls it (vercel.json) with
-// `Authorization: Bearer $CRON_SECRET`; any other scheduler can do the same.
+// whether YouTube's daily quota or Instagram's rate limit ran out
+// (`youtubeQuotaStopped`, `instagramQuotaStopped`, which are not failures: each
+// stops that platform for the run and nothing else). The status is 500 when
+// any hire failed or couldn't be read, so the scheduler's log shows it. Vercel
+// Cron calls it (vercel.json) with `Authorization: Bearer $CRON_SECRET`; any
+// other scheduler can do the same.
 
 export async function GET(request: Request) {
   if (!authorised(request)) {

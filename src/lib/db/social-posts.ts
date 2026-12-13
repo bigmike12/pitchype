@@ -42,7 +42,13 @@ export async function hirePostFigures(
       // the column types can't say so. The other counts may be hidden (null).
       // Only connected platforms have readings; the enum is wider than that.
       if (views === null) continue;
-      if (platform !== "tiktok" && platform !== "youtube") continue;
+      if (
+        platform !== "tiktok" &&
+        platform !== "youtube" &&
+        platform !== "instagram"
+      ) {
+        continue;
+      }
       const readings = byHire.get(row.engagement_id) ?? [];
       readings.push({
         platform,

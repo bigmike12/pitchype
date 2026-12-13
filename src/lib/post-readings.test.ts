@@ -104,7 +104,8 @@ test("a reading is expected only on a running hire with a working connection", (
 
 test("links to other sites get no line", () => {
   for (const other of [
-    "https://instagram.com/p/abc",
+    "https://notinstagram.com/p/abc/",
+    "https://www.instagram.com/ada/",
     "https://nottiktok.com/@ada/video/1",
     "https://tiktok.com.example.test/@ada/video/1",
     "not a link",
@@ -216,4 +217,64 @@ test("a YouTube reading is expected on any working connection, with no scope con
   };
   assert.equal(expectsReading("youtube", "in_progress", [tiktok]), false);
   assert.equal(expectsReading("tiktok", "in_progress", [youtube]), false);
+});
+
+const ig = "https://www.instagram.com/reel/Abc_-1/";
+const instagramReadings: PostReading[] = [
+  {
+    platform: "instagram",
+    postId: "Abc_-1",
+    url: ig,
+    views: 10,
+    likes: 1,
+    comments: 0,
+    shares: null,
+    readAt: "2026-12-09T12:00:00Z",
+  },
+];
+
+test("an Instagram post is found by its shortcode, however it was linked", () => {
+  const post = "https://instagram.com/p/Abc_-1/?igsh=1";
+  assert.equal(
+    postReadLine(post, instagramReadings, false, now),
+    "Read from your account · 2 days ago",
+  );
+  assert.deepEqual(
+    submittedReadings([ig, post], instagramReadings).map((r) => r.postId),
+    ["Abc_-1"],
+  );
+  assert.equal(
+    postReadLine("https://www.instagram.com/p/Other/", [], true, now),
+    "Not matched to your connected account yet",
+  );
+  assert.equal(postReadLine(ig, [], false, now), null);
+});
+
+test("an Instagram reading is expected only with the insights permission", () => {
+  const working = {
+    platform: "instagram" as const,
+    status: "connected" as const,
+    scopes: ["instagram_business_basic", "instagram_business_manage_insights"],
+  };
+  assert.equal(expectsReading("instagram", "in_progress", [working]), true);
+  assert.equal(expectsReading("instagram", "accepted", [working]), false);
+  assert.equal(
+    expectsReading("instagram", "in_progress", [
+      { ...working, scopes: ["instagram_business_basic"] },
+    ]),
+    false,
+  );
+  assert.equal(
+    expectsReading("instagram", "in_progress", [
+      { ...working, status: "needs_reconnect" },
+    ]),
+    false,
+  );
+  // Another platform's connection says nothing about Instagram.
+  assert.equal(
+    expectsReading("instagram", "in_progress", [
+      { ...working, platform: "youtube" },
+    ]),
+    false,
+  );
 });
