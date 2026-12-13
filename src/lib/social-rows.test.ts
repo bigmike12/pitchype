@@ -11,6 +11,7 @@ const ownRow = {
   connected_at: "2026-12-11T09:00:00+00:00",
   last_read_at: null,
   last_error: null,
+  sharing: false,
 };
 
 const storedRow = {
@@ -41,6 +42,7 @@ test("a creator's own connection carries no token, even if the row did", () => {
     connectedAt: "2026-12-11T09:00:00+00:00",
     lastReadAt: null,
     lastError: null,
+    sharing: false,
   });
   for (const key of Object.keys(mapped)) {
     assert.doesNotMatch(key, /token|enc/i);

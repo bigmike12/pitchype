@@ -411,7 +411,7 @@ function PlatformForm({
           options={RANGE_OPTIONS}
           hint={
             verified
-              ? "While you’re verified, businesses see the count we checked instead."
+              ? "While you’re verified, businesses that can see your checked figures see them instead."
               : "Be honest: businesses can ask you to verify."
           }
           defaultValue={values.followerRange ?? ""}

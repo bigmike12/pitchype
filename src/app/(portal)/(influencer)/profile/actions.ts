@@ -34,6 +34,7 @@ import {
 } from "@/lib/db/creators";
 import { refreshHubOf } from "@/lib/db/hub";
 import { requestAudienceRecheck } from "@/lib/db/audience";
+import { setSocialSharing } from "@/lib/db/social";
 import { requestVerification, submitVerification } from "@/lib/db/verification";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { isUuid, text, type FormState } from "@/lib/form-data";
@@ -268,6 +269,34 @@ export async function disconnectSocialAction(
   return {
     status: "success",
     message: `${PLATFORM_RULES[platform].label} disconnected.`,
+  };
+}
+
+export async function setSocialSharingAction(
+  _previous: SocialState,
+  form: FormData,
+): Promise<SocialState> {
+  const user = await requireRole("influencer");
+  const platform = text(form, "platform");
+  // Businesses never see YouTube figures (YouTube's rules), so there is nothing to allow.
+  if (!isSocialPlatform(platform) || platform === "youtube") {
+    return { status: "error", message: SOCIAL_FAILED };
+  }
+  const allow = text(form, "allow") === "true";
+  try {
+    if (!(await setSocialSharing(user.id, platform, allow))) {
+      return { status: "error", message: SOCIAL_FAILED };
+    }
+  } catch (error) {
+    logSocialFailure(platform, "sharing", error);
+    return { status: "error", message: SOCIAL_FAILED };
+  }
+  refresh();
+  return {
+    status: "success",
+    message: allow
+      ? "Businesses you work with can now see these figures."
+      : "Businesses can no longer see these figures.",
   };
 }
 

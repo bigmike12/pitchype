@@ -241,6 +241,13 @@ Two things follow. At launch scale the quota is not the constraint. Beyond about
    - My recommendation: (a), (b), and (c) until Meta and TikTok answer. This changes product behaviour, but the owner's rule is that a compliance change may do so.
 2. **Clicks per 1,000 followers** uses verified follower counts that can come from YouTube. Either exclude YouTube-sourced counts or hide the figure on YouTube-only creators. (Decision.)
 
+**Status (2026-12-14): built as recommended, with one difference in (b).** Migration `20261214200000_connected_figures_sharing.sql`, pgTAP `connected_figures_sharing.test.sql`.
+- (a) No YouTube-derived figure reaches a business: post figures, audience checks and flags, verified counts and clicks per 1,000 followers are masked in the database (`api_figures_visible()`, `creator_platform_status_shown`). The creator and admins still see them.
+- (b) Consent is a switch on the creator's connection (`social_connections.sharing_consent_at`, off by default, set on the Platforms tab) rather than one consent per hire, and a business sees the figures only if it also has an application from that creator (submitted, shortlisted or approved). The result is narrower than "any business", simpler than a per-hire record, and the creator can withdraw at once. Figures an admin recorded from a bio-code check are not API data and are unchanged. TikTok's written consent for broader sharing is still to be asked.
+- (c) The views flag is information only: `views_fit_only` is gone from the builder and from `campaign_problems()`, so a flagged creator can apply to anything. Businesses can still hide flagged creators in search, but only where they can see the flag.
+- Clicks per 1,000 followers gives no rate when any verified count is hidden from the reader, rather than a partial one.
+- Still open: eligibility (a campaign's minimum followers, verified only) reads platform-derived counts for the creator and shows the business only pass or fail; Meta's answer is needed (docs/TODO.md §19). Creators who connected before this change start with sharing off; they have not been told yet.
+
 ### 9.2 Blocking: code and database
 
 3. **Make deletion possible.** A migration that adds a controlled deletion function, `delete_creator_social_data(creator uuid, reason text)` (security definer, owner-run, one `moderation_events` row with counts and no figures), that removes that creator's `audience_checks`, `post_metric_snapshots` for their hires, `social_connections`, and then allows the profile delete. Append-only triggers need a documented bypass for this one function only. Add a pgTAP test for the profile delete that currently fails.

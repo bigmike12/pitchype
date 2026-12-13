@@ -3291,6 +3291,7 @@ export type Database = {
           refresh_expires_at: string
           refresh_token_enc: string
           scopes: string[]
+          sharing_consent_at: string | null
           status: string
           updated_at: string
           user_id: string
@@ -3307,6 +3308,7 @@ export type Database = {
           refresh_expires_at: string
           refresh_token_enc: string
           scopes?: string[]
+          sharing_consent_at?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -3323,6 +3325,7 @@ export type Database = {
           refresh_expires_at?: string
           refresh_token_enc?: string
           scopes?: string[]
+          sharing_consent_at?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -4708,6 +4711,7 @@ export type Database = {
           last_read_at: string
           platform: Database["public"]["Enums"]["social_platform"]
           scopes: string[]
+          sharing: boolean
           status: string
         }[]
       }
@@ -5138,6 +5142,14 @@ export type Database = {
       set_campaign_attachments: {
         Args: { campaign: string; files: string[]; links: Json }
         Returns: undefined
+      }
+      set_social_sharing: {
+        Args: {
+          allow: boolean
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
+        Returns: boolean
       }
       set_creator_hidden: {
         Args: { creator: string; reason: string }

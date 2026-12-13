@@ -27,6 +27,7 @@ const connection = (
   connectedAt: "2026-12-01T09:00:00Z",
   lastReadAt: "2026-12-09T09:00:00Z",
   lastError: null,
+  sharing: false,
   ...overrides,
 });
 
@@ -66,7 +67,14 @@ describe("socialCardView", () => {
       handle: "ada.cooks",
       lastRead: "Last read on 9 Dec 2026",
       next: "update",
+      canShare: true,
+      sharing: false,
     });
+  });
+
+  it("shows the creator's choice about businesses seeing their figures", () => {
+    const shown = view({ connection: connection({ sharing: true }) });
+    assert.equal(shown?.kind === "connected" && shown.sharing, true);
   });
 
   it("says when nothing has been read yet", () => {
@@ -201,7 +209,22 @@ describe("socialCardView for YouTube", () => {
       handle: "adacooks",
       lastRead: "Last read on 9 Dec 2026",
       next: "update",
+      canShare: false,
+      sharing: false,
     });
+  });
+
+  // YouTube's rules keep its data from anyone but the creator, so the card
+  // never offers to share it, whatever the stored choice says.
+  it("never offers to share a YouTube channel's figures", () => {
+    const shown = youtube({
+      connection: connection({
+        platform: "youtube",
+        scopes: [YOUTUBE_SCOPE],
+        sharing: true,
+      }),
+    });
+    assert.equal(shown?.kind === "connected" && shown.canShare, false);
   });
 
   it("offers a reconnect when Google stopped accepting the connection", () => {
@@ -376,6 +399,8 @@ describe("socialCardView for Instagram", () => {
       handle: "ada.cooks",
       lastRead: "Last read on 9 Dec 2026",
       next: "update",
+      canShare: true,
+      sharing: false,
     });
   });
 

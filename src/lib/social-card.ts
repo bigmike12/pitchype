@@ -23,6 +23,14 @@ export type SocialCardView =
       lastRead: string;
       /** What can be done besides disconnecting. */
       next: "update" | "reconnect" | "verify" | "none";
+      /**
+       * Whether the card offers the choice to let businesses see these figures:
+       * never for YouTube, whose rules keep its data from anyone but the
+       * creator (docs/app-review-audit.md §9.1).
+       */
+      canShare: boolean;
+      /** The creator's current choice. */
+      sharing: boolean;
     };
 
 export function socialCardView({
@@ -75,6 +83,8 @@ export function socialCardView({
     lastRead: connection.lastReadAt
       ? `Last read on ${formatDate(connection.lastReadAt)}`
       : "Not read yet",
+    canShare: platform !== "youtube",
+    sharing: connection.sharing,
     next: !configured
       ? "none"
       : !verified

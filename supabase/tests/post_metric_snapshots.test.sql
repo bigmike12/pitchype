@@ -38,10 +38,12 @@ select ('00000000-0000-0000-0000-0000000dd0' || n)::uuid, name, 'Lagos', 'Yaba'
 
 insert into public.social_connections
   (user_id, platform, external_id, handle, access_token_enc, refresh_token_enc,
-   access_expires_at, refresh_expires_at)
+   access_expires_at, refresh_expires_at, sharing_consent_at)
 values
-  ('00000000-0000-0000-0000-0000000dd004', 'tiktok', 'ext-chidi', 'chidi', 'v1:a', 'v1:r', now(), now()),
-  ('00000000-0000-0000-0000-0000000dd005', 'tiktok', 'ext-dayo', 'dayo', 'v1:a', 'v1:r', now(), now());
+  -- Chidi allows businesses he works with to see his figures (a business sees
+  -- connected figures only then: connected_figures_sharing.test.sql); Dayo has not.
+  ('00000000-0000-0000-0000-0000000dd004', 'tiktok', 'ext-chidi', 'chidi', 'v1:a', 'v1:r', now(), now(), now()),
+  ('00000000-0000-0000-0000-0000000dd005', 'tiktok', 'ext-dayo', 'dayo', 'v1:a', 'v1:r', now(), now(), null);
 
 insert into public.campaigns (id, business_id, status, title, brief, price_kobo, places,
                               applications_close_on, deliver_by, published_at, submitted_at)
@@ -280,9 +282,8 @@ select results_eq(
        '{dd000000-0000-0000-0000-0000000e0001,dd000000-0000-0000-0000-0000000e0002,dd000000-0000-0000-0000-0000000e0003}')
       order by engagement_id, post_id $$,
   $$ values ('dd000000-0000-0000-0000-0000000e0001'::uuid, '1'),
-            ('dd000000-0000-0000-0000-0000000e0001'::uuid, '2'),
-            ('dd000000-0000-0000-0000-0000000e0002'::uuid, '7') $$,
-  'asking about another business''s hire returns nothing for it');
+            ('dd000000-0000-0000-0000-0000000e0001'::uuid, '2') $$,
+  'asking about another business''s hire returns nothing for it, and Funke, who has disconnected, shares nothing');
 
 set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd004"}';
 select results_eq(
@@ -484,7 +485,9 @@ select throws_ok(
   '23514', null, 'a count below zero is refused, whichever platform');
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
+-- As Chidi: a business never sees YouTube-derived figures (YouTube's policy),
+-- so the per-platform behaviour is proved from the creator's side.
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd004"}';
 select results_eq(
   $$ select post_id, platform::text, views from public.hire_post_figures(
        '{dd000000-0000-0000-0000-0000000e0001}') order by post_id, platform $$,
@@ -512,7 +515,7 @@ select is(
   1::bigint, 'a YouTube miss on a read post is written');
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd001"}';
+set local request.jwt.claims = '{"sub": "dddddddd-0000-0000-0000-0000000dd004"}';
 select results_eq(
   $$ select post_id, platform::text from public.hire_post_figures(
        '{dd000000-0000-0000-0000-0000000e0001}') order by post_id, platform $$,

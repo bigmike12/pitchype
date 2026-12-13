@@ -1386,9 +1386,24 @@ works in CLAUDE.md §5 "Ratings".
       disconnect or lost access, tokens emptied on `needs_reconnect`, idle
       sweep (migrations `20261214100000`-`20261214100200`, pgTAP
       `social_data_purge.test.sql`). Runbook: `docs/social-data-deletion.md`.
-- [ ] **You:** decide what businesses may see of connected figures (audit §9.1):
-      YouTube-derived figures, the low-views gate on applying, and clicks per
-      1,000 followers. Not built; nothing changed in what businesses see.
+- [x] What businesses see of connected figures (audit §9.1, migration
+      `20261214200000`, pgTAP `connected_figures_sharing.test.sql`): no
+      YouTube-derived figure reaches a business; TikTok and Instagram figures
+      reach one only with the creator's sharing switch (Platforms tab, off by
+      default) and an application from them; the low-views flag no longer gates
+      applying and the campaign switch was removed; clicks per 1,000 followers
+      shows only where the verified counts are visible.
+- [ ] Tell creators who connected before 2026-12-14 about the new sharing
+      switch (it starts off, so businesses stop seeing their connected figures
+      until they turn it on). Not built: an email or a portal prompt.
+- [ ] Eligibility still reads platform-derived counts for the creator (a
+      campaign's minimum followers and "verified only", `count_qualifying_creators`),
+      and the business sees only the pass or fail. Ask Meta and TikTok whether
+      that is acceptable (Meta Platform Terms 3.a.ii).
+- [ ] `/terms` and `/for-business` no longer say a business can require views
+      to fit; counsel to read `/terms` again with the privacy text.
+- [ ] Drop `campaigns.views_fit_only` in a later migration once hosted
+      databases have no live campaign that carries it.
 - [ ] Account deletion itself (profile, user, auth) is still not built. The
       runbook purges the social figures and connections only.
 - [ ] Restore the Connected accounts text on `/privacy` and `/terms` with a

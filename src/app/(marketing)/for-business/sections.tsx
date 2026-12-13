@@ -215,7 +215,7 @@ const CHECKS: {
     icon: Eye,
     tone: "sky",
     title: "Views against followers",
-    text: "On verified accounts, our team compares the views on recent posts with the follower count. When views are low for the audience size you’ll see it, and you can hide those creators in search or accept only creators whose views fit. Not every account has been checked yet.",
+    text: "On verified accounts, our team compares the views on recent posts with the follower count. When views are low for the audience size you’ll see it, and you can hide those creators in search. Figures a creator connected from their own account show only if they chose to share them with you. Not every account has been checked yet.",
   },
   {
     icon: Star,

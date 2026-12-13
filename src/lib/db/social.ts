@@ -173,6 +173,26 @@ export async function disconnectSocialConnection(
 }
 
 /**
+ * Switches whether businesses the creator works with may see the figures read
+ * from this connection (docs/app-review-audit.md §9.1). The database decides
+ * who actually sees what; this only records the creator's say. False when the
+ * creator has no connection on that platform.
+ */
+export async function setSocialSharing(
+  userId: string,
+  platform: SocialPlatform,
+  allow: boolean,
+): Promise<boolean> {
+  const { data, error } = await createAdminClient().rpc("set_social_sharing", {
+    creator: userId,
+    on_platform: platform,
+    allow,
+  });
+  if (error) throw new Error(`set sharing failed (${error.code})`);
+  return data;
+}
+
+/**
  * Ends the connections nobody has read or refreshed since their tokens could
  * last (the daily job calls this). Each one is marked as needing reconnecting,
  * which empties its tokens, tells the creator and, for YouTube, deletes its

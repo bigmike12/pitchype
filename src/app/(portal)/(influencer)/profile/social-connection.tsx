@@ -12,6 +12,7 @@ import type { SocialPlatform } from "@/lib/social-rows";
 
 import {
   disconnectSocialAction,
+  setSocialSharingAction,
   updateSocialFiguresAction,
   type SocialState,
 } from "./actions";
@@ -47,6 +48,10 @@ export function SocialConnection({
     SocialState,
     FormData
   >(disconnectSocialAction, { status: "idle" });
+  const [shared, shareAction, sharing] = useActionState<SocialState, FormData>(
+    setSocialSharingAction,
+    { status: "idle" },
+  );
 
   return (
     <div className="mb-4 space-y-3 rounded-card panel p-4 sm:p-5">
@@ -119,17 +124,63 @@ export function SocialConnection({
             </form>
           </div>
           <FormMessage status={updated.status} message={updated.message} />
+
+          {view.canShare ? (
+            <div className="space-y-2 border-t border-hairline pt-3">
+              <p className="font-medium text-ink">
+                {view.sharing
+                  ? `Businesses you work with can see your ${name} figures`
+                  : `Your ${name} figures are private`}
+              </p>
+              <p className="max-w-xl text-sm text-body">
+                {view.sharing
+                  ? `Businesses that you’ve applied to, or that have hired you, see the follower count and views we read from ${name}. Stop sharing and they see only the range you reported.`
+                  : `Only you see what we read from ${name}. Businesses see the follower range you reported. Share your figures and businesses that you’ve applied to, or that have hired you, can see what we read.`}
+              </p>
+              <form action={shareAction}>
+                <input type="hidden" name="platform" value={platform} />
+                <input
+                  type="hidden"
+                  name="allow"
+                  value={view.sharing ? "false" : "true"}
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={sharing || updating || removing}
+                >
+                  {sharing
+                    ? "Saving…"
+                    : view.sharing
+                      ? "Stop sharing"
+                      : "Share my figures"}
+                  <span className="sr-only"> {name}</span>
+                </Button>
+              </form>
+              <FormMessage status={shared.status} message={shared.message} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              Only you see what we read from {name}. Businesses see the range
+              you reported.
+            </p>
+          )}
           <p className="text-sm text-muted">
-            Disconnecting deletes the access {name} gave us. Figures already
-            read stay.
+            Disconnecting deletes the access {name} gave us
+            {platform === "youtube"
+              ? " and the figures we read from your channel."
+              : ". Figures already read stay."}
           </p>
         </>
       ) : (
         <>
           <p className="max-w-xl text-sm text-body">
             Connect your account and we’ll verify your handle and read your{" "}
-            {READS[platform]} from {name} itself, for the view figures
-            businesses see. It’s optional, and you can disconnect at any time.
+            {READS[platform]} from {name} itself.
+            {platform === "youtube"
+              ? " Only you see what we read. "
+              : " You choose whether businesses you work with see it. "}
+            It’s optional, and you can disconnect at any time.
           </p>
           {view.kind === "connect" ? (
             <ConnectLink platform={platform} label={`Connect ${name}`} />

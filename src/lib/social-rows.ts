@@ -27,6 +27,8 @@ export type OwnSocialConnection = {
   connectedAt: string;
   lastReadAt: string | null;
   lastError: string | null;
+  /** Whether the creator lets businesses they work with see figures read from this account. */
+  sharing: boolean;
 };
 
 /** A connection with its tokens opened, for server code that calls a platform. */
@@ -53,6 +55,7 @@ type OwnConnectionRow = {
   connected_at: string;
   last_read_at: string | null;
   last_error: string | null;
+  sharing: boolean;
 };
 
 type StoredConnectionRow = {
@@ -84,6 +87,7 @@ export function mapOwnConnection(row: OwnConnectionRow): OwnSocialConnection {
     connectedAt: row.connected_at,
     lastReadAt: row.last_read_at,
     lastError: row.last_error,
+    sharing: row.sharing,
   };
 }
 

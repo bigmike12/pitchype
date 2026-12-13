@@ -306,9 +306,9 @@ export default function TermsPage() {
             by an admin, and compare them with the follower count. If views are
             low for the audience size, businesses and our admins see a flag
             saying so. It is a note about the figures, not a finding that
-            followers or views are fake. A business can choose to hire only
-            creators whose views fit their audience, and a creator can ask us to
-            check again.
+            followers or views are fake. A business can hide flagged creators
+            when it searches, a flag never stops a creator applying, and a
+            creator can ask us to check again.
           </p>
         </section>
 

@@ -104,7 +104,9 @@ select lives_ok(
   'a YouTube video with the same id is accepted');
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-0000000ee003"}';
+-- Read as Ada, who owns the figures: a business sees them only with her consent
+-- (post_figures_sharing.test.sql), and never YouTube's.
+set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-0000000ee001"}';
 select results_eq(
   $$ select platform::text, views from public.hire_post_figures(
        '{ee000000-0000-0000-0000-0000000e0001}') order by platform $$,
@@ -120,7 +122,7 @@ select lives_ok(
   'an Instagram miss with no counts is accepted');
 
 reset role;
-set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-0000000ee003"}';
+set local request.jwt.claims = '{"sub": "eeeeeeee-0000-0000-0000-0000000ee001"}';
 set local role authenticated;
 select results_eq(
   $$ select platform::text from public.hire_post_figures('{ee000000-0000-0000-0000-0000000e0001}') $$,

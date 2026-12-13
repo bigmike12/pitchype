@@ -1136,7 +1136,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           ),
           ...(figures ? [p(figures)] : []),
           p(
-            "Businesses see this next to your figures, and some campaigns are open only to creators whose views fit their audience.",
+            "Businesses that can see your figures see this note next to them. It never stops you applying to a campaign.",
           ),
           p(
             "If your views have picked up since, you can ask for a recheck from your profile.",
@@ -1169,9 +1169,6 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
             p(
               `We’ve changed the share of followers we expect recent ${platform} posts to reach, so the note about low views is gone from your profile.`,
             ),
-            p(
-              "The views requirement on some campaigns no longer stops you applying.",
-            ),
           ],
           button: "See your profile",
         };
@@ -1182,9 +1179,6 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           p(
             `Good news: the views on your recent ${platform} posts are in line with your number of followers, so the note about low views is gone from your profile.`,
           ),
-          p(
-            "The views requirement on some campaigns no longer stops you applying.",
-          ),
         ],
         button: "See your profile",
       };
@@ -1193,7 +1187,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
       const platform = platformLabel(d.platform);
       const next: Record<string, string> = {
         low_views:
-          "Businesses still see the note on your profile. You can ask for another recheck a week after your last request.",
+          "Businesses that can see your figures still see the note. You can ask for another recheck a week after your last request.",
         fits: "There’s nothing more you need to do.",
         not_enough_posts:
           "Once you’ve posted more, you can ask for another recheck from your profile.",
