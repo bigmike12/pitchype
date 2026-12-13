@@ -966,7 +966,12 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       boundary `src/lib/youtube.ts`, entry in `docs/PROVIDERS.md`). **Nothing
       has run against Google, and the new screens haven't been seen in a
       browser.** The owner steps and open items are below.
-- [ ] Instagram connect (professional accounts only), its own design.
+- [x] Instagram connect (professional accounts only): built 2026-12-13 on
+      branch `social-connect` (design
+      `docs/superpowers/specs/2026-12-13-instagram-connect-design.md`; boundary
+      `src/lib/instagram.ts`, entry in `docs/PROVIDERS.md`). **Nothing has run
+      against Meta, and the new screens haven't been seen in a browser.** The
+      owner steps and open items are in the Instagram list below.
 - [x] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9) and built: social
       figures are generic (platform check, `record_post_snapshots` platform,
       optional counts per post; migration `20261212100000`); a matching
@@ -1035,6 +1040,84 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       Platforms tab with two stacked cards in every state, the
       campaign results screen with "Not shared" and "at least", and the new
       notices.
+
+Instagram connect, owner steps and checks (each needs a real Instagram
+professional account; none can be settled by reading docs):
+
+- [ ] **You:** Meta app setup. In Meta for Developers, create an app, add the
+      Instagram product (Instagram API with Instagram Login), register the
+      redirect URI `https://<app host>/api/connect/instagram/callback`
+      exactly, request `instagram_business_basic` and
+      `instagram_business_manage_insights`, add test accounts as app testers,
+      and set `INSTAGRAM_CLIENT_ID` and `INSTAGRAM_CLIENT_SECRET` in each
+      environment (`SOCIAL_TOKEN_KEY` is shared).
+- [ ] **You:** Meta App Review for the two permissions (a screencast of the
+      connect flow and what we read, the privacy policy URL) and Business
+      Verification. Expected, not confirmed: until both pass, only app testers
+      can connect, so allow weeks. Restore the Instagram text in the privacy
+      notice and terms when connect launches, from
+      `docs/legal/connected-accounts.md`.
+- [ ] **You:** apply migration `20261213200000_instagram_connect.sql` to the
+      hosted project after a dry run, in order after TikTok's
+      `20261211100000` to `20261211100500`, YouTube's `20261212100000` and
+      `20261212100100` and `20261213100000`, whichever of those are still
+      unapplied. Apply it before the code deploys: without it, saving an
+      Instagram connection fails the platform check.
+- [ ] Confirm every item in the "Not confirmed" list at the top of
+      `src/lib/instagram.ts` with a real professional account: Graph error
+      codes (190 for a bad token; 4, 17, 32, 613 for rate limits; permission
+      codes 10 and 200 to 299 are unconfirmed, and 10 is also what an
+      insights call for a post with too few viewers may return); what the
+      refresh call answers for a token under 24 hours old; the `/me/media`
+      field list; the `account_type` spelling (`BUSINESS`, `MEDIA_CREATOR`);
+      that there is no revoke endpoint; and whether `views` works for every
+      Reel. Fail-safe behaviour is built for each, but every one changes what
+      a creator sees.
+- [ ] Confirm `views` is returned by `/<media id>/insights` for a real Reel
+      (Meta marks it "in development"). If it isn't, every audience read ends
+      `unavailable` and writes nothing.
+- [ ] Confirm that `/me/media?limit=50` doesn't return fewer than 50 items
+      while more pages exist. The post read treats a list under 50 as
+      complete and records a miss for a link not in it; a short first page
+      would wrongly end a post's counting. Also confirm whether Meta returns
+      `/reel/` permalinks for Reels: a Reel is recognised by that, or by
+      `media_product_type` if it is ever returned, and a Reel with a `/p/`
+      permalink is missed from the audience read (an under-count, never a
+      false flag).
+- [ ] Confirm what the token exchange returns for `permissions`. When it is
+      missing the connection goes ahead as if both scopes were granted, and a
+      creator who declined `instagram_business_manage_insights` would show
+      Connected with no figures until the first read reports `missing_scope`.
+      Add a log line for the missing field (none exists yet).
+- [ ] Confirm with a personal Instagram account that sign-in ends in
+      `account_type_unsupported` and stores nothing, and with a Business and
+      a Creator account that both connect.
+- [ ] **You:** look at the Instagram card at 390px on `/profile#platforms`
+      with all three platforms configured: three stacked cards in every state
+      (not connected, connected with Update figures and Disconnect, needs
+      reconnect, unverified after a rename with its Instagram line and
+      Reconnect link, removed handle); the longest Instagram notices
+      (unsupported account, missing permission) wrapping; a TikTok-only
+      creator seeing no Instagram card and unchanged TikTok and YouTube
+      cards; a screen reader reading "Update figures Instagram" and
+      "Disconnect Instagram"; and the campaign results screen with Instagram
+      posts ("Not shared", "at least").
+- [ ] An Instagram connection whose follower count Meta didn't share is saved
+      but verifies nothing, and the card shows it as connected with no line
+      saying why (YouTube has its own line). Add one. Also, with a removed
+      profile handle the unverified card says Reconnect but shows no button.
+- [ ] No daily refresh sweep for idle Instagram connections: the token is
+      refreshed only when a read or a post read happens within 7 days of its
+      expiry, so a connection nobody uses for 60 days expires and the card
+      reads Connected until the next read marks `needs_reconnect`
+      (`refresh_expired`). Consider a daily job (or a check on the card) if
+      idle connections matter.
+- [ ] Small things from the Instagram build: media items Graph returns
+      malformed are skipped silently (no log or count); a creator with exactly
+      50 posts always reads as possibly cut short, so a deleted post keeps
+      counting; `media_type` is requested but unused; `SUPPORTED_TYPES` also
+      accepts `creator`.
+
 - [ ] Phase 0: add a currency column (default `NGN`) to the money tables as its
       own plan with money-path tests, since `CLAUDE.md` §6 says money has one
       and the tables don't.
@@ -1251,7 +1334,7 @@ works in CLAUDE.md §5 "Ratings".
 - [ ] A tracked link on fixed-price hires, so clicks are measured by us and
       not only reported (own design; `record_click()` is per-click only today).
 - [x] Read views from connected accounts into the results table: built for
-      TikTok (2026-12-11); YouTube and Instagram follow with piece 3 (§18).
+      TikTok (2026-12-11), YouTube (2026-12-12) and Instagram (2026-12-13; §18).
 - [ ] UGC creator campaigns and pay-per-view clipping (reference: vyro.com):
       researched, not designed. UGC is close to fixed price; clipping needs a
       pooled campaign budget, per-clip submissions and trusted view counts.

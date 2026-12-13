@@ -1,6 +1,6 @@
 # Instagram connect (piece 3 of the audience check)
 
-Date: 2026-12-13. Status: approved by the owner 2026-12-13; plan next. Builds on the audience check (`docs/superpowers/specs/2026-11-27-audience-check-design.md`), the TikTok connect (`docs/superpowers/specs/2026-12-11-social-connect-design.md`) and the YouTube connect (`docs/superpowers/specs/2026-12-12-youtube-connect-design.md`). Same rules, same shared figures, same verification by connecting.
+Date: 2026-12-13. Status: built 2026-12-13 (plan `docs/superpowers/plans/2026-12-13-instagram-connect.md`); approved by the owner the same day. Nothing has run against Meta; see "As built" at the end for where the build differs from this design. Builds on the audience check (`docs/superpowers/specs/2026-11-27-audience-check-design.md`), the TikTok connect (`docs/superpowers/specs/2026-12-11-social-connect-design.md`) and the YouTube connect (`docs/superpowers/specs/2026-12-12-youtube-connect-design.md`). Same rules, same shared figures, same verification by connecting.
 
 ## Intent
 
@@ -76,3 +76,15 @@ Follows the YouTube design section by section, with these platform specifics:
 
 - Approve the decisions and the unknowns list above. The unknowns need a real Instagram professional account and a Meta app in development mode before launch; they can't be settled by reading docs.
 - Meta app setup (owner step): create the Meta app, add the Instagram Login product, set the redirect URL, and submit for App Review and Business Verification. Until the review passes, only test users can connect.
+
+## As built (2026-12-13)
+
+Built on branch `social-connect`; migration `20261213200000_instagram_connect.sql` (only the platform check on `social_connections` needed widening: the figure functions already take the platform as an argument). The unknowns above are all still open; `src/lib/instagram.ts` lists them and `docs/TODO.md` §18 holds the owner checks. Deviations from the design:
+
+- **Refresh lead is 7 days, not 5 minutes.** Instagram has no refresh token: the long-lived token is refreshed with itself, only while unexpired and at least 24 hours old, so a 5-minute lead would let most tokens expire unused. `REFRESH_LEAD_MS.instagram` is 7 days; a stored expiry is clamped to 60 days; a token under a day old is never refreshed; and if the refresh fails for a non-refusal while the stored token is unexpired, that token is used for the read (Instagram only). A token that expired unused is `refresh_expired`, a refused refresh `refresh_refused`. Idle connections are not swept (TODO).
+- **A Reel is the `REELS` product type field or a `/reel/` permalink,** not the field alone: Meta documents `media_product_type` for Facebook Login only, so requesting it could reject the whole call. The audience read looks at the newest 25 posts and counts the 10 newest Reels from the last 90 days.
+- **Partial insights in the audience read.** A Reel whose insights are permission-denied is left out; `missing_scope` is raised only when every Reel is denied. A check is written only when at least half of the Reels asked about have views, otherwise the read is `unavailable` (a creator whose Reels Meta won't give insights for is not read as having few views).
+- **Misses are sent as `found: false`.** The service role cannot read `post_metric_snapshots`, so a link absent from a complete media list is sent as a miss and the database drops a miss for a post it never found, as for YouTube. Completeness is judged on what Graph returned: fewer than 50 items and none skipped as malformed. A full list, or one with a skipped item, is incomplete and records nothing.
+- **Ownership is the media list.** A link counts only if its shortcode is in the creator's newest 50 posts; the link's host must be `instagram.com` or `www.instagram.com` over https, checked before the shortcode is taken, and `/tv/` links are read as well as `/reel/` and `/p/`.
+- **The profile card has Instagram-specific words beyond this design:** a renamed account (username no longer matches the connected handle) shows its own line and a Reconnect Instagram link instead of the bio-code advice, and an Instagram card is not shown when the profile has no Instagram handle (TikTok and YouTube still show "add your handle").
+- **Permissions in the token answer.** If Meta's token answer lists none, the connection proceeds as if both were granted; if it lists them, both are required.
