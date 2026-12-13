@@ -27,6 +27,15 @@ export function clickRateText(rate: ClickRate): string {
   return `${number.format(whole)}.${tenth} clicks per 1,000 followers`;
 }
 
+/** The figure with its name, for places with no heading of their own. */
+export function clickRateNamed(rate: ClickRate, name: string): string {
+  if (rate.rateTenths === null) {
+    return `${name}: ${clickRateText(rate).toLowerCase()}`;
+  }
+  const whole = Math.trunc(rate.rateTenths / 10);
+  return `${name}: ${number.format(whole)}.${rate.rateTenths % 10}`;
+}
+
 export function clickRateLabel(rate: ClickRate): string {
   if (rate.rateTenths === null) return clickRateText(rate);
   return `${clickRateText(rate)} across hires`;

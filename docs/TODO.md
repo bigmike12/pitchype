@@ -1051,7 +1051,7 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       enough followers yet").
 - [ ] Apply migration `20261213100000` to hosted before this code deploys: the
       business creator and applications pages read `creator_click_rates()`, and
-      without it they throw (as ratings would). Making the figure fail soft
+      without it they throw (as ratings would), and so does `/admin/verification`. Making the figure fail soft
       if the function errors is an option.
 - [ ] The minimums for clicks per 1,000 followers (3 hires, 1,000 followers)
       live in the migration and in `src/lib/click-rate.ts`; change them

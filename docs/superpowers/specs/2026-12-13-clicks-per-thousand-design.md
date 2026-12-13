@@ -1,6 +1,6 @@
 # Clicks per 1,000 followers (piece 4 of the audience check)
 
-Date: 2026-12-13. Status: built 2026-12-13. Two deviations: the gate is the no-argument `viewer_sees_creator_details()` (not `(creator)`), and clicks are counted from `tracked_links.billable_clicks` of settled, started hires rather than `link_clicks` rows. Builds on the audience check (`docs/superpowers/specs/2026-11-27-audience-check-design.md`), the connected accounts (`docs/superpowers/specs/2026-12-12-youtube-connect-design.md`) and pay per click (`docs/superpowers/specs/2026-11-18-pay-per-click-design.md`).
+Date: 2026-12-13. Status: built 2026-12-13. Deviations: the database function is the batched `creator_click_rates(creators uuid[])`, not `creator_click_rate(creator uuid)`; the migration is `20261213100000_creator_click_rates.sql` and its test `supabase/tests/creator_click_rates.test.sql`; the gate is the no-argument `viewer_sees_creator_details()` (not `(creator)`); clicks are counted from the `tracked_links.billable_clicks` counter of settled, started hires rather than `link_clicks` rows; 3 or more hires under 1,000 verified followers reads "Not enough followers yet" (a ruling); admins see the figure in the `/admin/verification` list, not on `/creators/<handle>`. Builds on the audience check (`docs/superpowers/specs/2026-11-27-audience-check-design.md`), the connected accounts (`docs/superpowers/specs/2026-12-12-youtube-connect-design.md`) and pay per click (`docs/superpowers/specs/2026-11-18-pay-per-click-design.md`).
 
 ## Intent
 

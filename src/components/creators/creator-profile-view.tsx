@@ -170,6 +170,11 @@ export function CreatorProfileView({
               <h2 id="click-rate-title" className="text-display-md">
                 Clicks per 1,000 followers
               </h2>
+              <p className="mt-2 text-sm text-muted">
+                Billable clicks on this creator&apos;s tracked links across
+                their settled pay-per-click hires, per 1,000 of their verified
+                followers.
+              </p>
               <ClickRate rate={clickRate} className="mt-3" />
             </section>
           )}

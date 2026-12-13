@@ -362,7 +362,11 @@ function ApplicationCard({
               <RatingSummary summary={rating} />
             </p>
           )}
-          <ClickRate rate={clickRate} className="mt-0.5 text-sm" />
+          <ClickRate
+            rate={clickRate}
+            name="Clicks per 1,000 followers"
+            className="mt-0.5 text-sm"
+          />
           {nicheNames.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Niches">
               {nicheNames.map((name) => (

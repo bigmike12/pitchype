@@ -247,6 +247,7 @@ function VerifiedPlatforms({
                 />
                 <ClickRate
                   rate={clickRates.get(p.creator.userId)}
+                  name="Clicks per 1,000 followers, all platforms"
                   className="mt-2 text-sm"
                 />
                 <details className="mt-3">
