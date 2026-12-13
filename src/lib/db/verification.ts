@@ -132,11 +132,17 @@ export async function listVerificationQueue(): Promise<
  * done: saved. not_waiting: someone else reviewed it first, or the creator
  * changed the handle. not_verified and invalid_figures come only with recent
  * views: the handle wasn't the creator's verified one when the check was
- * written, or the database refused the figures. Every outcome but done saves
- * nothing, not even the verification (it's one transaction).
+ * written, or the database refused the figures. held_by_connection: another
+ * creator verified this handle by connecting their account, and an approval
+ * never takes that badge (owner's decision 2026-12-13). Every outcome but
+ * done saves nothing, not even the verification (it's one transaction).
  */
 export type ReviewOutcome =
-  "done" | "not_waiting" | "not_verified" | "invalid_figures";
+  | "done"
+  | "not_waiting"
+  | "not_verified"
+  | "invalid_figures"
+  | "held_by_connection";
 
 export async function reviewVerification(
   requestId: string,
@@ -163,5 +169,14 @@ export async function reviewVerification(
     return "not_verified";
   }
   if (error.code === "22023") return "invalid_figures";
+  // The message is the database's own refusal. 23505 is the same refusal from
+  // the one-verified-owner-per-handle index, when a connection lands between
+  // the check and the approval.
+  if (
+    (error.code === "P0001" && error.message === "held_by_connection") ||
+    error.code === "23505"
+  ) {
+    return "held_by_connection";
+  }
   throw new Error(`verification review failed (${error.code})`);
 }

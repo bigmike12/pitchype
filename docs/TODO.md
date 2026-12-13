@@ -972,6 +972,18 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       `src/lib/instagram.ts`, entry in `docs/PROVIDERS.md`). **Nothing has run
       against Meta, and the new screens haven't been seen in a browser.** The
       owner steps and open items are in the Instagram list below.
+- [x] Admin approval can't take a connected badge (owner's decision
+      2026-12-13, migration `20261213300000`, pgTAP
+      `admin_approval_keeps_connected_badge`): approving a bio-code request for
+      a handle a connection verified refuses with `held_by_connection`
+      (admin screen words in `admin/actions.ts`). Rejecting is unchanged.
+- [ ] A connected owner who is wrong (someone connected an account that isn't
+      theirs, or a handle changed hands): there is no way to correct it yet.
+      Needs a separate dispute and revocation process with an audit trail
+      (who, why, when, notice to the creator; probably an admin function that
+      revokes with a written reason and writes `moderation_events`). Design it
+      before anyone asks for it; until then it is a manual database change with
+      a written record, per CLAUDE.md §11.
 - [x] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9) and built: social
       figures are generic (platform check, `record_post_snapshots` platform,
       optional counts per post; migration `20261212100000`); a matching

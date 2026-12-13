@@ -149,6 +149,14 @@ export async function reviewVerificationAction(
       values,
     };
   }
+  if (outcome === "held_by_connection") {
+    return {
+      status: "error",
+      message:
+        "Nothing was saved: another creator verified this handle by connecting their account, and an approval can’t take that badge. Reject this request and ask them to contact us if the account isn’t theirs.",
+      values,
+    };
+  }
   sendEmailsAfterResponse();
   refresh();
   return { status: "success" };
