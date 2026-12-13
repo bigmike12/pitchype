@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 
+import { ClickRate } from "@/components/creators/click-rate";
 import { PlatformIcon } from "@/components/creators/platform-icon";
 import { Pagination } from "@/components/ui/pagination";
 import { SectionCard } from "@/components/ui/section-card";
@@ -14,6 +15,7 @@ import {
   audienceText,
   type AudienceFigures,
 } from "@/lib/audience";
+import { creatorClickRates } from "@/lib/db/click-rate";
 import {
   listAudienceCutoffs,
   listAudienceRechecks,
@@ -28,6 +30,7 @@ import {
   formatDateTime,
   type Platform,
 } from "@/lib/creator-profile";
+import type { ClickRate as ClickRateFigures } from "@/lib/click-rate";
 import { pageCount } from "@/lib/paging";
 
 import {
@@ -53,11 +56,16 @@ export async function AudienceSections({
     verifiedPage(checksPage),
   ]);
 
+  // One call for the creators on this page, not one per row.
+  const clickRates = await creatorClickRates([
+    ...new Set(verified.platforms.map((p) => p.creator.userId)),
+  ]);
+
   return (
     <>
       <RecheckRequests rechecks={rechecks} />
       <Cutoffs cutoffs={cutoffs} />
-      <VerifiedPlatforms {...verified} hrefFor={checksHref} />
+      <VerifiedPlatforms {...verified} clickRates={clickRates} hrefFor={checksHref} />
     </>
   );
 }
@@ -183,8 +191,10 @@ function VerifiedPlatforms({
   platforms,
   total,
   page,
+  clickRates,
   hrefFor,
 }: {
+  clickRates: Map<string, ClickRateFigures>;
   platforms: VerifiedPlatform[];
   total: number;
   page: number;
@@ -234,6 +244,10 @@ function VerifiedPlatforms({
                     followerCount: p.audienceFollowerCount,
                     checkedAt: p.checkedAt,
                   }}
+                />
+                <ClickRate
+                  rate={clickRates.get(p.creator.userId)}
+                  className="mt-2 text-sm"
                 />
                 <details className="mt-3">
                   <summary className="link w-fit cursor-pointer text-sm font-medium">

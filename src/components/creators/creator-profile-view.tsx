@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
+import type { ClickRate as Rate } from "@/lib/click-rate";
 import { RatingList } from "@/components/ratings/rating-list";
 import { RatingSummary } from "@/components/ratings/rating-summary";
 import { startingRateText } from "@/lib/creator-profile";
@@ -10,6 +11,7 @@ import type { RatingSummary as Summary } from "@/lib/ratings";
 import { stateLabel } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
+import { ClickRate } from "./click-rate";
 import { CoverImage } from "./cover-image";
 import { CreatorPhoto } from "./creator-photo";
 import { PlatformDetails } from "./platform-list";
@@ -34,6 +36,7 @@ export function CreatorProfileView({
   actions,
   aside,
   ratings,
+  clickRate,
   inPortal = false,
   children,
 }: {
@@ -48,6 +51,8 @@ export function CreatorProfileView({
   aside?: ReactNode;
   /** Businesses and admins only. */
   ratings?: { summary: Summary; ratings: ListedRating[] };
+  /** Businesses and admins only; absent when there is no settled click hire. */
+  clickRate?: Rate;
   inPortal?: boolean;
   children?: ReactNode;
 }) {
@@ -159,6 +164,15 @@ export function CreatorProfileView({
               <PlatformDetails platforms={creator.platforms} />
             </div>
           </section>
+
+          {clickRate && (
+            <section aria-labelledby="click-rate-title">
+              <h2 id="click-rate-title" className="text-display-md">
+                Clicks per 1,000 followers
+              </h2>
+              <ClickRate rate={clickRate} className="mt-3" />
+            </section>
+          )}
 
           {ratings && (
             <section aria-labelledby="ratings-title">

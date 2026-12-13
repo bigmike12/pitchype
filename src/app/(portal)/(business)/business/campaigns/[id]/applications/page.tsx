@@ -9,6 +9,7 @@ import { startConversationAction } from "@/app/(portal)/inbox/actions";
 import { Chip } from "@/components/brand/fragments";
 import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { PlatformSummary } from "@/components/creators/platform-list";
+import { ClickRate } from "@/components/creators/click-rate";
 import { RatingSummary } from "@/components/ratings/rating-summary";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -31,12 +32,14 @@ import {
 } from "@/lib/db/applications";
 import { getOwnCampaign } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { creatorClickRates } from "@/lib/db/click-rate";
 import { creatorRatingSummaries } from "@/lib/db/ratings";
 import { applicationBucket, hireEndedUnpaid } from "@/lib/applications";
 import { maxClicks, placesStatus } from "@/lib/campaign";
 import { formatNaira } from "@/lib/money";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
 import { stateLabel, type NigerianState } from "@/lib/profile";
+import type { ClickRate as ClickRateFigures } from "@/lib/click-rate";
 import type { RatingSummary as Summary } from "@/lib/ratings";
 import { cn } from "@/lib/utils";
 
@@ -148,6 +151,9 @@ async function Applications({
   const ratings = await creatorRatingSummaries(
     shown.items.flatMap((a) => a.creator.id || []),
   );
+  const clickRates = await creatorClickRates(
+    shown.items.flatMap((a) => a.creator.id || []),
+  );
   const sortParam = sort === "rate" ? "rate" : undefined;
   const base = `/business/campaigns/${campaign.id}/applications`;
   const deciding = applications.filter((a) => inTab(a, "waiting"));
@@ -211,6 +217,7 @@ async function Applications({
               verified={verified}
               application={a}
               rating={ratings.get(a.creator.id) ?? null}
+              clickRate={clickRates.get(a.creator.id)}
               campaignPriceKobo={campaign.priceKobo}
               campaignCpcKobo={campaignCpcKobo}
               nicheNames={a.creator.niches.flatMap(
@@ -292,6 +299,7 @@ function RateComparison({
 function ApplicationCard({
   application: a,
   rating,
+  clickRate,
   campaignPriceKobo,
   campaignCpcKobo,
   nicheNames,
@@ -300,6 +308,7 @@ function ApplicationCard({
   verified: boolean;
   application: CampaignApplication;
   rating: Summary | null;
+  clickRate?: ClickRateFigures;
   campaignPriceKobo: number;
   campaignCpcKobo: number | null;
   nicheNames: string[];
@@ -353,6 +362,7 @@ function ApplicationCard({
               <RatingSummary summary={rating} />
             </p>
           )}
+          <ClickRate rate={clickRate} className="mt-0.5 text-sm" />
           {nicheNames.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Niches">
               {nicheNames.map((name) => (
