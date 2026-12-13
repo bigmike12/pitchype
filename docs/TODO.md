@@ -1130,12 +1130,11 @@ professional account; none can be settled by reading docs):
       but verifies nothing, and the card shows it as connected with no line
       saying why (YouTube has its own line). Add one. Also, with a removed
       profile handle the unverified card says Reconnect but shows no button.
-- [ ] No daily refresh sweep for idle Instagram connections: the token is
-      refreshed only when a read or a post read happens within 7 days of its
-      expiry, so a connection nobody uses for 60 days expires and the card
-      reads Connected until the next read marks `needs_reconnect`
-      (`refresh_expired`). Consider a daily job (or a check on the card) if
-      idle connections matter.
+- [x] Idle connections (done 2026-12-14): the daily `social-reads` job calls
+      `expire_idle_social_connections()`, which marks every connection whose
+      `refresh_expires_at` has passed as `needs_reconnect` (tokens emptied,
+      creator told once, YouTube's figures deleted). The card now reads
+      reconnect without waiting for a read.
 - [ ] A Graph per-user rate-limit code (e.g. 17) is read as `rate_limited`,
       which stops Instagram reads for every creator for the rest of the run.
       Confirm the codes and consider splitting a per-user limit from an
@@ -1380,3 +1379,27 @@ works in CLAUDE.md §5 "Ratings".
 
 - [x] Database migrations for Stages 1–3 pushed to the live project
       (2026-11-09), with the `profile-photos` bucket.
+
+## 19. Platform compliance (audit 2026-12-13, `docs/app-review-audit.md`)
+
+- [x] Deletion path: `purge_social_figures()`, YouTube figures deleted on
+      disconnect or lost access, tokens emptied on `needs_reconnect`, idle
+      sweep (migrations `20261214100000`-`20261214100200`, pgTAP
+      `social_data_purge.test.sql`). Runbook: `docs/social-data-deletion.md`.
+- [ ] **You:** decide what businesses may see of connected figures (audit §9.1):
+      YouTube-derived figures, the low-views gate on applying, and clicks per
+      1,000 followers. Not built; nothing changed in what businesses see.
+- [ ] Account deletion itself (profile, user, auth) is still not built. The
+      runbook purges the social figures and connections only.
+- [ ] Restore the Connected accounts text on `/privacy` and `/terms` with a
+      Limited Use statement, specific deletion instructions (Meta needs them),
+      how to remove access at Instagram, and the retention periods counsel sets
+      (audit §9.3). Counsel to review.
+- [ ] Revoke at the platform when we delete by hand: the purge function can't
+      call TikTok or Google, so ask the creator to disconnect first (runbook).
+- [ ] Ask TikTok whether `username` needs `user.info.profile`; drop the scope if
+      `user.info.basic` is enough. Confirm the Meta insights permission name,
+      Advanced Access and Business Verification, and Google's classification of
+      `youtube.readonly` (audit §1).
+- [ ] Log YouTube quota units used per run.
+

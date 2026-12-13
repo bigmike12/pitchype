@@ -156,7 +156,11 @@ export async function markNeedsReconnect(
   if (error) throw new Error(`mark needs reconnect failed (${error.code})`);
 }
 
-/** Deletes the stored tokens. Does nothing if there is no connection. */
+/**
+ * Deletes the stored tokens. Does nothing if there is no connection. For a
+ * YouTube connection it also deletes that creator's YouTube figures (Google's
+ * rule on revoked access, docs/app-review-audit.md §3).
+ */
 export async function disconnectSocialConnection(
   userId: string,
   platform: SocialPlatform,
@@ -166,6 +170,20 @@ export async function disconnectSocialConnection(
     on_platform: platform,
   });
   if (error) throw new Error(`disconnect failed (${error.code})`);
+}
+
+/**
+ * Ends the connections nobody has read or refreshed since their tokens could
+ * last (the daily job calls this). Each one is marked as needing reconnecting,
+ * which empties its tokens, tells the creator and, for YouTube, deletes its
+ * figures. Returns how many it found.
+ */
+export async function expireIdleConnections(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc(
+    "expire_idle_social_connections",
+  );
+  if (error) throw new Error(`expire idle connections failed (${error.code})`);
+  return data;
 }
 
 /**

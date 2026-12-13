@@ -4195,6 +4195,7 @@ export type Database = {
         Args: { e: Database["public"]["Tables"]["engagements"]["Row"] }
         Returns: boolean
       }
+      expire_idle_social_connections: { Args: never; Returns: number }
       expire_unpaid_engagements: {
         Args: { campaign?: string }
         Returns: number
@@ -4711,6 +4712,18 @@ export type Database = {
         }[]
       }
       pay_creator_debt: { Args: never; Returns: Json }
+      purge_social_figures: {
+        Args: {
+          actor: string
+          creator: string
+          only_platform: Database["public"]["Enums"]["social_platform"]
+          reason: string
+        }
+        Returns: {
+          checks_deleted: number
+          figures_deleted: number
+        }[]
+      }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
@@ -5446,6 +5459,7 @@ export type Database = {
         | "hub_background_removed"
         | "connected_verification_corrected"
         | "connected_verification_restored"
+        | "social_data_purged"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -5736,6 +5750,7 @@ export const Constants = {
         "hub_background_removed",
         "connected_verification_corrected",
         "connected_verification_restored",
+        "social_data_purged",
       ],
       notification_kind: [
         "application_received",
