@@ -38,6 +38,7 @@ export const REFRESH_LEAD_MS: Record<SocialPlatform, number> = {
 // Meta refuses to refresh an Instagram token under 24 hours old, and the error
 // it gives is unconfirmed. We don't store when a token was issued, but its
 // lifetime is 60 days, so more than 59 days left means it is under a day old.
+// (60-day assumption: instagram.ts clamps every stored expiry to 60 days.)
 const INSTAGRAM_YOUNG_REMAINING_MS = 59 * DAY_MS;
 
 export type TokenFailure = "not_connected" | "needs_reconnect" | "unavailable";
@@ -136,9 +137,9 @@ const using = (connection: StoredConnection): ConnectedToken => ({
 
 /**
  * The stored access token, refreshed first when under its platform's lead time
- * (`REFRESH_LEAD_MS`) remains. Pass
- * `rejectedToken` when the platform refused a token that looked unexpired: it is
- * refreshed unless another process has replaced it already.
+ * (`REFRESH_LEAD_MS`) remains. Pass `rejectedToken` when the platform refused a
+ * token that looked unexpired: it is refreshed unless another process has
+ * replaced it already.
  */
 export async function connectedAccessToken(
   userId: string,
@@ -182,6 +183,16 @@ export async function connectedAccessToken(
     if (code === null) throw error;
     if (code !== "refused") {
       console.error(`${platform} token failed: refresh`, code);
+      // Instagram's lead window is a week, so the stored token has not expired
+      // yet: an outage shouldn't stop a read that would work. Not for a token
+      // Instagram just refused.
+      if (
+        platform === "instagram" &&
+        remaining > 0 &&
+        connection.accessToken !== options.rejectedToken
+      ) {
+        return using(connection);
+      }
       return { ok: false, reason: "unavailable" };
     }
     const current = await usableConnection(userId, platform, d);

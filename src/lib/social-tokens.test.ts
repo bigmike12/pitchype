@@ -539,19 +539,78 @@ describe("connectedAccessToken (instagram)", () => {
     assert.ok(!calls.some((call) => call.startsWith("mark")));
   });
 
+  // The token is still valid for up to 7 days after the lead window opens, so
+  // an outage doesn't take it away.
   for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
-    it(`marks nothing when a refresh is ${code}`, async () => {
+    it(`uses the stored token, marking nothing, when a refresh is ${code}`, async () => {
+      const connection = stored(days(6));
       const { deps, calls } = fakes({
-        reads: [stored(days(6))],
+        reads: [connection],
+        refresh: PLATFORMS.instagram(code),
+      });
+      assert.deepEqual(await access(deps), {
+        ok: true,
+        accessToken: "ig-old",
+        connection,
+      });
+      assert.deepEqual(calls, [read, "refresh ig-old"]);
+      assert.equal(logged.length, 1);
+      assert.match(logged[0], new RegExp(`instagram.*${code}`));
+    });
+
+    it(`marks nothing and is unavailable when ${code} comes after expiry`, async () => {
+      const { deps, calls } = fakes({
+        reads: [stored(days(-1))],
         refresh: PLATFORMS.instagram(code),
       });
       assert.deepEqual(await access(deps), {
         ok: false,
+        reason: "needs_reconnect",
+      });
+      assert.deepEqual(calls, [read, "mark refresh_expired"]);
+    });
+
+    it(`is unavailable when ${code} comes for a token Instagram rejected`, async () => {
+      const { deps } = fakes({
+        reads: [stored(days(6))],
+        refresh: PLATFORMS.instagram(code),
+      });
+      assert.deepEqual(await access(deps, { rejectedToken: "ig-old" }), {
+        ok: false,
         reason: "unavailable",
       });
-      assert.deepEqual(calls, [read, "refresh ig-old"]);
+    });
+
+    it(`uses a token with a minute left when a refresh is ${code}`, async () => {
+      const connection = stored(minutes(1));
+      const { deps } = fakes({
+        reads: [connection],
+        refresh: PLATFORMS.instagram(code),
+      });
+      const result = await access(deps);
+      assert.ok(result.ok);
+      assert.equal(result.accessToken, "ig-old");
     });
   }
+
+  it("treats just over 59 days left as too new and just under as old enough", async () => {
+    const left = (ms: number) => new Date(NOW.getTime() + ms);
+    const day = 24 * 3_600_000;
+    const over = fakes({ reads: [stored(left(59 * day + 1000))] });
+    assert.deepEqual(await access(over.deps, { rejectedToken: "ig-old" }), {
+      ok: false,
+      reason: "unavailable",
+    });
+    assert.deepEqual(over.calls, [read]);
+
+    const under = fakes({
+      reads: [stored(left(59 * day - 1000))],
+      refresh: IG_NEW,
+    });
+    const result = await access(under.deps, { rejectedToken: "ig-old" });
+    assert.ok(result.ok);
+    assert.equal(result.accessToken, "ig-new");
+  });
 
   // Meta refuses a token under 24 hours old, and the error is unconfirmed, so
   // a token that new is never sent, whatever asked for the refresh.

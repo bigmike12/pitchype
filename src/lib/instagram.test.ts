@@ -89,6 +89,33 @@ describe("tokens", () => {
     assert.deepEqual(t.grantedScopes, [...INSTAGRAM_SCOPES]);
   });
 
+  it("stores at most 60 days, whatever expires_in says", async () => {
+    const SIXTY_DAYS_MS = 60 * 24 * 3_600_000;
+    stubEach([
+      { body: { data: [{ access_token: SHORT, user_id: "1", permissions: "instagram_business_basic" }] } },
+      { body: { access_token: LONG, expires_in: 90 * 24 * 3600 } },
+    ]);
+    const before = Date.now();
+    const t = await exchangeCode({ clientId: "cid", clientSecret: SECRET, redirectUri: REDIRECT, code: "c" });
+    const after = Date.now();
+    assert.ok(t.accessExpiresAt.getTime() >= before + SIXTY_DAYS_MS);
+    assert.ok(t.accessExpiresAt.getTime() <= after + SIXTY_DAYS_MS);
+    assert.equal(t.refreshExpiresAt.getTime(), t.accessExpiresAt.getTime());
+
+    stubEach([{ body: { access_token: "new_tok", expires_in: 90 * 24 * 3600 } }]);
+    const r = await refreshLongLived(LONG);
+    assert.ok(r.accessExpiresAt.getTime() <= Date.now() + SIXTY_DAYS_MS);
+  });
+
+  it("keeps an expiry under 60 days as sent", async () => {
+    stubEach([{ body: { access_token: "new_tok", expires_in: 30 * 24 * 3600 } }]);
+    const before = Date.now();
+    const r = await refreshLongLived(LONG);
+    const after = Date.now();
+    assert.ok(r.accessExpiresAt.getTime() >= before + 30 * 24 * 3_600_000);
+    assert.ok(r.accessExpiresAt.getTime() <= after + 30 * 24 * 3_600_000);
+  });
+
   it("accepts a flat short-lived answer", async () => {
     stubEach([
       { body: { access_token: SHORT, user_id: 1, permissions: ["instagram_business_basic"] } },

@@ -180,6 +180,10 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
+// social-tokens.ts tells a token under 24 hours old by its expiry, which holds
+// only if no token is stored as living longer than this.
+const MAX_LIFETIME_MS = 60 * 24 * 3_600_000;
+
 function longLived(body: Record<string, unknown>, sentAt: number): {
   token: string;
   expiresAt: Date;
@@ -189,7 +193,8 @@ function longLived(body: Record<string, unknown>, sentAt: number): {
   if (token === null || !Number.isSafeInteger(seconds) || (seconds as number) <= 0) {
     return fail("unknown");
   }
-  return { token, expiresAt: new Date(sentAt + (seconds as number) * 1000) };
+  const lifetime = Math.min((seconds as number) * 1000, MAX_LIFETIME_MS);
+  return { token, expiresAt: new Date(sentAt + lifetime) };
 }
 
 export async function exchangeCode(input: {
