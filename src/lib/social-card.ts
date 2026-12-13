@@ -1,4 +1,4 @@
-// What the "Connected TikTok" and "Connected YouTube" cards on the creator's
+// What the "Connected TikTok", "Connected YouTube" and "Connected Instagram" cards on the creator's
 // profile show, and the words for every way a sign-in or a read can end. Server-side: it reads
 // social-connect.ts, which needs node:crypto, so the client card takes the
 // result as props and imports only types from here.
@@ -8,6 +8,7 @@ import { refusalText } from "./refusals.ts";
 import { connectionStatusText, type ConnectOutcome } from "./social-connect.ts";
 import type { AudienceReadFailure } from "./social-reads.ts";
 import type { OwnSocialConnection, SocialPlatform } from "./social-rows.ts";
+import { INSTAGRAM_SCOPES } from "./instagram.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
 import { YOUTUBE_SCOPE } from "./youtube.ts";
 
@@ -44,9 +45,17 @@ export function socialCardView({
   if (!connection) {
     if (!configured) return null;
     // Connecting is what verifies the handle, so a handle is all it needs.
-    return { kind: platformHandle ? "connect" : "add_handle" };
+    if (platformHandle) return { kind: "connect" };
+    // Instagram is offered only to a creator who has it on their profile, so
+    // the cards of a creator who uses only TikTok or YouTube don't grow.
+    return platform === "instagram" ? null : { kind: "add_handle" };
   }
-  const required = platform === "youtube" ? [YOUTUBE_SCOPE] : TIKTOK_SCOPES;
+  const required: readonly string[] =
+    platform === "youtube"
+      ? [YOUTUBE_SCOPE]
+      : platform === "instagram"
+        ? INSTAGRAM_SCOPES
+        : TIKTOK_SCOPES;
   const allGranted = required.every((scope) =>
     connection.scopes.includes(scope),
   );
@@ -82,16 +91,29 @@ function connectFailures(
   platform: SocialPlatform,
 ): Record<Exclude<ConnectOutcome, "connected">, string> {
   const name = PLATFORM_RULES[platform].label;
+  const missingScope: Record<SocialPlatform, string> = {
+    tiktok:
+      "TikTok needs permission to share your profile name. Connect again and allow it.",
+    youtube:
+      "YouTube needs permission to read your channel. Connect again and allow it.",
+    instagram:
+      "Instagram needs permission to read your account and its insights. Connect again and allow it.",
+  };
+  const accountKind: Record<SocialPlatform, string> = {
+    tiktok: "TikTok account",
+    youtube: "YouTube channel",
+    instagram: "Instagram account",
+  };
   return {
     state: `That sign-in didn’t finish. Press Connect ${name} to start again.`,
     declined: `You didn’t allow access, so ${name} isn’t connected.`,
-    missing_scope:
-      platform === "youtube"
-        ? "YouTube needs permission to read your channel. Connect again and allow it."
-        : "TikTok needs permission to share your profile name. Connect again and allow it.",
-    account_mismatch: `That ${platform === "youtube" ? "YouTube channel" : "TikTok account"} doesn’t match the handle on your profile. Check both match, then try again.`,
+    missing_scope: missingScope[platform],
+    account_mismatch: `That ${accountKind[platform]} doesn’t match the handle on your profile. Check both match, then try again.`,
+    // Only Instagram sends this; the other words are for completeness.
     account_type_unsupported:
-      "Instagram only lets us read Business and Creator accounts. Switch your account to one of those in Instagram, then try again.",
+      platform === "instagram"
+        ? "Instagram needs a professional account. Switch in Instagram settings, then try again."
+        : `${name} can’t read that kind of account. Try another account.`,
     handle_taken: refusalText("handle_verified_elsewhere"),
     elsewhere: refusalText("account_connected_elsewhere"),
     failed: `We couldn’t connect ${name}. Please try again.`,
@@ -146,10 +168,14 @@ function readFailures(
     missing_scope: `${name} didn’t share your ${audience} and view figures. Reconnect and allow everything it asks for.`,
     handle_changed: `Your ${name} handle doesn’t match the one on your profile. Check both match, then try again.`,
     // Connecting verifies a YouTube handle only when the channel shows its
-    // subscriber count, so a creator who hides it needs to know why.
+    // subscriber count, so a creator who hides it needs to know why. An
+    // Instagram account that was renamed after connecting no longer matches
+    // what was verified; that is not the profile's handle having changed.
     not_verified: isYoutube
       ? "Verify your YouTube handle first. If your channel hides its subscriber count, we can’t verify it by connecting."
-      : "Verify this account first.",
+      : platform === "instagram"
+        ? "The Instagram account you connected has a different username now. Reconnect Instagram, or update the handle on your profile to match."
+        : "Verify this account first.",
     too_few_to_clear: `${name} shows too few recent ${noun} to recheck your views. Request a recheck and we’ll look.`,
     quota: `${name} can’t be read right now. Try again tomorrow.`,
     no_follower_count: `${name} didn’t share your ${audience} count, so we can’t read figures yet.`,

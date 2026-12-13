@@ -74,10 +74,19 @@ export function SocialConnection({
             <p className="text-sm text-muted">{view.lastRead}</p>
           </div>
 
-          {view.next === "verify" && (
+          {view.next === "verify" && platform !== "instagram" && (
             <p className="text-sm text-body">
               We can’t read figures until your {name} handle is verified. Verify
               it below, or disconnect.
+            </p>
+          )}
+          {/* Connecting verifies an Instagram handle, so what's left is an
+              account renamed or a handle changed since: reconnecting fixes it. */}
+          {view.next === "verify" && platform === "instagram" && (
+            <p className="text-sm text-body">
+              We can’t read figures until the connected account matches the
+              Instagram handle on your profile. Reconnect it, or update the
+              handle below to match.
             </p>
           )}
 
@@ -91,7 +100,10 @@ export function SocialConnection({
                 </Button>
               </form>
             )}
-            {view.next === "reconnect" && (
+            {(view.next === "reconnect" ||
+              (view.next === "verify" &&
+                platform === "instagram" &&
+                view.handle)) && (
               <ConnectLink platform={platform} label={`Reconnect ${name}`} />
             )}
             <form action={removeAction}>

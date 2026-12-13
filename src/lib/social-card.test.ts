@@ -7,6 +7,7 @@ import {
   socialCardView,
 } from "./social-card.ts";
 import type { OwnSocialConnection } from "./social-rows.ts";
+import { INSTAGRAM_SCOPES } from "./instagram.ts";
 import { YOUTUBE_SCOPE } from "./youtube.ts";
 
 const SCOPES = [
@@ -326,6 +327,221 @@ describe("readFailureText", () => {
     for (const reason of Object.keys(words)) {
       const text = readFailureText(reason as keyof typeof words, "youtube");
       assert.ok(!text.includes("TikTok"), reason);
+    }
+  });
+});
+
+describe("socialCardView for Instagram", () => {
+  const instagram = (
+    overrides: Partial<Parameters<typeof socialCardView>[0]> = {},
+  ) =>
+    socialCardView({
+      platform: "instagram",
+      connection: connection({
+        platform: "instagram",
+        scopes: [...INSTAGRAM_SCOPES],
+      }),
+      platformHandle: "ada.cooks",
+      verified: true,
+      configured: true,
+      ...overrides,
+    });
+
+  it("shows no card where Instagram isn't set up and nothing is connected", () => {
+    assert.equal(instagram({ connection: null, configured: false }), null);
+  });
+
+  // Unlike the other two, Instagram is not offered to a creator who has no
+  // Instagram on their profile, so a TikTok-only creator's cards don't grow.
+  it("shows no card without an Instagram handle or a connection", () => {
+    assert.equal(instagram({ connection: null, platformHandle: null }), null);
+  });
+
+  it("offers to connect once the profile has an Instagram handle", () => {
+    for (const verified of [true, false]) {
+      assert.deepEqual(instagram({ connection: null, verified }), {
+        kind: "connect",
+      });
+    }
+  });
+
+  it("shows a connected account with an update button", () => {
+    assert.deepEqual(instagram(), {
+      kind: "connected",
+      status: "Connected",
+      handle: "ada.cooks",
+      lastRead: "Last read on 9 Dec 2026",
+      next: "update",
+    });
+  });
+
+  it("offers a reconnect when Instagram stopped accepting the connection", () => {
+    const shown = instagram({
+      connection: connection({
+        platform: "instagram",
+        scopes: [...INSTAGRAM_SCOPES],
+        status: "needs_reconnect",
+      }),
+    });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "reconnect");
+    assert.equal(
+      shown.status,
+      "Reconnect Instagram to keep figures up to date",
+    );
+  });
+
+  it("offers a reconnect when the insights permission was withdrawn", () => {
+    const shown = instagram({
+      connection: connection({
+        platform: "instagram",
+        scopes: [INSTAGRAM_SCOPES[0]],
+      }),
+    });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "reconnect");
+    assert.match(shown.status, /Instagram didn't share follower and view/);
+  });
+
+  it("keeps the connection on show when the handle changed or was removed", () => {
+    for (const platformHandle of ["new.handle", null]) {
+      const shown = instagram({ platformHandle, verified: false });
+      assert.ok(shown?.kind === "connected");
+      assert.equal(shown.next, "verify");
+      assert.equal(shown.handle, platformHandle);
+    }
+  });
+
+  it("keeps a connection on show with only Disconnect when not set up", () => {
+    const shown = instagram({ configured: false });
+    assert.ok(shown?.kind === "connected");
+    assert.equal(shown.next, "none");
+  });
+
+  it("leaves the TikTok and YouTube cards as they were", () => {
+    // Only Instagram is hidden for want of a handle.
+    for (const platform of ["tiktok", "youtube"] as const) {
+      assert.deepEqual(
+        socialCardView({
+          platform,
+          connection: null,
+          platformHandle: null,
+          verified: false,
+          configured: true,
+        }),
+        { kind: "add_handle" },
+      );
+    }
+  });
+});
+
+describe("connectNotice for Instagram", () => {
+  const failures = {
+    state:
+      "That sign-in didn’t finish. Press Connect Instagram to start again.",
+    declined: "You didn’t allow access, so Instagram isn’t connected.",
+    missing_scope:
+      "Instagram needs permission to read your account and its insights. Connect again and allow it.",
+    account_mismatch:
+      "That Instagram account doesn’t match the handle on your profile. Check both match, then try again.",
+    account_type_unsupported:
+      "Instagram needs a professional account. Switch in Instagram settings, then try again.",
+    handle_taken: "We couldn’t verify that handle. Contact us if it’s yours.",
+    elsewhere:
+      "That account can’t be connected here. Contact us if it’s yours.",
+    failed: "We couldn’t connect Instagram. Please try again.",
+  };
+
+  it("has words for every way a sign-in can fail", () => {
+    for (const [outcome, message] of Object.entries(failures)) {
+      assert.deepEqual(connectNotice("instagram", outcome, false), {
+        status: "error",
+        message,
+      });
+    }
+  });
+
+  it("says it's connected only while there is a connection", () => {
+    assert.deepEqual(connectNotice("instagram", "connected", true), {
+      status: "success",
+      message: "Instagram connected.",
+    });
+    assert.equal(connectNotice("instagram", "connected", false), null);
+  });
+
+  it("never names another platform in the words for Instagram", () => {
+    for (const outcome of Object.keys(failures)) {
+      const message = connectNotice("instagram", outcome, false)?.message;
+      assert.ok(message && !/TikTok|YouTube/.test(message), outcome);
+    }
+  });
+
+  it("names the right platform in the other two", () => {
+    for (const platform of ["tiktok", "youtube"] as const) {
+      const name = platform === "tiktok" ? "TikTok" : "YouTube";
+      for (const outcome of ["missing_scope", "account_mismatch"]) {
+        const message = connectNotice(platform, outcome, false)?.message;
+        assert.ok(message?.includes(name), `${platform} ${outcome}`);
+        assert.ok(!message?.includes("Instagram"), `${platform} ${outcome}`);
+      }
+    }
+  });
+});
+
+describe("readFailureText for Instagram", () => {
+  it("names Instagram, its followers and its Reels", () => {
+    assert.equal(
+      readFailureText("needs_reconnect", "instagram"),
+      "Reconnect Instagram to keep figures up to date.",
+    );
+    assert.equal(
+      readFailureText("missing_scope", "instagram"),
+      "Instagram didn’t share your follower and view figures. Reconnect and allow everything it asks for.",
+    );
+    assert.equal(
+      readFailureText("no_follower_count", "instagram"),
+      "Instagram didn’t share your follower count, so we can’t read figures yet.",
+    );
+    assert.equal(
+      readFailureText("too_few_to_clear", "instagram"),
+      "Instagram shows too few recent Reels to recheck your views. Request a recheck and we’ll look.",
+    );
+    assert.equal(
+      readFailureText("quota", "instagram"),
+      "Instagram can’t be read right now. Try again tomorrow.",
+    );
+  });
+
+  // A renamed Instagram account is not the profile's handle having changed.
+  it("tells a renamed account apart from a changed profile handle", () => {
+    const renamed = readFailureText("not_verified", "instagram");
+    const changed = readFailureText("handle_changed", "instagram");
+    assert.equal(
+      renamed,
+      "The Instagram account you connected has a different username now. Reconnect Instagram, or update the handle on your profile to match.",
+    );
+    assert.equal(
+      changed,
+      "Your Instagram handle doesn’t match the one on your profile. Check both match, then try again.",
+    );
+    assert.notEqual(renamed, changed);
+  });
+
+  it("never names another platform", () => {
+    for (const reason of [
+      "read_too_soon",
+      "needs_reconnect",
+      "not_connected",
+      "unavailable",
+      "missing_scope",
+      "handle_changed",
+      "not_verified",
+      "too_few_to_clear",
+      "quota",
+      "no_follower_count",
+    ] as const) {
+      const text = readFailureText(reason, "instagram");
+      assert.ok(!/TikTok|YouTube/.test(text), reason);
     }
   });
 });

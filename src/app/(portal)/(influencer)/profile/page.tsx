@@ -55,7 +55,7 @@ import {
 export const metadata: Metadata = { title: "Your public profile" };
 
 // The platforms a creator can connect, in the order their cards show.
-const SOCIAL_PLATFORMS: SocialPlatform[] = ["tiktok", "youtube"];
+const SOCIAL_PLATFORMS: SocialPlatform[] = ["tiktok", "youtube", "instagram"];
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -122,7 +122,7 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
       ? {
           platform,
           view,
-          // `?tiktok=` and `?youtube=` are where the sign-in routes leave
+          // `?tiktok=`, `?youtube=` and `?instagram=` are where the sign-in routes leave
           // their result.
           notice: connectNotice(platform, query[platform], connection !== null),
         }
