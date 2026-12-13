@@ -20,6 +20,10 @@ import {
   providerRefresh,
   type TokenDeps,
 } from "./social-tokens.ts";
+import {
+  InstagramError,
+  revokeAccess as revokeInstagram,
+} from "./instagram.ts";
 import { TikTokError, revokeAccess as revokeTiktok } from "./tiktok.ts";
 import { YoutubeError, revokeAccess as revokeYoutube } from "./youtube.ts";
 
@@ -38,13 +42,21 @@ async function realDeps(): Promise<DisconnectDeps> {
     readStoredConnection: social.readStoredConnection,
     refresh: providerRefresh,
     saveRefreshedTokens: social.saveRefreshedTokens,
-    revokeAccess: { tiktok: revokeTiktok, youtube: revokeYoutube },
+    revokeAccess: {
+      tiktok: revokeTiktok,
+      youtube: revokeYoutube,
+      instagram: revokeInstagram,
+    },
     disconnectSocialConnection: social.disconnectSocialConnection,
   };
 }
 
 function errorCode(error: unknown): string {
-  if (error instanceof TikTokError || error instanceof YoutubeError) {
+  if (
+    error instanceof TikTokError ||
+    error instanceof YoutubeError ||
+    error instanceof InstagramError
+  ) {
     return error.code;
   }
   return error instanceof Error ? error.name : "NonError";
@@ -80,6 +92,9 @@ type Reader = (
 const READERS: Record<SocialPlatform, Reader> = {
   tiktok: readTiktokAudience,
   youtube: readYoutubeAudience,
+  // The Instagram audience read arrives with its own task; until then nothing
+  // can connect Instagram, so this is never reached with a connection.
+  instagram: async () => ({ ok: false, reason: "not_connected" }),
 };
 
 /**

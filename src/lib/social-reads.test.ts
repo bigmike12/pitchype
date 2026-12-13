@@ -166,6 +166,9 @@ function fakes(script: Script = {}) {
       youtube: async () => {
         throw new Error("not expected");
       },
+      instagram: async () => {
+        throw new Error("not expected");
+      },
     },
     saveRefreshedTokens: async (_userId, _platform, access, refresh) => {
       calls.push("save");
@@ -466,6 +469,9 @@ function ytFakes(script: YtScript = {}) {
         const result = script.refresh ?? YT_TOKENS;
         if (result instanceof Error) throw result;
         return result;
+      },
+      instagram: async () => {
+        throw new Error("not expected");
       },
     },
     saveRefreshedTokens: async (_userId, _platform, access, refresh) => {

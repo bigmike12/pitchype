@@ -8,6 +8,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { PLATFORM_RULES } from "./creator-profile.ts";
 import type { SocialPlatform } from "./social-rows.ts";
 import { SITE_URL } from "./site.ts";
+import { INSTAGRAM_SCOPES } from "./instagram.ts";
 import { TIKTOK_SCOPES } from "./tiktok.ts";
 import { YOUTUBE_SCOPE } from "./youtube.ts";
 
@@ -15,6 +16,7 @@ import { YOUTUBE_SCOPE } from "./youtube.ts";
 export const CONNECT_COOKIES: Record<SocialPlatform, string> = {
   tiktok: "pit_tiktok_connect",
   youtube: "pit_youtube_connect",
+  instagram: "pit_instagram_connect",
 };
 export const CONNECT_TTL_SECONDS = 600;
 
@@ -25,6 +27,11 @@ const RANDOM_BYTES = 32;
 const CONNECT_ENV: Record<SocialPlatform, string[]> = {
   tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "SOCIAL_TOKEN_KEY"],
   youtube: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "SOCIAL_TOKEN_KEY"],
+  instagram: [
+    "INSTAGRAM_CLIENT_ID",
+    "INSTAGRAM_CLIENT_SECRET",
+    "SOCIAL_TOKEN_KEY",
+  ],
 };
 
 /**
@@ -131,7 +138,12 @@ export function connectionStatusText(
   if (status === "needs_reconnect") {
     return `Reconnect ${name} to keep figures up to date`;
   }
-  const required = platform === "youtube" ? [YOUTUBE_SCOPE] : TIKTOK_SCOPES;
+  const required: readonly string[] =
+    platform === "youtube"
+      ? [YOUTUBE_SCOPE]
+      : platform === "instagram"
+        ? INSTAGRAM_SCOPES
+        : TIKTOK_SCOPES;
   if (!required.every((scope) => scopes.includes(scope))) {
     return `Connected, but ${name} didn't share ${platform === "youtube" ? "subscriber" : "follower"} and view figures`;
   }

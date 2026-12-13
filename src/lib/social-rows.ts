@@ -1,7 +1,7 @@
 // What a social_connections row means to the app. Pure, so it can be
 // unit-tested; lib/db/social.ts does the reading.
 
-export type SocialPlatform = "tiktok" | "youtube";
+export type SocialPlatform = "tiktok" | "youtube" | "instagram";
 
 /**
  * What a platform's refresh and code exchange give back, whichever platform:

@@ -20,6 +20,7 @@ import {
 const READS: Record<SocialPlatform, string> = {
   tiktok: "follower count and recent video views",
   youtube: "subscriber count and recent long-video views",
+  instagram: "follower count and recent Reel views",
 };
 
 /**

@@ -69,7 +69,11 @@ function detail(row: ResultRow): string {
 
 function ConnectedPosts({ posts, now }: { posts: PostReading[]; now: Date }) {
   // Each platform numbers its own posts: "TikTok post 1", "YouTube video 1".
-  const seen: Record<SocialPlatform, number> = { tiktok: 0, youtube: 0 };
+  const seen: Record<SocialPlatform, number> = {
+    tiktok: 0,
+    youtube: 0,
+    instagram: 0,
+  };
   return (
     <ul className="mt-2 space-y-1.5 text-[0.8125rem]">
       {posts.map((post) => {

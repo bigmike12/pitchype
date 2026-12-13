@@ -63,11 +63,20 @@ function fakes(
         if (overrides.refresh) throw overrides.refresh;
         throw new Error("not expected");
       },
+      instagram: async () => {
+        calls.push(["refreshTokens"]);
+        if (overrides.refresh) throw overrides.refresh;
+        throw new Error("not expected");
+      },
     },
     saveRefreshedTokens: async () => {
       calls.push(["saveRefreshedTokens"]);
     },
-    revokeAccess: { tiktok: revoker("tiktok"), youtube: revoker("youtube") },
+    revokeAccess: {
+      tiktok: revoker("tiktok"),
+      youtube: revoker("youtube"),
+      instagram: revoker("instagram"),
+    },
     disconnectSocialConnection: async (userId, platform) => {
       calls.push(["delete", userId, platform]);
       if (overrides.remove) throw overrides.remove;

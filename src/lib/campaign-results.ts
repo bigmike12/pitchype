@@ -144,6 +144,7 @@ const CONNECTED_PLATFORMS: SocialPlatform[] = ["tiktok", "youtube"];
 const NO_SUCH_COUNT: Record<SocialPlatform, MetricKey[]> = {
   tiktok: [],
   youtube: ["shares"],
+  instagram: [],
 };
 
 function platformLinks(platform: SocialPlatform, links: string[]): string[] {

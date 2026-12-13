@@ -171,6 +171,9 @@ function fake(options: Fake = {}) {
       youtube: async () => {
         throw new Error("not expected");
       },
+      instagram: async () => {
+        throw new Error("not expected");
+      },
     },
     saveRefreshedTokens: async () => {},
     markNeedsReconnect: async (_userId, _platform, code) => {

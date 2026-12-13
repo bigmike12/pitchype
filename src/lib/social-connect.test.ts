@@ -89,15 +89,23 @@ describe("connectConfigured", () => {
     SOCIAL_TOKEN_KEY: "token-key",
   };
 
+  const instagram = {
+    INSTAGRAM_CLIENT_ID: "id",
+    INSTAGRAM_CLIENT_SECRET: "secret",
+    SOCIAL_TOKEN_KEY: "token-key",
+  };
+
   it("is true when all three are set", () => {
     assert.equal(connectConfigured(tiktok, "tiktok"), true);
     assert.equal(connectConfigured(youtube, "youtube"), true);
+    assert.equal(connectConfigured(instagram, "instagram"), true);
   });
 
   it("is false when any one is missing or empty", () => {
     for (const [platform, all] of [
       ["tiktok", tiktok],
       ["youtube", youtube],
+      ["instagram", instagram],
     ] as const) {
       for (const name of Object.keys(all)) {
         assert.equal(
@@ -119,6 +127,10 @@ describe("connectConfigured", () => {
     assert.equal(connectConfigured(youtube, "tiktok"), false);
     assert.equal(connectConfigured({ ...tiktok, ...youtube }, "tiktok"), true);
     assert.equal(connectConfigured({ ...tiktok, ...youtube }, "youtube"), true);
+    assert.equal(connectConfigured(tiktok, "instagram"), false);
+    assert.equal(connectConfigured(youtube, "instagram"), false);
+    assert.equal(connectConfigured(instagram, "tiktok"), false);
+    assert.equal(connectConfigured(instagram, "youtube"), false);
   });
 });
 
@@ -126,6 +138,7 @@ describe("the cookie and the way back to the profile", () => {
   it("names a different cookie for each platform", () => {
     assert.equal(CONNECT_COOKIES.tiktok, "pit_tiktok_connect");
     assert.equal(CONNECT_COOKIES.youtube, "pit_youtube_connect");
+    assert.equal(CONNECT_COOKIES.instagram, "pit_instagram_connect");
   });
 
   it("keeps the state cookie from scripts and cross-site posts", () => {
@@ -171,6 +184,32 @@ describe("connectionStatusText for YouTube", () => {
     );
     assert.equal(
       connectionStatusText("connected", [YOUTUBE_SCOPE], "youtube"),
+      "Connected",
+    );
+  });
+});
+
+describe("connectionStatusText for Instagram", () => {
+  const SCOPES = [
+    "instagram_business_basic",
+    "instagram_business_manage_insights",
+  ];
+
+  it("names Instagram in each state", () => {
+    assert.equal(
+      connectionStatusText("needs_reconnect", SCOPES, "instagram"),
+      "Reconnect Instagram to keep figures up to date",
+    );
+    assert.equal(
+      connectionStatusText(
+        "connected",
+        ["instagram_business_basic"],
+        "instagram",
+      ),
+      "Connected, but Instagram didn't share follower and view figures",
+    );
+    assert.equal(
+      connectionStatusText("connected", SCOPES, "instagram"),
       "Connected",
     );
   });

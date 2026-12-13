@@ -7,7 +7,12 @@ import type {
   SocialPlatform,
   StoredConnection,
 } from "./social-rows.ts";
-import { connectedAccessToken, type TokenDeps } from "./social-tokens.ts";
+import {
+  connectedAccessToken,
+  REFRESH_LEAD_MS,
+  type TokenDeps,
+} from "./social-tokens.ts";
+import { InstagramError } from "./instagram.ts";
 import { TikTokError } from "./tiktok.ts";
 import { YoutubeError } from "./youtube.ts";
 
@@ -36,6 +41,8 @@ const PLATFORMS: Record<
   tiktok: (code) => new TikTokError("no", code, code === "refused" ? 400 : 503),
   youtube: (code) =>
     new YoutubeError("no", code, code === "refused" ? 400 : 503),
+  instagram: (code) =>
+    new InstagramError("no", code, code === "refused" ? 400 : 503),
 };
 
 function baseStored(over: Partial<StoredConnection> = {}): StoredConnection {
@@ -93,6 +100,13 @@ function baseFakes(script: Script, platform: SocialPlatform) {
       },
       youtube: async (token) => {
         refreshedBy.push("youtube");
+        calls.push(`refresh ${token}`);
+        const next = script.refresh ?? NEW_TOKENS;
+        if (next instanceof Error) throw next;
+        return next;
+      },
+      instagram: async (token) => {
+        refreshedBy.push("instagram");
         calls.push(`refresh ${token}`);
         const next = script.refresh ?? NEW_TOKENS;
         if (next instanceof Error) throw next;
@@ -374,3 +388,194 @@ for (const platform of ["tiktok", "youtube"] as const) {
     });
   });
 }
+
+describe("refresh lead times", () => {
+  it("is 5 minutes for TikTok and YouTube and 7 days for Instagram", () => {
+    assert.equal(REFRESH_LEAD_MS.tiktok, 5 * 60_000);
+    assert.equal(REFRESH_LEAD_MS.youtube, 5 * 60_000);
+    assert.equal(REFRESH_LEAD_MS.instagram, 7 * 24 * 60 * 60_000);
+  });
+
+  for (const platform of ["tiktok", "youtube"] as const) {
+    it(`${platform}: 6 minutes left is used, 4 minutes left is refreshed`, async () => {
+      const six = baseFakes(
+        { reads: [baseStored({ platform, accessExpiresAt: minutes(6) })] },
+        platform,
+      );
+      const used = await connectedAccessToken(
+        "creator-1",
+        platform,
+        NOW,
+        six.deps,
+      );
+      assert.ok(used.ok);
+      assert.equal(used.accessToken, "access-old");
+      assert.deepEqual(six.refreshedBy, []);
+
+      const four = baseFakes(
+        { reads: [baseStored({ platform, accessExpiresAt: minutes(4) })] },
+        platform,
+      );
+      const refreshed = await connectedAccessToken(
+        "creator-1",
+        platform,
+        NOW,
+        four.deps,
+      );
+      assert.ok(refreshed.ok);
+      assert.equal(refreshed.accessToken, "access-new");
+    });
+  }
+});
+
+// Instagram has no refresh token: the long-lived token is refreshed with
+// itself, so both expiries are the same instant and the token must be at least
+// 24 hours old (Meta) and not expired.
+describe("connectedAccessToken (instagram)", () => {
+  const days = (n: number) => minutes(n * 24 * 60);
+  const stored = (
+    accessExpiresAt: Date,
+    over: Partial<StoredConnection> = {},
+  ) =>
+    baseStored({
+      platform: "instagram",
+      scopes: [
+        "instagram_business_basic",
+        "instagram_business_manage_insights",
+      ],
+      accessToken: "ig-old",
+      refreshToken: "ig-old",
+      accessExpiresAt,
+      refreshExpiresAt: accessExpiresAt,
+      ...over,
+    });
+  const fakes = (script: Script = {}) => baseFakes(script, "instagram");
+  const access = (deps: TokenDeps, options?: { rejectedToken?: string }) =>
+    connectedAccessToken("creator-1", "instagram", NOW, deps, options);
+  const read = "read creator-1 instagram";
+  const IG_NEW: ProviderTokens = {
+    accessToken: "ig-new",
+    refreshToken: "ig-new",
+    accessExpiresAt: days(60),
+    refreshExpiresAt: days(60),
+    grantedScopes: [],
+  };
+
+  it("uses a token with 8 days left", async () => {
+    const connection = stored(days(8));
+    const { deps, calls } = fakes({ reads: [connection] });
+    assert.deepEqual(await access(deps), {
+      ok: true,
+      accessToken: "ig-old",
+      connection,
+    });
+    assert.deepEqual(calls, [read]);
+  });
+
+  it("refreshes a token with 6 days left with itself and stores the new one", async () => {
+    const { deps, calls } = fakes({
+      reads: [stored(days(6))],
+      refresh: IG_NEW,
+    });
+    const result = await access(deps);
+    assert.ok(result.ok);
+    assert.equal(result.accessToken, "ig-new");
+    assert.equal(result.connection.refreshToken, "ig-new");
+    assert.deepEqual(calls, [read, "refresh ig-old", "save ig-new ig-new"]);
+  });
+
+  it("keeps the stored scopes when the refresh returns none", async () => {
+    const { deps } = fakes({ reads: [stored(days(6))], refresh: IG_NEW });
+    const result = await access(deps);
+    assert.ok(result.ok);
+    assert.deepEqual(result.connection.scopes, [
+      "instagram_business_basic",
+      "instagram_business_manage_insights",
+    ]);
+  });
+
+  it("marks an expired token needs_reconnect without calling Instagram", async () => {
+    const { deps, calls, marked } = fakes({ reads: [stored(days(-1))] });
+    assert.deepEqual(await access(deps), {
+      ok: false,
+      reason: "needs_reconnect",
+    });
+    assert.deepEqual(calls, [read, "mark refresh_expired"]);
+    assert.deepEqual(marked, [days(-1)]);
+  });
+
+  it("marks a refused refresh of the stored token", async () => {
+    const { deps, calls, marked } = fakes({
+      reads: [stored(days(6))],
+      refresh: PLATFORMS.instagram("refused"),
+    });
+    assert.deepEqual(await access(deps), {
+      ok: false,
+      reason: "needs_reconnect",
+    });
+    assert.deepEqual(calls, [
+      read,
+      "refresh ig-old",
+      read,
+      "mark refresh_refused",
+    ]);
+    assert.deepEqual(marked, [days(6)]);
+  });
+
+  it("uses the token another process already stored after a refusal", async () => {
+    const { deps, calls } = fakes({
+      reads: [
+        stored(days(6)),
+        stored(days(60), {
+          accessToken: "ig-theirs",
+          refreshToken: "ig-theirs",
+        }),
+      ],
+      refresh: PLATFORMS.instagram("refused"),
+    });
+    const result = await access(deps);
+    assert.ok(result.ok);
+    assert.equal(result.accessToken, "ig-theirs");
+    assert.ok(!calls.some((call) => call.startsWith("mark")));
+  });
+
+  for (const code of ["rate_limited", "unavailable", "unknown"] as const) {
+    it(`marks nothing when a refresh is ${code}`, async () => {
+      const { deps, calls } = fakes({
+        reads: [stored(days(6))],
+        refresh: PLATFORMS.instagram(code),
+      });
+      assert.deepEqual(await access(deps), {
+        ok: false,
+        reason: "unavailable",
+      });
+      assert.deepEqual(calls, [read, "refresh ig-old"]);
+    });
+  }
+
+  // Meta refuses a token under 24 hours old, and the error is unconfirmed, so
+  // a token that new is never sent, whatever asked for the refresh.
+  it("never refreshes a token under 24 hours old, even one Instagram rejected", async () => {
+    const issuedHourAgo = new Date(
+      NOW.getTime() + 60 * 24 * 3_600_000 - 3_600_000,
+    );
+    const { deps, calls } = fakes({ reads: [stored(issuedHourAgo)] });
+    assert.deepEqual(await access(deps, { rejectedToken: "ig-old" }), {
+      ok: false,
+      reason: "unavailable",
+    });
+    assert.deepEqual(calls, [read]);
+  });
+
+  it("refreshes a rejected token that is over 24 hours old", async () => {
+    const twoDaysOld = days(58);
+    const { deps, calls } = fakes({
+      reads: [stored(twoDaysOld)],
+      refresh: IG_NEW,
+    });
+    const result = await access(deps, { rejectedToken: "ig-old" });
+    assert.ok(result.ok);
+    assert.equal(result.accessToken, "ig-new");
+    assert.equal(calls[1], "refresh ig-old");
+  });
+});
