@@ -424,9 +424,9 @@ select throws_ok(
   $$ insert into public.social_connections
        (user_id, platform, external_id, handle, access_token_enc, refresh_token_enc,
         access_expires_at, refresh_expires_at)
-     values ('00000000-0000-0000-0000-0000000dd004', 'instagram', 'ext-ig', 'chidi',
+     values ('00000000-0000-0000-0000-0000000dd004', 'x', 'ext-x', 'chidi',
              'v1:a', 'v1:r', now(), now()) $$,
-  '23514', null, 'a connection is still refused for a platform that has no design');
+  '23514', null, 'a connection is still refused for a platform that has no design (X)');
 
 -- Chidi submits two YouTube videos on the same hire; video 2 shares its id with
 -- his TikTok post 2.

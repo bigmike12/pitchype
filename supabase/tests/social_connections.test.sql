@@ -105,9 +105,9 @@ select throws_ok(
   'P0001', 'handle_mismatch', 'refuses an account with no handle');
 select throws_ok(
   $$ select public.save_social_connection(
-       '00000000-0000-0000-0000-0000000c0002', 'instagram', 'ig-1', 'bayocooks',
+       '00000000-0000-0000-0000-0000000c0002', 'x', 'x-1', 'bayocooks',
        array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
-  '23514', null, 'refuses a platform that has no connection yet (Instagram)');
+  'P0001', 'handle_mismatch', 'refuses a platform the creator has no handle for (X)');
 
 select lives_ok(
   $$ select public.save_social_connection(
