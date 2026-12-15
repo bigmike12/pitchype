@@ -3,7 +3,8 @@
 Setup steps, polish and known gaps we've parked so the stages can focus on the
 heavy lifting. Tick items off as they're done and add new ones whenever
 something is deferred. "You" means it needs a dashboard, DNS or a decision;
-everything else is code.
+everything else is code. A sorted reading of this list (launch-blocking, soon,
+later) is in `docs/TODO-triage.md`.
 
 ## 1. Before real people can sign up on the live site
 
@@ -91,7 +92,10 @@ Details: README, "Deploy to Vercel".
       build, and pgTAP against a fresh local Supabase, on every PR and push to
       `main` (added 2026-11-18, Stage 9), plus a production `npm audit` (high and
       critical) and the Playwright job. Still to do: make it a required check
-      on `main`; add `scripts/money-race.mjs`.
+      on `main`. `scripts/money-race.mjs` runs in its own CI job (`money-race`,
+      added 2026-12-15; not yet seen to run on GitHub, and it is timing
+      sensitive, see the scenarios 16 to 21 item below, so leave it
+      non-required until it has passed on a few PRs).
 - [ ] Formatting: `npm run format:check` fails on 16 files. Format them in one
       commit with no logic changes, then add `format:check` to CI.
 - [x] Browser end-to-end tests: Playwright (`@playwright/test` 1.65.1, pinned) in
@@ -1110,13 +1114,14 @@ works in CLAUDE.md §5 "Ratings".
       `src/lib/hub.test.ts`; whether they look right is your call. Change the
       hexes in `HUB_THEMES` (`src/lib/hub.ts`), and the test tells you if a
       new one is too faint.
-- [ ] `scripts/money-race.mjs` scenario 11 ("unknown reference, bad amounts")
-      still expects `mismatch` for an over- or underpaid card payment; since
-      `20261130100000` (2026-11-26) an overpayment funds and credits the
-      extra, and an underpayment is stranded. Update the scenario's expected
-      outcomes; the code is right.
-- [ ] `supabase/tests/clicks.test.sql` tests 35–36 depend on today's Lagos
-      date and fail at some times of day (on `main` too). Pin the dates.
+- [x] `scripts/money-race.mjs` scenario 11 ("unknown reference, bad amounts")
+      rewritten for the 2026-11-26 rule (over-paid funds and credits the extra,
+      under-paid is stranded; null amount and fee above amount still refused).
+      Fixed 2026-12-15; all 40 scenarios pass.
+- [x] `supabase/tests/clicks.test.sql` tests 35–36 failed only when the test ran
+      on 1 or 2 December 2026: the clicks it records with `now()` shared a
+      Lagos day with its hard-coded ones. The fixed clicks now sit 10 Lagos days
+      back from `lagos_today()`. Fixed 2026-12-15.
 - [ ] Early release has an admin off switch, Hype itself doesn't: an admin
       stops a creator's Hypes only by hiding their profile. Add a switch if
       repeat chargebacks make it needed.
