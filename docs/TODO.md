@@ -431,9 +431,11 @@ live key is set.
       `main`, pushed; pgTAP 55 checks, race scenarios 41 to 43). Not yet seen
       working in a browser: the dev page errored until the two migrations were
       applied to the dev database by hand, and the fix was checked through the
-      REST API only. **You/Ask first:** apply
-      `20261215100000`, `20261215100100` and `20261215100200` to hosted
-      (dry run, then push) before this code deploys.
+      REST API only. PR #58 (CI green). **Applied to hosted 2026-12-16**
+      (`20261215100000`, `20261215100100`, `20261215100200`, together with the
+      six social-connect migrations `20261211100000` to `20261211100500` that
+      main already contained). Until PR #58 deploys, the live overview's
+      revenue card reads the old key and shows ₦0.
 - [x] **Build:** the admin overview's "Pitchype revenue" and the Hype page's
       "Our revenue" show what we keep: our fees and card surcharges **less**
       Paystack's charges (they showed the gross, which included the surcharge
