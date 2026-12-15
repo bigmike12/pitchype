@@ -1,4 +1,4 @@
-# TODO triage (2026-12-15)
+# TODO triage (2026-12-15, status updated 2026-12-16)
 
 A reading of `docs/TODO.md` (about 290 open items) sorted by when each has to happen. It adds no new work and changes no item; `TODO.md` stays the list. Items are named by section number and a few words, because line numbers drift. Section numbering in `TODO.md` has duplicates (two "14", two "19", no "21"); fixing that is itself a small cleanup.
 
@@ -20,17 +20,18 @@ Done: Vercel project and production env vars, `pitchype.com` and `pitchype.me` l
 
 Still open:
 
-- Hosted migrations: only the social-connect ones are unpushed (`20261211100000` to `20261214200000`). Dry run, then push **before** the matching code deploys. Ask first.
+- Hosted migrations unpushed: the social-connect ones (`20261211100000` to `20261214200000`) and, from the `money-corrections` branch, `20261215100000`, `20261215100100` and `20261215100200` (the last renames the admin overview's `revenue_kobo` to `net_revenue_kobo`, so it must reach hosted before that code deploys). Dry run, then push **before** the matching code deploys. Ask first.
 - Confirm on the live site what the old list assumed: a real sign-up end to end, a real test email, the `pg_cron` email job exists, the Paystack webhook URL and transfer settings are live. The owner said Vercel and env vars are set; these four were not mentioned, so they are unconfirmed rather than known-open.
 - Roll the Paystack test key that was shared in chat (§12).
 
 ### 1b. Money safety (Sev-1 class, code)
 
-- §12: a correction/reversal tool with a required reason (including "reversal after paid"); durable admin alerts for `needs_review` and currency-mismatch payments (today only a `console.error`); a real webhook run on a deployed preview with test keys; confirm what Paystack's `fees` field contains (VAT inclusive or not).
+- §12: ~~a correction/reversal tool with a required reason (including "reversal after paid")~~ **done 2026-12-15** (`money-corrections` branch, pushed; follow-ups: a transfer-fee-difference correction, a mismatched-payment correction, a second approver once there is a second admin); durable admin alerts for `needs_review` and currency-mismatch payments (today only a `console.error`); a real webhook run on a deployed preview with test keys; ~~confirm what Paystack's `fees` field contains~~ **confirmed 2026-12-16 for live bank-transfer payments** (1.5%, plus ₦100 from ₦2,500, no VAT on top; reconciliation agrees), still open for a card payment and a real transfer's cost.
+- §12: ~~Paystack's settlement mode must keep money in the balance~~ **confirmed by the daily reconciliation** (no difference on every run 6 to 15 Dec). "Pass fees to customers" is **off** and has to stay off (§20).
 - §12: money-checks job runs only daily, so a failed payout poll can sit for a day. Consider more often.
 - §12: `settle_money` counts a missing funding payment as no Paystack charge; `reject_payout` does not record who rejected; the stranded-payment edge at the instant of `pay_by`. Read each once and decide; these are small but they are money.
-- §20: `scripts/money-race.mjs` scenario 11 still expects the old `mismatch` outcome (the code is right, the script is stale) and `supabase/tests/clicks.test.sql` tests 35–36 fail at some times of day. Both erode trust in the safety net, so fix them first.
-- Phase 0 (assessment): run `scripts/money-race.mjs` in CI; add the `currency` column (default `NGN`) to money tables as its own plan with money-path tests.
+- §20: ~~`scripts/money-race.mjs` scenario 11 stale and `supabase/tests/clicks.test.sql` tests 35–36 date-dependent~~ **both fixed 2026-12-15** (all 43 race scenarios pass locally).
+- Phase 0 (assessment): ~~run `scripts/money-race.mjs` in CI~~ **done 2026-12-15** (`money-race` job, not yet seen on GitHub, keep non-required until it has passed on a few PRs); add the `currency` column (default `NGN`) to money tables as its own plan with money-path tests.
 
 ### 1c. Legal and compliance (all **You**)
 
@@ -53,7 +54,7 @@ Still open:
 
 ### 2a. Before a feature goes live
 
-- **Hypes and `pitchype.me`:** confirm Paystack's dispute events in test mode; decide how a chargeback fee is booked; confirm the partial-chargeback rule; decide fan email retention; manual test-card Hype in a real browser; set up the `pitchype.me` domain and `HUB_HOST`. Do not switch Hypes on for real money before Paystack answers the category question.
+- **Hypes and `pitchype.me`:** confirm Paystack's dispute events in test mode; decide how a chargeback fee is booked; confirm the partial-chargeback rule; decide fan email retention; a card Hype in a real browser (one live ₦500 Hype was paid by bank transfer on 5 Dec, matched the quote exactly and cleared on 13 Dec; no card Hype yet, and the card path is what to watch for the surcharge, §20); ~~set up the `pitchype.me` domain and `HUB_HOST`~~ the domain is live (owner 2026-12-15). Do not switch Hypes on for real money before Paystack answers the category question.
 - **Identity (off for the MVP):** the whole §14 Dojah list. Only when the switch is to be turned on: fund the wallet, sandbox end to end, tell existing users, retention schedule, legal review.
 - **Rate card:** nothing separate; it rides on the Paystack category question.
 
@@ -96,8 +97,8 @@ Still open:
 ## 4. Suggested order
 
 1. ~~Fix the two stale safety nets and put the race script in CI.~~ Done 2026-12-15: scenario 11 rewritten, `clicks.test.sql` dates pinned, `money-race` CI job added (unseen on GitHub; keep it non-required until it has passed on a few PRs).
-2. The money-correction tool, durable admin alerts and the real webhook run on a preview. These are the largest launch blockers that are code.
-3. Owner track in parallel: legal and Paystack questions, hosted migration dry run, app reviews, Vercel and Resend setup.
+2. ~~The money-correction tool~~ done 2026-12-15 (branch `money-corrections`, pushed; hosted migrations pending). Next: durable admin alerts and the real webhook run on a preview. These are the largest launch blockers that are code.
+3. Owner track in parallel: legal and Paystack questions, hosted migration dry run (now two branches' worth, see 1a), app reviews, Vercel and Resend setup.
 4. Admin alerts for campaigns and reports waiting.
 5. Ownership decision, then the catalog/affiliate design doc.
 

@@ -406,10 +406,14 @@ Before any real money (in this order):
 Release blockers. Each must be done, or consciously waived by you, before a
 live key is set.
 
-- [ ] **You:** Paystack's settlement mode must keep collected money in the
+- [x] **You:** Paystack's settlement mode must keep collected money in the
       Paystack balance. By default Paystack pays collections out to the bank
       account; if so, every reconciliation shows a large difference and payouts
       fail for lack of balance. Configure it, or model settlements in the ledger.
+      Confirmed by the evidence 2026-12-16: the daily reconciliation agrees
+      with no difference on every run from 6 to 15 Dec (Paystack's balance and
+      the ledger's expected cash are both ₦6,818.86), so collected money is
+      staying in the balance.
 - [x] **You:** "Pass transaction charges to the customer" must be OFF in
       Paystack. It was on in production on 2026-11-26 and stranded one payment
       (repaired by `scripts/repairs/2026-11-26-overpaid-card-payment.sql`); the
@@ -423,8 +427,22 @@ live key is set.
       `docs/superpowers/specs/2026-12-15-money-corrections-design.md`. Still to
       do: a typed correction for a transfer-fee difference and for a mismatched
       payment when a real one appears, and a second approver once there is a
-      second admin. Not yet seen in a browser; apply `20261215100000` and
-      `20261215100100` to hosted before the code deploys.
+      second admin. Lives on its own branch `money-corrections` (cut from
+      `main`, pushed; pgTAP 55 checks, race scenarios 41 to 43). Not yet seen
+      working in a browser: the dev page errored until the two migrations were
+      applied to the dev database by hand, and the fix was checked through the
+      REST API only. **You/Ask first:** apply
+      `20261215100000`, `20261215100100` and `20261215100200` to hosted
+      (dry run, then push) before this code deploys.
+- [x] **Build:** the admin overview's "Pitchype revenue" and the Hype page's
+      "Our revenue" show what we keep: our fees and card surcharges **less**
+      Paystack's charges (they showed the gross, which included the surcharge
+      and ignored Paystack's charge). `admin_platform_overview()` now returns
+      `net_revenue_kobo` (migration `20261215100200`; the old `revenue_kobo`
+      key is gone, so the migration has to reach hosted before this code).
+      Done 2026-12-15, commit `3b8020e`. Checked on the dev database
+      (₦611.36 = ₦1,034.00 revenue less ₦422.64 charges); not yet seen in a
+      browser at 390px.
 - [ ] **Build:** durable admin alerts for `needs_review` and currency-mismatch
       card payments (today one log line each), a non-zero reconciliation difference
       (today a callout on `/admin/money`) and payouts waiting for approval
@@ -434,11 +452,13 @@ live key is set.
       (spec §12 lists this test; it never ran).
 - [ ] **You:** confirm what Paystack's `fees` field contains (is VAT
       included?) and that one real transfer costs exactly the tier fee plus
-      stamp duty. One test-mode card payment so far: ₦26,250 charged, `fees`
-      49,375 kobo, which is exactly 1.5% + ₦100 with no VAT, so in test mode
-      the field excludes VAT. Confirm the live account reports the same.
-      The transfer part is still unchecked. A transfer-fee difference is not booked to `paystack_fees`; it
-      shows only as a reconciliation difference.
+      stamp duty. **Fees field: confirmed on the live account 2026-12-16 for
+      bank-transfer payments** (₦509 → fees ₦7.64, ₦5,685.28 → ₦185.28: 1.5%,
+      plus ₦100 from ₦2,500, no VAT on top) and the daily reconciliation shows
+      no hidden deduction. Still open: one live **card** payment, and the
+      transfer part (one real payout's cost against `transferFee()`). A
+      transfer-fee difference is not booked to `paystack_fees`; it shows only
+      as a reconciliation difference.
 
 Parked from the final review (not release blockers on their own):
 
@@ -459,8 +479,9 @@ Product and code follow-ups:
 
 - [ ] Business wallet withdrawal to a bank (CLAUDE.md §12, open item 9).
       Today an admin refunds by hand on request.
-- [ ] A "reversal after paid" correction and the durable admin alerts: moved
-      to "Before real money" above.
+- [x] A "reversal after paid" correction: built 2026-12-15 (see "Build: a
+      correction/adjustment tool" above). The durable admin alerts stay open
+      under "Before real money".
 - [x] The `paid_out` engagement status is unused (payouts come from the
       wallet). Decided in Stage 7: it stays in the enum, unused (dropping an
       enum value means rebuilding the type).
