@@ -227,8 +227,8 @@ async function FanPayments({ searchParams }: { searchParams: SearchParams }) {
         <StatCard
           emphasis
           label="Our revenue"
-          value={formatNaira(totals.revenueKobo)}
-          detail="Fees and processing, early-release fees, less reversals"
+          value={formatNaira(totals.netRevenueKobo)}
+          detail="Our fees and card surcharges, less Paystack’s charges and reversals"
           icon={Receipt}
           tone="lilac"
         />

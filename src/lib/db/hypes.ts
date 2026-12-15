@@ -363,7 +363,8 @@ const nullable = <T>(value: T | null | undefined) => (value ?? null) as T;
 export type AdminHypeTotals = {
   collectedKobo: number;
   paystackChargesKobo: number;
-  revenueKobo: number;
+  /** Our fees and card surcharges, less what Paystack charged on the same payments. */
+  netRevenueKobo: number;
   creatorCreditsKobo: number;
   heldKobo: number;
   debtOutstandingKobo: number;
@@ -388,7 +389,10 @@ export async function getAdminHypeTotals(
   return {
     collectedKobo: num(t.collectedKobo) ?? 0,
     paystackChargesKobo: num(t.paystackChargesKobo) ?? 0,
-    revenueKobo: num(t.revenueKobo) ?? 0,
+    // The database returns the gross (fees and surcharges); Paystack's own
+    // charge on these payments is ours to pay, so the kept amount is the gross less it.
+    netRevenueKobo:
+      (num(t.revenueKobo) ?? 0) - (num(t.paystackChargesKobo) ?? 0),
     creatorCreditsKobo: num(t.creatorCreditsKobo) ?? 0,
     heldKobo: num(t.heldKobo) ?? 0,
     debtOutstandingKobo: num(t.debtOutstandingKobo) ?? 0,

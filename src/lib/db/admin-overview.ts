@@ -24,8 +24,8 @@ export type PlatformOverview = {
   paidInKobo: number;
   /** What reached creators: paid payouts less their transfer cost. */
   paidOutKobo: number;
-  /** Our fees kept, after refunds. */
-  revenueKobo: number;
+  /** Our fees and card surcharges, less Paystack’s charges on card payments. */
+  netRevenueKobo: number;
   asOf: string;
 };
 
@@ -41,7 +41,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
     campaignsLive: num(data.campaigns_live) ?? 0,
     paidInKobo: num(data.paid_in_kobo) ?? 0,
     paidOutKobo: num(data.paid_out_kobo) ?? 0,
-    revenueKobo: num(data.revenue_kobo) ?? 0,
+    netRevenueKobo: num(data.net_revenue_kobo) ?? 0,
     asOf: str(data.as_of) ?? "",
   };
 }
