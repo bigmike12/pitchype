@@ -157,12 +157,14 @@ select ok(public.click_window_open(date '2026-12-24', timestamptz '2026-12-24 23
 select ok(not public.click_window_open(date '2026-12-24', timestamptz '2026-12-25 00:00:00+01'),
   'the window is closed at midnight Lagos after it');
 
--- Days by Lagos date: 22:30 UTC on 1 Dec is 23:30 Lagos (1 Dec); 23:30 UTC is 00:30 Lagos (2 Dec).
+-- Days by Lagos date. The clicks sit 10 Lagos days back so the ones recorded above with now() can
+-- never land on the same day, whenever the test runs: 22:30 UTC is 23:30 Lagos that day, and
+-- 23:30 UTC is 00:30 Lagos the next day.
 insert into public.link_clicks (link_id, created_at, visitor_hash, source, is_billable, filter_reason)
-select id, timestamptz '2026-12-01 22:30:00+00', 'day1', 'instagram', true, null
+select id, ((public.lagos_today() - 10)::timestamp + interval '22 hours 30 minutes') at time zone 'UTC', 'day1', 'instagram', true, null
   from public.tracked_links where code = current_setting('test.code');
 insert into public.link_clicks (link_id, created_at, visitor_hash, source, is_billable, filter_reason)
-select id, timestamptz '2026-12-01 23:30:00+00', 'day2', 'whatsapp', false, 'preview'
+select id, ((public.lagos_today() - 10)::timestamp + interval '23 hours 30 minutes') at time zone 'UTC', 'day2', 'whatsapp', false, 'preview'
   from public.tracked_links where code = current_setting('test.code');
 insert into public.click_proofs (engagement_id, author_id, links)
 values ('ce000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000ce011', array['https://instagram.com/p/1']);
@@ -197,12 +199,12 @@ select is(
 select is(
   (select d ->> 'billable' || '/' || (d ->> 'hits') from jsonb_array_elements(
      (public.engagement_click_summary('ce000000-0000-0000-0000-0000000000e1'))->'days') d
-    where d ->> 'day' = '2026-12-01'),
+    where d ->> 'day' = (public.lagos_today() - 10)::text),
   '1/1', 'a click at 23:30 Lagos counts on that Lagos day');
 select is(
   (select d ->> 'billable' || '/' || (d ->> 'hits') from jsonb_array_elements(
      (public.engagement_click_summary('ce000000-0000-0000-0000-0000000000e1'))->'days') d
-    where d ->> 'day' = '2026-12-02'),
+    where d ->> 'day' = (public.lagos_today() - 9)::text),
   '0/1', 'a hit at 00:30 Lagos counts on the next day');
 select is(
   (public.engagement_click_summary('ce000000-0000-0000-0000-0000000000e1'))->'blockedChannels',

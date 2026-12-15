@@ -596,28 +596,30 @@ async function finishRace(c) {
 // 11 ----------------------------------------------------------------------------------------------------
 
 async function badReports(c) {
+  // Since 20261130100000 a card payment for a different amount is applied,
+  // not refused: paid more than the card part funds the hire and credits the
+  // extra to the business wallet, paid less is stranded whole. What is still
+  // refused (and rolled back, event included) is a reference we never issued,
+  // an amount that is not positive and a Paystack fee above the amount.
   const hire = await newHire(PRICE);
   const p = await startPayment(hire);
   const unknown = { reference: `pit_${RUN}${"0".repeat(24)}`, card: p.card };
   const keys = {
     unknown: eventKey("unknown"),
-    over: eventKey("over"),
-    under: eventKey("under"),
     missing: eventKey("missing"),
     fee: eventKey("fee"),
+    under: eventKey("under"),
+    again: eventKey("again"),
+    over: eventKey("over"),
   };
-  const outcomes = await race([
+  const refused = await race([
     { who: as.service, call: recordCall(unknown, keys.unknown) },
-    { who: as.service, call: recordCall(p, keys.over, p.card + 100) },
-    { who: as.service, call: recordCall(p, keys.under, p.card - 100) },
     { who: as.service, call: recordCall(p, keys.missing, "null") },
     { who: as.service, call: recordCall(p, keys.fee, p.card, p.card + 1) },
   ]);
-  c.eq("[unknown, over, under, null amount, fee above amount]", outcomes, [
+  c.eq("[unknown, null amount, fee above amount]", refused, [
     "error:no_such_payment",
-    "mismatch",
-    "mismatch",
-    "mismatch",
+    "error:invalid_paid_amount",
     "error:invalid_paystack_fee",
   ]);
   c.eq("payment untouched", await paymentFacts(p.reference), {
@@ -634,24 +636,46 @@ async function badReports(c) {
     0,
   );
   c.eq(
-    "mismatch events kept for audit",
-    await eventsStored([keys.over, keys.under, keys.missing]),
-    3,
-  );
-  c.eq(
     "refused events rolled back",
-    await eventsStored([keys.unknown, keys.fee]),
+    await eventsStored([keys.unknown, keys.missing, keys.fee]),
     0,
   );
-  const f = await hireFacts(hire);
+  let f = await hireFacts(hire);
   c.eq("hire", [f.status, f.escrow], ["awaiting_payment", 0]);
 
-  const good = await attempt(
+  // Paid less than the card part: stranded whole, the hire is not funded.
+  const under = await attempt(
     as.service,
-    recordCall(p, eventKey("good"), p.card, charge(p.card)),
+    recordCall(p, keys.under, p.card - 100),
   );
-  c.eq("the correct report still funds", good, "funded");
-  return `${fmt(tally(outcomes))} | then ${good}`;
+  c.eq("underpaid is stranded", under, "stranded");
+  f = await hireFacts(hire);
+  c.eq(
+    "underpaid: hire unpaid, everything collected in the wallet",
+    [f.status, f.escrow, f.business_wallet],
+    ["awaiting_payment", 0, p.card - 100],
+  );
+  c.eq(
+    "a later report for that payment is a duplicate",
+    await attempt(as.service, recordCall(p, keys.again)),
+    "duplicate",
+  );
+
+  // Paid more than the card part: funded, the extra goes to the wallet.
+  const hire2 = await newHire(PRICE);
+  const p2 = await startPayment(hire2);
+  const over = await attempt(
+    as.service,
+    recordCall(p2, keys.over, p2.card + 100, charge(p2.card + 100)),
+  );
+  c.eq("overpaid funds the hire", over, "funded");
+  f = await hireFacts(hire2);
+  c.eq(
+    "overpaid: escrow holds the price, the extra is in the wallet",
+    [f.status, f.escrow, f.business_wallet],
+    ["funded", -PRICE, 100],
+  );
+  return `${fmt(tally(refused))} | under ${under} | over ${over}`;
 }
 
 // 12 ----------------------------------------------------------------------------------------------------
