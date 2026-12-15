@@ -1162,6 +1162,22 @@ works in CLAUDE.md §5 "Ratings".
       header, the coloured icons, the floating Hype button and its sheet).
       Brand marks are Simple Icons 16.39.0 (CC0) in
       `src/components/hub/brand-marks.ts`.
+- [ ] **Paystack VAT and the Hype surcharge (checked 2026-12-16).** "Pass
+      transaction fees to customers" is off in Paystack (it was on for the
+      26 Nov hire payment, which collected ₦5,685.28 for ₦5,500). It must stay
+      off: it is one switch for the whole account, Hypes need the exact quoted
+      amount, and with it on the extra goes to the business wallet while we
+      still pay the charge. Two live bank-transfer payments (₦509, fee ₦7.64;
+      ₦5,685.28, fee ₦185.28) and the daily reconciliation (difference none,
+      6–15 Dec) show Paystack charging 1.5% (+₦100 from ₦2,500) with **no 7.5%
+      VAT on top**; `paystackCharge()` in `src/lib/fees.ts` and `hype_charge()`
+      in the database add it, so the fan's "card processing" line is a little
+      above the real charge (₦9 against ₦7.64 on ₦500; ₦929 against ₦864 on
+      ₦50,000) and the planning profit figures in CLAUDE.md §6.4 are about ₦66
+      low per ₦50,000 hire. Once a few live **card** Hypes have been paid and
+      show the same, drop the VAT term (TypeScript, a new migration for
+      `hype_charge()`, the tests that pin them) so the line matches the real
+      charge. Until then it is a cushion against an unobserved card fee.
 
 ## 22. Campaign results, UGC and clipping (2026-12-10)
 
