@@ -280,6 +280,18 @@ export function describeNotification(
         body: text(d.decision_reason),
         href: "/wallet",
       };
+    case "payout_reversed":
+      return {
+        title: `Your ${payoutAmount(d)}payout was returned`,
+        body: "The bank sent the money back, so it is in your wallet again. You can ask for it again.",
+        href: "/wallet",
+      };
+    case "wallet_paid_out":
+      return {
+        title: `${payoutAmount(d)}was paid out from your wallet`,
+        body: "We sent your wallet balance to your bank.",
+        href: "/business/wallet",
+      };
     case "kickoff_done":
       return {
         title: `${name} confirmed the kickoff for ${quoted}`,

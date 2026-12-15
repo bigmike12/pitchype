@@ -417,11 +417,14 @@ live key is set.
       different amount is applied (extra to the business wallet, a short one
       stranded) instead of being left as a `mismatch`, but with the setting on,
       businesses would still pay more than checkout showed.
-- [ ] **Build:** a correction/adjustment tool with a required reason. The
-      `correction` event type exists but nothing can post a reversing group
-      (needed for a `transfer.reversed` after `paid`,
-      or a hand refund of a business wallet). Money-critical SQL: design and
-      review it first.
+- [x] **Build:** a correction/adjustment tool with a required reason. Built
+      2026-12-15 for the two real cases (a transfer reversed after `paid`, a
+      business wallet paid out by hand): `/admin/money/corrections`, design in
+      `docs/superpowers/specs/2026-12-15-money-corrections-design.md`. Still to
+      do: a typed correction for a transfer-fee difference and for a mismatched
+      payment when a real one appears, and a second approver once there is a
+      second admin. Not yet seen in a browser; apply `20261215100000` and
+      `20261215100100` to hosted before the code deploys.
 - [ ] **Build:** durable admin alerts for `needs_review` and currency-mismatch
       card payments (today one log line each), a non-zero reconciliation difference
       (today a callout on `/admin/money`) and payouts waiting for approval

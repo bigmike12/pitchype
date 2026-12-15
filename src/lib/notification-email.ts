@@ -68,6 +68,8 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   payout_paid: "always",
   payout_failed: "always",
   payout_rejected: "always",
+  payout_reversed: "always",
+  wallet_paid_out: "always",
   payment_stranded: "always",
   click_cap_reached: "always",
   click_hold_started: "always",

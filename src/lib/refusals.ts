@@ -97,6 +97,19 @@ const REFUSAL_TEXT = {
   no_such_payout: "We couldn’t find that payout.",
   payout_not_pending: "This payout has already been decided.",
   payout_reason_required: "Write a reason of up to 500 characters.",
+  // Money corrections
+  payout_not_paid: "Only a payout that was marked paid can be reversed.",
+  payout_already_reversed: "This payout has already been reversed.",
+  correction_reason_invalid: "Write a reason of 10 to 500 characters.",
+  correction_reference_invalid:
+    "Enter the outside reference, 3 to 100 characters.",
+  correction_reference_used:
+    "That reference is already recorded against another correction.",
+  correction_amount_invalid:
+    "That amount doesn’t fit. A reversal returns between what the bank was sent and the amount taken from the wallet.",
+  correction_not_enough_balance:
+    "That’s more than the business’s wallet holds.",
+  no_such_business: "We couldn’t find that business.",
   // Shared
   not_allowed: "You can’t do this with this person.",
   activity_paused:

@@ -2024,6 +2024,146 @@ async function sendTwiceAtOnce(c) {
   return "6 rounds";
 }
 
+// 41-43 -------------------------------------------------------------------------------------------
+// The money correction tool (20261215100100): a correction posts once, whatever
+// is racing it.
+
+async function paidPayout(creator, admin, amount) {
+  const id = await requestPayout(creator, amount);
+  const reference = JSON.parse(
+    await must(as.user(admin), `public.approve_payout(${lit(id)})`),
+  ).reference;
+  await must(
+    as.service,
+    `public.finish_payout(${lit(reference)}, 'paid', ${lit(eventKey("corr-paid"))}, '{}'::jsonb)`,
+  );
+  return id;
+}
+
+const reverseCall = (admin, payout, reference) => ({
+  who: as.user(admin),
+  call: `case when public.reverse_paid_payout(${lit(payout)}, 100000::bigint, ${lit(reference)}, 'Paystack reversed the transfer') is not null then 'ok' end`,
+});
+
+const payOutCall = (admin, business, amount, reference) => ({
+  who: as.user(admin),
+  call: `case when public.pay_out_business_wallet(${lit(business.id)}, ${amount}::bigint, ${lit(reference)}, 'Sent to the business by hand') is not null then 'ok' end`,
+});
+
+async function reverseTwice(c) {
+  const admin = await newAdmin();
+  const hire = await creatorWithBalance(PRICE, PRICE);
+  const a = await paidPayout(hire.creator, admin, 100_000);
+  const b = await paidPayout(hire.creator, admin, 100_000);
+  const d = await paidPayout(hire.creator, admin, 100_000);
+
+  const four = await race(
+    times(4, (i) => reverseCall(admin, a, `PSK-${RUN}-same-${i}`)),
+  );
+  sameCounts(c, "4× reverse one payout", four, {
+    ok: 1,
+    "error:payout_already_reversed": 3,
+  });
+  c.eq(
+    "credited once",
+    await wallet(hire.creator, "creator_wallet"),
+    CREATOR_NET - 300_000 + 100_000,
+  );
+
+  // One outside reference cannot back two reversals, even raced.
+  const sameReference = await race([
+    reverseCall(admin, b, `PSK-${RUN}-ref`),
+    reverseCall(admin, d, `PSK-${RUN}-ref`),
+  ]);
+  sameCounts(c, "2× one reference", sameReference, {
+    ok: 1,
+    "error:correction_reference_used": 1,
+  });
+  c.eq(
+    "wallet: two of three payouts back, once each",
+    await wallet(hire.creator, "creator_wallet"),
+    CREATOR_NET - 100_000,
+  );
+  return `${fmt(tally(four))} | ${fmt(tally(sameReference))}`;
+}
+
+async function payOutTwice(c) {
+  const admin = await newAdmin();
+  const seed = await newHire(6_000_000);
+  await fund(seed);
+  await must(
+    as.user(seed.business),
+    `public.cancel_funded_engagement(${lit(seed.id)}, true)`,
+  );
+  const two = await race([
+    payOutCall(admin, seed.business, 4_000_000, `BANK-${RUN}-a`),
+    payOutCall(admin, seed.business, 4_000_000, `BANK-${RUN}-b`),
+  ]);
+  sameCounts(c, "2× pay out ₦40,000 of ₦60,000", two, {
+    ok: 1,
+    "error:correction_not_enough_balance": 1,
+  });
+  c.eq(
+    "wallet after one payout",
+    await wallet(seed.business, "business_wallet"),
+    2_000_000,
+  );
+  const three = await race(
+    times(3, () => payOutCall(admin, seed.business, 100_000, `BANK-${RUN}-s`)),
+  );
+  sameCounts(c, "3× one reference", three, {
+    ok: 1,
+    "error:correction_reference_used": 2,
+  });
+  c.eq(
+    "wallet after the single ₦1,000",
+    await wallet(seed.business, "business_wallet"),
+    1_900_000,
+  );
+  return `${fmt(tally(two))} | ${fmt(tally(three))}`;
+}
+
+async function payOutVsSpend(c) {
+  const admin = await newAdmin();
+  const outcomes = [];
+  for (let round = 1; round <= 4; round++) {
+    const seed = await newHire(6_000_000);
+    await fund(seed);
+    await must(
+      as.user(seed.business),
+      `public.cancel_funded_engagement(${lit(seed.id)}, true)`,
+    );
+    const hire = await newHire(PRICE, seed);
+    const [payout, spend] = await racePair(
+      payOutCall(admin, seed.business, 6_000_000, `BANK-${RUN}-r${round}`),
+      {
+        who: as.user(seed.business),
+        call: `case when public.pay_from_wallet(${lit(hire.id)}, true) is not null then 'ok' end`,
+      },
+      round % 2 === 0,
+    );
+    const f = await hireFacts(hire);
+    const left = await wallet(seed.business, "business_wallet");
+    if (payout === "ok") {
+      outcomes.push("payout");
+      c.eq(
+        `round ${round} payout won: [spend, hire, wallet]`,
+        [spend, f.status, left],
+        ["error:not_enough_balance", "awaiting_payment", 0],
+      );
+    } else {
+      outcomes.push("spend");
+      c.eq(
+        `round ${round} spend won: [payout, hire, wallet]`,
+        [payout, f.status, left],
+        ["error:correction_not_enough_balance", "funded", 750_000],
+      );
+    }
+  }
+  c.winners("payout vs spend", outcomes);
+  return fmt(tally(outcomes));
+}
+
 const scenarios = [
   ["1 same event key ×5", sameEventKey],
   ["2 same reference, 5 event keys", differentEventKeys],
@@ -2065,6 +2205,9 @@ const scenarios = [
   ["38 accept vs withdraw", acceptVsWithdraw],
   ["39 accept vs the daily lapse", acceptVsLapse],
   ["40 send twice at once", sendTwiceAtOnce],
+  ["41 reverse a paid payout twice at once", reverseTwice],
+  ["42 pay a business wallet out twice at once", payOutTwice],
+  ["43 pay a business wallet out vs paying a hire from it", payOutVsSpend],
 ];
 
 async function runOnce(scenario) {
