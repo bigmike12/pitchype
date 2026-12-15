@@ -3,7 +3,8 @@
 Setup steps, polish and known gaps we've parked so the stages can focus on the
 heavy lifting. Tick items off as they're done and add new ones whenever
 something is deferred. "You" means it needs a dashboard, DNS or a decision;
-everything else is code.
+everything else is code. A sorted reading of this list (launch-blocking, soon,
+later) is in `docs/TODO-triage.md`.
 
 ## 1. Before real people can sign up on the live site
 
@@ -91,7 +92,10 @@ Details: README, "Deploy to Vercel".
       build, and pgTAP against a fresh local Supabase, on every PR and push to
       `main` (added 2026-11-18, Stage 9), plus a production `npm audit` (high and
       critical) and the Playwright job. Still to do: make it a required check
-      on `main`; add `scripts/money-race.mjs`.
+      on `main`. `scripts/money-race.mjs` runs in its own CI job (`money-race`,
+      added 2026-12-15; not yet seen to run on GitHub, and it is timing
+      sensitive, see the scenarios 16 to 21 item below, so leave it
+      non-required until it has passed on a few PRs).
 - [ ] Formatting: `npm run format:check` fails on 16 files. Format them in one
       commit with no logic changes, then add `format:check` to CI.
 - [x] Browser end-to-end tests: Playwright (`@playwright/test` 1.65.1, pinned) in
@@ -402,10 +406,14 @@ Before any real money (in this order):
 Release blockers. Each must be done, or consciously waived by you, before a
 live key is set.
 
-- [ ] **You:** Paystack's settlement mode must keep collected money in the
+- [x] **You:** Paystack's settlement mode must keep collected money in the
       Paystack balance. By default Paystack pays collections out to the bank
       account; if so, every reconciliation shows a large difference and payouts
       fail for lack of balance. Configure it, or model settlements in the ledger.
+      Confirmed by the evidence 2026-12-16: the daily reconciliation agrees
+      with no difference on every run from 6 to 15 Dec (Paystack's balance and
+      the ledger's expected cash are both ₦6,818.86), so collected money is
+      staying in the balance.
 - [x] **You:** "Pass transaction charges to the customer" must be OFF in
       Paystack. It was on in production on 2026-11-26 and stranded one payment
       (repaired by `scripts/repairs/2026-11-26-overpaid-card-payment.sql`); the
@@ -413,11 +421,30 @@ live key is set.
       different amount is applied (extra to the business wallet, a short one
       stranded) instead of being left as a `mismatch`, but with the setting on,
       businesses would still pay more than checkout showed.
-- [ ] **Build:** a correction/adjustment tool with a required reason. The
-      `correction` event type exists but nothing can post a reversing group
-      (needed for a `transfer.reversed` after `paid`,
-      or a hand refund of a business wallet). Money-critical SQL: design and
-      review it first.
+- [x] **Build:** a correction/adjustment tool with a required reason. Built
+      2026-12-15 for the two real cases (a transfer reversed after `paid`, a
+      business wallet paid out by hand): `/admin/money/corrections`, design in
+      `docs/superpowers/specs/2026-12-15-money-corrections-design.md`. Still to
+      do: a typed correction for a transfer-fee difference and for a mismatched
+      payment when a real one appears, and a second approver once there is a
+      second admin. Lives on its own branch `money-corrections` (cut from
+      `main`, pushed; pgTAP 55 checks, race scenarios 41 to 43). Not yet seen
+      working in a browser: the dev page errored until the two migrations were
+      applied to the dev database by hand, and the fix was checked through the
+      REST API only. PR #58 (CI green). **Applied to hosted 2026-12-16**
+      (`20261215100000`, `20261215100100`, `20261215100200`, together with the
+      six social-connect migrations `20261211100000` to `20261211100500` that
+      main already contained). Until PR #58 deploys, the live overview's
+      revenue card reads the old key and shows ₦0.
+- [x] **Build:** the admin overview's "Pitchype revenue" and the Hype page's
+      "Our revenue" show what we keep: our fees and card surcharges **less**
+      Paystack's charges (they showed the gross, which included the surcharge
+      and ignored Paystack's charge). `admin_platform_overview()` now returns
+      `net_revenue_kobo` (migration `20261215100200`; the old `revenue_kobo`
+      key is gone, so the migration has to reach hosted before this code).
+      Done 2026-12-15, commit `3b8020e`. Checked on the dev database
+      (₦611.36 = ₦1,034.00 revenue less ₦422.64 charges); not yet seen in a
+      browser at 390px.
 - [ ] **Build:** durable admin alerts for `needs_review` and currency-mismatch
       card payments (today one log line each), a non-zero reconciliation difference
       (today a callout on `/admin/money`) and payouts waiting for approval
@@ -427,11 +454,13 @@ live key is set.
       (spec §12 lists this test; it never ran).
 - [ ] **You:** confirm what Paystack's `fees` field contains (is VAT
       included?) and that one real transfer costs exactly the tier fee plus
-      stamp duty. One test-mode card payment so far: ₦26,250 charged, `fees`
-      49,375 kobo, which is exactly 1.5% + ₦100 with no VAT, so in test mode
-      the field excludes VAT. Confirm the live account reports the same.
-      The transfer part is still unchecked. A transfer-fee difference is not booked to `paystack_fees`; it
-      shows only as a reconciliation difference.
+      stamp duty. **Fees field: confirmed on the live account 2026-12-16 for
+      bank-transfer payments** (₦509 → fees ₦7.64, ₦5,685.28 → ₦185.28: 1.5%,
+      plus ₦100 from ₦2,500, no VAT on top) and the daily reconciliation shows
+      no hidden deduction. Still open: one live **card** payment, and the
+      transfer part (one real payout's cost against `transferFee()`). A
+      transfer-fee difference is not booked to `paystack_fees`; it shows only
+      as a reconciliation difference.
 
 Parked from the final review (not release blockers on their own):
 
@@ -452,8 +481,9 @@ Product and code follow-ups:
 
 - [ ] Business wallet withdrawal to a bank (CLAUDE.md §12, open item 9).
       Today an admin refunds by hand on request.
-- [ ] A "reversal after paid" correction and the durable admin alerts: moved
-      to "Before real money" above.
+- [x] A "reversal after paid" correction: built 2026-12-15 (see "Build: a
+      correction/adjustment tool" above). The durable admin alerts stay open
+      under "Before real money".
 - [x] The `paid_out` engagement status is unused (payouts come from the
       wallet). Decided in Stage 7: it stays in the enum, unused (dropping an
       enum value means rebuilding the type).
@@ -1110,13 +1140,14 @@ works in CLAUDE.md §5 "Ratings".
       `src/lib/hub.test.ts`; whether they look right is your call. Change the
       hexes in `HUB_THEMES` (`src/lib/hub.ts`), and the test tells you if a
       new one is too faint.
-- [ ] `scripts/money-race.mjs` scenario 11 ("unknown reference, bad amounts")
-      still expects `mismatch` for an over- or underpaid card payment; since
-      `20261130100000` (2026-11-26) an overpayment funds and credits the
-      extra, and an underpayment is stranded. Update the scenario's expected
-      outcomes; the code is right.
-- [ ] `supabase/tests/clicks.test.sql` tests 35–36 depend on today's Lagos
-      date and fail at some times of day (on `main` too). Pin the dates.
+- [x] `scripts/money-race.mjs` scenario 11 ("unknown reference, bad amounts")
+      rewritten for the 2026-11-26 rule (over-paid funds and credits the extra,
+      under-paid is stranded; null amount and fee above amount still refused).
+      Fixed 2026-12-15; all 40 scenarios pass.
+- [x] `supabase/tests/clicks.test.sql` tests 35–36 failed only when the test ran
+      on 1 or 2 December 2026: the clicks it records with `now()` shared a
+      Lagos day with its hard-coded ones. The fixed clicks now sit 10 Lagos days
+      back from `lagos_today()`. Fixed 2026-12-15.
 - [ ] Early release has an admin off switch, Hype itself doesn't: an admin
       stops a creator's Hypes only by hiding their profile. Add a switch if
       repeat chargebacks make it needed.
@@ -1154,6 +1185,22 @@ works in CLAUDE.md §5 "Ratings".
       header, the coloured icons, the floating Hype button and its sheet).
       Brand marks are Simple Icons 16.39.0 (CC0) in
       `src/components/hub/brand-marks.ts`.
+- [ ] **Paystack VAT and the Hype surcharge (checked 2026-12-16).** "Pass
+      transaction fees to customers" is off in Paystack (it was on for the
+      26 Nov hire payment, which collected ₦5,685.28 for ₦5,500). It must stay
+      off: it is one switch for the whole account, Hypes need the exact quoted
+      amount, and with it on the extra goes to the business wallet while we
+      still pay the charge. Two live bank-transfer payments (₦509, fee ₦7.64;
+      ₦5,685.28, fee ₦185.28) and the daily reconciliation (difference none,
+      6–15 Dec) show Paystack charging 1.5% (+₦100 from ₦2,500) with **no 7.5%
+      VAT on top**; `paystackCharge()` in `src/lib/fees.ts` and `hype_charge()`
+      in the database add it, so the fan's "card processing" line is a little
+      above the real charge (₦9 against ₦7.64 on ₦500; ₦929 against ₦864 on
+      ₦50,000) and the planning profit figures in CLAUDE.md §6.4 are about ₦66
+      low per ₦50,000 hire. Once a few live **card** Hypes have been paid and
+      show the same, drop the VAT term (TypeScript, a new migration for
+      `hype_charge()`, the tests that pin them) so the line matches the real
+      charge. Until then it is a cushion against an unobserved card fee.
 
 ## 22. Campaign results, UGC and clipping (2026-12-10)
 

@@ -476,6 +476,30 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         ],
         button: "See your wallet",
       };
+    case "payout_reversed":
+      return {
+        subject: `Your ${payoutAmount(d)}payout was returned`,
+        blocks: [
+          p(
+            "The bank sent your payout back, so the money is in your Pitchype wallet again. Nothing is lost.",
+          ),
+          p(
+            "Check the bank account on your wallet page, then ask for the payout again.",
+          ),
+        ],
+        button: "See your wallet",
+      };
+    case "wallet_paid_out":
+      return {
+        subject: `${payoutAmount(d)}was paid out from your wallet`,
+        blocks: [
+          p(
+            "We sent your Pitchype wallet balance to your bank, as you asked. It can take a short while to arrive.",
+          ),
+          p("If you didn’t ask for this, write to us straight away."),
+        ],
+        button: "See your wallet",
+      };
     case "payout_rejected":
       return {
         subject: `We couldn’t approve your ${payoutAmount(d)}payout`,

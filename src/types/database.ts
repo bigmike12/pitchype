@@ -2102,6 +2102,70 @@ export type Database = {
           },
         ]
       }
+      ledger_corrections: {
+        Row: {
+          amount_kobo: number
+          cash_kobo: number
+          created_at: string
+          created_by: string
+          group_id: string
+          id: string
+          kind: string
+          payout_id: string | null
+          reason: string
+          reference: string
+          user_id: string
+        }
+        Insert: {
+          amount_kobo: number
+          cash_kobo: number
+          created_at?: string
+          created_by: string
+          group_id: string
+          id?: string
+          kind: string
+          payout_id?: string | null
+          reason: string
+          reference: string
+          user_id: string
+        }
+        Update: {
+          amount_kobo?: number
+          cash_kobo?: number
+          created_at?: string
+          created_by?: string
+          group_id?: string
+          id?: string
+          kind?: string
+          payout_id?: string | null
+          reason?: string
+          reference?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_corrections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_corrections_payout_id_fkey"
+            columns: ["payout_id"]
+            isOneToOne: false
+            referencedRelation: "payouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_corrections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ledger_entries: {
         Row: {
           account: string
@@ -3825,6 +3889,7 @@ export type Database = {
         }
         Returns: string
       }
+      admin_business_wallets: { Args: never; Returns: Json }
       admin_creator_debts: {
         Args: never
         Returns: {
@@ -3836,6 +3901,10 @@ export type Database = {
           early_release_blocked: boolean
           handle: string
         }[]
+      }
+      admin_ledger_corrections: {
+        Args: { page_limit: number; page_offset: number }
+        Returns: Json
       }
       admin_engagement_trail: { Args: { engagement: string }; Returns: Json }
       admin_feedback_requests: {
@@ -4657,6 +4726,15 @@ export type Database = {
         }[]
       }
       pay_creator_debt: { Args: never; Returns: Json }
+      pay_out_business_wallet: {
+        Args: {
+          amount_kobo: number
+          business: string
+          reason: string
+          reference: string
+        }
+        Returns: string
+      }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
@@ -4907,6 +4985,15 @@ export type Database = {
       resolve_profile_report: {
         Args: { report_id: string }
         Returns: undefined
+      }
+      reverse_paid_payout: {
+        Args: {
+          payout: string
+          reason: string
+          reference: string
+          returned_kobo: number
+        }
+        Returns: string
       }
       reverse_hype: {
         Args: {
@@ -5405,6 +5492,8 @@ export type Database = {
         | "payout_paid"
         | "payout_failed"
         | "payout_rejected"
+        | "payout_reversed"
+        | "wallet_paid_out"
         | "payment_stranded"
         | "work_submitted"
         | "submission_denied"
@@ -5692,6 +5781,8 @@ export const Constants = {
         "payout_paid",
         "payout_failed",
         "payout_rejected",
+        "payout_reversed",
+        "wallet_paid_out",
         "payment_stranded",
         "work_submitted",
         "submission_denied",

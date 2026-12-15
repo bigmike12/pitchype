@@ -98,6 +98,31 @@ jobs:
       - name: Run pgTAP tests
         run: supabase test db
 
+  # pgTAP runs in one transaction, so it cannot show two sessions overlapping.
+  # This races the money functions from separate Postgres sessions and checks
+  # that money never moves twice. It talks to the database container by name
+  # (supabase_db_pitchype, from project_id in supabase/config.toml) and uses no
+  # npm packages or secrets.
+  money-race:
+    name: Money races
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.65.5
+
+      - name: Start local Supabase
+        run: supabase start
+
+      - name: Race the money functions
+        run: node scripts/money-race.mjs
+
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest

@@ -132,6 +132,8 @@ test("missing facts never show 'undefined'", () => {
     "payout_paid",
     "payout_failed",
     "payout_rejected",
+    "payout_reversed",
+    "wallet_paid_out",
     "payment_stranded",
     "work_submitted",
     "submission_denied",
@@ -350,6 +352,21 @@ test("payout notifications show the amount and link to the wallet", () => {
   assert.equal(failed?.title, "Your ₦47,500 payout didn’t go through");
   assert.match(failed?.body ?? "", /back in your wallet/i);
   assert.equal(failed?.href, "/wallet");
+
+  const reversed = describeNotification(
+    row("payout_reversed", { payout_id: "p1", amount_kobo: 4750000 }),
+    "influencer",
+  );
+  assert.equal(reversed?.title, "Your ₦47,500 payout was returned");
+  assert.match(reversed?.body ?? "", /in your wallet again/i);
+  assert.equal(reversed?.href, "/wallet");
+
+  const paidOut = describeNotification(
+    row("wallet_paid_out", { amount_kobo: 2000000 }),
+    "business",
+  );
+  assert.equal(paidOut?.title, "₦20,000 was paid out from your wallet");
+  assert.equal(paidOut?.href, "/business/wallet");
 
   const rejected = describeNotification(
     row("payout_rejected", {

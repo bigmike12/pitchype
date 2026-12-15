@@ -49,6 +49,17 @@ test("every known event has its words", () => {
     row("payout_failed", "creator_wallet", -100).label,
     "Payout returned to your wallet",
   );
+  // The two corrections that touch a wallet: a payout the bank returned (into
+  // a creator's wallet) and a business balance paid out to its bank.
+  assert.equal(
+    row("correction", "creator_wallet", -100).label,
+    "Payout returned by the bank",
+  );
+  assert.equal(
+    row("correction", "business_wallet", 100).label,
+    "Paid out to your bank",
+  );
+  // Anything else on a wallet stays a plain adjustment.
   assert.equal(row("correction", "business_wallet", -100).label, "Adjustment");
   assert.equal(row("correction", "creator_wallet", 100).label, "Adjustment");
 });
@@ -75,7 +86,7 @@ test("the wallet amount is never negative", () => {
 });
 
 test("a zero amount counts as out and stays zero", () => {
-  assert.deepEqual(row("correction", "business_wallet", 0), {
+  assert.deepEqual(row("correction", "creator_wallet", 0), {
     label: "Adjustment",
     direction: "out",
     walletAmountKobo: 0,

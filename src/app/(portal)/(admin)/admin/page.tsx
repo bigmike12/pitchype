@@ -159,8 +159,8 @@ async function Overview() {
         />
         <StatCard
           label="Pitchype revenue"
-          value={formatNaira(overview.revenueKobo)}
-          detail={`Our fees, after refunds${modeNote}`}
+          value={formatNaira(overview.netRevenueKobo)}
+          detail={`Our fees and card surcharges, less Paystack’s charges and refunds${modeNote}`}
           icon={Coins}
           tone="sun"
           emphasis
