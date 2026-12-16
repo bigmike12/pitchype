@@ -1204,11 +1204,16 @@ works in CLAUDE.md §5 "Ratings".
 
 ## 22. Campaign results, UGC and clipping (2026-12-10)
 
-- [~] A tracked link on fixed-price hires, so clicks are measured by us and
+- [x] A tracked link on fixed-price hires, so clicks are measured by us and
       not only reported (design `docs/superpowers/specs/2026-12-16-fixed-price-tracked-links-design.md`).
-      Built: the destination field, the link, counting, the business section and the
-      creator's link. Not yet: the results CSV columns; a live browser check; the
-      migrations `20261216100000`–`20261216100200` need pushing to the live project.
+      Built and merged (PR #59, 2026-12-16): the destination field, the link, counting,
+      the business section, the creator's link and the results CSV columns
+      (`Tracked clicks`, `Tracked clicks source`). Migrations `20261216100000`–`20261216100600`
+      are on the live project. Browser check done.
+- [x] Required content style on campaigns (seven options, locked on submit), shown on
+      the campaign pages and filterable in browse (PR #59, 2026-12-16).
+- [x] Filters apply as they are chosen; search applies after a 400ms pause. No submit
+      buttons on data filters (PR #59, 2026-12-16).
 - [x] Read views from connected accounts into the results table: built for
       TikTok (2026-12-11); YouTube and Instagram follow with piece 3 (§18).
 - [ ] UGC creator campaigns and pay-per-view clipping (reference: vyro.com):
