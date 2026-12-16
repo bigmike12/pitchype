@@ -704,6 +704,22 @@ export function CampaignForm({
                 before it goes live.
               </Callout>
             )}
+            {!perClick && (
+              <div className="mt-6">
+                <TextField
+                  label="Link to promote (optional)"
+                  name="destination_url"
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://www.yourshop.com/sale"
+                  hint="If you add a link, each creator gets their own short link to it, and you see the visits Pitchype counts. It doesn’t change the price and can’t change once the campaign is live."
+                  defaultValue={
+                    values.destinationUrl ?? campaign?.destinationUrl ?? ""
+                  }
+                  error={errors.destinationUrl}
+                />
+              </div>
+            )}
             <div className="mt-6">
               <div className="space-y-5">
                 {perClick && (

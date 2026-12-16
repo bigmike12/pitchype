@@ -77,12 +77,12 @@ select throws_ok($$
   values ('00000000-0000-0000-0000-0000000dc001', 'Fixed probe', 'A brief that is long enough for the checks.',
           500000, 1, 5000, public.lagos_today() + 5, public.lagos_today() + 10) $$, '23514', null,
   'a fixed-price campaign has no cost per click');
-select throws_ok($$
+select lives_ok($$
   insert into public.campaigns (business_id, title, brief, price_kobo, places, destination_url,
                                 applications_close_on, deliver_by)
   values ('00000000-0000-0000-0000-0000000dc001', 'Fixed probe', 'A brief that is long enough for the checks.',
-          500000, 1, 'https://konga.com', public.lagos_today() + 5, public.lagos_today() + 10) $$, '23514', null,
-  'a fixed-price campaign has no destination link');
+          500000, 1, 'https://konga.com', public.lagos_today() + 5, public.lagos_today() + 10) $$,
+  'a fixed-price campaign may give a destination link (it counts visits, never sets a price)');
 
 -- Ada saves and submits drafts --------------------------------------------------------
 set local role authenticated;

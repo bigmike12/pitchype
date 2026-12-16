@@ -16,6 +16,7 @@ import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachm
 import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
 import { CampaignClicks } from "@/components/clicks/campaign-clicks";
+import { FixedPriceCampaignClicks } from "@/components/clicks/fixed-price-clicks";
 import { ClickResults } from "@/components/clicks/click-results";
 import {
   DeliverableList,
@@ -52,7 +53,11 @@ import {
   isTrustedBusiness,
   type OwnCampaign,
 } from "@/lib/db/campaigns";
-import { getCampaignClickResults, getCampaignClicks } from "@/lib/db/clicks";
+import {
+  getCampaignClickResults,
+  getCampaignClicks,
+  getFixedPriceClicks,
+} from "@/lib/db/clicks";
 import { listNiches } from "@/lib/db/creators";
 import { formatNaira } from "@/lib/money";
 
@@ -105,6 +110,7 @@ async function Campaign({ params }: { params: Params }) {
     counts,
     clicks,
     results,
+    fixedClicks,
     checkpointDates,
     attachmentCounts,
     paidHires,
@@ -123,6 +129,11 @@ async function Campaign({ params }: { params: Params }) {
       : Promise.resolve(null),
     campaign.paymentModel === "per_click" && campaign.status !== "draft"
       ? getCampaignClickResults(campaign.id)
+      : Promise.resolve(null),
+    campaign.paymentModel === "fixed" &&
+    campaign.destinationUrl !== null &&
+    campaign.status !== "draft"
+      ? getFixedPriceClicks(campaign.id)
       : Promise.resolve(null),
     campaign.checkpointsEnabled
       ? listCampaignCheckpoints(campaign.id)
@@ -306,6 +317,11 @@ async function Campaign({ params }: { params: Params }) {
           {results && (
             <SectionCard id="click-results-title" title="How it went" padded>
               <ClickResults results={results} />
+            </SectionCard>
+          )}
+          {fixedClicks && (
+            <SectionCard id="fixed-clicks-title" title="Visits" padded>
+              <FixedPriceCampaignClicks clicks={fixedClicks} />
             </SectionCard>
           )}
           {clicks && clicks.hires.length > 0 && (

@@ -534,10 +534,17 @@ function perClickTerms(
   errors: FieldErrors<CampaignField>,
 ): PerClickTerms {
   if (text(form, "payment_model") !== "per_click") {
+    // A fixed-price campaign may give a destination: its creators get a
+    // tracked link that counts visits. The link never affects the price.
+    const raw = text(form, "destination_url").trim();
+    const destination = raw === "" ? null : checkDestinationUrl(raw);
+    if (destination && "error" in destination) {
+      errors.destinationUrl = destination.error;
+    }
     return {
       paymentModel: "fixed",
       cpcKobo: null,
-      destinationUrl: null,
+      destinationUrl: destination && "url" in destination ? destination.url : null,
       utmTags: true,
       blockedChannels: [],
     };

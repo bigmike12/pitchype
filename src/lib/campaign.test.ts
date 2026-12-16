@@ -204,7 +204,9 @@ test("fixed price ignores posted per-click fields", () => {
   if (!parsed.ok) return;
   assert.equal(parsed.value.paymentModel, "fixed");
   assert.equal(parsed.value.cpcKobo, null);
-  assert.equal(parsed.value.destinationUrl, null);
+  // A fixed-price campaign may link to its destination; the per-click
+  // fields are still ignored.
+  assert.equal(parsed.value.destinationUrl, "https://www.konga.com/");
   assert.deepEqual(parsed.value.blockedChannels, []);
 });
 

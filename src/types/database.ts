@@ -4021,6 +4021,8 @@ export type Database = {
       }
       campaign_click_results: { Args: { campaign: string }; Returns: Json }
       campaign_click_summary: { Args: { campaign: string }; Returns: Json }
+      fixed_price_clicks: { Args: { campaign: string }; Returns: Json }
+      fixed_price_own_link: { Args: { engagement: string }; Returns: Json }
       campaign_problems: {
         Args: { campaign: string; creator: string }
         Returns: Json
