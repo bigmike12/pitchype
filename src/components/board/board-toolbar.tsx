@@ -94,7 +94,6 @@ export function BoardToolbar({
       <FilterBar
         action={basePath}
         label="Search and filter the board"
-        submitLabel="Filter"
         active={active}
         fieldsClassName={
           campaigns

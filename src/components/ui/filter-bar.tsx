@@ -1,8 +1,8 @@
-import { SlidersHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { cn } from "@/lib/utils";
 
 export type ActiveFilter = {
@@ -28,45 +28,45 @@ export function filterHref(
 }
 
 /**
- * The toolbar above a list: one slim white card with the fields in a row and
- * the submit button at its end; filters that are on show underneath as chips
- * (each one a link that drops just that filter) beside "Clear all". A plain
- * GET form, so it works without JavaScript and every filtered view is a URL
- * people can share. Give the fields `compact`. `fieldsClassName` is the grid
- * the fields sit in.
+ * The toolbar above a list: one slim white card with the fields in a row;
+ * filters that are on show underneath as chips (each one a link that drops
+ * just that filter) beside "Clear all". The fields apply themselves (a choice
+ * at once, a search after a pause), so there is no button. `footer` is an
+ * optional row beside the fields for a control that isn't a field (a
+ * checkbox). `fieldsClassName` is the grid the fields sit in.
  */
 export function FilterBar({
   action,
   label,
-  submitLabel,
   active,
   fieldsClassName,
+  footer,
   children,
 }: {
   action: string;
   /** The form's accessible name, e.g. "Filter creators". */
   label: string;
-  submitLabel: string;
   active: ActiveFilter[];
   fieldsClassName: string;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <form
-      method="get"
+    <AutoFilterForm
       action={action}
       aria-label={label}
       className="rounded-card p-3 panel sm:p-4"
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-        <div className={cn("min-w-0 flex-1 gap-3", fieldsClassName)}>
-          {children}
+      {footer ? (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className={cn("min-w-0 flex-1 gap-3", fieldsClassName)}>
+            {children}
+          </div>
+          {footer}
         </div>
-        <Button type="submit" size="sm" className="w-full shrink-0 lg:w-auto">
-          <SlidersHorizontal aria-hidden="true" />
-          {submitLabel}
-        </Button>
-      </div>
+      ) : (
+        <div className={cn("min-w-0 gap-3", fieldsClassName)}>{children}</div>
+      )}
 
       {active.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
@@ -93,6 +93,6 @@ export function FilterBar({
           </Link>
         </div>
       )}
-    </form>
+    </AutoFilterForm>
   );
 }
