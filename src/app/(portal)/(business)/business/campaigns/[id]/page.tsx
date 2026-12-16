@@ -40,6 +40,7 @@ import {
   maxSpend,
   placesStatus,
   type CampaignAction,
+  contentStyleLabel,
 } from "@/lib/campaign";
 import { campaignResults } from "@/lib/campaign-results";
 import { formatDateTime } from "@/lib/creator-profile";
@@ -353,6 +354,12 @@ async function Campaign({ params }: { params: Params }) {
           </SectionCard>
           <SectionCard id="posts-title" title="What each creator posts" padded>
             <div>
+              {campaign.contentStyle && (
+                <p className="mb-4 text-sm text-ink">
+                  <span className="text-muted">Type of content: </span>
+                  {contentStyleLabel(campaign.contentStyle)}
+                </p>
+              )}
               <DeliverableList
                 deliverables={campaign.deliverables}
                 postFrom={campaign.postFrom}

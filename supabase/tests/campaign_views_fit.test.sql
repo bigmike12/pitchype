@@ -111,6 +111,7 @@ select is((select views_fit_only from public.campaigns where title = 'Draft with
 -- Locked once live -------------------------------------------------------------------
 
 reset role;
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 update public.campaigns set status = 'open', published_at = now(), submitted_at = now()
  where title = 'Draft with fitting views';
 

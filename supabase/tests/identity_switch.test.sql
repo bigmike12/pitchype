@@ -72,6 +72,7 @@ select isnt(public.save_campaign_draft(
   'saves a draft');
 update public.campaigns set post_from = public.lagos_today() + 12, ends_on = deliver_by + 10
  where title = 'Bo draft'; -- fixture: a new campaign needs a timeline (campaign_timeline migration)
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(public.transition_campaign((select id from public.campaigns where title = 'Bo draft'), 'submit')::text,
   'pending_review', 'and sends it for listing');
 

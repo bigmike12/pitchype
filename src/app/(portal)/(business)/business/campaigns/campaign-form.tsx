@@ -59,6 +59,7 @@ import {
   kindLabel,
   maxSpend,
   perClickGuidance,
+  CONTENT_STYLES,
   type CampaignInput,
   type PaymentModel,
 } from "@/lib/campaign";
@@ -194,6 +195,9 @@ export function CampaignForm({
   );
   const [paymentModel, setPaymentModel] = useState<PaymentModel>(
     campaign?.paymentModel ?? "fixed",
+  );
+  const [contentStyle, setContentStyle] = useState<string>(
+    campaign?.contentStyle ?? values.contentStyle ?? "",
   );
   const [cpc, setCpc] = useState(
     campaign?.cpcKobo ? String(campaign.cpcKobo / KOBO_PER_NAIRA) : "",
@@ -375,6 +379,16 @@ export function CampaignForm({
                   hint="Tone, mentions and hashtags. No phone numbers or emails: creators talk to you on Pitchype."
                   defaultValue={values.guidelines ?? campaign?.guidelines ?? ""}
                   error={errors.guidelines}
+                />
+                <ChoiceGroup
+                  legend="What type of content do you want?"
+                  name="content_style"
+                  variant="pills"
+                  required
+                  value={contentStyle}
+                  onValueChange={setContentStyle}
+                  options={CONTENT_STYLES}
+                  error={errors.contentStyle}
                 />
               </div>
               <AttachmentsField

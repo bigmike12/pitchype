@@ -607,6 +607,7 @@ export type Database = {
           created_at: string
           deliver_by: string
           destination_url: string | null
+          content_style: string | null
           ends_on: string | null
           final_requirements: string[]
           guidelines: string | null
@@ -644,6 +645,7 @@ export type Database = {
           created_at?: string
           deliver_by: string
           destination_url?: string | null
+          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -681,6 +683,7 @@ export type Database = {
           created_at?: string
           deliver_by?: string
           destination_url?: string | null
+          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -5060,6 +5063,7 @@ export type Database = {
           checkpoint_evidence?: string[]
           checkpoint_interval_days?: number
           checkpoints_enabled?: boolean
+          content_style?: string
           cpc_kobo?: number
           deliver_by: string
           deliverables: Json
