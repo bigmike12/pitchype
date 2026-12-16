@@ -92,6 +92,7 @@ select throws_ok(
 -- (campaign_timeline migration).
 update public.campaigns set post_from = public.lagos_today() + 12, ends_on = deliver_by + 10
  where title = 'Zobo launch reels';
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Zobo launch reels'), 'submit'),
   'pending_review'::public.campaign_status, 'a first campaign waits for an admin');
@@ -150,6 +151,7 @@ select lives_ok(
   $$ update public.campaigns set brief = 'Show our new hibiscus zobo flavour to your followers.'
       where title = 'Zobo launch reels' $$,
   'a returned draft can be edited');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Zobo launch reels'), 'submit'),
   'pending_review'::public.campaign_status, 'and resubmitted');
@@ -171,10 +173,12 @@ select public.save_campaign_draft(
   '[{"platform": "instagram", "min_followers": null}]', '[{"platform": "instagram", "kind": "post", "quantity": 1}]'
 );
 update public.campaigns set ends_on = deliver_by + 10 where title = 'Verified foodies only'; -- fixture: see campaign_timeline migration
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Verified foodies only'), 'submit'),
   'open'::public.campaign_status, 'after one approval, campaigns go live at once');
 
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select throws_ok(
   $$ select public.save_campaign_draft(null, 'Too late', 'A brief that is long enough to pass.', null,
        '{}', '{}', false, 5000000, 1, public.lagos_today() - 1, null, public.lagos_today() + 6,
@@ -339,6 +343,7 @@ update public.campaigns set post_from = public.lagos_today() + 6, ends_on = deli
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-0000-0000-000000000001"}';
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Click campaign'), 'submit'),
   'pending_review'::public.campaign_status, 'a pay-per-click campaign waits for an admin even from a trusted business');

@@ -72,22 +72,3 @@ export function FilterSheet({
     </>
   );
 }
-
-/** A select or checkbox that applies itself when changed (the form's button still works without JavaScript). */
-export function SubmitOnChange({ children }: { children: ReactNode }) {
-  return (
-    <div
-      onChange={(event) => {
-        const target = event.target;
-        if (
-          target instanceof HTMLSelectElement ||
-          (target instanceof HTMLInputElement && target.type === "checkbox")
-        ) {
-          target.form?.requestSubmit();
-        }
-      }}
-    >
-      {children}
-    </div>
-  );
-}

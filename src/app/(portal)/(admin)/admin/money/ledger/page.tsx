@@ -153,7 +153,6 @@ async function Ledger({ searchParams }: { searchParams: SearchParams }) {
       <FilterBar
         action="/admin/money/ledger"
         label="Filter the ledger"
-        submitLabel="Apply filters"
         active={active}
         fieldsClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
       >

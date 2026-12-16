@@ -17,7 +17,7 @@ import {
 //   stand-in value that is written back as "". The form then submits "" as the
 //   native select's empty first option did.
 // - `name` goes to Radix, which renders a hidden native select inside the form.
-//   Its change event is what a SubmitOnChange filter listens for.
+//   Its change event is what an AutoFilterForm listens for.
 
 const NO_CHOICE = "__no_choice__";
 

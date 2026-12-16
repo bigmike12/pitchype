@@ -344,7 +344,7 @@ update public.campaigns set status = 'draft' where id = ${lit(hire.campaign)};
 update public.campaigns set payment_model = 'per_click', cpc_kobo = 5000,
        destination_url = 'https://shop.example.com/race'
  where id = ${lit(hire.campaign)};
-update public.campaigns set status = 'open' where id = ${lit(hire.campaign)};
+update public.campaigns set status = 'open', content_style = 'storytelling' where id = ${lit(hire.campaign)};
 -- The hire was made before the campaign became per-click, so it was stored
 -- without a rate; a real hire is stamped with its rate when it is approved.
 update public.engagements set cpc_kobo = 5000 where id = ${lit(hire.id)};`);
@@ -441,7 +441,7 @@ update public.campaigns set status = 'draft' where id = ${lit(hire.campaign)};
 update public.campaigns set applications_close_on = public.lagos_today() - 4,
        deliver_by = public.lagos_today() - 4
  where id = ${lit(hire.campaign)};
-update public.campaigns set status = 'open' where id = ${lit(hire.campaign)};
+update public.campaigns set status = 'open', content_style = 'storytelling' where id = ${lit(hire.campaign)};
 -- Both people were told 73 hours ago, so the job may settle it.
 update public.engagements set click_hold_notified_at = now() - interval '73 hours'
  where id = ${lit(hire.id)};`);

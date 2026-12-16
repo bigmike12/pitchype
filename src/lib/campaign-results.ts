@@ -33,6 +33,8 @@ export type PaidHire = {
   }[];
   /** Latest readings from the creator's connected account. */
   connected: PostReading[];
+  /** Visits counted by our tracked link; null when the hire has no link. */
+  trackedClicks: { counted: number; sources: Record<string, number> } | null;
 };
 
 export type Figures = Partial<Record<MetricKey, number>>;
@@ -49,6 +51,10 @@ export type ResultRow = {
   source: "connected" | "self-reported" | "mixed";
   /** Posts sent in that were read, whether or not `figures` uses them. */
   connectedPosts: PostReading[];
+  /** Counted visits on the tracked link, or null when there is no link. */
+  trackedClicks: number | null;
+  /** Where those visits came from, most first: "instagram 12; direct 3". */
+  trackedClicksSource: string;
   /** What the business paid for this creator; null once refunded. */
   spentKobo: number | null;
   costPerThousandKobo: number | null;
@@ -181,6 +187,8 @@ export function campaignResults(hires: PaidHire[]): CampaignResultsData {
       links,
       source,
       connectedPosts,
+      trackedClicks: hire.trackedClicks?.counted ?? null,
+      trackedClicksSource: sourceWords(hire.trackedClicks?.sources ?? {}),
       spentKobo,
       costPerThousandKobo:
         spentKobo === null ? null : costPerThousand(spentKobo, figures.views),
@@ -207,6 +215,15 @@ export function campaignResults(hires: PaidHire[]): CampaignResultsData {
   };
 }
 
+/** "instagram 12; direct 3", biggest first; "" when nothing was counted. */
+function sourceWords(sources: Record<string, number>): string {
+  return Object.entries(sources)
+    .filter(([, n]) => n > 0)
+    .sort(([, a], [, b]) => b - a)
+    .map(([source, n]) => `${source} ${n}`)
+    .join("; ");
+}
+
 const HEADER = [
   "Creator",
   "Status",
@@ -218,6 +235,8 @@ const HEADER = [
   "Shares",
   "Saves",
   "Link clicks",
+  "Tracked clicks",
+  "Tracked clicks source",
   "Spent (NGN)",
   "Cost per 1000 views (NGN)",
   "Figures as of",
@@ -235,6 +254,8 @@ export function resultsToCsv(rows: ResultRow[]): string {
       textCell(resultStatusWords(r.status)),
       // In METRIC_KEYS order, which is the header's order.
       ...METRIC_KEYS.map((key) => String(r.figures[key] ?? "")),
+      r.trackedClicks === null ? "" : String(r.trackedClicks),
+      textCell(r.trackedClicksSource),
       money(r.spentKobo),
       money(r.costPerThousandKobo),
       textCell(r.asOf),

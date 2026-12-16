@@ -10,8 +10,10 @@ import { cacheLife } from "next/cache";
 
 import {
   isChannel,
+  type ContentStyle,
   type CampaignAction,
   type CampaignInput,
+  isContentStyle,
   type Channel,
   type CampaignStatus,
   type Deliverable,
@@ -114,7 +116,7 @@ export async function getOwnCampaign(
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, status, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
+      "id, status, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
     )
     .eq("id", campaignId)
     .eq("business_id", businessId)
@@ -137,6 +139,10 @@ export async function getOwnCampaign(
     paymentModel: data.payment_model,
     cpcKobo: data.cpc_kobo,
     destinationUrl: data.destination_url,
+    contentStyle:
+      data.content_style && isContentStyle(data.content_style)
+        ? data.content_style
+        : null,
     utmTags: data.utm_tags,
     blockedChannels: data.blocked_channels.filter(isChannel),
     places: data.places,
@@ -197,6 +203,7 @@ export async function saveCampaignDraft(
     guidelines: nullable<string>(input.guidelines),
     niches: input.niches,
     states: input.states,
+    content_style: nullable<string>(input.contentStyle),
     verified_only: input.verifiedOnly,
     // Always sent: the database defaults it to false, so leaving it out
     // would clear the switch every time a draft is saved.
@@ -279,6 +286,8 @@ export type TransitionResult =
 
 /** What the database's timeline refusals mean, in words for the business. */
 const TIMELINE_REFUSALS: Record<string, string> = {
+  content_style_required:
+    "Choose the kind of content you want before you send it for listing.",
   timeline_required:
     "Set when the campaign starts and when it ends before you send it for listing.",
   timeline_in_past:
@@ -353,6 +362,8 @@ export type CampaignListing = {
   id: string;
   title: string;
   status: CampaignStatus;
+  /** What kind of content the business wants, or null for older campaigns. */
+  contentStyle: ContentStyle | null;
   businessName: string;
   businessCity: string;
   businessState: NigerianState;
@@ -407,6 +418,7 @@ export async function listOpenCampaigns(filters: {
   search?: string;
   niche?: string;
   platform?: Platform;
+  contentStyle?: ContentStyle;
   qualifiedOnly: boolean;
   page: number;
 }): Promise<{ campaigns: CampaignListing[]; total: number }> {
@@ -418,6 +430,7 @@ export async function listOpenCampaigns(filters: {
     page_size: CAMPAIGNS_PAGE_SIZE,
     page_offset: (filters.page - 1) * CAMPAIGNS_PAGE_SIZE,
     search: filters.search,
+    content_style_filter: filters.contentStyle,
   });
   if (error) throw new Error(`campaign list failed (${error.code})`);
   return {
@@ -588,10 +601,12 @@ function toListing(value: Json): CampaignListing | null {
   const title = str(value.title);
   if (!id || !title) return null;
 
+  const contentStyle = str(value.content_style);
   return {
     id,
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
+    contentStyle: contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     businessName: str(value.business_name) ?? "",
     businessCity: str(value.business_city) ?? "",
     businessState: (str(value.business_state) ?? "Lagos") as NigerianState,

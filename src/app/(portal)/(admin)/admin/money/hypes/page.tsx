@@ -130,7 +130,6 @@ async function FanPayments({ searchParams }: { searchParams: SearchParams }) {
       <FilterBar
         action={PATH}
         label="Filter fan payments"
-        submitLabel="Apply filters"
         active={active}
         fieldsClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
       >

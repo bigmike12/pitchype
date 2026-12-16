@@ -15,6 +15,11 @@ import {
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { requireUser } from "@/lib/auth";
+import {
+  CONTENT_STYLES,
+  contentStyleLabel,
+  isContentStyle,
+} from "@/lib/campaign";
 import { PLATFORM_RULES, PLATFORMS, isPlatform } from "@/lib/creator-profile";
 import { CAMPAIGNS_PAGE_SIZE, listOpenCampaigns } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
@@ -68,6 +73,11 @@ async function Campaigns({ searchParams }: { searchParams: SearchParams }) {
     : undefined;
   const platformParam = first(params.platform);
   const platform = isPlatform(platformParam) ? platformParam : undefined;
+  const styleParam = first(params.style);
+  const contentStyle =
+    styleParam !== undefined && isContentStyle(styleParam)
+      ? styleParam
+      : undefined;
   const qualifiedOnly = first(params.qualified) === "1";
   const search = parseSearch(params.q);
   const page = parsePage(params.page);
@@ -76,6 +86,7 @@ async function Campaigns({ searchParams }: { searchParams: SearchParams }) {
     search,
     niche,
     platform,
+    contentStyle,
     qualifiedOnly,
     page,
   });
@@ -86,6 +97,7 @@ async function Campaigns({ searchParams }: { searchParams: SearchParams }) {
     q: search,
     niche,
     platform,
+    style: contentStyle,
     qualified: qualifiedOnly ? "1" : undefined,
   };
   const without = (key: keyof typeof current) =>
@@ -112,6 +124,13 @@ async function Campaigns({ searchParams }: { searchParams: SearchParams }) {
       href: without("platform"),
     });
   }
+  if (contentStyle) {
+    active.push({
+      label: "Content",
+      value: contentStyleLabel(contentStyle),
+      href: without("style"),
+    });
+  }
   if (qualifiedOnly) {
     active.push({
       label: "Show",
@@ -130,9 +149,22 @@ async function Campaigns({ searchParams }: { searchParams: SearchParams }) {
       <FilterBar
         action="/campaigns"
         label="Filter campaigns"
-        submitLabel="Show campaigns"
         active={active}
-        fieldsClassName="grid sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+        fieldsClassName="grid sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]"
+        footer={
+          user.role === "influencer" && (
+            <label className="flex h-11 cursor-pointer items-center gap-2.5 rounded-control border border-field bg-surface px-3.5 text-base text-ink shadow-[0_1px_2px_rgb(14_14_16/0.04)] has-[:checked]:border-ink has-[:checked]:bg-surface-soft lg:h-9 lg:text-sm">
+              <input
+                type="checkbox"
+                name="qualified"
+                value="1"
+                defaultChecked={qualifiedOnly}
+                className="size-4 accent-ink"
+              />
+              Only campaigns I qualify for
+            </label>
+          )
+        }
       >
         <TextField
           compact
@@ -164,18 +196,18 @@ async function Campaigns({ searchParams }: { searchParams: SearchParams }) {
           }))}
           defaultValue={platform ?? ""}
         />
-        {user.role === "influencer" && (
-          <label className="flex h-11 cursor-pointer items-center gap-2.5 self-end rounded-control border border-field bg-surface px-3.5 text-base text-ink shadow-[0_1px_2px_rgb(14_14_16/0.04)] has-[:checked]:border-ink has-[:checked]:bg-surface-soft sm:col-span-2 lg:col-span-1 lg:h-9 lg:text-sm">
-            <input
-              type="checkbox"
-              name="qualified"
-              value="1"
-              defaultChecked={qualifiedOnly}
-              className="size-4 accent-ink"
-            />
-            Only campaigns I qualify for
-          </label>
-        )}
+        <SelectField
+          compact
+          label="Content"
+          name="style"
+          placeholder="Any content"
+          options={CONTENT_STYLES.map((style) => ({
+            value: style.value,
+            label: style.label,
+          }))}
+          defaultValue={contentStyle ?? ""}
+          className="sm:col-span-2 lg:col-span-1"
+        />
       </FilterBar>
 
       <section aria-labelledby="results-title" className="mt-6">

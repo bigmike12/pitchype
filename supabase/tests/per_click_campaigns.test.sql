@@ -77,12 +77,12 @@ select throws_ok($$
   values ('00000000-0000-0000-0000-0000000dc001', 'Fixed probe', 'A brief that is long enough for the checks.',
           500000, 1, 5000, public.lagos_today() + 5, public.lagos_today() + 10) $$, '23514', null,
   'a fixed-price campaign has no cost per click');
-select throws_ok($$
+select lives_ok($$
   insert into public.campaigns (business_id, title, brief, price_kobo, places, destination_url,
                                 applications_close_on, deliver_by)
   values ('00000000-0000-0000-0000-0000000dc001', 'Fixed probe', 'A brief that is long enough for the checks.',
-          500000, 1, 'https://konga.com', public.lagos_today() + 5, public.lagos_today() + 10) $$, '23514', null,
-  'a fixed-price campaign has no destination link');
+          500000, 1, 'https://konga.com', public.lagos_today() + 5, public.lagos_today() + 10) $$,
+  'a fixed-price campaign may give a destination link (it counts visits, never sets a price)');
 
 -- Ada saves and submits drafts --------------------------------------------------------
 set local role authenticated;
@@ -118,6 +118,7 @@ $$, 'Ada saves a fixed-price draft');
 -- Fixture: a new campaign needs a start and an end date (campaign_timeline migration).
 update public.campaigns set post_from = public.lagos_today() + 12, ends_on = deliver_by + 10
  where title in ('Konga Xmas clicks', 'Konga fixed reels');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Konga Xmas clicks'), 'submit'),
   'pending_review'::public.campaign_status,

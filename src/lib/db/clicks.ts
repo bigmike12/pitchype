@@ -309,3 +309,74 @@ export async function getCampaignClickResults(
     }),
   };
 }
+
+// Fixed-price hires (migration 20261216100100): measurement only, never money.
+
+export type FixedPriceCreatorClicks = {
+  engagementId: string;
+  code: string;
+  creatorName: string;
+  /** Counted visits by where they came from, e.g. { instagram: 12 }. */
+  sources: Record<string, number>;
+  /** Visits Pitchype counted as real, unique people. */
+  counted: number;
+  /** Every visit, including the ones not counted (bots, previews, repeats). */
+  totalHits: number;
+};
+
+export type FixedPriceClicks = {
+  counted: number;
+  totalHits: number;
+  creators: FixedPriceCreatorClicks[];
+};
+
+/** The campaign's link counts, per creator; null unless the caller owns a fixed-price campaign. */
+export async function getFixedPriceClicks(
+  campaignId: string,
+): Promise<FixedPriceClicks | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("fixed_price_clicks", {
+    campaign: campaignId,
+  });
+  if (error) throw new Error(`fixed-price clicks failed (${error.code})`);
+  if (!isObject(data) || !isObject(data.totals)) return null;
+  return {
+    counted: num(data.totals.counted) ?? 0,
+    totalHits: num(data.totals.totalHits) ?? 0,
+    creators: list(data.creators).flatMap((c) => {
+      if (!isObject(c)) return [];
+      const code = str(c.code);
+      const engagementId = str(c.engagementId);
+      if (!code || !engagementId) return [];
+      const sources = isObject(c.sources) ? c.sources : {};
+      return [
+        {
+          engagementId,
+          code,
+          creatorName: str(c.creatorName) ?? "A creator",
+          sources: Object.fromEntries(
+            Object.entries(sources).flatMap(([source, n]) =>
+              typeof n === "number" ? [[source, n]] : [],
+            ),
+          ),
+          counted: num(c.counted) ?? 0,
+          totalHits: num(c.totalHits) ?? 0,
+        },
+      ];
+    }),
+  };
+}
+
+/** The creator's own link and its counted visits; null for other people and for hires without a link. */
+export async function getFixedPriceOwnLink(
+  engagementId: string,
+): Promise<{ code: string; counted: number } | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("fixed_price_own_link", {
+    engagement: engagementId,
+  });
+  if (error) throw new Error(`own link failed (${error.code})`);
+  if (!isObject(data)) return null;
+  const code = str(data.code);
+  return code ? { code, counted: num(data.counted) ?? 0 } : null;
+}

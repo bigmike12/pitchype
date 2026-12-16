@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -215,10 +216,11 @@ async function HomeCreators({ searchParams }: { searchParams: SearchParams }) {
         </SectionCard>
 
         <SectionCard id="add-title" title="Add a creator">
-          <form
+          <AutoFilterForm
+            action="/admin/home-creators"
             role="search"
             aria-label="Find a creator to pick"
-            className="flex flex-col gap-2 border-b border-hairline p-4 sm:flex-row sm:px-5"
+            className="border-b border-hairline p-4 sm:px-5"
           >
             <label htmlFor="pick-q" className="sr-only">
               Name, city or niche
@@ -232,10 +234,7 @@ async function HomeCreators({ searchParams }: { searchParams: SearchParams }) {
               placeholder="Name, city or niche"
               className="h-11 w-full rounded-control border border-field sm:flex-1 bg-surface px-4 text-base text-ink placeholder:text-muted focus-visible:border-ink focus-visible:outline-none"
             />
-            <Button type="submit" variant="secondary">
-              Search
-            </Button>
-          </form>
+          </AutoFilterForm>
           {full && (
             <div className="border-b border-hairline p-4 sm:px-5">
               <Callout
