@@ -49,8 +49,8 @@ select is(public.hub_page('nobody-here'), null, 'an unknown handle reads as noth
 select is(public.hub_page('bayo-cooks') ->> 'handle', 'bayo-cooks', 'the page carries the handle');
 select is(public.hub_page('bayo-cooks') ->> 'displayName', 'Bayo Cooks', 'and the display name');
 select is(public.hub_page('bayo-cooks') ->> 'theme', 'porcelain', 'the default theme is porcelain');
-select is(public.hub_page('bayo-cooks') -> 'sections', '["socials", "links", "rate_card", "hype", "work_with_me"]'::jsonb,
-  'the default sections, in order, with the rate card after the links');
+select is(public.hub_page('bayo-cooks') -> 'sections', '["socials", "links", "rate_card", "work", "hype", "work_with_me"]'::jsonb,
+  'the default sections, in order, with the rate card after the links and Work after it');
 select is((public.hub_page('bayo-cooks') ->> 'hypeEnabled')::boolean, false, 'Hype is off by default');
 select ok(public.hub_page('bayo-cooks') ? 'cover', 'the page has a cover field');
 reset role;
@@ -184,7 +184,7 @@ select is((select title from public.hub_links where id = '22222222-0000-0000-000
 select ok(public.hub_sections_valid(array['links', 'rate_card']), 'rate_card is a known section');
 select is((select column_default from information_schema.columns
             where table_schema = 'public' and table_name = 'influencer_profiles' and column_name = 'hub_sections'),
-  '''{socials,links,rate_card,hype,work_with_me}''::text[]', 'new pages start with the rate card on');
+  '''{socials,links,rate_card,work,hype,work_with_me}''::text[]', 'new pages start with the rate card and Work on');
 
 -- Bayo has no lines yet, then three (one switched off), but his marketplace
 -- profile is not published: the card shows only for a listed creator.
