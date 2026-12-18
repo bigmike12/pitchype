@@ -135,7 +135,8 @@ Details: README, "Deploy to Vercel".
 - [ ] Creators can't change their page address (slug). Add if asked.
 - [ ] Niches are added with SQL. Build an admin screen if it becomes
       frequent.
-- [ ] Portfolio galleries.
+- [x] Portfolio galleries: built 2026-12-18 as the Hub's Work section (see
+      §20 below for what is left).
 - [ ] Supabase's security check warns about functions callable through the
       API. They're intended, but `current_user_id`/`current_user_role` could
       move out of the API schema to quiet two of them.
@@ -1198,9 +1199,17 @@ works in CLAUDE.md §5 "Ratings".
 - [ ] Rate card ideas left out: "brands I won't work with", bundles (a price
       for several lines together), counter-offers on a request, a creator
       editing a pending request's quantity, and per-click lines.
-- [ ] Hub ideas left out of the 2026-12-03 redesign: a work gallery from the
-      portfolio samples, a verified badge, link thumbnails, and a way to open
-      the Hype checkout without JavaScript.
+- [ ] Hub ideas left out of the 2026-12-03 redesign: a verified badge, link
+      thumbnails, and a way to open the Hype checkout without JavaScript. (The
+      work gallery was built 2026-12-18 as the Work section.)
+- [ ] Work section (2026-12-18): the gallery reuses the marketplace profile's
+      grid and lightbox, which use the app's tokens, not the Hub theme's
+      `--hub-*` colours; check it on every theme (and a creator's own colours)
+      at 390px and restyle if a theme clashes. Post links on the Hub are an
+      opt-in switch (off by default); no view or like counts are shown
+      (self-reported figures). **Not seen in a
+      browser yet:** the long-running dev server held the old `HUB_SECTIONS`
+      until restarted.
 - [ ] Link thumbnails (2026-12-04): TikTok pages give servers no preview
   picture, so TikTok links keep their icon; a connected account (API) would
   be the way. When a creator removes their last link, its picture file stays

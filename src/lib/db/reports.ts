@@ -264,9 +264,11 @@ export async function clearHubBackground(
  * A sample's image version and the media key of the creator it belongs to,
  * for deleting its file. Admins only (RLS).
  */
-export async function getSampleImage(
-  sampleId: string,
-): Promise<{ mediaKey: string; imageVersion: number | null } | null> {
+export async function getSampleImage(sampleId: string): Promise<{
+  creatorId: string;
+  mediaKey: string;
+  imageVersion: number | null;
+} | null> {
   const supabase = await createSessionClient();
   const { data, error } = await supabase
     .from("portfolio_samples")
@@ -277,6 +279,10 @@ export async function getSampleImage(
   if (!data) return null;
   const owner = await getCreatorImages(data.user_id);
   return owner
-    ? { mediaKey: owner.mediaKey, imageVersion: data.image_version }
+    ? {
+        creatorId: data.user_id,
+        mediaKey: owner.mediaKey,
+        imageVersion: data.image_version,
+      }
     : null;
 }

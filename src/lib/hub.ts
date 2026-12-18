@@ -10,6 +10,7 @@ export const HUB_SECTIONS = [
   "socials",
   "links",
   "rate_card",
+  "work",
   "hype",
   "work_with_me",
   "supporters",
@@ -20,6 +21,7 @@ export const HUB_SECTION_LABELS: Record<HubSection, string> = {
   socials: "Socials",
   links: "Links",
   rate_card: "Rate card",
+  work: "Work",
   hype: "Hype",
   work_with_me: "Work with me",
   supporters: "Supporters",
@@ -291,6 +293,22 @@ export function linkIcon(raw: string): LinkIcon {
 }
 
 // Sections ------------------------------------------------------------------------
+
+export const HUB_WORK_TITLE_MAX = 40;
+export const HUB_WORK_TITLE_MESSAGE =
+  "Give the section a name of up to 40 characters, without phone numbers or email addresses.";
+
+/** The owner's name for the Work section: blank keeps "Work" (null). */
+export function checkWorkTitle(
+  raw: string,
+): { ok: true; value: string | null } | { ok: false } {
+  const title = raw.trim();
+  if (title === "") return { ok: true, value: null };
+  if (title.length > HUB_WORK_TITLE_MAX || findContactDetails(title)) {
+    return { ok: false };
+  }
+  return { ok: true, value: title };
+}
 
 /** The list as given, or null if it repeats or names an unknown section. */
 export function checkSections(list: string[]): HubSection[] | null {

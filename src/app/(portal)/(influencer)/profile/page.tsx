@@ -177,7 +177,7 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
         <Section
           id="samples"
           title="Your work"
-          lead="Up to six pictures of work you’ve posted, shown on your page in this order. Anyone can see the pictures and captions; only businesses see the links to the posts."
+          lead="Up to six pictures of work you’ve posted, shown on your page in this order. Anyone can see the pictures and captions; only businesses see the links to the posts, unless you switch post links on for your page under My page."
         >
           <SamplesManager samples={samples} />
         </Section>

@@ -8,9 +8,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatCard } from "@/components/ui/stat-card";
 import { requireRole } from "@/lib/auth";
+import { listOwnSamples } from "@/lib/db/creators";
 import { getMyHub, getMyHubStats, type HubStats } from "@/lib/db/hub";
 import { HUB_URL } from "@/lib/site";
 
+import { SamplesManager } from "../profile/samples-manager";
 import { HubEditor } from "./editor";
 import { HandleForm } from "./handle-form";
 import { MyPageSkeleton } from "./skeleton";
@@ -29,6 +31,7 @@ async function Editor() {
   const user = await requireRole("influencer");
   const [hub, stats] = await Promise.all([getMyHub(user.id), getMyHubStats()]);
   if (!hub) redirect("/onboarding");
+  const ownSamples = await listOwnSamples(user.id, hub.mediaKey);
   const address = hub.handle ? `${HUB_URL}/${hub.handle}` : null;
 
   return (
@@ -79,7 +82,7 @@ async function Editor() {
         </SectionCard>
       )}
       {(hub.published || stats.views30 > 0) && <Overview stats={stats} />}
-      <HubEditor hub={hub} />
+      <HubEditor hub={hub} samples={<SamplesManager samples={ownSamples} />} />
     </>
   );
 }
