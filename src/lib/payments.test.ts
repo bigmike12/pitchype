@@ -4,12 +4,14 @@ import { afterEach, beforeEach, test } from "node:test";
 
 import { MoneyStateError } from "./db/money-errors.ts";
 import {
+  confirmBatchPayment,
   confirmCardPayment,
   confirmHype,
   confirmHypeDispute,
   confirmTransfer,
   handlePaystackWebhook,
   stuckPayoutCutoff,
+  type BatchDeps,
   type CardDeps,
   type HypeDeps,
   type HypeDisputeDeps,
@@ -21,6 +23,7 @@ import { PaystackError } from "./paystack.ts";
 const REF = "pit_0123456789abcdef0123456789abcdef";
 const PO_REF = "pit_po_0123456789abcdef0123456789abcdef";
 const HY_REF = "pit_hy_0123456789abcdef0123456789abcdef";
+const BT_REF = "pit_bt_0123456789abcdef0123456789abcdef";
 const SECRET = "sk_test_payments_unit_secret";
 
 const realSecret = process.env.PAYSTACK_SECRET_KEY;
@@ -431,6 +434,7 @@ function webhookDeps(
   > = async () => "disputed",
 ) {
   const cardCalls: string[] = [];
+  const batchCalls: string[] = [];
   const transferCalls: string[] = [];
   const hypeCalls: string[] = [];
   const disputeCalls: string[] = [];
@@ -438,6 +442,10 @@ function webhookDeps(
     confirmCardPayment: async (reference) => {
       cardCalls.push(reference);
       return card();
+    },
+    confirmBatchPayment: async (reference) => {
+      batchCalls.push(reference);
+      return "funded";
     },
     confirmTransfer: async (reference) => {
       transferCalls.push(reference);
@@ -452,7 +460,14 @@ function webhookDeps(
       return dispute();
     },
   };
-  return { deps, cardCalls, transferCalls, hypeCalls, disputeCalls };
+  return {
+    deps,
+    cardCalls,
+    batchCalls,
+    transferCalls,
+    hypeCalls,
+    disputeCalls,
+  };
 }
 
 const event = (name: string, reference: unknown) =>
@@ -984,4 +999,76 @@ test("a pending dispute answer asks Paystack to retry; 404 is acknowledged; othe
     (await handlePaystackWebhook(body, sign(body), down.deps)).status,
     500,
   );
+});
+
+// Pay for all ---------------------------------------------------------------------------------
+
+function batchDeps(
+  verified: Verified,
+  recordResult:
+    Awaited<ReturnType<BatchDeps["recordBatchPayment"]>> | Error = "funded",
+) {
+  const records: Recorded[] = [];
+  const alerts: Alert[] = [];
+  const deps: BatchDeps = {
+    raiseAdminAlert: async (kind, reference, detail) => {
+      alerts.push({ kind, reference, detail });
+    },
+    verifyTransaction: async () => verified,
+    recordBatchPayment: async (input) => {
+      records.push(input);
+      if (recordResult instanceof Error) throw recordResult;
+      return recordResult;
+    },
+  };
+  return { deps, records, alerts };
+}
+
+test("a verified batch payment is recorded once with Paystack's amount and fee", async () => {
+  const { deps, records } = batchDeps(
+    success({ amountKobo: 15_750_000, feesKobo: 100_001 }),
+  );
+  assert.equal(await confirmBatchPayment(BT_REF, deps), "funded");
+  assert.equal(records.length, 1);
+  assert.equal(records[0].reference, BT_REF);
+  assert.equal(records[0].paidKobo, 15_750_000);
+  assert.equal(records[0].paystackFeeKobo, 100_001);
+  assert.equal(records[0].eventKey, `charge.success:${BT_REF}`);
+});
+
+test("a batch payment's pending, failed and foreign-currency answers write nothing", async () => {
+  for (const [verified, expected] of [
+    [success({ status: "pending" }), "pending"],
+    [success({ status: "failed" }), "failed"],
+    [success({ currency: "USD" }), "mismatch"],
+  ] as const) {
+    const { deps, records, alerts } = batchDeps(verified);
+    assert.equal(await confirmBatchPayment(BT_REF, deps), expected);
+    assert.equal(records.length, 0);
+    assert.equal(
+      alerts.length,
+      expected === "mismatch" ? 1 : 0,
+      "only a currency mismatch raises an alert",
+    );
+  }
+});
+
+test("a short batch payment is left for review and raises one alert", async () => {
+  const { deps, alerts } = batchDeps(
+    success(),
+    new MoneyStateError("batch_underpaid"),
+  );
+  assert.equal(await confirmBatchPayment(BT_REF, deps), "needs_review");
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].kind, "payment_needs_review");
+  assert.equal(alerts[0].reference, BT_REF);
+});
+
+test("the batch webhook routes pit_bt_ references to the batch, not the single payment", async () => {
+  const { deps, cardCalls, batchCalls } = webhookDeps();
+  const body = event("charge.success", BT_REF);
+  const response = await handlePaystackWebhook(body, sign(body), deps);
+  assert.equal(response.status, 200);
+  assert.deepEqual(batchCalls, [BT_REF]);
+  assert.deepEqual(cardCalls, []);
 });

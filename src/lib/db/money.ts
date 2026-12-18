@@ -56,6 +56,78 @@ export async function startPayment(
   return { ok: true, value: { paymentId, reference, cardAmountKobo, email } };
 }
 
+/**
+ * Starts one card payment for several unpaid hires (pay for all). The
+ * database freezes each hire's own payment and the batch total.
+ */
+export async function startBatchPayment(
+  engagementIds: string[],
+  feeNoticeSeen: boolean,
+): Promise<
+  Result<{
+    batchId: string;
+    reference: string;
+    cardAmountKobo: number;
+    email: string;
+  }>
+> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("start_batch_payment", {
+    engagements: engagementIds,
+    fee_notice_seen: feeNoticeSeen,
+  });
+  if (error) return refused(error, "start batch payment");
+  const value = obj(data);
+  const batchId = str(value.batch_id);
+  const reference = str(value.reference);
+  const cardAmountKobo = num(value.card_amount_kobo);
+  const email = str(value.email);
+  if (!batchId || !reference || cardAmountKobo === null || !email) {
+    throw new Error("start batch payment returned an unexpected shape");
+  }
+  return { ok: true, value: { batchId, reference, cardAmountKobo, email } };
+}
+
+export type BatchHireResult = {
+  engagementId: string;
+  campaignTitle: string;
+  creatorName: string;
+  funded: boolean;
+};
+
+/** What a batch did, hire by hire, for its return page. Null if it isn't the caller's. */
+export async function getBatchSummary(reference: string): Promise<{
+  status: string;
+  cardAmountKobo: number;
+  hires: BatchHireResult[];
+} | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("batch_payment_summary", {
+    batch_reference: reference,
+  });
+  if (error) {
+    if (error.code === "P0001" && error.message === "no_such_payment") {
+      return null;
+    }
+    throw new Error(`batch summary failed (${error.code})`);
+  }
+  const value = obj(data);
+  const hires = Array.isArray(value.hires) ? value.hires : [];
+  return {
+    status: str(value.status) ?? "initiated",
+    cardAmountKobo: num(value.card_amount_kobo) ?? 0,
+    hires: hires.map((hire) => {
+      const row = obj(hire);
+      return {
+        engagementId: str(row.engagement_id) ?? "",
+        campaignTitle: str(row.campaign_title) ?? "",
+        creatorName: str(row.creator_name) ?? "Creator",
+        funded: row.funded === true,
+      };
+    }),
+  };
+}
+
 /** Funds a hire wholly from the business wallet. */
 export async function payFromWallet(
   engagementId: string,
@@ -76,6 +148,7 @@ const MONEY_STATE_CODES = new Set([
   "payment_not_succeeded",
   "invalid_paystack_fee",
   "invalid_paid_amount",
+  "batch_underpaid",
 ]);
 
 /**
@@ -111,6 +184,43 @@ export async function recordCardPayment(input: {
     return data;
   }
   throw new Error("record card payment returned an unexpected result");
+}
+
+/**
+ * Records a batch card payment the server has verified with Paystack. Same
+ * rules as recordCardPayment, applied to each hire in the batch.
+ */
+export async function recordBatchPayment(input: {
+  reference: string;
+  paidKobo: number;
+  paystackFeeKobo: number;
+  eventKey: string;
+  payload: Json;
+}): Promise<"funded" | "stranded" | "duplicate" | "unknown_reference"> {
+  const { data, error } = await createAdminClient().rpc(
+    "record_batch_payment",
+    {
+      reference: input.reference,
+      paid_kobo: input.paidKobo,
+      paystack_fee_kobo: input.paystackFeeKobo,
+      event_key: input.eventKey,
+      payload: input.payload,
+    },
+  );
+  if (error) {
+    if (error.code === "P0001" && error.message === "no_such_payment") {
+      return "unknown_reference";
+    }
+    if (MONEY_STATE_CODES.has(error.message)) {
+      throw new MoneyStateError(error.message);
+    }
+    throw new Error(`record batch payment failed (${error.code})`);
+  }
+  const result = obj(data).result;
+  if (result === "funded" || result === "stranded" || result === "duplicate") {
+    return result;
+  }
+  throw new Error("record batch payment returned an unexpected result");
 }
 
 // Work and settlement ------------------------------------------------------------------------

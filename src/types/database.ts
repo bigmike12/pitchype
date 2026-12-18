@@ -2627,8 +2627,42 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_batches: {
+        Row: {
+          business_id: string
+          card_total_kobo: number
+          created_at: string
+          id: string
+          paystack_fee_kobo: number | null
+          reference: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          card_total_kobo: number
+          created_at?: string
+          id?: string
+          paystack_fee_kobo?: number | null
+          reference: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          card_total_kobo?: number
+          created_at?: string
+          id?: string
+          paystack_fee_kobo?: number | null
+          reference?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
+          batch_id: string | null
           business_fee_kobo: number
           card_amount_kobo: number
           created_at: string
@@ -2644,6 +2678,7 @@ export type Database = {
           wallet_part_kobo: number
         }
         Insert: {
+          batch_id?: string | null
           business_fee_kobo: number
           card_amount_kobo: number
           created_at?: string
@@ -2659,6 +2694,7 @@ export type Database = {
           wallet_part_kobo: number
         }
         Update: {
+          batch_id?: string | null
           business_fee_kobo?: number
           card_amount_kobo?: number
           created_at?: string
@@ -3919,6 +3955,10 @@ export type Database = {
       }
     }
     Functions: {
+      batch_payment_summary: {
+        Args: { batch_reference: string }
+        Returns: Json
+      }
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
@@ -4847,6 +4887,20 @@ export type Database = {
           recent_views: number[]
         }
         Returns: string
+      }
+      record_batch_payment: {
+        Args: {
+          event_key: string
+          paid_kobo: number
+          payload: Json
+          paystack_fee_kobo: number
+          reference: string
+        }
+        Returns: Json
+      }
+      start_batch_payment: {
+        Args: { engagements: string[]; fee_notice_seen: boolean }
+        Returns: Json
       }
       record_card_payment: {
         Args: {

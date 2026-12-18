@@ -199,6 +199,83 @@ export async function confirmCardPayment(
   }
 }
 
+// Pay for all: one charge that funds several hires -------------------------------------------
+
+export type BatchDeps = {
+  raiseAdminAlert: RaiseAlert;
+  verifyTransaction: typeof verifyTransaction;
+  recordBatchPayment: CardDeps["recordCardPayment"];
+};
+
+/**
+ * Asks Paystack about a pay-for-all charge and, if it succeeded, records it
+ * for every hire in the batch. The same answers as confirmCardPayment; the
+ * return page then reads each hire's own result from the database.
+ */
+export async function confirmBatchPayment(
+  reference: string,
+  deps?: BatchDeps,
+): Promise<CardPaymentResult> {
+  const d =
+    deps ??
+    (await (async () => {
+      const real = await realDeps();
+      const money = await import("./db/money.ts");
+      return {
+        raiseAdminAlert: real.raiseAdminAlert,
+        verifyTransaction: real.verifyTransaction,
+        recordBatchPayment: money.recordBatchPayment,
+      };
+    })());
+  const verified = await d.verifyTransaction(reference);
+  if (verified.status === "pending") return "pending";
+  if (verified.status === "failed" || verified.status === "abandoned") {
+    return "failed";
+  }
+  if (verified.currency !== "NGN") {
+    console.error("batch payment currency mismatch", reference);
+    await alertAdmins(
+      d.raiseAdminAlert,
+      "payment_currency_mismatch",
+      reference,
+      currencyMismatchDetail(verified.currency),
+    );
+    return "mismatch";
+  }
+
+  try {
+    const result = await d.recordBatchPayment({
+      reference,
+      paidKobo: verified.amountKobo,
+      paystackFeeKobo: verified.feesKobo,
+      eventKey: `charge.success:${reference}`,
+      payload: trim(verified.raw, [
+        "reference",
+        "amount",
+        "fees",
+        "currency",
+        "status",
+        "channel",
+        "paid_at",
+        "id",
+      ]),
+    });
+    return result === "unknown_reference" ? "unknown" : result;
+  } catch (error) {
+    if (error instanceof MoneyStateError) {
+      console.error("batch payment needs review", reference, error.code);
+      await alertAdmins(
+        d.raiseAdminAlert,
+        "payment_needs_review",
+        reference,
+        paymentReviewDetail(error.code),
+      );
+      return "needs_review";
+    }
+    throw error;
+  }
+}
+
 // Hypes (Creator Hub design §6.4) ------------------------------------------------------------
 
 export type HypeDeps = {
@@ -458,6 +535,7 @@ export async function confirmTransfer(
 
 export type WebhookDeps = {
   confirmCardPayment: (reference: string) => Promise<CardPaymentResult>;
+  confirmBatchPayment: (reference: string) => Promise<CardPaymentResult>;
   confirmTransfer: (reference: string) => Promise<TransferResult>;
   confirmHype: (reference: string) => Promise<HypeResult>;
   confirmHypeDispute: (
@@ -475,6 +553,7 @@ type WebhookResponse = {
 // Anything else is not ours, and is never sent on to Paystack.
 export const HYPE_REFERENCE = /^pit_hy_[0-9a-f]{32}$/;
 const CARD_REFERENCE = /^pit_[0-9a-f]{32}$/;
+export const BATCH_REFERENCE = /^pit_bt_[0-9a-f]{32}$/;
 const PAYOUT_REFERENCE = /^pit_po_[0-9a-f]{32}$/;
 const DISPUTE_EVENTS = new Set([
   "charge.dispute.create",
@@ -501,6 +580,7 @@ export async function handlePaystackWebhook(
   signature: string | null,
   deps: WebhookDeps = {
     confirmCardPayment,
+    confirmBatchPayment,
     confirmTransfer,
     confirmHype,
     confirmHypeDispute: (id, event) => confirmHypeDispute(id, event),
@@ -567,6 +647,12 @@ export async function handlePaystackWebhook(
     if (event === "charge.success" && CARD_REFERENCE.test(reference)) {
       const result = await deps.confirmCardPayment(reference);
       // Paystack said success but its verify endpoint doesn't agree yet.
+      if (result === "pending")
+        return { status: 503, body: { ok: false, result } };
+      return { status: 200, body: { ok: true, result } };
+    }
+    if (event === "charge.success" && BATCH_REFERENCE.test(reference)) {
+      const result = await deps.confirmBatchPayment(reference);
       if (result === "pending")
         return { status: 503, body: { ok: false, result } };
       return { status: 200, body: { ok: true, result } };

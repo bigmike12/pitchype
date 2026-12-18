@@ -168,11 +168,21 @@ Decisions: `docs/campaign-spec-decisions.md`.
       Production and Preview before any per-click campaign goes live; don't
       change it while a campaign runs. Don't push the pay-per-click
       migrations to the hosted project until Part 2 is merged.
-- [ ] Pay-per-click follow-ups after launch: a "pay for all approved
-      creators" button, destination domain verification (a DNS TXT code)
-      replacing admin review, a Google Safe Browsing check, a daily click
-      rollup if the dashboards get slow, and the business applications list
-      saying "budget" rather than "your price" on per-click campaigns.
+- [x] "Pay for all" (built 2026-12-18; design
+      `docs/superpowers/specs/2026-12-18-pay-all-hires-design.md`), and the
+      applications list saying "your rate … a click" rather than "budget" on
+      per-click campaigns (already the case on the applications page and
+      board). The pages were rendered locally; the Paystack checkout step
+      itself (test keys) and the return page haven't been clicked through.
+- [ ] Pay-per-click follow-ups after launch: destination domain verification
+      (a DNS TXT code) replacing admin review, a Google Safe Browsing check
+      and a daily click rollup if the dashboards get slow.
+- [ ] Pay for all, later: wallet balance applied across a batch (v1 refuses
+      with `wallet_has_balance` and sends the business to pay one by one), and
+      a refund split back per hire if a batch charge is ever disputed (a
+      chargeback is a single Paystack event for the whole charge, and the
+      dispute code only knows Hypes today). Neither is needed to try the
+      feature; both want an owner decision on the rule first.
 - [ ] **You:** decide the banned campaign types for the terms (gambling and
       betting are the open question; CLAUDE.md §12, open item 10). The
       pay-per-click numbers (item 11) were decided 2026-11-18.

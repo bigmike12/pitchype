@@ -43,6 +43,10 @@ const REFUSAL_TEXT = {
     "Your wallet doesn’t cover this hire. Pay the rest by card.",
   wallet_covers_total:
     "Your wallet covers this hire. Pay from your wallet instead.",
+  batch_size:
+    "Choose between 2 and 20 hires to pay together. To pay one hire, open it and pay there.",
+  wallet_has_balance:
+    "You have money in your wallet, which is used first. Pay each hire from its own page so the wallet is applied.",
   fee_notice_required:
     "Tick the box to confirm you’ve read that our fee isn’t refundable.",
   // Settling a hire (admins)
