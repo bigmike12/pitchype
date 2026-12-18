@@ -51,6 +51,10 @@ const REFUSAL_TEXT = {
   settle_reason_required: "Write a reason of up to 500 characters.",
   escrow_mismatch:
     "This hire’s escrow doesn’t match its price. Open its money trail to see why.",
+  // Admin alerts
+  alert_note_required: "Write a note of 3 to 500 characters on what you found.",
+  no_such_alert: "We couldn’t find that alert.",
+  alert_resolved: "Someone has already resolved this alert.",
   // Submitting and reviewing work
   no_rounds_left:
     "You’ve used all 3 resubmissions. You can open a dispute or withdraw from the job.",

@@ -445,10 +445,17 @@ live key is set.
       Done 2026-12-15, commit `3b8020e`. Checked on the dev database
       (₦611.36 = ₦1,034.00 revenue less ₦422.64 charges); not yet seen in a
       browser at 390px.
-- [ ] **Build:** durable admin alerts for `needs_review` and currency-mismatch
-      card payments (today one log line each), a non-zero reconciliation difference
-      (today a callout on `/admin/money`) and payouts waiting for approval
-      (admins have no bell).
+- [x] **Build:** durable admin alerts for `needs_review` and currency-mismatch
+      card payments, Hypes held for review and a non-zero reconciliation
+      difference: built 2026-12-18 (`/admin/alerts`, CLAUDE.md §6.6). Payouts
+      waiting for approval already have a sidebar badge and an overview count,
+      so they raise no alert.
+- [ ] Admin alerts: no email to admins yet. Add one (queued like other
+      notices, to every admin) if in-app alerts get missed; check the alerts
+      page at 390px and as a signed-in admin in a browser (not seen in one).
+- [ ] Admin alerts: a reconciliation alert stays open until an admin resolves
+      it, even if a later run agrees; its details name the day it was found.
+      Auto-close on a clean run if that proves noisy.
 - [ ] **You/Build:** a real webhook run on a deployed preview with test keys:
       pay, settle, pay out, and a reconciliation run showing zero difference
       (spec §12 lists this test; it never ran).

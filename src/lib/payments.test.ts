@@ -46,14 +46,22 @@ afterEach(() => {
 type Verified = Awaited<ReturnType<CardDeps["verifyTransaction"]>>;
 type Recorded = Parameters<CardDeps["recordCardPayment"]>[0];
 
+type Alert = { kind: string; reference: string; detail: string };
+
 function cardDeps(
   verified: Verified | (() => Promise<Verified>),
   recordResult:
     Awaited<ReturnType<CardDeps["recordCardPayment"]>> | Error = "funded",
+  alertFails = false,
 ) {
   const records: Recorded[] = [];
   const verifies: string[] = [];
+  const alerts: Alert[] = [];
   const deps: CardDeps = {
+    raiseAdminAlert: async (kind, reference, detail) => {
+      if (alertFails) throw new Error("database down");
+      alerts.push({ kind, reference, detail });
+    },
     verifyTransaction: async (reference) => {
       verifies.push(reference);
       return typeof verified === "function" ? verified() : verified;
@@ -64,7 +72,7 @@ function cardDeps(
       return recordResult;
     },
   };
-  return { deps, records, verifies };
+  return { deps, records, verifies, alerts };
 }
 
 function success(overrides: Partial<Verified> = {}): Verified {
@@ -157,11 +165,45 @@ test("failed and abandoned payments write nothing", async () => {
 });
 
 test("a payment in another currency is a mismatch without touching the database", async () => {
-  const { deps, records } = cardDeps(success({ currency: "USD" }));
+  const { deps, records, alerts } = cardDeps(success({ currency: "USD" }));
   assert.equal(await confirmCardPayment(REF, deps), "mismatch");
   assert.equal(records.length, 0);
   // Logged for a person to follow up: the event and the reference, no amounts.
   assert.deepEqual(logged, ["card payment currency mismatch " + REF]);
+  // And an alert for the admins, in our own words: the currency, no amounts.
+  assert.deepEqual(alerts, [
+    {
+      kind: "payment_currency_mismatch",
+      reference: REF,
+      detail:
+        "Paid in USD. Pitchype takes naira only, so nothing was recorded.",
+    },
+  ]);
+});
+
+test("a failing alert write never changes the answer, and is logged", async () => {
+  const mismatch = cardDeps(success({ currency: "USD" }), "funded", true);
+  assert.equal(await confirmCardPayment(REF, mismatch.deps), "mismatch");
+  const review = cardDeps(
+    success(),
+    new MoneyStateError("payment_total_wrong"),
+    true,
+  );
+  assert.equal(await confirmCardPayment(REF, review.deps), "needs_review");
+  assert.ok(
+    logged.includes("admin alert not saved payment_currency_mismatch " + REF),
+  );
+  assert.ok(
+    logged.includes("admin alert not saved payment_needs_review " + REF),
+  );
+});
+
+test("funded, stranded and duplicate payments raise no alert", async () => {
+  for (const answer of ["funded", "stranded", "duplicate"] as const) {
+    const { deps, alerts } = cardDeps(success(), answer);
+    await confirmCardPayment(REF, deps);
+    assert.deepEqual(alerts, []);
+  }
 });
 
 test("Paystack's collected amount, not ours, is what gets recorded", async () => {
@@ -186,11 +228,19 @@ test("a reference we never issued is unknown", async () => {
 });
 
 test("an impossible money state is left for review with one safe log line", async () => {
-  const { deps } = cardDeps(
+  const { deps, alerts } = cardDeps(
     success(),
     new MoneyStateError("payment_total_wrong"),
   );
   assert.equal(await confirmCardPayment(REF, deps), "needs_review");
+  assert.deepEqual(alerts, [
+    {
+      kind: "payment_needs_review",
+      reference: REF,
+      detail:
+        "Paystack confirmed the payment, but it couldn’t be applied (payment_total_wrong). Nothing was recorded.",
+    },
+  ]);
   assert.equal(logged.length, 1);
   assert.ok(logged[0].includes(REF));
   assert.ok(logged[0].includes("payment_total_wrong"));
@@ -610,7 +660,11 @@ function hypeDeps(
   recordResult: Awaited<ReturnType<HypeDeps["recordHypePayment"]>> = "held",
 ) {
   const records: RecordedHype[] = [];
+  const alerts: Alert[] = [];
   const deps: HypeDeps = {
+    raiseAdminAlert: async (kind, reference, detail) => {
+      alerts.push({ kind, reference, detail });
+    },
     verifyTransaction: async () =>
       typeof verified === "function" ? verified() : verified,
     recordHypePayment: async (input) => {
@@ -618,7 +672,7 @@ function hypeDeps(
       return recordResult;
     },
   };
-  return { deps, records };
+  return { deps, records, alerts };
 }
 
 const hypePaid = (overrides: Partial<Verified> = {}) =>
@@ -657,12 +711,24 @@ test("a verified Hype is recorded with Paystack's amount, currency, fee and time
 });
 
 test("a Hype in another currency still goes to the database, which holds it for review", async () => {
-  const { deps, records } = hypeDeps(
+  const { deps, records, alerts } = hypeDeps(
     hypePaid({ currency: "USD" }),
     "needs_review",
   );
   assert.equal(await confirmHype(HY_REF, deps), "needs_review");
   assert.equal(records[0].currency, "USD");
+  assert.deepEqual(
+    alerts.map((a) => [a.kind, a.reference]),
+    [["hype_needs_review", HY_REF]],
+  );
+});
+
+test("a Hype that is held, or a repeat, raises no alert", async () => {
+  for (const answer of ["held", "duplicate"] as const) {
+    const { deps, alerts } = hypeDeps(hypePaid(), answer);
+    await confirmHype(HY_REF, deps);
+    assert.deepEqual(alerts, []);
+  }
 });
 
 test("a pending, failed or abandoned Hype writes nothing", async () => {

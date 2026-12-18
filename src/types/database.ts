@@ -34,6 +34,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_alerts: {
+        Row: {
+          created_at: string
+          detail: string
+          id: string
+          kind: string
+          reference: string
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail: string
+          id?: string
+          kind: string
+          reference: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          id?: string
+          kind?: string
+          reference?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_alerts_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           campaign_id: string
@@ -4789,6 +4830,10 @@ export type Database = {
         Args: { person: string; rc_number: string }
         Returns: Json
       }
+      raise_admin_alert: {
+        Args: { detail: string; kind: string; reference: string }
+        Returns: boolean
+      }
       reconciliation_figures: {
         Args: { paystack_balance_kobo: number; totals: Json }
         Returns: Json
@@ -4982,6 +5027,10 @@ export type Database = {
       reserve_handle: {
         Args: { for_email: string; h: string }
         Returns: string
+      }
+      resolve_admin_alert: {
+        Args: { alert_id: string; note: string }
+        Returns: undefined
       }
       resolve_campaign_report: {
         Args: { report_id: string }

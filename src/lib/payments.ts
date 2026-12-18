@@ -17,6 +17,12 @@
 // No Supabase or fetch of its own: the database and Paystack come in through
 // `deps`, so node tests pass fakes without a mocking framework.
 
+import {
+  currencyMismatchDetail,
+  hypeReviewDetail,
+  paymentReviewDetail,
+  type AlertKind,
+} from "./admin-alerts.ts";
 import { MoneyStateError } from "./db/money-errors.ts";
 import {
   PaystackError,
@@ -34,7 +40,33 @@ type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+/** Tells the admins something needs a look (lib/db/admin-alerts.ts). */
+export type RaiseAlert = (
+  kind: AlertKind,
+  reference: string,
+  detail: string,
+) => Promise<void>;
+
+/**
+ * Raises an alert for the admins. Best effort: the payment's own answer
+ * doesn't depend on it, and the log line beside each call stays as the
+ * fallback, so a failure here is logged and never changes the result.
+ */
+async function alertAdmins(
+  raise: RaiseAlert,
+  kind: AlertKind,
+  reference: string,
+  detail: string,
+): Promise<void> {
+  try {
+    await raise(kind, reference, detail);
+  } catch {
+    console.error("admin alert not saved", kind, reference);
+  }
+}
+
 export type CardDeps = {
+  raiseAdminAlert: RaiseAlert;
   verifyTransaction: typeof verifyTransaction;
   recordCardPayment: (input: {
     reference: string;
@@ -66,7 +98,9 @@ export type TransferDeps = {
 async function realDeps(): Promise<CardDeps & TransferDeps> {
   const money = await import("./db/money.ts");
   const payouts = await import("./db/payouts.ts");
+  const alerts = await import("./db/admin-alerts.ts");
   return {
+    raiseAdminAlert: alerts.raiseAdminAlert,
     verifyTransaction,
     verifyTransfer,
     recordCardPayment: money.recordCardPayment,
@@ -120,9 +154,15 @@ export async function confirmCardPayment(
     return "failed";
   }
   // Every payment is started in naira; anything else is not ours to apply.
-  // Logged (event and reference only) for a person to follow up.
+  // Logged (event and reference only) and raised as an alert for an admin.
   if (verified.currency !== "NGN") {
     console.error("card payment currency mismatch", reference);
+    await alertAdmins(
+      d.raiseAdminAlert,
+      "payment_currency_mismatch",
+      reference,
+      currencyMismatchDetail(verified.currency),
+    );
     return "mismatch";
   }
 
@@ -147,6 +187,12 @@ export async function confirmCardPayment(
   } catch (error) {
     if (error instanceof MoneyStateError) {
       console.error("card payment needs review", reference, error.code);
+      await alertAdmins(
+        d.raiseAdminAlert,
+        "payment_needs_review",
+        reference,
+        paymentReviewDetail(error.code),
+      );
       return "needs_review";
     }
     throw error;
@@ -156,6 +202,7 @@ export async function confirmCardPayment(
 // Hypes (Creator Hub design §6.4) ------------------------------------------------------------
 
 export type HypeDeps = {
+  raiseAdminAlert: RaiseAlert;
   verifyTransaction: typeof verifyTransaction;
   recordHypePayment: (input: {
     reference: string;
@@ -217,6 +264,12 @@ export async function confirmHype(
   });
   if (result === "needs_review") {
     console.error("hype needs review", reference);
+    await alertAdmins(
+      d.raiseAdminAlert,
+      "hype_needs_review",
+      reference,
+      hypeReviewDetail(),
+    );
   }
   return result;
 }
@@ -224,12 +277,14 @@ export async function confirmHype(
 // A newly held Hype gets its receipt once the response has gone out, whichever
 // of the webhook and the return page recorded it.
 async function realHypeDeps(): Promise<HypeDeps> {
-  const [hypes, { after }, receipts] = await Promise.all([
+  const [hypes, { after }, receipts, alerts] = await Promise.all([
     import("./db/hypes.ts"),
     import("next/server"),
     import("./send-hype-receipt.ts"),
+    import("./db/admin-alerts.ts"),
   ]);
   return {
+    raiseAdminAlert: alerts.raiseAdminAlert,
     verifyTransaction,
     recordHypePayment: async (input) => {
       const result = await hypes.recordHypePayment(input);

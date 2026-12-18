@@ -5,6 +5,7 @@
 import type { AdminAttention } from "@/lib/portal";
 import { createSessionClient } from "@/lib/supabase/server";
 
+import { countOpenAlerts } from "./admin-alerts";
 import { countIdentityAttention } from "./identity";
 import { countOpenDisputes } from "./disputes";
 import { countNewFeedback } from "./feedback";
@@ -64,6 +65,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     payouts,
     feedback,
     ratingReports,
+    alerts,
   ] = await Promise.all([
     supabase
       .from("campaigns")
@@ -90,6 +92,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     // Rating reports have no direct read (rating_reports has no policies);
     // the admin's list is every open report, uncapped.
     listRatingReports(),
+    countOpenAlerts(),
   ]);
   for (const result of [
     campaigns,
@@ -102,6 +105,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     }
   }
   return {
+    alerts,
     standing: standing.appeals.length,
     campaigns: campaigns.count ?? 0,
     verification: verification.count ?? 0,
