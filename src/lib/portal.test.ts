@@ -46,6 +46,7 @@ test("each role gets its own links", () => {
     navFor("admin").map((i) => [i.href, i.label]),
     [
       ["/admin", "Overview"],
+      ["/admin/alerts", "Alerts"],
       ["/admin/standing", "Account standing"],
       ["/admin/campaigns", "Campaigns"],
       ["/admin/verification", "Verification"],

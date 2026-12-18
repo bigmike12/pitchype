@@ -5,6 +5,7 @@
 
 import { parseMetrics, reportedWork } from "@/lib/checkpoints";
 import type { PaidHire } from "@/lib/campaign-results";
+import { getFixedPriceClicks } from "@/lib/db/clicks";
 import { createSessionClient } from "@/lib/supabase/server";
 
 import { listCampaignApplications } from "./applications";
@@ -39,6 +40,11 @@ export async function listPaidHires(
     );
   if (error) throw new Error(`campaign results lookup failed (${error.code})`);
   const connected = await hirePostFigures(paid.map((hire) => hire.id));
+  // Null for a per-click campaign, which has its own counts (clicks.csv).
+  const tracked = await getFixedPriceClicks(campaignId);
+  const trackedByHire = new Map(
+    (tracked?.creators ?? []).map((c) => [c.engagementId, c]),
+  );
 
   const reports = new Map(
     data.map((row) => [
@@ -71,5 +77,11 @@ export async function listPaidHires(
     releasedKobo: hire.releasedKobo,
     reports: reports.get(hire.id) ?? [],
     connected: connected.get(hire.id) ?? [],
+    trackedClicks: trackedByHire.has(hire.id)
+      ? {
+          counted: trackedByHire.get(hire.id)!.counted,
+          sources: trackedByHire.get(hire.id)!.sources,
+        }
+      : null,
   }));
 }

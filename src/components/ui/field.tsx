@@ -177,7 +177,10 @@ export function selectClasses({
   compact?: boolean;
 }) {
   return cn(
-    controlClasses({ error, icon, trailing: true, compact }),
+    // No trailing padding: the chevron is laid out by the trigger itself
+    // (justify-between), so it sits at the field's right edge, not inside a
+    // reserved gutter.
+    controlClasses({ error, icon, compact }),
     "flex",
     !compact && "[&>svg]:size-5 [&>svg]:text-ink",
   );

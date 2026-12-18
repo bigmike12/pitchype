@@ -3,8 +3,9 @@
 -- counted as campaigns, "paid in" is cash that reached us (card payments, not
 -- wallet or escrow moves), "paid out" is what reached creators (paid payouts
 -- only, never one still processing or only requested, less the transfer cost
--- they bear), and "revenue" is the fees we kept (net of the unspent per-click
--- fee that went back to a business). The local database may hold other
+-- they bear), and "net revenue" is what we kept: the fees (net of the unspent
+-- per-click fee that went back to a business) less Paystack's charges on the
+-- card payments. The local database may hold other
 -- people's data, so each figure is checked as the change the fixture made: the
 -- overview before the fixture against the overview after it.
 -- Run with: supabase test db
@@ -12,7 +13,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 -- Efe is an admin (and reads the overview). Ada and Bola are businesses, Chidi,
 -- Dayo and Eme are creators, Gus is a second admin made after the first reading.
@@ -158,8 +159,12 @@ select is(pg_temp.change('paid_out_kobo'),
   (select (amount_kobo - transfer_fee_kobo)::bigint from public.payouts
     where amount_kobo = 2000000 and user_id = '00000000-0000-0000-0000-0000000ab101'),
   'paid out is the paid payout less its transfer cost: the one still processing and the one only requested are left out');
-select is(pg_temp.change('revenue_kobo'), (250000 + 250000 + 200000 + 50000 - 120000)::bigint,
-  'revenue is the fees kept, with the unspent per-click fee taken back out');
+-- Fees kept: 2,500 + 2,500 + 2,000 + 500 - 1,200 = ₦6,300. Paystack charged ₦954.06 and ₦800.00.
+select is(pg_temp.change('net_revenue_kobo'),
+  (250000 + 250000 + 200000 + 50000 - 120000 - 95406 - 80000)::bigint,
+  'net revenue is the fees kept (unspent per-click fee taken back out) less Paystack''s charges');
+select is(((select o from overview_after) ? 'revenue_kobo'), false,
+  'the old gross revenue_kobo key is gone, so nothing reads the wrong figure');
 select is((select (o ->> 'as_of')::timestamptz from overview_after), now(), 'the overview says when it was read');
 
 -- Who may call it ----------------------------------------------------------------------------------------------

@@ -2,6 +2,7 @@ import {
   Banknote,
   HandHeart,
   ReceiptText,
+  Wrench,
   Scale,
   ShieldCheck,
 } from "lucide-react";
@@ -103,6 +104,18 @@ async function Money() {
           icon={Scale}
           tone="sun"
           href="/admin/money/reconciliation"
+        />
+      </div>
+
+      <h2 className="mt-8 mb-3 text-display-md">Corrections</h2>
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard
+          label="Corrections"
+          value="Fix money"
+          detail="A payout Paystack reversed, a business wallet paid out by hand"
+          icon={Wrench}
+          tone="sun"
+          href="/admin/money/corrections"
         />
       </div>
 

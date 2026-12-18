@@ -220,6 +220,28 @@ export function parsePrice(raw: string): { kobo: number } | { error: string } {
 
 export type PaymentModel = "fixed" | "per_click";
 
+/** What kind of content the business wants. Required before a campaign is sent for listing. */
+export const CONTENT_STYLES = [
+  { value: "storytelling", label: "Storytelling" },
+  { value: "product_demo", label: "Product demo" },
+  { value: "tutorial", label: "Tutorial or how-to" },
+  { value: "review", label: "Review or opinion" },
+  { value: "behind_the_scenes", label: "Behind the scenes" },
+  { value: "reaction", label: "Reaction" },
+  { value: "creator_decides", label: "Creator decides" },
+] as const;
+export type ContentStyle = (typeof CONTENT_STYLES)[number]["value"];
+
+export function isContentStyle(value: string): value is ContentStyle {
+  return CONTENT_STYLES.some((style) => style.value === value);
+}
+
+export function contentStyleLabel(style: ContentStyle): string {
+  return (
+    CONTENT_STYLES.find((option) => option.value === style)?.label ?? style
+  );
+}
+
 /** Where a creator may be told not to share a tracked link. */
 export type Channel =
   | "whatsapp"
@@ -534,10 +556,18 @@ function perClickTerms(
   errors: FieldErrors<CampaignField>,
 ): PerClickTerms {
   if (text(form, "payment_model") !== "per_click") {
+    // A fixed-price campaign may give a destination: its creators get a
+    // tracked link that counts visits. The link never affects the price.
+    const raw = text(form, "destination_url").trim();
+    const destination = raw === "" ? null : checkDestinationUrl(raw);
+    if (destination && "error" in destination) {
+      errors.destinationUrl = destination.error;
+    }
     return {
       paymentModel: "fixed",
       cpcKobo: null,
-      destinationUrl: null,
+      destinationUrl:
+        destination && "url" in destination ? destination.url : null,
       utmTags: true,
       blockedChannels: [],
     };
@@ -635,6 +665,8 @@ export type CampaignInput = {
   /** Empty: anywhere in Nigeria. */
   states: NigerianState[];
   verifiedOnly: boolean;
+  /** Null until chosen; the database refuses to send a campaign for listing without one. */
+  contentStyle: ContentStyle | null;
   priceKobo: number;
   places: number;
   applicationsCloseOn: string;
@@ -661,6 +693,7 @@ export type CampaignInput = {
 export type CampaignField =
   | "cpc"
   | "destinationUrl"
+  | "contentStyle"
   | "blockedChannels"
   | "title"
   | "brief"
@@ -923,12 +956,19 @@ export function parseCampaignForm(
       "Pay-per-click campaigns have no final submission, so there is nothing to require.";
   }
 
+  const contentStyleRaw = text(form, "content_style");
+  if (contentStyleRaw !== "" && !isContentStyle(contentStyleRaw)) {
+    errors.contentStyle = "Choose a kind of content from the list.";
+  }
+  const contentStyle = isContentStyle(contentStyleRaw) ? contentStyleRaw : null;
+
   const values = {
     title,
     brief,
     guidelines: guidelines ?? "",
     niches: niches.join(","),
     states: states.join(","),
+    contentStyle: contentStyleRaw,
     price: text(form, "price").trim(),
     places: text(form, "places").trim(),
     applicationsCloseOn,
@@ -951,6 +991,7 @@ export function parseCampaignForm(
       niches,
       states,
       verifiedOnly: text(form, "verifiedOnly") === "on",
+      contentStyle,
       priceKobo: price.kobo,
       places: placeCount,
       applicationsCloseOn,

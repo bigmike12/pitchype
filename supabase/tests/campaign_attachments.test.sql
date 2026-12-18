@@ -228,6 +228,7 @@ set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca102"}'
 select is(public.campaign_attachments('ca000000-0000-0000-0000-000000000001'), null, 'a creator does not see a draft');
 reset role;
 
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 update public.campaigns set status = 'open', published_at = now(), submitted_at = now()
  where id = 'ca000000-0000-0000-0000-000000000001';
 set local role authenticated;
@@ -303,15 +304,19 @@ select lives_ok($$ select public.set_campaign_attachments((select id from public
     '[{"url": "https://drive.google.com/brief"}]', '{}') $$, 'Ada attaches a link to the second draft');
 select lives_ok($$ select public.set_campaign_attachments((select id from public.campaigns where title = 'Ada with image'),
     '[]', array['f1000000-0000-0000-0000-000000000003']::uuid[]) $$, 'and a file to the third');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(public.transition_campaign((select id from public.campaigns where title = 'Ada plain'), 'submit'),
   'open'::public.campaign_status, 'a trusted business''s plain campaign goes straight to open');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(public.transition_campaign((select id from public.campaigns where title = 'Ada with link'), 'submit'),
   'pending_review'::public.campaign_status, 'a trusted business''s campaign with a link waits for review');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(public.transition_campaign((select id from public.campaigns where title = 'Ada with image'), 'submit'),
   'pending_review'::public.campaign_status, 'and so does one with a file');
 
 set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca002"}'; -- Bola
 select isnt(pg_temp.draft('Bola first'), null, 'Bola saves her first draft');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(public.transition_campaign((select id from public.campaigns where title = 'Bola first'), 'submit'),
   'pending_review'::public.campaign_status, 'a first campaign waits for review as before');
 set local request.jwt.claims = '{"sub": "ca5b5b5b-0000-0000-0000-0000000ca003"}'; -- Efe

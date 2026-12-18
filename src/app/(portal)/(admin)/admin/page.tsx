@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   BadgeCheck,
+  BellRing,
   Banknote,
   Building2,
   Coins,
@@ -31,6 +32,7 @@ import {
   listCampaignsForReview,
   listOpenCampaignReports,
 } from "@/lib/db/campaigns";
+import { countOpenAlerts } from "@/lib/db/admin-alerts";
 import { getPlatformOverview } from "@/lib/db/admin-overview";
 import { countOpenDisputes } from "@/lib/db/disputes";
 import { countIdentityAttention } from "@/lib/db/identity";
@@ -88,6 +90,7 @@ async function Overview() {
     overview,
     newFeedback,
     homePicks,
+    alerts,
   ] = await Promise.all([
     getStandingReview(),
     listCampaignsForReview(),
@@ -103,6 +106,7 @@ async function Overview() {
     getPlatformOverview(),
     countNewFeedback(),
     listHomeCreatorPicks(),
+    countOpenAlerts(),
   ]);
   const testMode = isPaymentTestMode();
   const modeNote = testMode ? " · Test mode" : "";
@@ -159,8 +163,8 @@ async function Overview() {
         />
         <StatCard
           label="Pitchype revenue"
-          value={formatNaira(overview.revenueKobo)}
-          detail={`Our fees, after refunds${modeNote}`}
+          value={formatNaira(overview.netRevenueKobo)}
+          detail={`Our fees and card surcharges, less Paystack’s charges and refunds${modeNote}`}
           icon={Coins}
           tone="sun"
           emphasis
@@ -171,6 +175,16 @@ async function Overview() {
         Review
       </h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <StatCard
+          label="Alerts"
+          value={String(alerts)}
+          detail={
+            alerts > 0 ? "Payments and checks to look at" : "Nothing to look at"
+          }
+          icon={BellRing}
+          tone="rose"
+          href="/admin/alerts"
+        />
         <StatCard
           label="Appeals and suspensions"
           value={String(standing.appeals.length + standing.suspended.length)}

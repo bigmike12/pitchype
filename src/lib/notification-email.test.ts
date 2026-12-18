@@ -63,6 +63,8 @@ test("money and deadline kinds always send", () => {
     "engagement_settled",
     "payout_paid",
     "payout_failed",
+    "payout_reversed",
+    "wallet_paid_out",
     "payout_rejected",
     "payment_stranded",
     "review_reminder",

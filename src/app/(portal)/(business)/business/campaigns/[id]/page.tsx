@@ -16,6 +16,7 @@ import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachm
 import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
 import { CampaignClicks } from "@/components/clicks/campaign-clicks";
+import { FixedPriceCampaignClicks } from "@/components/clicks/fixed-price-clicks";
 import { ClickResults } from "@/components/clicks/click-results";
 import {
   DeliverableList,
@@ -39,6 +40,7 @@ import {
   maxSpend,
   placesStatus,
   type CampaignAction,
+  contentStyleLabel,
 } from "@/lib/campaign";
 import { campaignResults } from "@/lib/campaign-results";
 import { formatDateTime } from "@/lib/creator-profile";
@@ -52,7 +54,11 @@ import {
   isTrustedBusiness,
   type OwnCampaign,
 } from "@/lib/db/campaigns";
-import { getCampaignClickResults, getCampaignClicks } from "@/lib/db/clicks";
+import {
+  getCampaignClickResults,
+  getCampaignClicks,
+  getFixedPriceClicks,
+} from "@/lib/db/clicks";
 import { listNiches } from "@/lib/db/creators";
 import { formatNaira } from "@/lib/money";
 
@@ -105,6 +111,7 @@ async function Campaign({ params }: { params: Params }) {
     counts,
     clicks,
     results,
+    fixedClicks,
     checkpointDates,
     attachmentCounts,
     paidHires,
@@ -123,6 +130,11 @@ async function Campaign({ params }: { params: Params }) {
       : Promise.resolve(null),
     campaign.paymentModel === "per_click" && campaign.status !== "draft"
       ? getCampaignClickResults(campaign.id)
+      : Promise.resolve(null),
+    campaign.paymentModel === "fixed" &&
+    campaign.destinationUrl !== null &&
+    campaign.status !== "draft"
+      ? getFixedPriceClicks(campaign.id)
       : Promise.resolve(null),
     campaign.checkpointsEnabled
       ? listCampaignCheckpoints(campaign.id)
@@ -308,6 +320,11 @@ async function Campaign({ params }: { params: Params }) {
               <ClickResults results={results} />
             </SectionCard>
           )}
+          {fixedClicks && (
+            <SectionCard id="fixed-clicks-title" title="Visits" padded>
+              <FixedPriceCampaignClicks clicks={fixedClicks} />
+            </SectionCard>
+          )}
           {clicks && clicks.hires.length > 0 && (
             <SectionCard id="click-counts-title" title="Clicks" padded>
               <CampaignClicks
@@ -337,6 +354,12 @@ async function Campaign({ params }: { params: Params }) {
           </SectionCard>
           <SectionCard id="posts-title" title="What each creator posts" padded>
             <div>
+              {campaign.contentStyle && (
+                <p className="mb-4 text-sm text-ink">
+                  <span className="text-muted">Type of content: </span>
+                  {contentStyleLabel(campaign.contentStyle)}
+                </p>
+              )}
               <DeliverableList
                 deliverables={campaign.deliverables}
                 postFrom={campaign.postFrom}

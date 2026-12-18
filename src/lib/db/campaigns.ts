@@ -10,8 +10,10 @@ import { cacheLife } from "next/cache";
 
 import {
   isChannel,
+  type ContentStyle,
   type CampaignAction,
   type CampaignInput,
+  isContentStyle,
   type Channel,
   type CampaignStatus,
   type Deliverable,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/creator-profile";
 import { isNigerianState, type NigerianState } from "@/lib/profile";
 import { parseRatingSummary, type RatingSummary } from "@/lib/ratings";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
   createSessionClient,
@@ -114,7 +117,7 @@ export async function getOwnCampaign(
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, status, title, brief, guidelines, niches, states, verified_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
+      "id, status, title, brief, guidelines, niches, states, verified_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
     )
     .eq("id", campaignId)
     .eq("business_id", businessId)
@@ -136,6 +139,10 @@ export async function getOwnCampaign(
     paymentModel: data.payment_model,
     cpcKobo: data.cpc_kobo,
     destinationUrl: data.destination_url,
+    contentStyle:
+      data.content_style && isContentStyle(data.content_style)
+        ? data.content_style
+        : null,
     utmTags: data.utm_tags,
     blockedChannels: data.blocked_channels.filter(isChannel),
     places: data.places,
@@ -196,6 +203,7 @@ export async function saveCampaignDraft(
     guidelines: nullable<string>(input.guidelines),
     niches: input.niches,
     states: input.states,
+    content_style: nullable<string>(input.contentStyle),
     verified_only: input.verifiedOnly,
     price_kobo: input.priceKobo,
     places: input.places,
@@ -275,6 +283,8 @@ export type TransitionResult =
 
 /** What the database's timeline refusals mean, in words for the business. */
 const TIMELINE_REFUSALS: Record<string, string> = {
+  content_style_required:
+    "Choose the kind of content you want before you send it for listing.",
   timeline_required:
     "Set when the campaign starts and when it ends before you send it for listing.",
   timeline_in_past:
@@ -349,6 +359,8 @@ export type CampaignListing = {
   id: string;
   title: string;
   status: CampaignStatus;
+  /** What kind of content the business wants, or null for older campaigns. */
+  contentStyle: ContentStyle | null;
   businessName: string;
   businessCity: string;
   businessState: NigerianState;
@@ -402,6 +414,7 @@ export async function listOpenCampaigns(filters: {
   search?: string;
   niche?: string;
   platform?: Platform;
+  contentStyle?: ContentStyle;
   qualifiedOnly: boolean;
   page: number;
 }): Promise<{ campaigns: CampaignListing[]; total: number }> {
@@ -413,6 +426,7 @@ export async function listOpenCampaigns(filters: {
     page_size: CAMPAIGNS_PAGE_SIZE,
     page_offset: (filters.page - 1) * CAMPAIGNS_PAGE_SIZE,
     search: filters.search,
+    content_style_filter: filters.contentStyle,
   });
   if (error) throw new Error(`campaign list failed (${error.code})`);
   return {
@@ -569,6 +583,19 @@ export async function resolveCampaignReport(reportId: string): Promise<void> {
   if (error) throw new Error(`resolve campaign report failed (${error.code})`);
 }
 
+/**
+ * The daily job: marks open campaigns `completed` once they can take no more
+ * hires and every hire has ended (complete_finished_campaigns()). Moves no
+ * money. Safe to run twice or late. Returns how many it completed.
+ */
+export async function completeFinishedCampaigns(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc(
+    "complete_finished_campaigns",
+  );
+  if (error) throw new Error(`complete campaigns failed (${error.code})`);
+  return typeof data === "number" ? data : 0;
+}
+
 // Parsing the JSON the database functions return; checked, not trusted ------------------------
 
 function isUuid(value: string) {
@@ -583,10 +610,13 @@ function toListing(value: Json): CampaignListing | null {
   const title = str(value.title);
   if (!id || !title) return null;
 
+  const contentStyle = str(value.content_style);
   return {
     id,
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
+    contentStyle:
+      contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     businessName: str(value.business_name) ?? "",
     businessCity: str(value.business_city) ?? "",
     businessState: (str(value.business_state) ?? "Lagos") as NigerianState,

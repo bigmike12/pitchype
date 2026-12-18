@@ -2024,6 +2024,295 @@ async function sendTwiceAtOnce(c) {
   return "6 rounds";
 }
 
+// 41-43 -------------------------------------------------------------------------------------------
+// The money correction tool (20261215100100): a correction posts once, whatever
+// is racing it.
+
+async function paidPayout(creator, admin, amount) {
+  const id = await requestPayout(creator, amount);
+  const reference = JSON.parse(
+    await must(as.user(admin), `public.approve_payout(${lit(id)})`),
+  ).reference;
+  await must(
+    as.service,
+    `public.finish_payout(${lit(reference)}, 'paid', ${lit(eventKey("corr-paid"))}, '{}'::jsonb)`,
+  );
+  return id;
+}
+
+const reverseCall = (admin, payout, reference) => ({
+  who: as.user(admin),
+  call: `case when public.reverse_paid_payout(${lit(payout)}, 100000::bigint, ${lit(reference)}, 'Paystack reversed the transfer') is not null then 'ok' end`,
+});
+
+const payOutCall = (admin, business, amount, reference) => ({
+  who: as.user(admin),
+  call: `case when public.pay_out_business_wallet(${lit(business.id)}, ${amount}::bigint, ${lit(reference)}, 'Sent to the business by hand') is not null then 'ok' end`,
+});
+
+async function reverseTwice(c) {
+  const admin = await newAdmin();
+  const hire = await creatorWithBalance(PRICE, PRICE);
+  const a = await paidPayout(hire.creator, admin, 100_000);
+  const b = await paidPayout(hire.creator, admin, 100_000);
+  const d = await paidPayout(hire.creator, admin, 100_000);
+
+  const four = await race(
+    times(4, (i) => reverseCall(admin, a, `PSK-${RUN}-same-${i}`)),
+  );
+  sameCounts(c, "4× reverse one payout", four, {
+    ok: 1,
+    "error:payout_already_reversed": 3,
+  });
+  c.eq(
+    "credited once",
+    await wallet(hire.creator, "creator_wallet"),
+    CREATOR_NET - 300_000 + 100_000,
+  );
+
+  // One outside reference cannot back two reversals, even raced.
+  const sameReference = await race([
+    reverseCall(admin, b, `PSK-${RUN}-ref`),
+    reverseCall(admin, d, `PSK-${RUN}-ref`),
+  ]);
+  sameCounts(c, "2× one reference", sameReference, {
+    ok: 1,
+    "error:correction_reference_used": 1,
+  });
+  c.eq(
+    "wallet: two of three payouts back, once each",
+    await wallet(hire.creator, "creator_wallet"),
+    CREATOR_NET - 100_000,
+  );
+  return `${fmt(tally(four))} | ${fmt(tally(sameReference))}`;
+}
+
+async function payOutTwice(c) {
+  const admin = await newAdmin();
+  const seed = await newHire(6_000_000);
+  await fund(seed);
+  await must(
+    as.user(seed.business),
+    `public.cancel_funded_engagement(${lit(seed.id)}, true)`,
+  );
+  const two = await race([
+    payOutCall(admin, seed.business, 4_000_000, `BANK-${RUN}-a`),
+    payOutCall(admin, seed.business, 4_000_000, `BANK-${RUN}-b`),
+  ]);
+  sameCounts(c, "2× pay out ₦40,000 of ₦60,000", two, {
+    ok: 1,
+    "error:correction_not_enough_balance": 1,
+  });
+  c.eq(
+    "wallet after one payout",
+    await wallet(seed.business, "business_wallet"),
+    2_000_000,
+  );
+  const three = await race(
+    times(3, () => payOutCall(admin, seed.business, 100_000, `BANK-${RUN}-s`)),
+  );
+  sameCounts(c, "3× one reference", three, {
+    ok: 1,
+    "error:correction_reference_used": 2,
+  });
+  c.eq(
+    "wallet after the single ₦1,000",
+    await wallet(seed.business, "business_wallet"),
+    1_900_000,
+  );
+  return `${fmt(tally(two))} | ${fmt(tally(three))}`;
+}
+
+async function payOutVsSpend(c) {
+  const admin = await newAdmin();
+  const outcomes = [];
+  for (let round = 1; round <= 4; round++) {
+    const seed = await newHire(6_000_000);
+    await fund(seed);
+    await must(
+      as.user(seed.business),
+      `public.cancel_funded_engagement(${lit(seed.id)}, true)`,
+    );
+    const hire = await newHire(PRICE, seed);
+    const [payout, spend] = await racePair(
+      payOutCall(admin, seed.business, 6_000_000, `BANK-${RUN}-r${round}`),
+      {
+        who: as.user(seed.business),
+        call: `case when public.pay_from_wallet(${lit(hire.id)}, true) is not null then 'ok' end`,
+      },
+      round % 2 === 0,
+    );
+    const f = await hireFacts(hire);
+    const left = await wallet(seed.business, "business_wallet");
+    if (payout === "ok") {
+      outcomes.push("payout");
+      c.eq(
+        `round ${round} payout won: [spend, hire, wallet]`,
+        [spend, f.status, left],
+        ["error:not_enough_balance", "awaiting_payment", 0],
+      );
+    } else {
+      outcomes.push("spend");
+      c.eq(
+        `round ${round} spend won: [payout, hire, wallet]`,
+        [payout, f.status, left],
+        ["error:correction_not_enough_balance", "funded", 750_000],
+      );
+    }
+  }
+  c.winners("payout vs spend", outcomes);
+  return fmt(tally(outcomes));
+}
+
+// 44-46 -------------------------------------------------------------------------------------------
+// Paying for several hires with one charge (20261218100200): a confirmation
+// funds each hire once, however many times or in whatever order it arrives.
+
+async function batchOf(count) {
+  const first = await newHire(PRICE);
+  const hires = [first];
+  for (let i = 1; i < count; i++) hires.push(await newHire(PRICE, first));
+  return hires;
+}
+
+async function startBatch(hires) {
+  const ids = hires.map((h) => lit(h.id)).join(", ");
+  const started = JSON.parse(
+    await must(
+      as.user(hires[0].business),
+      `public.start_batch_payment(array[${ids}]::uuid[], true)`,
+    ),
+  );
+  return {
+    reference: started.reference,
+    card: Number(started.card_amount_kobo),
+  };
+}
+
+function recordBatchCall(batch, key, paid = batch.card) {
+  return `(public.record_batch_payment(${lit(batch.reference)}, ${paid}::bigint, ${charge(paid)}::bigint, ${lit(key)}, '{}'::jsonb)::jsonb ->> 'result')`;
+}
+
+async function batchConfirmedManyTimes(c) {
+  for (const sameKey of [true, false]) {
+    const hires = await batchOf(3);
+    const batch = await startBatch(hires);
+    const key = eventKey("batch");
+    const outcomes = await race(
+      times(5, (i) => ({
+        who: as.service,
+        call: recordBatchCall(batch, sameKey ? key : `${key}-${i}`),
+      })),
+    );
+    const label = sameKey ? "one event key" : "five event keys";
+    sameCounts(c, `5 confirmations, ${label}`, outcomes, {
+      funded: 1,
+      duplicate: 4,
+    });
+    for (const hire of hires) {
+      const f = await hireFacts(hire);
+      c.eq(
+        `${label}: a hire is funded once`,
+        [f.status, f.escrow, f.fundings, f.stranded, f.charges],
+        ["funded", -PRICE, 1, 0, 1],
+      );
+    }
+  }
+  return "2 rounds of 5 confirmations";
+}
+
+async function batchVsSinglePayment(c) {
+  const winners = [];
+  for (let round = 1; round <= 6; round++) {
+    const hires = await batchOf(3);
+    const batch = await startBatch(hires);
+    const [confirmed, single] = await racePair(
+      { who: as.service, call: recordBatchCall(batch, eventKey("bvs")) },
+      {
+        who: as.user(hires[0].business),
+        call: `case when public.start_payment(${lit(hires[0].id)}, true) is not null then 'ok' end`,
+      },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: the batch is recorded`, confirmed, "funded");
+    let accounted = 0;
+    for (const hire of hires) {
+      const f = await hireFacts(hire);
+      c.eq(
+        `round ${round}: a hire is funded at most once`,
+        f.fundings <= 1,
+        true,
+      );
+      accounted += f.fundings + f.stranded;
+    }
+    c.eq(`round ${round}: every hire is funded or stranded`, accounted, 3);
+    winners.push(single === "ok" ? "single started first" : "batch first");
+  }
+  return fmt(tally(winners));
+}
+
+async function overlappingBatches(c) {
+  for (let round = 1; round <= 4; round++) {
+    // Hires 0-2 in one batch and 2-4 in the other: hire 2 is in both.
+    const hires = await batchOf(5);
+    const startedBoth = await race([
+      {
+        who: as.user(hires[0].business),
+        call: `public.start_batch_payment(array[${hires
+          .slice(0, 3)
+          .map((h) => lit(h.id))
+          .join(", ")}]::uuid[], true)::text`,
+      },
+      {
+        who: as.user(hires[0].business),
+        call: `public.start_batch_payment(array[${hires
+          .slice(2)
+          .map((h) => lit(h.id))
+          .join(", ")}]::uuid[], true)::text`,
+      },
+    ]);
+    c.eq(
+      `round ${round}: both batches start`,
+      startedBoth.map((o) => o.startsWith("error:")),
+      [false, false],
+    );
+    const initiated = await json(`
+select to_json(count(*)) from (
+  select engagement_id from public.payments
+   where status = 'initiated' and engagement_id in (${hires.map((h) => lit(h.id)).join(", ")})
+   group by engagement_id having count(*) > 1) x`);
+    c.eq(`round ${round}: no hire has two payments open`, initiated, 0);
+
+    const batches = startedBoth.map((o) => {
+      const v = JSON.parse(o);
+      return { reference: v.reference, card: Number(v.card_amount_kobo) };
+    });
+    const confirmed = await race(
+      batches.map((b) => ({
+        who: as.service,
+        call: recordBatchCall(b, eventKey("overlap")),
+      })),
+    );
+    c.eq(
+      `round ${round}: both confirmations answer`,
+      confirmed.every((o) => !o.startsWith("error:")),
+      true,
+    );
+    let funded = 0;
+    for (const hire of hires) {
+      const f = await hireFacts(hire);
+      c.eq(
+        `round ${round}: a hire is funded at most once`,
+        f.fundings <= 1,
+        true,
+      );
+      funded += f.fundings;
+    }
+    c.eq(`round ${round}: all five hires are funded`, funded, 5);
+  }
+  return "4 rounds";
+}
+
 const scenarios = [
   ["1 same event key ×5", sameEventKey],
   ["2 same reference, 5 event keys", differentEventKeys],
@@ -2065,6 +2354,12 @@ const scenarios = [
   ["38 accept vs withdraw", acceptVsWithdraw],
   ["39 accept vs the daily lapse", acceptVsLapse],
   ["40 send twice at once", sendTwiceAtOnce],
+  ["41 reverse a paid payout twice at once", reverseTwice],
+  ["42 pay a business wallet out twice at once", payOutTwice],
+  ["43 pay a business wallet out vs paying a hire from it", payOutVsSpend],
+  ["44 one batch confirmed five times at once", batchConfirmedManyTimes],
+  ["45 batch confirmation vs paying one hire alone", batchVsSinglePayment],
+  ["46 two overlapping batches at once", overlappingBatches],
 ];
 
 async function runOnce(scenario) {

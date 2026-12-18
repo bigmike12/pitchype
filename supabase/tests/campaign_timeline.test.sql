@@ -74,22 +74,26 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "cbcbcbcb-0000-0000-0000-0000000cb001"}';
 
 select isnt(pg_temp.draft('No dates', null, public.lagos_today() + 30, null), null, 'a draft can be saved without a timeline');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select throws_ok(
   $$ select public.transition_campaign((select id from public.campaigns where title = 'No dates'), 'submit') $$,
   'P0001', 'timeline_required', 'but it cannot be submitted without a start and an end date');
 
 select isnt(pg_temp.draft('No start', null, public.lagos_today() + 30, public.lagos_today() + 40), null, 'draft with an end date only');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select throws_ok(
   $$ select public.transition_campaign((select id from public.campaigns where title = 'No start'), 'submit') $$,
   'P0001', 'timeline_required', 'a start date is needed too');
 
 select isnt(pg_temp.draft('No end', public.lagos_today() + 11, public.lagos_today() + 30, null), null, 'draft with a start date only');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select throws_ok(
   $$ select public.transition_campaign((select id from public.campaigns where title = 'No end'), 'submit') $$,
   'P0001', 'timeline_required', 'and an end date');
 
 select isnt(pg_temp.draft('Past start', public.lagos_today() - 1, public.lagos_today() + 30, public.lagos_today() + 40), null,
   'draft with a start date in the past');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select throws_ok(
   $$ select public.transition_campaign((select id from public.campaigns where title = 'Past start'), 'submit') $$,
   'P0001', 'timeline_in_past', 'a start date in the past is refused at submit');
@@ -125,6 +129,7 @@ select throws_ok(
 -- No room for a checkpoint before final delivery.
 select isnt(pg_temp.draft('Too short', public.lagos_today() + 11, public.lagos_today() + 14, public.lagos_today() + 20,
   true, 7, '{progress_update}'), null, 'draft whose dates leave no room for a checkpoint');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select throws_ok(
   $$ select public.transition_campaign((select id from public.campaigns where title = 'Too short'), 'submit') $$,
   'P0001', 'checkpoints_do_not_fit', 'is refused at submit');
@@ -132,6 +137,7 @@ select throws_ok(
 -- The 7-day example: start +11, final delivery +30 gives checkpoints on +7 and +14 days after the start.
 select isnt(pg_temp.draft('Weekly check-ins', public.lagos_today() + 11, public.lagos_today() + 30, public.lagos_today() + 40,
   true, 7, '{progress_update,content_links}'), null, 'a weekly checkpoint campaign saves as a draft');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Weekly check-ins'), 'submit'),
   'pending_review'::public.campaign_status, 'and is submitted (a first campaign waits for an admin)');
@@ -144,6 +150,7 @@ select is(
 -- Checkpoints off: no rows.
 select isnt(pg_temp.draft('Plain dates', public.lagos_today() + 11, public.lagos_today() + 30, public.lagos_today() + 40), null,
   'a campaign with only a timeline saves');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Plain dates'), 'submit'),
   'pending_review'::public.campaign_status, 'and is submitted');
@@ -172,6 +179,7 @@ set local request.jwt.claims = '{"sub": "cbcbcbcb-0000-0000-0000-0000000cb001"}'
 select isnt(pg_temp.draft('Weekly check-ins', public.lagos_today() + 11, public.lagos_today() + 30, public.lagos_today() + 40,
   true, 14, '{analytics}', '{final_report}',
   draft_id => (select id from public.campaigns where title = 'Weekly check-ins')), null, 'Ada changes the interval to 14 days');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Weekly check-ins'), 'submit'),
   'pending_review'::public.campaign_status, 'and resubmits');
@@ -189,6 +197,7 @@ select is(
 set local request.jwt.claims = '{"sub": "cbcbcbcb-0000-0000-0000-0000000cb001"}';
 select isnt(pg_temp.draft('Open weekly', public.lagos_today() + 11, public.lagos_today() + 30, public.lagos_today() + 40,
   true, 7, '{progress_update}'), null, 'Ada saves another weekly campaign');
+update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(
   public.transition_campaign((select id from public.campaigns where title = 'Open weekly'), 'submit'),
   'open'::public.campaign_status, 'it goes live at once');

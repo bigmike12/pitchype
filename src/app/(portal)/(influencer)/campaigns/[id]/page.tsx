@@ -29,6 +29,7 @@ import { requireUser } from "@/lib/auth";
 import { isIdentityVerified } from "@/lib/db/identity";
 import {
   creatorReceivesKobo,
+  contentStyleLabel,
   formatDay,
   lagosToday,
   placesStatus,
@@ -309,6 +310,12 @@ async function Campaign({
           </SectionCard>
           <SectionCard id="posts-title" title="What you post" padded>
             <div>
+              {campaign.contentStyle && (
+                <p className="mb-4 text-sm text-ink">
+                  <span className="text-muted">Type of content: </span>
+                  {contentStyleLabel(campaign.contentStyle)}
+                </p>
+              )}
               <DeliverableList
                 deliverables={campaign.deliverables}
                 postFrom={campaign.postFrom}

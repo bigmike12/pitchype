@@ -67,6 +67,10 @@ function labelFor(
     case "hype_debt_paid":
       return creator && !into ? "Paid towards what you owe" : "Wallet activity";
     case "correction":
+      // Only two corrections touch a wallet: a reversed payout comes back to a
+      // creator, and a business's balance is paid out to its bank.
+      if (creator && into) return "Payout returned by the bank";
+      if (business && !into) return "Paid out to your bank";
       return "Adjustment";
     default:
       return "Wallet activity";

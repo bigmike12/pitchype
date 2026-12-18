@@ -34,6 +34,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_alerts: {
+        Row: {
+          created_at: string
+          detail: string
+          id: string
+          kind: string
+          reference: string
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail: string
+          id?: string
+          kind: string
+          reference: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          id?: string
+          kind?: string
+          reference?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_alerts_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           campaign_id: string
@@ -607,6 +648,7 @@ export type Database = {
           created_at: string
           deliver_by: string
           destination_url: string | null
+          content_style: string | null
           ends_on: string | null
           final_requirements: string[]
           guidelines: string | null
@@ -644,6 +686,7 @@ export type Database = {
           created_at?: string
           deliver_by: string
           destination_url?: string | null
+          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -681,6 +724,7 @@ export type Database = {
           created_at?: string
           deliver_by?: string
           destination_url?: string | null
+          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -2102,6 +2146,70 @@ export type Database = {
           },
         ]
       }
+      ledger_corrections: {
+        Row: {
+          amount_kobo: number
+          cash_kobo: number
+          created_at: string
+          created_by: string
+          group_id: string
+          id: string
+          kind: string
+          payout_id: string | null
+          reason: string
+          reference: string
+          user_id: string
+        }
+        Insert: {
+          amount_kobo: number
+          cash_kobo: number
+          created_at?: string
+          created_by: string
+          group_id: string
+          id?: string
+          kind: string
+          payout_id?: string | null
+          reason: string
+          reference: string
+          user_id: string
+        }
+        Update: {
+          amount_kobo?: number
+          cash_kobo?: number
+          created_at?: string
+          created_by?: string
+          group_id?: string
+          id?: string
+          kind?: string
+          payout_id?: string | null
+          reason?: string
+          reference?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_corrections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_corrections_payout_id_fkey"
+            columns: ["payout_id"]
+            isOneToOne: false
+            referencedRelation: "payouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_corrections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ledger_entries: {
         Row: {
           account: string
@@ -2519,8 +2627,42 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_batches: {
+        Row: {
+          business_id: string
+          card_total_kobo: number
+          created_at: string
+          id: string
+          paystack_fee_kobo: number | null
+          reference: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          card_total_kobo: number
+          created_at?: string
+          id?: string
+          paystack_fee_kobo?: number | null
+          reference: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          card_total_kobo?: number
+          created_at?: string
+          id?: string
+          paystack_fee_kobo?: number | null
+          reference?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
+          batch_id: string | null
           business_fee_kobo: number
           card_amount_kobo: number
           created_at: string
@@ -2536,6 +2678,7 @@ export type Database = {
           wallet_part_kobo: number
         }
         Insert: {
+          batch_id?: string | null
           business_fee_kobo: number
           card_amount_kobo: number
           created_at?: string
@@ -2551,6 +2694,7 @@ export type Database = {
           wallet_part_kobo: number
         }
         Update: {
+          batch_id?: string | null
           business_fee_kobo?: number
           card_amount_kobo?: number
           created_at?: string
@@ -3835,6 +3979,10 @@ export type Database = {
       }
     }
     Functions: {
+      batch_payment_summary: {
+        Args: { batch_reference: string }
+        Returns: Json
+      }
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
@@ -3849,6 +3997,7 @@ export type Database = {
         }
         Returns: string
       }
+      admin_business_wallets: { Args: never; Returns: Json }
       admin_creator_debts: {
         Args: never
         Returns: {
@@ -3860,6 +4009,10 @@ export type Database = {
           early_release_blocked: boolean
           handle: string
         }[]
+      }
+      admin_ledger_corrections: {
+        Args: { page_limit: number; page_offset: number }
+        Returns: Json
       }
       admin_engagement_trail: { Args: { engagement: string }; Returns: Json }
       admin_feedback_requests: {
@@ -3976,6 +4129,8 @@ export type Database = {
       }
       campaign_click_results: { Args: { campaign: string }; Returns: Json }
       campaign_click_summary: { Args: { campaign: string }; Returns: Json }
+      fixed_price_clicks: { Args: { campaign: string }; Returns: Json }
+      fixed_price_own_link: { Args: { engagement: string }; Returns: Json }
       campaign_problems: {
         Args: { campaign: string; creator: string }
         Returns: Json
@@ -4406,6 +4561,7 @@ export type Database = {
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
       lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
+      complete_finished_campaigns: { Args: never; Returns: number }
       lapse_rate_requests: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
@@ -4728,6 +4884,15 @@ export type Database = {
           figures_deleted: number
         }[]
       }
+      pay_out_business_wallet: {
+        Args: {
+          amount_kobo: number
+          business: string
+          reason: string
+          reference: string
+        }
+        Returns: string
+      }
       pay_from_wallet: {
         Args: { engagement: string; fee_notice_seen: boolean }
         Returns: undefined
@@ -4777,6 +4942,10 @@ export type Database = {
         Args: { person: string; rc_number: string }
         Returns: Json
       }
+      raise_admin_alert: {
+        Args: { detail: string; kind: string; reference: string }
+        Returns: boolean
+      }
       reconciliation_figures: {
         Args: { paystack_balance_kobo: number; totals: Json }
         Returns: Json
@@ -4789,6 +4958,20 @@ export type Database = {
           recent_views: number[]
         }
         Returns: string
+      }
+      record_batch_payment: {
+        Args: {
+          event_key: string
+          paid_kobo: number
+          payload: Json
+          paystack_fee_kobo: number
+          reference: string
+        }
+        Returns: Json
+      }
+      start_batch_payment: {
+        Args: { engagements: string[]; fee_notice_seen: boolean }
+        Returns: Json
       }
       record_card_payment: {
         Args: {
@@ -4971,6 +5154,10 @@ export type Database = {
         Args: { for_email: string; h: string }
         Returns: string
       }
+      resolve_admin_alert: {
+        Args: { alert_id: string; note: string }
+        Returns: undefined
+      }
       resolve_campaign_report: {
         Args: { report_id: string }
         Returns: undefined
@@ -4978,6 +5165,15 @@ export type Database = {
       resolve_profile_report: {
         Args: { report_id: string }
         Returns: undefined
+      }
+      reverse_paid_payout: {
+        Args: {
+          payout: string
+          reason: string
+          reference: string
+          returned_kobo: number
+        }
+        Returns: string
       }
       reverse_hype: {
         Args: {
@@ -5042,6 +5238,7 @@ export type Database = {
           checkpoint_evidence?: string[]
           checkpoint_interval_days?: number
           checkpoints_enabled?: boolean
+          content_style?: string
           cpc_kobo?: number
           deliver_by: string
           deliverables: Json
@@ -5497,6 +5694,8 @@ export type Database = {
         | "payout_paid"
         | "payout_failed"
         | "payout_rejected"
+        | "payout_reversed"
+        | "wallet_paid_out"
         | "payment_stranded"
         | "work_submitted"
         | "submission_denied"
@@ -5789,6 +5988,8 @@ export const Constants = {
         "payout_paid",
         "payout_failed",
         "payout_rejected",
+        "payout_reversed",
+        "wallet_paid_out",
         "payment_stranded",
         "work_submitted",
         "submission_denied",

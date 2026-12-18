@@ -130,7 +130,6 @@ async function FanPayments({ searchParams }: { searchParams: SearchParams }) {
       <FilterBar
         action={PATH}
         label="Filter fan payments"
-        submitLabel="Apply filters"
         active={active}
         fieldsClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
       >
@@ -227,8 +226,8 @@ async function FanPayments({ searchParams }: { searchParams: SearchParams }) {
         <StatCard
           emphasis
           label="Our revenue"
-          value={formatNaira(totals.revenueKobo)}
-          detail="Fees and processing, early-release fees, less reversals"
+          value={formatNaira(totals.netRevenueKobo)}
+          detail="Our fees and card surcharges, less Paystack’s charges and reversals"
           icon={Receipt}
           tone="lilac"
         />

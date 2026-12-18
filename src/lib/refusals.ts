@@ -43,6 +43,10 @@ const REFUSAL_TEXT = {
     "Your wallet doesn’t cover this hire. Pay the rest by card.",
   wallet_covers_total:
     "Your wallet covers this hire. Pay from your wallet instead.",
+  batch_size:
+    "Choose between 2 and 20 hires to pay together. To pay one hire, open it and pay there.",
+  wallet_has_balance:
+    "You have money in your wallet, which is used first. Pay each hire from its own page so the wallet is applied.",
   fee_notice_required:
     "Tick the box to confirm you’ve read that our fee isn’t refundable.",
   // Settling a hire (admins)
@@ -51,6 +55,10 @@ const REFUSAL_TEXT = {
   settle_reason_required: "Write a reason of up to 500 characters.",
   escrow_mismatch:
     "This hire’s escrow doesn’t match its price. Open its money trail to see why.",
+  // Admin alerts
+  alert_note_required: "Write a note of 3 to 500 characters on what you found.",
+  no_such_alert: "We couldn’t find that alert.",
+  alert_resolved: "Someone has already resolved this alert.",
   // Submitting and reviewing work
   no_rounds_left:
     "You’ve used all 3 resubmissions. You can open a dispute or withdraw from the job.",
@@ -97,6 +105,19 @@ const REFUSAL_TEXT = {
   no_such_payout: "We couldn’t find that payout.",
   payout_not_pending: "This payout has already been decided.",
   payout_reason_required: "Write a reason of up to 500 characters.",
+  // Money corrections
+  payout_not_paid: "Only a payout that was marked paid can be reversed.",
+  payout_already_reversed: "This payout has already been reversed.",
+  correction_reason_invalid: "Write a reason of 10 to 500 characters.",
+  correction_reference_invalid:
+    "Enter the outside reference, 3 to 100 characters.",
+  correction_reference_used:
+    "That reference is already recorded against another correction.",
+  correction_amount_invalid:
+    "That amount doesn’t fit. A reversal returns between what the bank was sent and the amount taken from the wallet.",
+  correction_not_enough_balance:
+    "That’s more than the business’s wallet holds.",
+  no_such_business: "We couldn’t find that business.",
   // Shared
   not_allowed: "You can’t do this with this person.",
   activity_paused:

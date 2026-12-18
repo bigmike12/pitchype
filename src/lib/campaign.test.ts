@@ -43,6 +43,7 @@ const COMPLETE: [string, string][] = [
   ["title", "  Zobo   launch reels "],
   ["brief", "Show our new hibiscus zobo to your followers."],
   ["guidelines", "Tag @brightside, use #ZoboSeason"],
+  ["content_style", "storytelling"],
   ["niches", "food-and-drinks"],
   ["niches", "lifestyle"],
   ["where", "states"],
@@ -80,6 +81,7 @@ test("a complete campaign form", () => {
       title: "Zobo launch reels",
       brief: "Show our new hibiscus zobo to your followers.",
       guidelines: "Tag @brightside, use #ZoboSeason",
+      contentStyle: "storytelling",
       niches: ["food-and-drinks", "lifestyle"],
       states: ["Lagos", "FCT"],
       verifiedOnly: true,
@@ -186,6 +188,24 @@ test("per click: a bad destination is refused", () => {
   assert.ok(!parsed.ok && parsed.errors.destinationUrl);
 });
 
+test("content style: optional in the form, but only from the list", () => {
+  const withoutStyle = parseCampaignForm(
+    form(COMPLETE.filter(([name]) => name !== "content_style")),
+    NICHES,
+    TODAY,
+  );
+  assert.equal(withoutStyle.ok, true);
+  if (withoutStyle.ok) assert.equal(withoutStyle.value.contentStyle, null);
+
+  const invented = parseCampaignForm(
+    form([...COMPLETE.filter(([name]) => name !== "content_style"), ["content_style", "vlogs"]]),
+    NICHES,
+    TODAY,
+  );
+  assert.equal(invented.ok, false);
+  if (!invented.ok) assert.ok(invented.errors.contentStyle);
+});
+
 test("fixed price ignores posted per-click fields", () => {
   const parsed = parseCampaignForm(
     form([
@@ -202,7 +222,9 @@ test("fixed price ignores posted per-click fields", () => {
   if (!parsed.ok) return;
   assert.equal(parsed.value.paymentModel, "fixed");
   assert.equal(parsed.value.cpcKobo, null);
-  assert.equal(parsed.value.destinationUrl, null);
+  // A fixed-price campaign may link to its destination; the per-click
+  // fields are still ignored.
+  assert.equal(parsed.value.destinationUrl, "https://www.konga.com/");
   assert.deepEqual(parsed.value.blockedChannels, []);
 });
 

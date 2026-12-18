@@ -19,6 +19,7 @@ import { CheckpointList } from "@/components/checkpoints/checkpoint-list";
 import { CheckpointTrail } from "@/components/checkpoints/checkpoint-trail";
 import { ClickProofList } from "@/components/clicks/click-proof-list";
 import { ClickSummary } from "@/components/clicks/click-summary";
+import { FixedPriceOwnLink } from "@/components/clicks/fixed-price-clicks";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
@@ -43,7 +44,7 @@ import {
 import { formatDateTime } from "@/lib/creator-profile";
 import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
-import { getEngagementClicks } from "@/lib/db/clicks";
+import { getEngagementClicks, getFixedPriceOwnLink } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
 import { hireRatingState } from "@/lib/db/ratings";
 import { ownSocialConnections } from "@/lib/db/social";
@@ -136,6 +137,8 @@ async function Job({ params }: { params: Params }) {
   // there is no proof to review (proof for the record comes in Part 2).
   const clicks = await getEngagementClicks(engagement.id);
   const proofs = clicks ? await listClickProofs(engagement.id) : [];
+  // A fixed-price hire with a destination gets a link that counts visits.
+  const fixedLink = clicks ? null : await getFixedPriceOwnLink(engagement.id);
   // Kickoff and checkpoints exist only for campaigns that asked for them.
   const campaign = engagement.campaign;
   const checkpointRows = campaign.checkpointsEnabled
@@ -332,6 +335,11 @@ async function Job({ params }: { params: Params }) {
                 viewer="creator"
                 settled={engagement.settledAt !== null}
               />
+            </SectionCard>
+          )}
+          {fixedLink && (
+            <SectionCard id="fixed-link-title" title="Your link" padded>
+              <FixedPriceOwnLink link={fixedLink} />
             </SectionCard>
           )}
           {clicks && proofs.length > 0 && (

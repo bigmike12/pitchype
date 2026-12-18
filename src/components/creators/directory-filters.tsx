@@ -2,7 +2,7 @@ import { Search, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { SelectField } from "@/components/ui/field";
 import { filterHref, type ActiveFilter } from "@/components/ui/filter-bar";
 import { SelectInput } from "@/components/ui/select-input";
@@ -21,7 +21,7 @@ import { NIGERIAN_STATES, stateLabel } from "@/lib/profile";
 import { SEARCH_MAX } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-import { FilterSheet, SubmitOnChange } from "./directory-controls";
+import { FilterSheet } from "./directory-controls";
 
 export type DirectoryBase = "/creators" | "/business/creators";
 
@@ -122,8 +122,7 @@ export function DirectoryFilters({
   const inSheet = active.filter((f) => f.label !== "Search").length;
 
   return (
-    <form
-      method="get"
+    <AutoFilterForm
       action={basePath}
       role="search"
       aria-label="Find creators"
@@ -161,13 +160,6 @@ export function DirectoryFilters({
             )}
           />
         </div>
-        <Button
-          type="submit"
-          size={inPortal ? "sm" : "lg"}
-          className={inPortal ? "lg:h-10" : "h-14 px-5 sm:px-7"}
-        >
-          Search
-        </Button>
       </div>
 
       {afterSearch}
@@ -252,7 +244,7 @@ export function DirectoryFilters({
               {showViewsFilter && (
                 // Applies as soon as it's ticked, like Sort, so nobody has
                 // to find the Search button for a switch.
-                <SubmitOnChange>
+                
                   <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink lg:mt-3 lg:min-h-9">
                     <input
                       type="checkbox"
@@ -265,13 +257,10 @@ export function DirectoryFilters({
                     />
                     Hide creators whose views are low for their audience size
                   </label>
-                </SubmitOnChange>
+                
               )}
-              <Button type="submit" className="mt-5 w-full lg:hidden">
-                Show creators
-              </Button>
             </FilterSheet>
-            <SubmitOnChange>
+            
               <div className="flex items-center gap-2 text-sm text-muted">
                 <label htmlFor="directory-sort" className="max-sm:sr-only">
                   Sort
@@ -289,7 +278,7 @@ export function DirectoryFilters({
                   className="flex h-11 w-44 items-center justify-between gap-2 rounded-control border border-hairline-strong bg-surface pr-3 pl-3 text-sm font-semibold text-ink shadow-card lg:h-9"
                 />
               </div>
-            </SubmitOnChange>
+            
           </div>
         </div>
       </div>
@@ -319,6 +308,6 @@ export function DirectoryFilters({
           </Link>
         </div>
       )}
-    </form>
+    </AutoFilterForm>
   );
 }

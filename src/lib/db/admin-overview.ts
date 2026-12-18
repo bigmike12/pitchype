@@ -5,6 +5,7 @@
 import type { AdminAttention } from "@/lib/portal";
 import { createSessionClient } from "@/lib/supabase/server";
 
+import { countOpenAlerts } from "./admin-alerts";
 import { countIdentityAttention } from "./identity";
 import { countOpenDisputes } from "./disputes";
 import { countNewFeedback } from "./feedback";
@@ -24,8 +25,8 @@ export type PlatformOverview = {
   paidInKobo: number;
   /** What reached creators: paid payouts less their transfer cost. */
   paidOutKobo: number;
-  /** Our fees kept, after refunds. */
-  revenueKobo: number;
+  /** Our fees and card surcharges, less Paystack’s charges on card payments. */
+  netRevenueKobo: number;
   asOf: string;
 };
 
@@ -41,7 +42,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
     campaignsLive: num(data.campaigns_live) ?? 0,
     paidInKobo: num(data.paid_in_kobo) ?? 0,
     paidOutKobo: num(data.paid_out_kobo) ?? 0,
-    revenueKobo: num(data.revenue_kobo) ?? 0,
+    netRevenueKobo: num(data.net_revenue_kobo) ?? 0,
     asOf: str(data.as_of) ?? "",
   };
 }
@@ -64,6 +65,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     payouts,
     feedback,
     ratingReports,
+    alerts,
   ] = await Promise.all([
     supabase
       .from("campaigns")
@@ -90,6 +92,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     // Rating reports have no direct read (rating_reports has no policies);
     // the admin's list is every open report, uncapped.
     listRatingReports(),
+    countOpenAlerts(),
   ]);
   for (const result of [
     campaigns,
@@ -102,6 +105,7 @@ export async function countAdminAttention(): Promise<AdminAttention> {
     }
   }
   return {
+    alerts,
     standing: standing.appeals.length,
     campaigns: campaigns.count ?? 0,
     verification: verification.count ?? 0,

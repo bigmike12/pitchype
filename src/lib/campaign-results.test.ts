@@ -18,6 +18,7 @@ const hire = (over: Partial<PaidHire> = {}): PaidHire => ({
   releasedKobo: null,
   reports: [],
   connected: [],
+  trackedClicks: null,
   ...over,
 });
 
@@ -168,12 +169,37 @@ test("the CSV has a row per creator and never runs a name as a formula", () => {
   const [header, row] = csv.trimEnd().split("\r\n");
   assert.equal(
     header,
-    "Creator,Status,Views,Reach,Impressions,Likes,Comments,Shares,Saves,Link clicks,Spent (NGN),Cost per 1000 views (NGN),Figures as of,Source,Posts",
+    "Creator,Status,Views,Reach,Impressions,Likes,Comments,Shares,Saves,Link clicks,Tracked clicks,Tracked clicks source,Spent (NGN),Cost per 1000 views (NGN),Figures as of,Source,Posts",
   );
   assert.equal(
     row,
-    "'=cmd,In progress,10000,,,40,,,,,52500.00,5250.00,2026-12-08,self-reported,https://a.test/1 https://a.test/2",
+    "'=cmd,In progress,10000,,,40,,,,,,,52500.00,5250.00,2026-12-08,self-reported,https://a.test/1 https://a.test/2",
   );
+});
+
+test("tracked clicks show the counted visits and where they came from", () => {
+  const [, row] = resultsToCsv(
+    campaignResults([
+      hire({
+        trackedClicks: {
+          counted: 15,
+          sources: { direct: 3, instagram: 12, tiktok: 0 },
+        },
+      }),
+    ]).rows,
+  )
+    .trimEnd()
+    .split("\r\n");
+  assert.equal(row.split(",")[10], "15");
+  assert.equal(row.split(",")[11], "instagram 12; direct 3");
+});
+
+test("a hire without a tracked link leaves the tracked columns empty", () => {
+  const [, row] = resultsToCsv(campaignResults([hire()]).rows)
+    .trimEnd()
+    .split("\r\n");
+  assert.equal(row.split(",")[10], "");
+  assert.equal(row.split(",")[11], "");
 });
 
 const video = (id: string) => `https://www.tiktok.com/@ada/video/${id}`;
@@ -600,7 +626,7 @@ test("the CSV leaves a hidden count empty, never 0, and has no per-post columns"
   assert.equal(cells[columns.indexOf("Comments")], "0");
   assert.equal(cells[columns.indexOf("Shares")], "");
   assert.equal(cells[columns.indexOf("Source")], "connected");
-  assert.equal(columns.length, 15);
+  assert.equal(columns.length, 17);
 });
 
 test("a count one connected platform hides is left out of the row when another platform has it", () => {
