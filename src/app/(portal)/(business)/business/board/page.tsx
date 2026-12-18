@@ -1,4 +1,4 @@
-import { BadgeCheck, Kanban, Megaphone, Plus } from "lucide-react";
+import { BadgeCheck, CreditCard, Kanban, Megaphone, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -200,11 +200,27 @@ async function HiringBoard({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
+  // Two or more hires waiting for payment can be paid with one card payment.
+  const unpaidHires = all.filter(
+    (card) => businessColumn(card) === "to_pay",
+  ).length;
+
   return (
     <>
       <PageHeader
         title="Hiring board"
         lead="Every creator, from application to finished job. Use a card’s buttons, or drag it to the next column."
+        actions={
+          unpaidHires >= 2 ? (
+            <Link
+              href="/business/pay-all"
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              <CreditCard aria-hidden="true" />
+              Pay for all {unpaidHires}
+            </Link>
+          ) : undefined
+        }
       />
 
       <BoardToolbar

@@ -75,6 +75,20 @@ export async function BusinessHome({
     action: "Pay",
     primary: true,
   }));
+  // Two or more unpaid hires: one card payment for all of them.
+  if (pipeline.toPay.length >= 2) {
+    tasks.unshift({
+      key: "pay-all",
+      icon: CreditCard,
+      tone: "peach",
+      title: `Pay for all ${pipeline.toPay.length} hires at once`,
+      detail:
+        "One card payment. Your wallet isn’t used, so pay one by one if you have a balance.",
+      href: "/business/pay-all",
+      action: "Pay all",
+      primary: true,
+    });
+  }
   if (waitingTotal > 0) {
     tasks.push({
       key: "review",
