@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 
 import {
-  connectCookieOptions,
-  connectResultUrl,
   finishConnectTiktok,
   startConnectTiktok,
   type FinishConnectDeps,
@@ -178,6 +176,7 @@ describe("finishConnectTiktok: connecting", () => {
       refreshToken: REFRESH,
       accessExpiresAt: ACCESS_EXPIRES,
       refreshExpiresAt: REFRESH_EXPIRES,
+      followerCount: 1200,
     });
   });
 
@@ -186,6 +185,21 @@ describe("finishConnectTiktok: connecting", () => {
     const { deps, calls } = fakes({ scopes, followerCount: null });
     assert.deepEqual(await finishConnectTiktok(input(), deps), { ok: true });
     assert.deepEqual((calls[2][1] as { scopes: string[] }).scopes, scopes);
+  });
+
+  // The database keeps the connection and verifies nothing without a count.
+  it("connects with no follower count when TikTok hides it", async () => {
+    const { deps, calls, names } = fakes({ followerCount: null });
+    assert.deepEqual(await finishConnectTiktok(input(), deps), { ok: true });
+    assert.deepEqual(names(), [
+      "exchangeCode",
+      "fetchAccount",
+      "saveSocialConnection",
+    ]);
+    assert.equal(
+      (calls[2][1] as { followerCount: number | null }).followerCount,
+      null,
+    );
   });
 
   it("does not read a null follower count as a declined scope", async () => {
@@ -222,8 +236,10 @@ describe("finishConnectTiktok: connecting", () => {
 
 describe("finishConnectTiktok: refusals and failures", () => {
   const refusals = {
-    handle_not_verified: "not_verified",
+    handle_mismatch: "account_mismatch",
+    handle_verified_elsewhere: "handle_taken",
     account_connected_elsewhere: "elsewhere",
+    connection_corrected: "corrected",
   } as const;
   for (const [refusal, reason] of Object.entries(refusals)) {
     it(`reads ${refusal} as ${reason}`, async () => {
@@ -348,25 +364,6 @@ describe("startConnectTiktok", () => {
         },
       }),
       sentAway,
-    );
-  });
-});
-
-describe("the cookie and the way back to the profile", () => {
-  it("keeps the state cookie from scripts and cross-site posts", () => {
-    assert.deepEqual(connectCookieOptions(600), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/api/connect/tiktok",
-      maxAge: 600,
-    });
-  });
-
-  it("builds a fixed address on our own site", () => {
-    assert.equal(
-      connectResultUrl("not_verified"),
-      `${SITE_URL}/profile?tiktok=not_verified#platforms`,
     );
   });
 });

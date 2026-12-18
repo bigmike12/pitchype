@@ -34,6 +34,7 @@ import { KOBO_PER_NAIRA } from "@/lib/money";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 import { connectNotice, socialCardView } from "@/lib/social-card";
 import { connectConfigured } from "@/lib/social-connect";
+import type { SocialPlatform } from "@/lib/social-rows";
 
 import { AboutForm } from "./about-form";
 import { setIndexingAction, setPublishedAction } from "./actions";
@@ -52,6 +53,9 @@ import {
 } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Your public profile" };
+
+// The platforms a creator can connect, in the order their cards show.
+const SOCIAL_PLATFORMS: SocialPlatform[] = ["tiktok", "youtube", "instagram"];
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -100,17 +104,29 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
     listOwnCardPlatforms(user.id),
   ]);
   const now = new Date();
-  const tiktok = profile.platforms.find((p) => p.platform === "tiktok");
-  const tiktokConnection =
-    connections.find((c) => c.platform === "tiktok") ?? null;
-  const tiktokCard = socialCardView({
-    connection: tiktokConnection,
-    platformHandle: tiktok?.handle ?? null,
-    verified:
-      tiktok !== undefined &&
-      verificationView(requests, "tiktok", tiktok.handle, now).verified !==
-        null,
-    configured: connectConfigured(),
+  // The connect cards above the platforms; null where nothing is offered.
+  const connectCards = SOCIAL_PLATFORMS.map((platform) => {
+    const saved = profile.platforms.find((p) => p.platform === platform);
+    const connection = connections.find((c) => c.platform === platform) ?? null;
+    const view = socialCardView({
+      platform,
+      connection,
+      platformHandle: saved?.handle ?? null,
+      verified:
+        saved !== undefined &&
+        verificationView(requests, platform, saved.handle, now).verified !==
+          null,
+      configured: connectConfigured(process.env, platform),
+    });
+    return view
+      ? {
+          platform,
+          view,
+          // `?tiktok=`, `?youtube=` and `?instagram=` are where the sign-in routes leave
+          // their result.
+          notice: connectNotice(platform, query[platform], connection !== null),
+        }
+      : null;
   });
 
   const tabs: ProfileTab[] = [
@@ -195,12 +211,16 @@ async function ProfileEditor({ searchParams }: { searchParams: SearchParams }) {
           title="Platforms"
           lead="Add each account you’d post on. Follower counts start as self-reported; verify an account to show the count we checked."
         >
-          {tiktokCard && (
-            <SocialConnection
-              view={tiktokCard}
-              // `?tiktok=` is where the sign-in routes leave their result.
-              notice={connectNotice(query.tiktok, tiktokConnection !== null)}
-            />
+          {connectCards.map(
+            (card) =>
+              card && (
+                <SocialConnection
+                  key={card.platform}
+                  platform={card.platform}
+                  view={card.view}
+                  notice={card.notice}
+                />
+              ),
           )}
           <ul className="space-y-4">
             {PLATFORMS.map((platform) => {

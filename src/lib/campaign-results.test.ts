@@ -4,6 +4,8 @@ import { test } from "node:test";
 import {
   campaignResults,
   resultsToCsv,
+  showsAtLeastNote,
+  showsTotals,
   type PaidHire,
 } from "./campaign-results.ts";
 
@@ -179,7 +181,10 @@ test("tracked clicks show the counted visits and where they came from", () => {
   const [, row] = resultsToCsv(
     campaignResults([
       hire({
-        trackedClicks: { counted: 15, sources: { direct: 3, instagram: 12, tiktok: 0 } },
+        trackedClicks: {
+          counted: 15,
+          sources: { direct: 3, instagram: 12, tiktok: 0 },
+        },
       }),
     ]).rows,
   )
@@ -204,6 +209,7 @@ const reading = (
   views: number,
   over: Partial<PaidHire["connected"][number]> = {},
 ): PaidHire["connected"][number] => ({
+  platform: "tiktok",
   postId,
   url: video(postId),
   views,
@@ -264,6 +270,16 @@ test("one unread TikTok link keeps the hire self-reported, and still lists what 
     assert.equal(row.connectedPosts.length, 1);
     assert.equal(row.asOf, "2026-12-08");
   }
+});
+
+test("a count the platform hides is left out, never added as zero", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [video("1")])],
+      connected: [reading("1", 1000, { likes: null, comments: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 1000, shares: 2 });
 });
 
 test("with no TikTok self-report the connected figures are added", () => {
@@ -412,4 +428,402 @@ test("the CSV says where each creator's figures came from", () => {
   assert.equal(connected.split(",")[source], "connected");
   // No figures, so nothing to name a source for.
   assert.equal(nothing.split(",")[source], "");
+});
+
+// YouTube ------------------------------------------------------------------
+
+const ytLink = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+const YT1 = "aaaaaaaaaaa";
+const YT2 = "bbbbbbbbbbb";
+
+const ytReading = (
+  postId: string,
+  views: number,
+  over: Partial<PaidHire["connected"][number]> = {},
+): PaidHire["connected"][number] => ({
+  platform: "youtube",
+  postId,
+  url: ytLink(postId),
+  views,
+  likes: 20,
+  comments: 3,
+  // YouTube has no share count.
+  shares: null,
+  readAt: "2026-12-10T09:00:00Z",
+  ...over,
+});
+
+const ytReport = (links = [ytLink(YT1), ytLink(YT2)]) =>
+  report(
+    "2026-12-08",
+    [{ platform: "YouTube", views: 9999, likes: 99, comments: 9, shares: 7 }],
+    links,
+  );
+
+test("two YouTube links both read replace views, likes and comments; shares stay self-reported", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [ytReport()],
+      connected: [ytReading(YT1, 1000), ytReading(YT2, 400)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 1400,
+    likes: 40,
+    comments: 6,
+    shares: 7,
+  });
+  assert.equal(row.source, "mixed");
+  assert.equal(row.connectedPosts.length, 2);
+  assert.deepEqual(row.hiddenCounts, []);
+  assert.deepEqual(row.partlyRead, []);
+  assert.equal(row.asOf, "2026-12-10");
+});
+
+test("with no self-report YouTube shares are simply unknown, not hidden", () => {
+  const results = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [ytLink(YT1)])],
+      connected: [ytReading(YT1, 1000)],
+    }),
+  ]);
+  const [row] = results.rows;
+  assert.deepEqual(row.figures, { views: 1000, likes: 20, comments: 3 });
+  assert.equal(row.source, "connected");
+  assert.deepEqual(row.hiddenCounts, []);
+  assert.deepEqual(results.totals.partial, []);
+});
+
+test("one YouTube link unread replaces nothing for YouTube", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [ytReport()],
+      connected: [ytReading(YT1, 1000)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 9999,
+    likes: 99,
+    comments: 9,
+    shares: 7,
+  });
+  assert.equal(row.source, "self-reported");
+  assert.equal(row.connectedPosts.length, 1);
+  assert.deepEqual(row.partlyRead, ["youtube"]);
+});
+
+test("a count one video hides keeps the self-reported count and gives mixed while views are replaced", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [ytReport()],
+      connected: [ytReading(YT1, 1000), ytReading(YT2, 400, { likes: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 1400,
+    likes: 99,
+    comments: 6,
+    shares: 7,
+  });
+  assert.equal(row.source, "mixed");
+  assert.deepEqual(row.hiddenCounts, []);
+});
+
+test("a hidden count with nothing self-reported makes the total partial", () => {
+  const results = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [ytLink(YT1), ytLink(YT2)])],
+      connected: [ytReading(YT1, 1000), ytReading(YT2, 400, { likes: null })],
+    }),
+    hire({
+      engagementId: "e2",
+      reports: [report("2026-12-08", [{ platform: "youtube", likes: 5 }])],
+    }),
+  ]);
+  const first = results.rows.find((r) => r.engagementId === "e1")!;
+  // The known likes of the first video are not used on their own.
+  assert.deepEqual(first.figures, { views: 1400, comments: 6 });
+  assert.deepEqual(first.hiddenCounts, ["likes"]);
+  assert.equal(results.totals.figures.likes, 5);
+  assert.deepEqual(results.totals.partial, ["likes"]);
+});
+
+test("a refunded hire's hidden counts don't make the total partial", () => {
+  const results = campaignResults([
+    hire({
+      status: "refunded",
+      releasedKobo: 0,
+      reports: [report("2026-12-08", null, [ytLink(YT1)])],
+      connected: [ytReading(YT1, 1000, { likes: null })],
+    }),
+  ]);
+  assert.deepEqual(results.rows[0].hiddenCounts, ["likes"]);
+  assert.deepEqual(results.totals.partial, []);
+});
+
+test("a hire with TikTok and YouTube links is judged per platform", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [
+            { platform: "TikTok", views: 700, likes: 70 },
+            { platform: "YouTube", views: 500, likes: 50 },
+          ],
+          [video("1"), ytLink(YT1), ytLink(YT2)],
+        ),
+      ],
+      // TikTok is fully read; one of the two YouTube videos is not.
+      connected: [reading("1", 1000), ytReading(YT1, 300)],
+    }),
+  ]).rows;
+  // TikTok views 1000, likes 20, comments 3, shares 2 replace its report;
+  // YouTube keeps its own views 500 and likes 50.
+  assert.deepEqual(row.figures, {
+    views: 1500,
+    likes: 70,
+    comments: 3,
+    shares: 2,
+  });
+  assert.equal(row.source, "mixed");
+  assert.deepEqual(row.partlyRead, ["youtube"]);
+  assert.equal(row.connectedPosts.length, 2);
+});
+
+test("a YouTube reading is never read for a link the hire did not send", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "youtube", views: 700 }],
+          [video("1")],
+        ),
+      ],
+      connected: [ytReading(YT1, 5000)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 700 });
+  assert.deepEqual(row.connectedPosts, []);
+});
+
+test("the CSV leaves a hidden count empty, never 0, and has no per-post columns", () => {
+  const csv = resultsToCsv(
+    campaignResults([
+      hire({
+        reports: [report("2026-12-08", null, [ytLink(YT1)])],
+        connected: [ytReading(YT1, 1000, { likes: null, comments: 0 })],
+      }),
+    ]).rows,
+  );
+  const [header, line] = csv.trimEnd().split("\r\n");
+  const columns = header.split(",");
+  const cells = line.split(",");
+  assert.equal(cells[columns.indexOf("Views")], "1000");
+  assert.equal(cells[columns.indexOf("Likes")], "");
+  // A count of zero the platform did share is a real zero.
+  assert.equal(cells[columns.indexOf("Comments")], "0");
+  assert.equal(cells[columns.indexOf("Shares")], "");
+  assert.equal(cells[columns.indexOf("Source")], "connected");
+  assert.equal(columns.length, 17);
+});
+
+test("a count one connected platform hides is left out of the row when another platform has it", () => {
+  const results = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "youtube", views: 500 }],
+          [video("1"), ytLink(YT1)],
+        ),
+      ],
+      // Both fully read; YouTube hides likes and the creator sent none.
+      connected: [reading("1", 1000), ytReading(YT1, 300, { likes: null })],
+    }),
+  ]);
+  const [row] = results.rows;
+  assert.deepEqual(row.hiddenCounts, ["likes"]);
+  // TikTok's likes alone would read as the whole, so none are shown.
+  assert.deepEqual(row.figures, { views: 1300, comments: 6, shares: 2 });
+  assert.deepEqual(results.totals.partial, ["likes"]);
+  assert.equal(results.totals.figures.likes, undefined);
+  assert.equal(row.costPerThousandKobo, Math.round(5_250_000_000 / 1300));
+  const [header, line] = resultsToCsv(results.rows).trimEnd().split("\r\n");
+  assert.equal(line.split(",")[header.split(",").indexOf("Likes")], "");
+});
+
+// Instagram ----------------------------------------------------------------
+
+const igLink = (code: string, kind = "reel") =>
+  `https://www.instagram.com/${kind}/${code}/`;
+const IG1 = "C1aaaaaaaaa";
+const IG2 = "C2bbbbbbbbb";
+
+const igReading = (
+  postId: string,
+  views: number,
+  over: Partial<PaidHire["connected"][number]> = {},
+): PaidHire["connected"][number] => ({
+  platform: "instagram",
+  postId,
+  url: igLink(postId),
+  views,
+  likes: 30,
+  comments: 4,
+  shares: 2,
+  readAt: "2026-12-10T09:00:00Z",
+  ...over,
+});
+
+const igReport = (links = [igLink(IG1), igLink(IG2)]) =>
+  report(
+    "2026-12-08",
+    [{ platform: "Instagram", views: 9999, likes: 99, comments: 9, shares: 7 }],
+    links,
+  );
+
+test("two Instagram links with one unread keep the self-reported figures", () => {
+  const [row] = campaignResults([
+    hire({ reports: [igReport()], connected: [igReading(IG1, 1000)] }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 9999,
+    likes: 99,
+    comments: 9,
+    shares: 7,
+  });
+  assert.equal(row.source, "self-reported");
+  assert.equal(row.connectedPosts.length, 1);
+  assert.deepEqual(row.partlyRead, ["instagram"]);
+});
+
+test("two Instagram links both read replace the self-reported figures", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [igReport()],
+      connected: [igReading(IG1, 1000), igReading(IG2, 400)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, {
+    views: 1400,
+    likes: 60,
+    comments: 8,
+    shares: 4,
+  });
+  assert.equal(row.source, "connected");
+  assert.deepEqual(row.partlyRead, []);
+  assert.deepEqual(row.hiddenCounts, []);
+  assert.equal(row.asOf, "2026-12-10");
+});
+
+test("a /p/ and a /reel/ link to one shortcode are one post", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [igReport([igLink(IG1, "p"), igLink(IG1, "reel")])],
+      connected: [igReading(IG1, 1000)],
+    }),
+  ]).rows;
+  assert.equal(row.connectedPosts.length, 1);
+  assert.equal(row.figures.views, 1000);
+  assert.equal(row.source, "connected");
+});
+
+test("Instagram shares that are null make the count Not shared and the total at least", () => {
+  const results = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [igLink(IG1)])],
+      connected: [igReading(IG1, 1000, { shares: null })],
+    }),
+    hire({
+      engagementId: "e2",
+      reports: [report("2026-12-08", [{ platform: "x", shares: 5 }])],
+    }),
+  ]);
+  const first = results.rows.find((r) => r.engagementId === "e1")!;
+  assert.deepEqual(first.hiddenCounts, ["shares"]);
+  assert.equal(first.figures.shares, undefined);
+  assert.equal(first.figures.views, 1000);
+  assert.deepEqual(results.totals.partial, ["shares"]);
+  assert.equal(showsAtLeastNote(results), true);
+});
+
+test("Instagram likes and comments that are null are hidden too", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [report("2026-12-08", null, [igLink(IG1)])],
+      connected: [igReading(IG1, 1000, { likes: null, comments: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.hiddenCounts, ["likes", "comments"]);
+  assert.deepEqual(row.figures, { views: 1000, shares: 2 });
+});
+
+test("a link that only looks like Instagram is not read", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [{ platform: "instagram", views: 700 }],
+          [`https://instagram.com.evil.test/reel/${IG1}/`],
+        ),
+      ],
+      connected: [igReading(IG1, 5000)],
+    }),
+  ]).rows;
+  assert.deepEqual(row.figures, { views: 700 });
+  assert.deepEqual(row.connectedPosts, []);
+});
+
+test("a hire with TikTok and Instagram links is judged per platform and count", () => {
+  const [row] = campaignResults([
+    hire({
+      reports: [
+        report(
+          "2026-12-08",
+          [
+            { platform: "TikTok", views: 700, likes: 70 },
+            { platform: "Instagram", views: 500, likes: 50 },
+          ],
+          [video("1"), igLink(IG1)],
+        ),
+      ],
+      // Both fully read; Instagram hides shares and none were self-reported.
+      connected: [reading("1", 1000), igReading(IG1, 300, { shares: null })],
+    }),
+  ]).rows;
+  assert.deepEqual(row.hiddenCounts, ["shares"]);
+  // TikTok's shares alone would read as the whole, so none are shown.
+  assert.deepEqual(row.figures, { views: 1300, likes: 50, comments: 7 });
+  assert.equal(row.source, "connected");
+});
+
+test("the totals and the 'At least' note show only for more than one creator with figures", () => {
+  const partial = {
+    figures: {},
+    partial: ["likes" as const],
+    costPerThousandKobo: null,
+    hires: 2,
+  };
+  const row = campaignResults([hire()]).rows[0];
+  const data = (reported: number, rows: number, partialKeys = true) => ({
+    rows: Array.from({ length: rows }, () => row),
+    totals: {
+      ...partial,
+      partial: partialKeys ? partial.partial : [],
+      reported,
+    },
+  });
+  assert.equal(showsTotals(data(2, 2)), true);
+  assert.equal(showsAtLeastNote(data(2, 2)), true);
+  // One creator: there is no total row, so no note about it.
+  assert.equal(showsTotals(data(1, 1)), false);
+  assert.equal(showsAtLeastNote(data(1, 1)), false);
+  // Nobody reported: no total row.
+  assert.equal(showsAtLeastNote(data(0, 2)), false);
+  // Nothing partial: nothing to explain.
+  assert.equal(showsTotals(data(2, 2, false)), true);
+  assert.equal(showsAtLeastNote(data(2, 2, false)), false);
 });

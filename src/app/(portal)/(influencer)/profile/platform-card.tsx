@@ -18,6 +18,7 @@ import {
   type RecheckView,
 } from "@/lib/audience";
 import {
+  CONNECTED_VERIFICATION_TEXT,
   FOLLOWER_RANGE_LABELS,
   FOLLOWER_RANGES,
   PLATFORM_RULES,
@@ -129,6 +130,8 @@ function SavedSummary({
             </span>
             <VerifiedMark />
             <span className="text-muted">
+              {verified.source === "connected" &&
+                `${CONNECTED_VERIFICATION_TEXT}, `}
               as of {formatDate(verified.verifiedAt)}
             </span>
           </>
@@ -408,7 +411,7 @@ function PlatformForm({
           options={RANGE_OPTIONS}
           hint={
             verified
-              ? "While you’re verified, businesses see the count we checked instead."
+              ? "While you’re verified, businesses that can see your checked figures see them instead."
               : "Be honest: businesses can ask you to verify."
           }
           defaultValue={values.followerRange ?? ""}

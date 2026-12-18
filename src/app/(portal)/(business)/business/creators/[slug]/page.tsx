@@ -19,6 +19,7 @@ import {
   listNiches,
 } from "@/lib/db/creators";
 import { listMyBlocks } from "@/lib/db/moderation";
+import { creatorClickRates } from "@/lib/db/click-rate";
 import { getCreatorRatings } from "@/lib/db/ratings";
 import { SITE_URL } from "@/lib/site";
 
@@ -60,9 +61,10 @@ async function Creator({ params }: { params: Params }) {
   // Businesses always get the user id (they message and block by it).
   const creatorId = creator.userId;
   if (!creatorId) notFound();
-  const [samples, ratings] = await Promise.all([
+  const [samples, ratings, clickRates] = await Promise.all([
     getCreatorPortfolio(creator.slug, creator.mediaKey),
     getCreatorRatings(creatorId),
+    creatorClickRates([creatorId]),
   ]);
   const blockedByMe = blocks.some((b) => b.id === creatorId);
   const nicheName = new Map(niches.map((n) => [n.slug, n.name]));
@@ -73,6 +75,7 @@ async function Creator({ params }: { params: Params }) {
       nicheNames={creator.niches.flatMap((s) => nicheName.get(s) ?? [])}
       samples={samples}
       ratings={ratings}
+      clickRate={clickRates.get(creatorId)}
       inPortal
       actions={
         <>

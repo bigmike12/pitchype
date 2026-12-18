@@ -183,6 +183,9 @@ export type VerifiedPlatform = {
   /** The latest check's own follower count, which its median goes with. */
   audienceFollowerCount: number | null;
   checkedAt: string | null;
+  /** The standing verification, and whether the creator earned it by connecting. */
+  verificationId: string;
+  connected: boolean;
 };
 
 export const VERIFIED_PLATFORMS_PAGE_SIZE = 50;
@@ -214,6 +217,8 @@ export async function listVerifiedPlatforms(
       medianViews: row.median_views ?? null,
       audienceFollowerCount: row.audience_follower_count ?? null,
       checkedAt: row.checked_at ?? null,
+      verificationId: row.verification_id,
+      connected: row.verification_source === "connected",
     })),
     total: data[0]?.total_count ?? 0,
   };

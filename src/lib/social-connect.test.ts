@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { SITE_URL } from "./site.ts";
 import {
+  CONNECT_COOKIES,
   callbackMatches,
   connectConfigured,
+  connectCookieOptions,
+  connectResultUrl,
   connectionStatusText,
   newConnectState,
   parseConnectState,
@@ -74,25 +78,140 @@ describe("callbackMatches", () => {
 });
 
 describe("connectConfigured", () => {
-  const all = {
+  const tiktok = {
     TIKTOK_CLIENT_KEY: "key",
     TIKTOK_CLIENT_SECRET: "secret",
     SOCIAL_TOKEN_KEY: "token-key",
   };
+  const youtube = {
+    YOUTUBE_CLIENT_ID: "id",
+    YOUTUBE_CLIENT_SECRET: "secret",
+    SOCIAL_TOKEN_KEY: "token-key",
+  };
+
+  const instagram = {
+    INSTAGRAM_CLIENT_ID: "id",
+    INSTAGRAM_CLIENT_SECRET: "secret",
+    SOCIAL_TOKEN_KEY: "token-key",
+  };
 
   it("is true when all three are set", () => {
-    assert.equal(connectConfigured(all), true);
+    assert.equal(connectConfigured(tiktok, "tiktok"), true);
+    assert.equal(connectConfigured(youtube, "youtube"), true);
+    assert.equal(connectConfigured(instagram, "instagram"), true);
   });
 
   it("is false when any one is missing or empty", () => {
-    for (const name of Object.keys(all)) {
-      assert.equal(connectConfigured({ ...all, [name]: "" }), false, name);
-      assert.equal(
-        connectConfigured({ ...all, [name]: undefined }),
-        false,
-        name,
-      );
+    for (const [platform, all] of [
+      ["tiktok", tiktok],
+      ["youtube", youtube],
+      ["instagram", instagram],
+    ] as const) {
+      for (const name of Object.keys(all)) {
+        assert.equal(
+          connectConfigured({ ...all, [name]: "" }, platform),
+          false,
+          `${platform} ${name}`,
+        );
+        assert.equal(
+          connectConfigured({ ...all, [name]: undefined }, platform),
+          false,
+          `${platform} ${name}`,
+        );
+      }
     }
+  });
+
+  it("looks only at that platform's own variables", () => {
+    assert.equal(connectConfigured(tiktok, "youtube"), false);
+    assert.equal(connectConfigured(youtube, "tiktok"), false);
+    assert.equal(connectConfigured({ ...tiktok, ...youtube }, "tiktok"), true);
+    assert.equal(connectConfigured({ ...tiktok, ...youtube }, "youtube"), true);
+    assert.equal(connectConfigured(tiktok, "instagram"), false);
+    assert.equal(connectConfigured(youtube, "instagram"), false);
+    assert.equal(connectConfigured(instagram, "tiktok"), false);
+    assert.equal(connectConfigured(instagram, "youtube"), false);
+  });
+});
+
+describe("the cookie and the way back to the profile", () => {
+  it("names a different cookie for each platform", () => {
+    assert.equal(CONNECT_COOKIES.tiktok, "pit_tiktok_connect");
+    assert.equal(CONNECT_COOKIES.youtube, "pit_youtube_connect");
+    assert.equal(CONNECT_COOKIES.instagram, "pit_instagram_connect");
+  });
+
+  it("keeps the state cookie from scripts and cross-site posts", () => {
+    assert.deepEqual(connectCookieOptions("tiktok", 600), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/connect/tiktok",
+      maxAge: 600,
+    });
+    assert.deepEqual(connectCookieOptions("youtube", 0), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/connect/youtube",
+      maxAge: 0,
+    });
+  });
+
+  it("builds a fixed address on our own site", () => {
+    assert.equal(
+      connectResultUrl("tiktok", "account_mismatch"),
+      `${SITE_URL}/profile?tiktok=account_mismatch#platforms`,
+    );
+    assert.equal(
+      connectResultUrl("youtube", "connected"),
+      `${SITE_URL}/profile?youtube=connected#platforms`,
+    );
+  });
+});
+
+describe("connectionStatusText for YouTube", () => {
+  const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+
+  it("names YouTube in each state", () => {
+    assert.equal(
+      connectionStatusText("needs_reconnect", [YOUTUBE_SCOPE], "youtube"),
+      "Reconnect YouTube to keep figures up to date",
+    );
+    assert.equal(
+      connectionStatusText("connected", [], "youtube"),
+      "Connected, but YouTube didn't share subscriber and view figures",
+    );
+    assert.equal(
+      connectionStatusText("connected", [YOUTUBE_SCOPE], "youtube"),
+      "Connected",
+    );
+  });
+});
+
+describe("connectionStatusText for Instagram", () => {
+  const SCOPES = [
+    "instagram_business_basic",
+    "instagram_business_manage_insights",
+  ];
+
+  it("names Instagram in each state", () => {
+    assert.equal(
+      connectionStatusText("needs_reconnect", SCOPES, "instagram"),
+      "Reconnect Instagram to keep figures up to date",
+    );
+    assert.equal(
+      connectionStatusText(
+        "connected",
+        ["instagram_business_basic"],
+        "instagram",
+      ),
+      "Connected, but Instagram didn't share follower and view figures",
+    );
+    assert.equal(
+      connectionStatusText("connected", SCOPES, "instagram"),
+      "Connected",
+    );
   });
 });
 

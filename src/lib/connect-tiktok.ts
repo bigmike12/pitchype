@@ -13,6 +13,7 @@
 import {
   callbackMatches,
   connectConfigured,
+  type ConnectFailure,
   newConnectState,
   parseConnectState,
   serialiseConnectState,
@@ -28,36 +29,6 @@ import {
 
 /** Registered with TikTok, which wants it exactly: https, no query. */
 const REDIRECT_URI = `${SITE_URL}/api/connect/tiktok/callback`;
-
-export type ConnectFailure =
-  | "state"
-  | "declined"
-  | "missing_scope"
-  | "not_verified"
-  | "elsewhere"
-  | "failed";
-
-/** The value of `?tiktok=` on the profile after a sign-in. */
-export type ConnectOutcome = "connected" | ConnectFailure;
-
-export function connectResultUrl(outcome: ConnectOutcome): string {
-  return `${SITE_URL}/profile?tiktok=${outcome}#platforms`;
-}
-
-/**
- * For the state cookie; a `maxAge` of 0 clears it. "lax" so that it comes back
- * with the navigation from TikTok.
- */
-export function connectCookieOptions(maxAge: number) {
-  return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    // Only the two sign-in routes read it.
-    path: "/api/connect/tiktok",
-    maxAge,
-  };
-}
 
 export type StartConnectDeps = {
   /** Redirects (by throwing) anyone who isn't a signed-in creator. */
@@ -75,7 +46,8 @@ export async function startConnectTiktok(
 ): Promise<{ location: string; cookie: string }> {
   const d = deps ?? (await realStartDeps());
   await d.requireCreator();
-  if (!connectConfigured()) throw new Error("TikTok connecting is not set up");
+  if (!connectConfigured(process.env, "tiktok"))
+    throw new Error("TikTok connecting is not set up");
   const connect = newConnectState();
   return {
     location: authorizeUrl({
@@ -100,6 +72,8 @@ export type FinishConnectDeps = {
     refreshToken: string;
     accessExpiresAt: Date;
     refreshExpiresAt: Date;
+    /** What verifies the handle; null when TikTok didn't share it. */
+    followerCount: number | null;
   }) => Promise<{ ok: true } | { ok: false; reason: string }>;
 };
 
@@ -185,12 +159,17 @@ export async function finishConnectTiktok(
       refreshToken: tokens.refreshToken,
       accessExpiresAt: tokens.accessExpiresAt,
       refreshExpiresAt: tokens.refreshExpiresAt,
+      followerCount: account.followerCount,
     });
     if (saved.ok) return { ok: true };
-    if (saved.reason === "handle_not_verified") return failed("not_verified");
+    if (saved.reason === "handle_mismatch") return failed("account_mismatch");
+    if (saved.reason === "handle_verified_elsewhere") {
+      return failed("handle_taken");
+    }
     if (saved.reason === "account_connected_elsewhere") {
       return failed("elsewhere");
     }
+    if (saved.reason === "connection_corrected") return failed("corrected");
     log("save", saved.reason);
     return failed("failed");
   } catch (error) {

@@ -1,5 +1,5 @@
 // Data access for the figures of posts submitted on a hire (migrations
-// 20261211100200 and 20261211100500). hirePostFigures() reads through the session, so the database
+// 20261211100200, 20261211100500 and 20261212100000). hirePostFigures() reads through the session, so the database
 // gives a person only their own hires. Everything else here is the service
 // role, acting for no one person, so every id must come from our own rows or
 // from an action the database has already checked, never straight from a
@@ -32,23 +32,26 @@ export async function hirePostFigures(
     const { data, error } = await supabase
       .rpc("hire_post_figures", { hires: engagementIds })
       .order("engagement_id")
+      .order("platform")
       .order("post_id")
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`hire post figures failed (${error.code})`);
     for (const row of data) {
-      const { views, likes, comments, shares } = row;
-      // Only found posts come back, and the database gives those all four
-      // counts; the column types can't say so.
+      const { platform, views, likes, comments, shares } = row;
+      // Only found posts come back, and the database gives those their views;
+      // the column types can't say so. The other counts may be hidden (null).
+      // Only connected platforms have readings; the enum is wider than that.
+      if (views === null) continue;
       if (
-        views === null ||
-        likes === null ||
-        comments === null ||
-        shares === null
+        platform !== "tiktok" &&
+        platform !== "youtube" &&
+        platform !== "instagram"
       ) {
         continue;
       }
       const readings = byHire.get(row.engagement_id) ?? [];
       readings.push({
+        platform,
         postId: row.post_id,
         url: row.url,
         views,
@@ -86,8 +89,9 @@ export async function hireCreator(
 }
 
 /**
- * Writes one row per post: its figures, or that it was not found. Refused with no_connection or engagement_locked
- * when either changed while TikTok was answering.
+ * Writes one row per post: its figures, or that it was not found. Refused with
+ * no_connection or engagement_locked when either changed while the platform was
+ * answering.
  */
 export async function recordPostSnapshots(
   engagementId: string,
@@ -101,23 +105,25 @@ export async function recordPostSnapshots(
   return { ok: true, value: undefined };
 }
 
-/** Running hires whose creator has a working TikTok connection. */
+/** Running hires whose creator has a working connection on any platform. */
 export async function hiresDueForPostReads(): Promise<string[]> {
   const admin = createAdminClient();
 
-  const creators: string[] = [];
+  // A creator connected on two platforms has two rows.
+  const connected = new Set<string>();
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await admin
       .from("social_connections")
       .select("user_id")
-      .eq("platform", "tiktok")
       .eq("status", "connected")
       .order("user_id")
+      .order("platform")
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`connected creators failed (${error.code})`);
-    creators.push(...data.map((row) => row.user_id));
+    for (const row of data) connected.add(row.user_id);
     if (data.length < PAGE) break;
   }
+  const creators = [...connected];
 
   const hires: string[] = [];
   for (let start = 0; start < creators.length; start += CREATORS_PER_QUERY) {

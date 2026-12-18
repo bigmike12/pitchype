@@ -160,6 +160,8 @@ test("missing facts never show 'undefined'", () => {
     "rating_reply",
     "rating_hidden",
     "social_needs_reconnect",
+    "connected_verification_corrected",
+    "connected_verification_restored",
   ]) {
     const d = describeNotification(row(kind));
     assert.ok(d, kind);
@@ -683,6 +685,35 @@ test("a taken-down sample and a removed cover say why, and link to the editor", 
   assert.equal(background?.href, "/my-page#hub-look");
 });
 
+test("a corrected connected verification names the platform, says why and links to the platforms tab", () => {
+  const corrected = describeNotification(
+    row("connected_verification_corrected", {
+      platform: "instagram",
+      handle: "ada",
+      note: "Account belongs to someone else",
+    }),
+  );
+  assert.equal(
+    corrected?.title,
+    "We removed the verified badge from your Instagram handle",
+  );
+  assert.equal(corrected?.body, "Account belongs to someone else");
+  assert.equal(corrected?.href, "/profile#platforms");
+  const restored = describeNotification(
+    row("connected_verification_restored", {
+      platform: "youtube",
+      handle: "ada",
+      note: "It was theirs",
+    }),
+  );
+  assert.equal(
+    restored?.title,
+    "You can verify your YouTube handle by connecting again",
+  );
+  assert.equal(restored?.body, "It was theirs");
+  assert.equal(restored?.href, "/profile#platforms");
+});
+
 test("a removed attachment names the campaign, says why, and links to it", () => {
   const d = describeNotification(
     row("campaign_attachment_removed", {
@@ -1203,4 +1234,41 @@ test("a TikTok connection that needs reconnecting leads to the platforms tab", (
     "Reconnect TikTok to keep your figures up to date. Your campaigns and applications are not affected.",
   );
   assert.equal(d?.href, "/profile#platforms");
+});
+
+test("a YouTube connection that needs reconnecting names YouTube", () => {
+  const d = describeNotification(
+    row("social_needs_reconnect", { platform: "youtube" }),
+    "influencer",
+  );
+  assert.equal(d?.title, "Your YouTube connection needs you");
+  assert.equal(
+    d?.body,
+    "Reconnect YouTube to keep your figures up to date. Your campaigns and applications are not affected.",
+  );
+  assert.equal(d?.href, "/profile#platforms");
+});
+
+test("an Instagram connection that needs reconnecting names Instagram", () => {
+  const d = describeNotification(
+    row("social_needs_reconnect", { platform: "instagram" }),
+    "influencer",
+  );
+  assert.equal(d?.title, "Your Instagram connection needs you");
+  assert.equal(
+    d?.body,
+    "Reconnect Instagram to keep your figures up to date. Your campaigns and applications are not affected.",
+  );
+  assert.equal(d?.href, "/profile#platforms");
+});
+
+test("a reconnect notice with no or an unknown platform reads as TikTok", () => {
+  for (const facts of [{}, { platform: "myspace" }]) {
+    const d = describeNotification(
+      row("social_needs_reconnect", facts),
+      "influencer",
+    );
+    assert.equal(d?.title, "Your TikTok connection needs you");
+    assert.match(d?.body ?? "", /Reconnect TikTok/);
+  }
 });

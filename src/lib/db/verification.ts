@@ -12,7 +12,7 @@ export async function listOwnVerificationRequests(
   const { data, error } = await supabase
     .from("verification_requests")
     .select(
-      "id, platform, handle, code, status, submitted_at, expires_at, created_at, reviewed_at, follower_count_seen, rejection_reason",
+      "id, platform, handle, code, status, submitted_at, expires_at, created_at, reviewed_at, follower_count_seen, rejection_reason, source",
     )
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
@@ -30,6 +30,7 @@ export async function listOwnVerificationRequests(
     reviewedAt: r.reviewed_at,
     followerCountSeen: r.follower_count_seen,
     rejectionReason: r.rejection_reason,
+    source: r.source === "connected" ? "connected" : "bio_code",
   }));
 }
 
@@ -64,8 +65,18 @@ export type VerificationQueueItem = {
   code: string;
   submittedAt: string;
   creator: { displayName: string; slug: string | null };
-  /** Another account that holds this handle's badge today. */
-  verifiedElsewhere: { displayName: string; slug: string | null } | null;
+  /**
+   * Another account that holds this handle's badge today. `connected` is true
+   * when they earned it by connecting the account: an approval is refused then
+   * (20261213300000), so the admin sees why and what to do instead.
+   */
+  verifiedElsewhere: {
+    displayName: string;
+    slug: string | null;
+    connected: boolean;
+  } | null;
+  /** An admin corrected this creator's connected verification of this handle and it still stands. */
+  correctionInForce: boolean;
 };
 
 /** Requests waiting for an admin, oldest first. Admins only (RLS). */
@@ -88,7 +99,7 @@ export async function listVerificationQueue(): Promise<
   const badges = await supabase
     .from("verification_requests")
     .select(
-      "user_id, platform, handle, influencer_profiles (display_name, slug)",
+      "user_id, platform, handle, source, influencer_profiles (display_name, slug)",
     )
     .eq("status", "verified")
     .in(
@@ -97,6 +108,19 @@ export async function listVerificationQueue(): Promise<
     );
   if (badges.error) {
     throw new Error(`verified handles lookup failed (${badges.error.code})`);
+  }
+
+  const corrections = await supabase
+    .from("verification_requests")
+    .select("user_id, platform, handle")
+    .not("corrected_at", "is", null)
+    .is("correction_lifted_at", null)
+    .in(
+      "handle",
+      data.map((r) => r.handle),
+    );
+  if (corrections.error) {
+    throw new Error(`corrections lookup failed (${corrections.error.code})`);
   }
 
   return data.map((r) => {
@@ -116,11 +140,18 @@ export async function listVerificationQueue(): Promise<
         displayName: r.influencer_profiles?.display_name ?? "Unknown creator",
         slug: r.influencer_profiles?.slug ?? null,
       },
+      correctionInForce: corrections.data.some(
+        (c) =>
+          c.user_id === r.user_id &&
+          c.platform === r.platform &&
+          c.handle === r.handle,
+      ),
       verifiedElsewhere: other
         ? {
             displayName:
               other.influencer_profiles?.display_name ?? "Unknown creator",
             slug: other.influencer_profiles?.slug ?? null,
+            connected: other.source === "connected",
           }
         : null,
     };
@@ -131,11 +162,20 @@ export async function listVerificationQueue(): Promise<
  * done: saved. not_waiting: someone else reviewed it first, or the creator
  * changed the handle. not_verified and invalid_figures come only with recent
  * views: the handle wasn't the creator's verified one when the check was
- * written, or the database refused the figures. Every outcome but done saves
- * nothing, not even the verification (it's one transaction).
+ * written, or the database refused the figures. held_by_connection: another
+ * creator verified this handle by connecting their account, and an approval
+ * never takes that badge (owner's decision 2026-12-13). correction_in_force:
+ * an admin corrected this creator's connected verification of the handle and
+ * hasn't lifted it, so a bio code can't undo it. Every outcome but
+ * done saves nothing, not even the verification (it's one transaction).
  */
 export type ReviewOutcome =
-  "done" | "not_waiting" | "not_verified" | "invalid_figures";
+  | "done"
+  | "not_waiting"
+  | "not_verified"
+  | "invalid_figures"
+  | "held_by_connection"
+  | "correction_in_force";
 
 export async function reviewVerification(
   requestId: string,
@@ -162,5 +202,85 @@ export async function reviewVerification(
     return "not_verified";
   }
   if (error.code === "22023") return "invalid_figures";
+  // The message is the database's own refusal. 23505 is the same refusal from
+  // the one-verified-owner-per-handle index, when a connection lands between
+  // the check and the approval.
+  if (error.code === "P0001" && error.message === "correction_in_force") {
+    return "correction_in_force";
+  }
+  if (
+    (error.code === "P0001" && error.message === "held_by_connection") ||
+    error.code === "23505"
+  ) {
+    return "held_by_connection";
+  }
   throw new Error(`verification review failed (${error.code})`);
+}
+
+// Correcting a connected verification ----------------------------------------------------
+
+/** One correction in force: the creator can't verify this handle by connecting. */
+export type ConnectionCorrection = {
+  requestId: string;
+  creator: { userId: string; displayName: string; slug: string | null };
+  platform: Platform;
+  handle: string;
+  reason: string;
+  correctedAt: string;
+};
+
+/** Corrections not yet lifted, newest first. Admins only. */
+export async function listConnectionCorrections(): Promise<
+  ConnectionCorrection[]
+> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("list_connection_corrections");
+  if (error) throw new Error(`connection corrections failed (${error.code})`);
+  return data.map((row) => ({
+    requestId: row.request_id,
+    creator: {
+      userId: row.user_id,
+      displayName: row.display_name,
+      slug: row.slug ?? null,
+    },
+    platform: row.platform,
+    handle: row.handle,
+    reason: row.reason,
+    correctedAt: row.corrected_at,
+  }));
+}
+
+/**
+ * done: the verification is revoked and the creator told. not_found: it is no
+ * longer a standing connected verification (someone else got there first). The
+ * reason is checked by the caller (2 to 200 characters), so a database refusal
+ * of it is a failure.
+ */
+export async function correctConnectedVerification(
+  requestId: string,
+  reason: string,
+): Promise<"done" | "not_found"> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("correct_connected_verification", {
+    request_id: requestId,
+    reason,
+  });
+  if (!error) return "done";
+  if (error.code === "P0002") return "not_found";
+  throw new Error(`correct connected verification failed (${error.code})`);
+}
+
+/** done, or not_found when it was already lifted. Same reason rule. */
+export async function liftConnectionCorrection(
+  requestId: string,
+  reason: string,
+): Promise<"done" | "not_found"> {
+  const supabase = await createSessionClient();
+  const { error } = await supabase.rpc("lift_connection_correction", {
+    request_id: requestId,
+    reason,
+  });
+  if (!error) return "done";
+  if (error.code === "P0002") return "not_found";
+  throw new Error(`lift connection correction failed (${error.code})`);
 }

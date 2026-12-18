@@ -9,6 +9,7 @@ import {
   parseAboutForm,
   parsePlatformForm,
   parseSampleForm,
+  PLATFORM_RULES,
   publishProblems,
   type AboutField,
   type PlatformField,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/db/creators";
 import { refreshHubOf } from "@/lib/db/hub";
 import { requestAudienceRecheck } from "@/lib/db/audience";
+import { setSocialSharing } from "@/lib/db/social";
 import { requestVerification, submitVerification } from "@/lib/db/verification";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { isUuid, text, type FormState } from "@/lib/form-data";
@@ -43,9 +45,14 @@ import {
 } from "@/lib/profile-photo";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { refusalText } from "@/lib/refusals";
-import { disconnectTiktok, readTiktokQuietly } from "@/lib/social-actions";
+import {
+  READERS,
+  disconnectSocial,
+  isSocialPlatform,
+  readAudienceQuietly,
+} from "@/lib/social-actions";
 import { readFailureText } from "@/lib/social-card";
-import { readTiktokAudience } from "@/lib/social-reads";
+import type { SocialPlatform } from "@/lib/social-rows";
 import {
   deleteCover,
   deleteProfilePhoto,
@@ -180,25 +187,27 @@ export async function requestAudienceRecheckAction(
     logFailure("audience recheck", error);
     return { status: "error", message: SAVE_FAILED };
   }
-  // A connected TikTok account is read at once, which answers the request. If
-  // it can't be, the request stays open for an admin.
+  // A connected account is read at once, which answers the request. If it
+  // can't be, the request stays open for an admin.
   const answered =
-    platform === "tiktok" &&
-    (await readTiktokQuietly(user.id, { ignoreDailyLimit: true }));
+    isSocialPlatform(platform) &&
+    (await readAudienceQuietly(user.id, platform, { ignoreDailyLimit: true }));
   if (answered) sendEmailsAfterResponse();
   refresh();
   return {
     status: "success",
-    message: answered
-      ? "We’ve read your latest figures from TikTok."
-      : "Recheck requested. We’ll let you know when it’s done.",
+    message:
+      answered && isSocialPlatform(platform)
+        ? `We’ve read your latest figures from ${PLATFORM_RULES[platform].label}.`
+        : "Recheck requested. We’ll let you know when it’s done.",
   };
 }
 
-// Connected TikTok ----------------------------------------------------------------------
+// Connected accounts --------------------------------------------------------------------
 
 // The once-a-day limit counts only reads that wrote a check, and two presses
-// can both pass it; this caps how often one person makes us call TikTok.
+// can both pass it; this caps how often one person makes us call TikTok,
+// YouTube or Instagram (one limit for all three).
 const isSocialReadRateLimited = createRateLimiter({
   name: "social-read",
   maxAttempts: 5,
@@ -207,8 +216,15 @@ const isSocialReadRateLimited = createRateLimiter({
 
 const SOCIAL_FAILED = readFailureText("unavailable");
 
-export async function updateSocialFiguresAction(): Promise<SocialState> {
+export async function updateSocialFiguresAction(
+  _previous: SocialState,
+  form: FormData,
+): Promise<SocialState> {
   const user = await requireRole("influencer");
+  const platform = text(form, "platform");
+  if (!isSocialPlatform(platform)) {
+    return { status: "error", message: SOCIAL_FAILED };
+  }
   try {
     if (await isSocialReadRateLimited(user.id)) {
       return {
@@ -216,14 +232,17 @@ export async function updateSocialFiguresAction(): Promise<SocialState> {
         message: "That’s a lot of tries. Wait an hour, then try again.",
       };
     }
-    const result = await readTiktokAudience(user.id, new Date());
+    const result = await READERS[platform](user.id, new Date(), {});
     if (!result.ok) {
       // The connection may now need reconnecting, or be gone.
       refresh();
-      return { status: "error", message: readFailureText(result.reason) };
+      return {
+        status: "error",
+        message: readFailureText(result.reason, platform),
+      };
     }
   } catch (error) {
-    logSocialFailure("figures", error);
+    logSocialFailure(platform, "figures", error);
     return { status: "error", message: SOCIAL_FAILED };
   }
   sendEmailsAfterResponse();
@@ -231,16 +250,54 @@ export async function updateSocialFiguresAction(): Promise<SocialState> {
   return { status: "success", message: "Figures updated." };
 }
 
-export async function disconnectSocialAction(): Promise<SocialState> {
+export async function disconnectSocialAction(
+  _previous: SocialState,
+  form: FormData,
+): Promise<SocialState> {
   const user = await requireRole("influencer");
+  const platform = text(form, "platform");
+  if (!isSocialPlatform(platform)) {
+    return { status: "error", message: SOCIAL_FAILED };
+  }
   try {
-    await disconnectTiktok(user.id, new Date());
+    await disconnectSocial(user.id, platform, new Date());
   } catch (error) {
-    logSocialFailure("disconnect", error);
+    logSocialFailure(platform, "disconnect", error);
     return { status: "error", message: SOCIAL_FAILED };
   }
   refresh();
-  return { status: "success", message: "TikTok disconnected." };
+  return {
+    status: "success",
+    message: `${PLATFORM_RULES[platform].label} disconnected.`,
+  };
+}
+
+export async function setSocialSharingAction(
+  _previous: SocialState,
+  form: FormData,
+): Promise<SocialState> {
+  const user = await requireRole("influencer");
+  const platform = text(form, "platform");
+  // Businesses never see YouTube figures (YouTube's rules), so there is nothing to allow.
+  if (!isSocialPlatform(platform) || platform === "youtube") {
+    return { status: "error", message: SOCIAL_FAILED };
+  }
+  const allow = text(form, "allow") === "true";
+  try {
+    if (!(await setSocialSharing(user.id, platform, allow))) {
+      return { status: "error", message: SOCIAL_FAILED };
+    }
+  } catch (error) {
+    logSocialFailure(platform, "sharing", error);
+    return { status: "error", message: SOCIAL_FAILED };
+  }
+  refresh();
+  return {
+    status: "success",
+    message: allow
+      ? "Businesses you work with can now see these figures."
+      : "Businesses can no longer see these figures.",
+  };
 }
 
 export async function setPublishedAction(form: FormData): Promise<void> {
@@ -551,9 +608,13 @@ function valuesOf(form: FormData): PlatformState["values"] {
 }
 
 // The name only: nothing from TikTok or a stored token may reach the log.
-function logSocialFailure(what: string, error: unknown) {
+function logSocialFailure(
+  platform: SocialPlatform,
+  what: string,
+  error: unknown,
+) {
   console.error(
-    `profile: tiktok ${what} failed`,
+    `profile: ${platform} ${what} failed`,
     error instanceof Error ? error.name : "NonError",
   );
 }

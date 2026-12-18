@@ -48,8 +48,30 @@ export async function readStoredConnection(
 }
 
 /**
- * Connects, or reconnects, a creator's account. Refused with
- * handle_not_verified or account_connected_elsewhere.
+ * The handle the signed-in creator has on their profile for a platform, as
+ * stored (lower case, no "@"); null if they have none. Runs as the creator, so
+ * row level security keeps it to their own row.
+ */
+export async function profileHandle(
+  userId: string,
+  platform: SocialPlatform,
+): Promise<string | null> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("influencer_platforms")
+    .select("handle")
+    .eq("user_id", userId)
+    .eq("platform", platform)
+    .maybeSingle();
+  if (error) throw new Error(`profile handle lookup failed (${error.code})`);
+  return data?.handle ?? null;
+}
+
+/**
+ * Connects, or reconnects, a creator's account, and verifies the handle with
+ * `followerCount` when it matches the profile's (no count, no verification).
+ * Refused with handle_mismatch, handle_verified_elsewhere or
+ * account_connected_elsewhere; a refusal saves and verifies nothing.
  */
 export async function saveSocialConnection(input: {
   userId: string;
@@ -61,6 +83,7 @@ export async function saveSocialConnection(input: {
   refreshToken: string;
   accessExpiresAt: Date;
   refreshExpiresAt: Date;
+  followerCount: number | null;
 }): Promise<Result<void>> {
   const { error } = await createAdminClient().rpc("save_social_connection", {
     creator: input.userId,
@@ -72,6 +95,9 @@ export async function saveSocialConnection(input: {
     refresh_enc: sealToken(input.refreshToken),
     access_expires: input.accessExpiresAt.toISOString(),
     refresh_expires: input.refreshExpiresAt.toISOString(),
+    // The generated type has no null for an argument; the function takes one
+    // ("no count shared") and then connects without verifying.
+    account_followers: input.followerCount as number,
   });
   if (error) {
     // The function turns its own unique violation into the refusal; this
@@ -130,7 +156,11 @@ export async function markNeedsReconnect(
   if (error) throw new Error(`mark needs reconnect failed (${error.code})`);
 }
 
-/** Deletes the stored tokens. Does nothing if there is no connection. */
+/**
+ * Deletes the stored tokens. Does nothing if there is no connection. For a
+ * YouTube connection it also deletes that creator's YouTube figures (Google's
+ * rule on revoked access, docs/app-review-audit.md §3).
+ */
 export async function disconnectSocialConnection(
   userId: string,
   platform: SocialPlatform,
@@ -140,6 +170,40 @@ export async function disconnectSocialConnection(
     on_platform: platform,
   });
   if (error) throw new Error(`disconnect failed (${error.code})`);
+}
+
+/**
+ * Switches whether businesses the creator works with may see the figures read
+ * from this connection (docs/app-review-audit.md §9.1). The database decides
+ * who actually sees what; this only records the creator's say. False when the
+ * creator has no connection on that platform.
+ */
+export async function setSocialSharing(
+  userId: string,
+  platform: SocialPlatform,
+  allow: boolean,
+): Promise<boolean> {
+  const { data, error } = await createAdminClient().rpc("set_social_sharing", {
+    creator: userId,
+    on_platform: platform,
+    allow,
+  });
+  if (error) throw new Error(`set sharing failed (${error.code})`);
+  return data;
+}
+
+/**
+ * Ends the connections nobody has read or refreshed since their tokens could
+ * last (the daily job calls this). Each one is marked as needing reconnecting,
+ * which empties its tokens, tells the creator and, for YouTube, deletes its
+ * figures. Returns how many it found.
+ */
+export async function expireIdleConnections(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc(
+    "expire_idle_social_connections",
+  );
+  if (error) throw new Error(`expire idle connections failed (${error.code})`);
+  return data;
 }
 
 /**

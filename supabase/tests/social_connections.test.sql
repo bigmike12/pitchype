@@ -1,7 +1,8 @@
 -- Proves the connected social accounts from 20261211100000_social_connections:
 -- that only the server can read the sealed tokens or change a connection, that
 -- the creator is told once when it stops working (20261211100400), that
--- a connection is saved only for the creator's own verified handle, and that
+-- a connection is saved only for the creator's own handle (which it verifies,
+-- 20261212100100; that is proved in social_connect_verification), and that
 -- one account is held by one creator.
 -- Run with: supabase test db
 begin;
@@ -31,6 +32,7 @@ insert into public.influencer_profiles (user_id, display_name, state, city) valu
 insert into public.influencer_platforms (user_id, platform, handle, follower_range) values
   ('00000000-0000-0000-0000-0000000c0002', 'tiktok', 'bayocooks', '5k_10k'),
   ('00000000-0000-0000-0000-0000000c0002', 'instagram', 'bayocooks', '5k_10k'),
+  ('00000000-0000-0000-0000-0000000c0002', 'x', 'bayocooks', '5k_10k'),
   ('00000000-0000-0000-0000-0000000c0003', 'tiktok', 'chidistyles', '1k_5k'),
   ('00000000-0000-0000-0000-0000000c0005', 'tiktok', 'efeeats', '1k_5k');
 
@@ -61,7 +63,7 @@ select ok(
        and not has_function_privilege('authenticated', f, 'execute')
        and not has_function_privilege('anon', f, 'execute'))
      from unnest(array[
-       'public.save_social_connection(uuid, public.social_platform, text, text, text[], text, text, timestamptz, timestamptz)',
+       'public.save_social_connection(uuid, public.social_platform, text, text, text[], text, text, timestamptz, timestamptz, integer)',
        'public.delete_social_connection(uuid, public.social_platform)',
        'public.update_social_tokens(uuid, public.social_platform, text, text, timestamptz, timestamptz)',
        'public.mark_social_needs_reconnect(uuid, public.social_platform, text, timestamptz)'
@@ -77,42 +79,43 @@ select ok(
   pg_get_function_result('public.own_social_connections()'::regprocedure) !~* '(_enc|token)',
   'own_social_connections returns no token columns');
 
--- Saving: only the creator's own verified handle ---------------------------------
+-- Saving: only the creator's own handle ----------------------------------------
 
 set local role service_role;
 
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0005', 'tiktok', 'ext-efe', 'efeeats',
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
-  'P0001', 'handle_not_verified',
-  'refuses a handle not verified now, for this creator, on this platform');
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
+  'P0001', 'handle_verified_elsewhere',
+  'refuses a handle another creator has verified');
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0005', 'tiktok', 'ext-efe', 'efeold',
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
-  'P0001', 'handle_not_verified', 'refuses a verified handle that is no longer on the profile');
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
+  'P0001', 'handle_mismatch', 'refuses a handle that is no longer on the profile');
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'ext-1', 'someoneelse',
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
-  'P0001', 'handle_not_verified', 'refuses an account with a different handle');
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
+  'P0001', 'handle_mismatch', 'refuses an account with a different handle');
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'ext-1', null,
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
-  'P0001', 'handle_not_verified', 'refuses an account with no handle');
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
+  'P0001', 'handle_mismatch', 'refuses an account with no handle');
+-- Assumes X has no connect design; when it gets one, pick another unsupported value or widen deliberately.
 select throws_ok(
   $$ select public.save_social_connection(
-       '00000000-0000-0000-0000-0000000c0002', 'instagram', 'ig-1', 'bayocooks',
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
-  '23514', null, 'only TikTok can be connected for now');
+       '00000000-0000-0000-0000-0000000c0002', 'x', 'x-1', 'bayocooks',
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
+  '23514', null, 'refuses a platform that has no connection design (X)');
 
 select lives_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'ext-1', 'BayoCooks',
        array['user.info.basic', 'video.list'], 'v1:access-1', 'v1:refresh-1',
-       '2027-01-01 00:00:00+00', '2027-06-01 00:00:00+00') $$,
+       '2027-01-01 00:00:00+00', '2027-06-01 00:00:00+00', 1000) $$,
   'the server saves Bayo''s own account, whatever case TikTok sends');
 
 select results_eq(
@@ -129,7 +132,7 @@ select results_eq(
 select throws_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0003', 'tiktok', 'ext-1', 'chidistyles',
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
   'P0001', 'account_connected_elsewhere', 'refuses an account another creator holds');
 select is(
   (select count(*)::int from public.social_connections
@@ -299,7 +302,7 @@ select is(
 select lives_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0002', 'tiktok', 'ext-1', 'bayocooks',
-       array['user.info.basic', 'user.info.stats'], 'v1:access-3', 'v1:refresh-3', now(), now()) $$,
+       array['user.info.basic', 'user.info.stats'], 'v1:access-3', 'v1:refresh-3', now(), now(), 1000) $$,
   'the same creator connects again');
 select results_eq(
   $$ select scopes, status, last_error, access_token_enc, count(*) over ()::int
@@ -324,7 +327,7 @@ select lives_ok(
 select lives_ok(
   $$ select public.save_social_connection(
        '00000000-0000-0000-0000-0000000c0003', 'tiktok', 'ext-1', 'chidistyles',
-       array['user.info.basic'], 'v1:a', 'v1:r', now(), now()) $$,
+       array['user.info.basic'], 'v1:a', 'v1:r', now(), now(), 1000) $$,
   'once disconnected, the account is free for another creator');
 
 select * from finish();

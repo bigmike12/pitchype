@@ -279,7 +279,11 @@ test("a saved check echoes the numbers as read", () => {
 
 test("the creator's badge shows the count everyone else sees", () => {
   const view = {
-    verified: { followerCount: 7394, verifiedAt: "2026-11-03T10:00:00Z" },
+    verified: {
+      followerCount: 7394,
+      verifiedAt: "2026-11-03T10:00:00Z",
+      source: "connected" as const,
+    },
     step: { kind: "none" as const },
   };
   // A check newer than the verification updated the count.
@@ -288,7 +292,11 @@ test("the creator's badge shows the count everyone else sees", () => {
       verifiedFollowerCount: 5200,
       verifiedAt: "2026-11-20T10:00:00Z",
     }).verified,
-    { followerCount: 5200, verifiedAt: "2026-11-20T10:00:00Z" },
+    {
+      followerCount: 5200,
+      verifiedAt: "2026-11-20T10:00:00Z",
+      source: "connected",
+    },
   );
   // No figures, or none verified: the verification's own.
   assert.equal(effectiveVerification(view, null), view);

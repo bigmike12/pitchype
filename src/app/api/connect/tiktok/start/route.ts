@@ -6,12 +6,13 @@ import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 
+import { startConnectTiktok } from "@/lib/connect-tiktok";
 import {
+  CONNECT_COOKIES,
+  CONNECT_TTL_SECONDS,
   connectCookieOptions,
   connectResultUrl,
-  startConnectTiktok,
-} from "@/lib/connect-tiktok";
-import { CONNECT_COOKIE, CONNECT_TTL_SECONDS } from "@/lib/social-connect";
+} from "@/lib/social-connect";
 
 export async function GET() {
   // Read first, so a build never tries to prerender this (Cache Components).
@@ -28,13 +29,13 @@ export async function GET() {
       "tiktok connect failed: start",
       error instanceof Error ? error.name : "NonError",
     );
-    return NextResponse.redirect(connectResultUrl("failed"));
+    return NextResponse.redirect(connectResultUrl("tiktok", "failed"));
   }
 
   cookieStore.set(
-    CONNECT_COOKIE,
+    CONNECT_COOKIES.tiktok,
     start.cookie,
-    connectCookieOptions(CONNECT_TTL_SECONDS),
+    connectCookieOptions("tiktok", CONNECT_TTL_SECONDS),
   );
   return NextResponse.redirect(start.location);
 }

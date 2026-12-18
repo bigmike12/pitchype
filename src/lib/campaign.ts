@@ -237,7 +237,9 @@ export function isContentStyle(value: string): value is ContentStyle {
 }
 
 export function contentStyleLabel(style: ContentStyle): string {
-  return CONTENT_STYLES.find((option) => option.value === style)?.label ?? style;
+  return (
+    CONTENT_STYLES.find((option) => option.value === style)?.label ?? style
+  );
 }
 
 /** Where a creator may be told not to share a tracked link. */
@@ -564,7 +566,8 @@ function perClickTerms(
     return {
       paymentModel: "fixed",
       cpcKobo: null,
-      destinationUrl: destination && "url" in destination ? destination.url : null,
+      destinationUrl:
+        destination && "url" in destination ? destination.url : null,
       utmTags: true,
       blockedChannels: [],
     };
@@ -662,8 +665,6 @@ export type CampaignInput = {
   /** Empty: anywhere in Nigeria. */
   states: NigerianState[];
   verifiedOnly: boolean;
-  /** Creators flagged for low views on a campaign platform can't apply. */
-  viewsFitOnly: boolean;
   /** Null until chosen; the database refuses to send a campaign for listing without one. */
   contentStyle: ContentStyle | null;
   priceKobo: number;
@@ -990,7 +991,6 @@ export function parseCampaignForm(
       niches,
       states,
       verifiedOnly: text(form, "verifiedOnly") === "on",
-      viewsFitOnly: text(form, "viewsFitOnly") === "on",
       contentStyle,
       priceKobo: price.kobo,
       places: placeCount,
@@ -1095,7 +1095,6 @@ export type Problem =
   | { code: "missing_platform"; platform: Platform }
   | { code: "followers"; platform: Platform; minFollowers: FollowerRange }
   | { code: "not_verified"; platform: Platform }
-  | { code: "low_views"; platform: Platform }
   | { code: "niche" }
   | { code: "state" };
 
@@ -1113,8 +1112,6 @@ export function problemText(
       return `Needs ${MIN_FOLLOWER_LABELS[problem.minFollowers]} ${PLATFORM_RULES[problem.platform].label} followers.`;
     case "not_verified":
       return `Needs your ${PLATFORM_RULES[problem.platform].label} account verified.`;
-    case "low_views":
-      return `Your recent ${PLATFORM_RULES[problem.platform].label} views are low for your audience size.`;
     case "niche":
       return `For ${listWithOr(campaign.nicheNames.map((n) => n.toLowerCase()))} creators.`;
     case "state":

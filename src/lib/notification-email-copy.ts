@@ -16,6 +16,7 @@ import { formatNaira } from "./money.ts";
 import {
   audienceFigures,
   clearedReason,
+  connectedPlatformLabel,
   describeNotification,
   hypeReceivedTitle,
   hypeReversedBody,
@@ -1074,6 +1075,38 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         ],
         button: "Update your page",
       };
+    case "connected_verification_corrected": {
+      const platform = platformLabel(d.platform);
+      const handle = text(d.handle);
+      return {
+        subject: `We removed the verified badge from your ${platform} handle`,
+        blocks: [
+          p(
+            `We’ve removed the verified badge from ${handle ? `@${handle}` : "your handle"} on ${platform}.`,
+          ),
+          ...quote("Why", note),
+          p(
+            `We’ve also disconnected your ${platform} account, and connecting it again won’t bring the badge back for now. If the account is yours, write to us at ${CONTACT_EMAIL} and we’ll take another look.`,
+          ),
+        ],
+        button: "Open your profile",
+      };
+    }
+    case "connected_verification_restored": {
+      const platform = platformLabel(d.platform);
+      const handle = text(d.handle);
+      return {
+        subject: `You can verify your ${platform} handle by connecting again`,
+        blocks: [
+          p(
+            `We’ve looked again at ${handle ? `@${handle}` : "your handle"} on ${platform}, and you can verify it by connecting your account.`,
+          ),
+          ...quote("Why", note),
+          p(`Connect ${platform} from your profile to get the badge back.`),
+        ],
+        button: `Connect ${platform}`,
+      };
+    }
     case "profile_restored":
       return {
         subject: "You’re back in the directory",
@@ -1097,17 +1130,19 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "Read our answer",
       };
 
-    case "social_needs_reconnect":
+    case "social_needs_reconnect": {
+      const platform = connectedPlatformLabel(d.platform);
       return {
-        subject: "Your TikTok connection needs you",
+        subject: `Your ${platform} connection needs you`,
         blocks: [
-          p("We can no longer read your TikTok account."),
+          p(`We can no longer read your ${platform} account.`),
           p(
-            "Reconnect TikTok to keep your figures up to date. Your campaigns and applications are not affected.",
+            `Reconnect ${platform} to keep your figures up to date. Your campaigns and applications are not affected.`,
           ),
         ],
-        button: "Reconnect TikTok",
+        button: `Reconnect ${platform}`,
       };
+    }
 
     // Audience checks: a gap between views and followers, never why ----------
     case "audience_flagged": {
@@ -1125,7 +1160,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           ),
           ...(figures ? [p(figures)] : []),
           p(
-            "Businesses see this next to your figures, and some campaigns are open only to creators whose views fit their audience.",
+            "Businesses that can see your figures see this note next to them. It never stops you applying to a campaign.",
           ),
           p(
             "If your views have picked up since, you can ask for a recheck from your profile.",
@@ -1158,9 +1193,6 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
             p(
               `We’ve changed the share of followers we expect recent ${platform} posts to reach, so the note about low views is gone from your profile.`,
             ),
-            p(
-              "The views requirement on some campaigns no longer stops you applying.",
-            ),
           ],
           button: "See your profile",
         };
@@ -1171,9 +1203,6 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           p(
             `Good news: the views on your recent ${platform} posts are in line with your number of followers, so the note about low views is gone from your profile.`,
           ),
-          p(
-            "The views requirement on some campaigns no longer stops you applying.",
-          ),
         ],
         button: "See your profile",
       };
@@ -1182,7 +1211,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
       const platform = platformLabel(d.platform);
       const next: Record<string, string> = {
         low_views:
-          "Businesses still see the note on your profile. You can ask for another recheck a week after your last request.",
+          "Businesses that can see your figures still see the note. You can ask for another recheck a week after your last request.",
         fits: "There’s nothing more you need to do.",
         not_enough_posts:
           "Once you’ve posted more, you can ask for another recheck from your profile.",

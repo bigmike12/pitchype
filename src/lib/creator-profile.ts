@@ -208,13 +208,22 @@ export type VerificationRequest = {
   createdAt: string;
   reviewedAt: string | null;
   followerCountSeen: number | null;
+  /** A bio code an admin checked, or the platform's own sign-in. */
+  source: "bio_code" | "connected";
   /** Why an admin rejected it, in words the creator sees. */
   rejectionReason: string | null;
 };
 
+/** What the creator reads beside a handle that signing in verified. */
+export const CONNECTED_VERIFICATION_TEXT = "Verified by connecting";
+
 export type VerificationView = {
   /** The current badge, if this handle has one. */
-  verified: { followerCount: number; verifiedAt: string } | null;
+  verified: {
+    followerCount: number;
+    verifiedAt: string;
+    source: VerificationRequest["source"];
+  } | null;
   /** Where the latest request for this handle stands. */
   step:
     | { kind: "none" }
@@ -246,7 +255,11 @@ export function verificationView(
   const badge = forHandle.find((r) => r.status === "verified");
   const verified =
     badge && badge.followerCountSeen !== null && badge.reviewedAt
-      ? { followerCount: badge.followerCountSeen, verifiedAt: badge.reviewedAt }
+      ? {
+          followerCount: badge.followerCountSeen,
+          verifiedAt: badge.reviewedAt,
+          source: badge.source,
+        }
       : null;
 
   const latest = forHandle[0];

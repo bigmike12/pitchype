@@ -295,6 +295,7 @@ export function effectiveVerification(
   return {
     ...view,
     verified: {
+      ...view.verified,
       followerCount: own.verifiedFollowerCount,
       verifiedAt: own.verifiedAt,
     },

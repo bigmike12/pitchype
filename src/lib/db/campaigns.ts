@@ -117,7 +117,7 @@ export async function getOwnCampaign(
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, status, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
+      "id, status, title, brief, guidelines, niches, states, verified_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
     )
     .eq("id", campaignId)
     .eq("business_id", businessId)
@@ -134,7 +134,6 @@ export async function getOwnCampaign(
     niches: data.niches,
     states: data.states as NigerianState[],
     verifiedOnly: data.verified_only,
-    viewsFitOnly: data.views_fit_only,
     // Both payment models have a price: per creator, or the budget per creator.
     priceKobo: data.price_kobo ?? 0,
     paymentModel: data.payment_model,
@@ -206,9 +205,6 @@ export async function saveCampaignDraft(
     states: input.states,
     content_style: nullable<string>(input.contentStyle),
     verified_only: input.verifiedOnly,
-    // Always sent: the database defaults it to false, so leaving it out
-    // would clear the switch every time a draft is saved.
-    views_fit_only: input.viewsFitOnly,
     price_kobo: input.priceKobo,
     places: input.places,
     applications_close_on: input.applicationsCloseOn,
@@ -373,7 +369,6 @@ export type CampaignListing = {
   niches: string[];
   states: NigerianState[];
   verifiedOnly: boolean;
-  viewsFitOnly: boolean;
   /** Per creator; for per-click campaigns, the budget per creator. */
   priceKobo: number | null;
   paymentModel: PaymentModel;
@@ -633,7 +628,6 @@ function toListing(value: Json): CampaignListing | null {
       (s): s is NigerianState => typeof s === "string" && isNigerianState(s),
     ),
     verifiedOnly: value.verified_only === true,
-    viewsFitOnly: value.views_fit_only === true,
     priceKobo: num(value.price_kobo),
     paymentModel: value.payment_model === "per_click" ? "per_click" : "fixed",
     cpcKobo: num(value.cpc_kobo),
@@ -694,10 +688,6 @@ function toListing(value: Json): CampaignListing | null {
         case "not_verified":
           return platform && isPlatform(platform)
             ? [{ code: "not_verified", platform }]
-            : [];
-        case "low_views":
-          return platform && isPlatform(platform)
-            ? [{ code: "low_views", platform }]
             : [];
         case "followers":
           return platform && isPlatform(platform) && min && isFollowerRange(min)

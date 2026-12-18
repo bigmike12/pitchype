@@ -514,6 +514,46 @@ test("rating emails call it a hire for businesses and a job for creators", () =>
   }
 });
 
+test("a correction email names the handle and platform, gives the reason and says how to appeal", () => {
+  const copy = describeEmail(
+    row("connected_verification_corrected", {
+      platform: "tiktok",
+      handle: "ada",
+      note: "Account belongs to someone else",
+    }),
+    "influencer",
+  )!;
+  assert.equal(
+    copy.subject,
+    "We removed the verified badge from your TikTok handle",
+  );
+  assert.equal(copy.button, "Open your profile");
+  assert.equal(copy.href, "/profile#platforms");
+  assert.match(all(copy), /@ada on TikTok/);
+  assert.match(all(copy), /Account belongs to someone else/);
+  assert.match(all(copy), /disconnected your TikTok account/);
+  assert.match(all(copy), /write to us at hello@pitchype\.com/);
+  assert.doesNotMatch(all(copy), /fake|bought|fraud/i);
+});
+
+test("a lifted correction email says they can connect again", () => {
+  const copy = describeEmail(
+    row("connected_verification_restored", {
+      platform: "youtube",
+      handle: "ada",
+      note: "It was theirs",
+    }),
+    "influencer",
+  )!;
+  assert.equal(
+    copy.subject,
+    "You can verify your YouTube handle by connecting again",
+  );
+  assert.equal(copy.button, "Connect YouTube");
+  assert.match(all(copy), /@ada on YouTube/);
+  assert.match(all(copy), /It was theirs/);
+});
+
 test("a reconnect email says what to do and that nothing else changed", () => {
   const copy = describeEmail(
     row("social_needs_reconnect", { platform: "tiktok" }),
@@ -525,4 +565,36 @@ test("a reconnect email says what to do and that nothing else changed", () => {
   assert.match(all(copy), /keep your figures up to date/);
   assert.match(all(copy), /campaigns and applications are not affected/);
   assert.doesNotMatch(all(copy), /token|error|refused|expired/i);
+});
+
+test("a reconnect email names the platform in the facts, TikTok if none", () => {
+  const youtube = describeEmail(
+    row("social_needs_reconnect", { platform: "youtube" }),
+    "influencer",
+  )!;
+  assert.equal(youtube.subject, "Your YouTube connection needs you");
+  assert.equal(youtube.button, "Reconnect YouTube");
+  assert.equal(youtube.href, "/profile#platforms");
+  assert.match(all(youtube), /We can no longer read your YouTube account\./);
+  assert.match(all(youtube), /Reconnect YouTube to keep your figures/);
+  assert.doesNotMatch(all(youtube), /TikTok/);
+  const instagram = describeEmail(
+    row("social_needs_reconnect", { platform: "instagram" }),
+    "influencer",
+  )!;
+  assert.equal(instagram.subject, "Your Instagram connection needs you");
+  assert.equal(instagram.button, "Reconnect Instagram");
+  assert.match(
+    all(instagram),
+    /We can no longer read your Instagram account\./,
+  );
+  assert.doesNotMatch(all(instagram), /TikTok/);
+  for (const facts of [{}, { platform: "myspace" }]) {
+    const copy = describeEmail(
+      row("social_needs_reconnect", facts),
+      "influencer",
+    )!;
+    assert.equal(copy.subject, "Your TikTok connection needs you");
+    assert.equal(copy.button, "Reconnect TikTok");
+  }
 });

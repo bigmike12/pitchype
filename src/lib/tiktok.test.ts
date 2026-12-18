@@ -377,6 +377,17 @@ describe("fetchAccount", () => {
     follower_count: 5400,
   };
 
+  it("treats a non-ASCII or malformed username as no username", async () => {
+    // U+212A (Kelvin sign) lower-cases to ASCII k.
+    for (const username of ["\u212Aelly", "a", "ada cooks", "x".repeat(25)]) {
+      stub(data({ user: { ...user, username } }));
+      assert.equal(
+        (await fetchAccount(ACCESS, [...TIKTOK_SCOPES])).handle,
+        null,
+      );
+    }
+  });
+
   it("asks for the handle and followers and lower-cases the handle", async () => {
     stub(data({ user }));
     const account = await fetchAccount(ACCESS, [...TIKTOK_SCOPES]);

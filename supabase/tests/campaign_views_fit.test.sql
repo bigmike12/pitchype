@@ -1,8 +1,9 @@
--- Proves the campaign requirement from 20261204100400_campaign_views_fit_only:
--- a draft stores "only creators whose views fit their audience", the switch is
--- locked once the campaign leaves draft, only an actual low_views flag on a
--- platform the campaign asks for is a problem (none and not_enough_posts
--- qualify), applying follows, and so does the count of qualifying creators.
+-- Proves what is left of the campaign requirement from
+-- 20261204100400_campaign_views_fit_only after 20261214200000: the column still
+-- stores and locks (hosted databases have it), but a low_views flag is no
+-- longer a problem: a flagged creator qualifies, can apply, and counts, with the
+-- switch on or off. The flag is information for a business, never a gate on
+-- applying (docs/app-review-audit.md §9.1).
 -- Run with: supabase test db
 begin;
 
@@ -126,8 +127,8 @@ reset role;
 -- Who qualifies ----------------------------------------------------------------------
 
 select is(public.campaign_problems('af000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000af002'),
-  '[{"code": "low_views", "platform": "tiktok"}]'::jsonb,
-  'Bayo''s low views are a problem when the campaign asks for views that fit');
+  '[]'::jsonb,
+  'Bayo''s low views are not a problem, even with the switch on');
 select is(public.campaign_problems('af000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000af003'),
   '[]'::jsonb, 'too few posts to judge still qualifies');
 select is(public.campaign_problems('af000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000af004'),
@@ -142,17 +143,16 @@ select is(
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "afafafaf-0000-0000-0000-0000000af002"}';
-select throws_ok(
-  $$ select public.apply_to_campaign('af000000-0000-0000-0000-000000000001', null, null) $$,
-  'P0001', 'not_eligible', 'Bayo cannot apply to the campaign that asks for views that fit');
+select isnt(public.apply_to_campaign('af000000-0000-0000-0000-000000000001', null, null), null,
+  'Bayo can apply to the campaign even with the switch on');
 select isnt(public.apply_to_campaign('af000000-0000-0000-0000-000000000002', null, null), null,
   'but he can apply to the one that does not');
 
 set local request.jwt.claims = '{"sub": "afafafaf-0000-0000-0000-0000000af001"}';
 select is(
   public.count_qualifying_creators('af000000-0000-0000-0000-000000000001'),
-  public.count_qualifying_creators('af000000-0000-0000-0000-000000000002') - 1,
-  'the qualifying count leaves Bayo out only when the switch is on');
+  public.count_qualifying_creators('af000000-0000-0000-0000-000000000002'),
+  'the qualifying count is the same with the switch on or off');
 
 select * from finish();
 rollback;

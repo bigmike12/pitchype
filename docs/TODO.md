@@ -1017,10 +1017,220 @@ built; design `docs/superpowers/specs/2026-11-27-audience-check-design.md`.
       recent ones) and a connected read clears a low-views flag. Before a
       platform has a cut-off, a read with fewer than 5 videos can also replace
       stored low figures.
-- [ ] Piece 3: YouTube connect, then Instagram connect (professional
-      accounts only), each its own design.
-- [ ] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
-      shown on profiles (own design).
+- [x] Piece 3, YouTube connect: built 2026-12-12 on branch `social-connect`
+      (design `docs/superpowers/specs/2026-12-12-youtube-connect-design.md`;
+      boundary `src/lib/youtube.ts`, entry in `docs/PROVIDERS.md`). **Nothing
+      has run against Google, and the new screens haven't been seen in a
+      browser.** The owner steps and open items are below.
+- [x] Instagram connect (professional accounts only): built 2026-12-13 on
+      branch `social-connect` (design
+      `docs/superpowers/specs/2026-12-13-instagram-connect-design.md`; boundary
+      `src/lib/instagram.ts`, entry in `docs/PROVIDERS.md`). **Nothing has run
+      against Meta, and the new screens haven't been seen in a browser.** The
+      owner steps and open items are in the Instagram list below.
+- [x] Admin approval can't take a connected badge (owner's decision
+      2026-12-13, migration `20261213300000`, pgTAP
+      `admin_approval_keeps_connected_badge`): approving a bio-code request for
+      a handle a connection verified refuses with `held_by_connection`
+      (admin screen words in `admin/actions.ts`). Rejecting is unchanged.
+- [x] A connected owner who is wrong can be corrected (owner's decision
+      2026-12-13, Option A; migrations `20261213300100`-`20261213300200`, pgTAP
+      `connected_correction`): an admin removes the badge with a written reason
+      (`correct_connected_verification()`), which also removes that creator's
+      connection for the platform and tells them. While it stands, they can't
+      verify that handle by connecting (`save_social_connection()` refuses
+      `connection_corrected`) or by bio code (`review_handle_verification()`
+      refuses `correction_in_force`), and the rightful owner can connect the
+      freed account. An admin lifts it with a written reason
+      (`lift_connection_correction()`). Admin screens: "Verified by connecting:
+      correct it" on a verified platform, a notice on a queue request from a
+      corrected creator, and "Corrections in force" on `/admin/verification`.
+      Not seen in a browser. Still open: there is no report flow for this, so
+      nobody tells the person who raised it; a corrected creator's earlier
+      figures (audience checks, post readings already stored) stay on record;
+      the token isn't revoked at the platform (the connection row is deleted;
+      the creator can revoke at the platform themselves); the correct form is
+      only on the paged "Verified platforms" list, so the row can be on
+      another page (the queue notice points there).
+- [x] Decided 2026-12-12 (`docs/ENGINEERING_ASSESSMENT.md` §9) and built: social
+      figures are generic (platform check, `record_post_snapshots` platform,
+      optional counts per post; migration `20261212100000`); a matching
+      connected account verifies the handle on every platform that can connect,
+      TikTok included, which no longer needs an admin-verified handle first
+      (`verify_by_connection()`, migration `20261212100100`). CLAUDE.md §5 and
+      §12 say so.
+- [ ] **You:** YouTube setup before launch. In Google Cloud, create a project,
+      enable YouTube Data API v3, and create an OAuth client of type web
+      application with the redirect URI
+      `https://<app host>/api/connect/youtube/callback`; set
+      `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` in each environment
+      (`SOCIAL_TOKEN_KEY` is shared with TikTok).
+- [ ] **You:** Google's OAuth verification. Check in the Cloud Console whether
+      `youtube.readonly` is a sensitive scope (expected, not confirmed); if so,
+      submit the verification with a demo video of the connect flow and what we
+      read, the privacy policy URL and the homepage. About 10 days is expected,
+      not promised, so start early. Then publish the app out of Testing: in
+      Testing, refresh tokens expire after about 7 days.
+- [ ] **You:** apply migrations `20261212100000` and `20261212100100` to the
+      hosted project after a dry run, together with TikTok's
+      `20261211100000` to `20261211100500`, which are still unapplied. Apply
+      them before the code deploys; the code calls
+      `save_social_connection()` with its new argument and sends a platform with
+      every post reading, so connecting and reading posts fail without them.
+- [ ] Confirm with a real channel that `snippet.customUrl` from `channels.list`
+      is the "@handle". If it isn't (a legacy custom URL with no "@"), such
+      channels fail safe: they have no handle, so connecting ends with
+      `account_mismatch`.
+- [ ] Restore the YouTube text in the privacy notice and terms when connect
+      launches, from `docs/legal/connected-accounts.md`, and check each line
+      against what the product does then.
+- [ ] Confirm with a real channel that `videos.list` with `part=fileDetails`
+      works for the owner's own videos under `youtube.readonly`. Google doesn't
+      say it does. If it doesn't, the audience read logs
+      `youtube read failed: videos fileDetails unknown` and writes nothing; the
+      fallback is a duration-only rule (over 180 seconds is long, everything
+      else left out).
+- [ ] Confirm in practice that a refused refresh returns `400 invalid_grant`
+      (Google's page doesn't print it) and that PKCE S256 is accepted on the web
+      flow (documented for installed apps). Only `invalid_grant` marks
+      `needs_reconnect`; anything else is treated as unavailable.
+- [ ] **Open owner decision:** an admin approving a bio-code request from
+      another creator for a handle that someone verified by connecting revokes
+      the connected verification (`review_handle_verification()` revokes every
+      verified row for the handle), and the admin queue
+      (`verifiedElsewhere` in `src/lib/db/verification.ts`) doesn't say the
+      holder verified by signing in. Decide whether a connected verification may
+      be moved this way, or whether the queue should say "verified by
+      connecting" first.
+- [ ] When a handle is already verified, connecting leaves a pending bio-code
+      request for it pending (it expires the request only when the connection
+      itself verifies); approving it later replaces the earlier verification.
+      Harmless, but an admin sees a request for a handle already verified.
+- [ ] Cleanups in the YouTube build: the `social-reads` job's per-platform
+      `hires` count counts a hire with no links on that platform as read; the
+      Disconnect and Update figures buttons on the two stacked cards need
+      platform-naming `aria-label`s, and the toasts don't name the platform;
+      the results footer sentence "At least means…" shows on single-creator
+      results where no "at least" is rendered; give "Google sent no refresh
+      token" its own log code (it logs as `exchange unknown`); starting a
+      connect without a handle ends in `?<platform>=failed`, which has no
+      word of its own; no test asserts that an unverified TikTok connection
+      never gets the YouTube sentence.
+- [ ] **You:** look at the new screens at 390px, which nobody has: the
+      Platforms tab with two stacked cards in every state, the
+      campaign results screen with "Not shared" and "at least", and the new
+      notices.
+
+Instagram connect, owner steps and checks (each needs a real Instagram
+professional account; none can be settled by reading docs):
+
+- [ ] **You:** Meta app setup. In Meta for Developers, create an app, add the
+      Instagram product (Instagram API with Instagram Login), register the
+      redirect URI `https://<app host>/api/connect/instagram/callback`
+      exactly, request `instagram_business_basic` and
+      `instagram_business_manage_insights`, add test accounts as app testers,
+      and set `INSTAGRAM_CLIENT_ID` and `INSTAGRAM_CLIENT_SECRET` in each
+      environment (`SOCIAL_TOKEN_KEY` is shared).
+- [ ] **You:** Meta App Review for the two permissions (a screencast of the
+      connect flow and what we read, the privacy policy URL) and Business
+      Verification. Expected, not confirmed: until both pass, only app testers
+      can connect, so allow weeks. Restore the Instagram text in the privacy
+      notice and terms when connect launches, from
+      `docs/legal/connected-accounts.md`.
+- [ ] **You:** apply migration `20261213200000_instagram_connect.sql` to the
+      hosted project after a dry run, in order after TikTok's
+      `20261211100000` to `20261211100500`, YouTube's `20261212100000` and
+      `20261212100100` and `20261213100000`, whichever of those are still
+      unapplied. Apply it before the code deploys: without it, saving an
+      Instagram connection fails the platform check.
+- [ ] Confirm every item in the "Not confirmed" list at the top of
+      `src/lib/instagram.ts` with a real professional account: Graph error
+      codes (190 for a bad token; 4, 17, 32, 613 for rate limits; permission
+      codes 10 and 200 to 299 are unconfirmed, and 10 is also what an
+      insights call for a post with too few viewers may return); what the
+      refresh call answers for a token under 24 hours old; the `/me/media`
+      field list; the `account_type` spelling (`BUSINESS`, `MEDIA_CREATOR`);
+      that there is no revoke endpoint; and whether `views` works for every
+      Reel. Fail-safe behaviour is built for each, but every one changes what
+      a creator sees.
+- [ ] Confirm `views` is returned by `/<media id>/insights` for a real Reel
+      (Meta marks it "in development"). If it isn't, every audience read ends
+      `unavailable` and writes nothing.
+- [ ] Confirm that `/me/media?limit=50` doesn't return fewer than 50 items
+      while more pages exist. The post read treats a list under 50 as
+      complete and records a miss for a link not in it; a short first page
+      would wrongly end a post's counting. Also confirm whether Meta returns
+      `/reel/` permalinks for Reels: a Reel is recognised by that, or by
+      `media_product_type` if it is ever returned, and a Reel with a `/p/`
+      permalink is missed from the audience read (an under-count, never a
+      false flag).
+- [ ] Confirm what the token exchange returns for `permissions`. When it is
+      missing the connection goes ahead as if both scopes were granted, and a
+      creator who declined `instagram_business_manage_insights` would show
+      Connected with no figures until the first read reports `missing_scope`.
+      Add a log line for the missing field (none exists yet).
+- [ ] Confirm with a personal Instagram account that sign-in ends in
+      `account_type_unsupported` and stores nothing, and with a Business and
+      a Creator account that both connect.
+- [ ] **You:** look at the Instagram card at 390px on `/profile#platforms`
+      with all three platforms configured: three stacked cards in every state
+      (not connected, connected with Update figures and Disconnect, needs
+      reconnect, unverified after changing the profile handle, with its
+      Instagram line and Reconnect link, removed handle); the longest Instagram notices
+      (unsupported account, missing permission) wrapping; a TikTok-only
+      creator seeing no Instagram card and unchanged TikTok and YouTube
+      cards; a screen reader reading "Update figures Instagram" and
+      "Disconnect Instagram"; and the campaign results screen with Instagram
+      posts ("Not shared", "at least").
+- [ ] An Instagram connection whose follower count Meta didn't share is saved
+      but verifies nothing, and the card shows it as connected with no line
+      saying why (YouTube has its own line). Add one. Also, with a removed
+      profile handle the unverified card says Reconnect but shows no button.
+- [x] Idle connections (done 2026-12-14): the daily `social-reads` job calls
+      `expire_idle_social_connections()`, which marks every connection whose
+      `refresh_expires_at` has passed as `needs_reconnect` (tokens emptied,
+      creator told once, YouTube's figures deleted). The card now reads
+      reconnect without waiting for a read.
+- [ ] A Graph per-user rate-limit code (e.g. 17) is read as `rate_limited`,
+      which stops Instagram reads for every creator for the rest of the run.
+      Confirm the codes and consider splitting a per-user limit from an
+      app-wide one.
+- [ ] A submitted link of the profile-scoped form
+      `instagram.com/<user>/reel/<code>` isn't recognised by `social-links.ts`,
+      so it is simply not read (never recorded as a miss).
+- [ ] The Instagram connection's external id is `user_id ?? id`: if Meta omits
+      `user_id` the same account would be stored under another id. Confirm
+      against a real `/me` answer.
+- [ ] A per-Reel Graph code 10 ("not enough viewers", unconfirmed) on every
+      Reel reads as `missing_scope` ("reconnect"), which reconnecting can't
+      fix. If the first live read shows this, split it out.
+- [ ] Small things from the Instagram build: media items Graph returns
+      malformed are skipped silently (no log or count); a creator with exactly
+      50 posts always reads as possibly cut short, so a deleted post keeps
+      counting; `media_type` is requested but unused; `SUPPORTED_TYPES` also
+      accepts `creator`.
+
+- [ ] Phase 0: add a currency column (default `NGN`) to the money tables as its
+      own plan with money-path tests, since `CLAUDE.md` §6 says money has one
+      and the tables don't.
+- [ ] Phase 3 gate: decide how a business is owned (an organisation with
+      members, or the current single user) before any product catalog or
+      affiliate table is added.
+- [ ] Write down why `cray-payments` was left unmerged (the branch is on the
+      remote); nothing is deleted.
+- [x] Piece 4: clicks per 1,000 followers on settled pay-per-click hires,
+      shown on profiles (own design). Built 2026-12-13.
+- [ ] Owner browser check of clicks per 1,000 followers at 390px: the
+      business creator page, an applicant card and the admin verified-platforms
+      list, each in the three states (figure, "Not enough hires yet", "Not
+      enough followers yet").
+- [ ] Apply migration `20261213100000` to hosted before this code deploys: the
+      business creator and applications pages read `creator_click_rates()`, and
+      without it they throw (as ratings would), and so does `/admin/verification`. Making the figure fail soft
+      if the function errors is an option.
+- [ ] The minimums for clicks per 1,000 followers (3 hires, 1,000 followers)
+      live in the migration and in `src/lib/click-rate.ts`; change them
+      together.
 - [ ] Browser check of the creator's recheck flow, which wasn't exercised in
       a browser: press "Request a recheck", see the open and too-soon states,
       answer it as an admin, see the bell notice, check at 390px, and check
@@ -1249,7 +1459,7 @@ works in CLAUDE.md §5 "Ratings".
 - [x] Filters apply as they are chosen; search applies after a 400ms pause. No submit
       buttons on data filters (PR #59, 2026-12-16).
 - [x] Read views from connected accounts into the results table: built for
-      TikTok (2026-12-11); YouTube and Instagram follow with piece 3 (§18).
+      TikTok (2026-12-11), YouTube (2026-12-12) and Instagram (2026-12-13; §18).
 - [ ] UGC creator campaigns and pay-per-view clipping (reference: vyro.com):
       researched, not designed. UGC is close to fixed price; clipping needs a
       pooled campaign budget, per-clip submissions and trusted view counts.
@@ -1258,3 +1468,42 @@ works in CLAUDE.md §5 "Ratings".
 
 - [x] Database migrations for Stages 1–3 pushed to the live project
       (2026-11-09), with the `profile-photos` bucket.
+
+## 19. Platform compliance (audit 2026-12-13, `docs/app-review-audit.md`)
+
+- [x] Deletion path: `purge_social_figures()`, YouTube figures deleted on
+      disconnect or lost access, tokens emptied on `needs_reconnect`, idle
+      sweep (migrations `20261214100000`-`20261214100200`, pgTAP
+      `social_data_purge.test.sql`). Runbook: `docs/social-data-deletion.md`.
+- [x] What businesses see of connected figures (audit §9.1, migration
+      `20261214200000`, pgTAP `connected_figures_sharing.test.sql`): no
+      YouTube-derived figure reaches a business; TikTok and Instagram figures
+      reach one only with the creator's sharing switch (Platforms tab, off by
+      default) and an application from them; the low-views flag no longer gates
+      applying and the campaign switch was removed; clicks per 1,000 followers
+      shows only where the verified counts are visible.
+- [ ] Tell creators who connected before 2026-12-14 about the new sharing
+      switch (it starts off, so businesses stop seeing their connected figures
+      until they turn it on). Not built: an email or a portal prompt.
+- [ ] Eligibility still reads platform-derived counts for the creator (a
+      campaign's minimum followers and "verified only", `count_qualifying_creators`),
+      and the business sees only the pass or fail. Ask Meta and TikTok whether
+      that is acceptable (Meta Platform Terms 3.a.ii).
+- [ ] `/terms` and `/for-business` no longer say a business can require views
+      to fit; counsel to read `/terms` again with the privacy text.
+- [ ] Drop `campaigns.views_fit_only` in a later migration once hosted
+      databases have no live campaign that carries it.
+- [ ] Account deletion itself (profile, user, auth) is still not built. The
+      runbook purges the social figures and connections only.
+- [ ] Restore the Connected accounts text on `/privacy` and `/terms` with a
+      Limited Use statement, specific deletion instructions (Meta needs them),
+      how to remove access at Instagram, and the retention periods counsel sets
+      (audit §9.3). Counsel to review.
+- [ ] Revoke at the platform when we delete by hand: the purge function can't
+      call TikTok or Google, so ask the creator to disconnect first (runbook).
+- [ ] Ask TikTok whether `username` needs `user.info.profile`; drop the scope if
+      `user.info.basic` is enough. Confirm the Meta insights permission name,
+      Advanced Access and Business Verification, and Google's classification of
+      `youtube.readonly` (audit §1).
+- [ ] Log YouTube quota units used per run.
+

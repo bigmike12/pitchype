@@ -81,13 +81,15 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   portfolio_sample_hidden: "always",
   cover_removed: "always",
   hub_background_removed: "always",
+  connected_verification_corrected: "always",
+  connected_verification_restored: "always",
   campaign_attachment_removed: "always",
   profile_restored: "always",
   appeal_answered: "always",
   identity_verified: "always",
   identity_failed: "always",
   identity_needs_review: "always",
-  // A views flag changes which campaigns a creator can apply to.
+  // A views note appears beside the figures a business can see.
   audience_flagged: "always",
   audience_cleared: "always",
   audience_recheck_done: "always",

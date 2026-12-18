@@ -153,10 +153,14 @@ const REFUSAL_TEXT = {
   no_such_screening: "We couldn’t find that screening.",
   screening_not_pending: "This screening has already been decided.",
   // Connected accounts
-  handle_not_verified:
-    "Connect the account whose handle we’ve verified on your profile.",
+  handle_mismatch:
+    "That account doesn’t match the handle on your profile. Check both match, then try again.",
+  handle_verified_elsewhere:
+    "We couldn’t verify that handle. Contact us if it’s yours.",
   account_connected_elsewhere:
     "That account can’t be connected here. Contact us if it’s yours.",
+  connection_corrected:
+    "We removed the verified badge from this handle, so it can’t be connected for now. Contact us if you think that’s wrong.",
   no_connection: "Connect your TikTok account first.",
   handle_changed:
     "Your TikTok handle doesn’t match the one on your profile. Check both match, then try again.",

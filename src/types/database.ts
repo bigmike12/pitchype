@@ -644,11 +644,11 @@ export type Database = {
           checkpoint_interval_days: number | null
           checkpoints_enabled: boolean
           closed_at: string | null
+          content_style: string | null
           cpc_kobo: number | null
           created_at: string
           deliver_by: string
           destination_url: string | null
-          content_style: string | null
           ends_on: string | null
           final_requirements: string[]
           guidelines: string | null
@@ -682,11 +682,11 @@ export type Database = {
           checkpoint_interval_days?: number | null
           checkpoints_enabled?: boolean
           closed_at?: string | null
+          content_style?: string | null
           cpc_kobo?: number | null
           created_at?: string
           deliver_by: string
           destination_url?: string | null
-          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -720,11 +720,11 @@ export type Database = {
           checkpoint_interval_days?: number | null
           checkpoints_enabled?: boolean
           closed_at?: string | null
+          content_style?: string | null
           cpc_kobo?: number | null
           created_at?: string
           deliver_by?: string
           destination_url?: string | null
-          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -2615,24 +2615,6 @@ export type Database = {
           },
         ]
       }
-      payment_events: {
-        Row: {
-          event_key: string
-          payload: Json
-          received_at: string
-        }
-        Insert: {
-          event_key: string
-          payload: Json
-          received_at?: string
-        }
-        Update: {
-          event_key?: string
-          payload?: Json
-          received_at?: string
-        }
-        Relationships: []
-      }
       payment_batches: {
         Row: {
           business_id: string
@@ -2663,6 +2645,32 @@ export type Database = {
           reference?: string
           status?: string
           updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_batches_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_events: {
+        Row: {
+          event_key: string
+          payload: Json
+          received_at: string
+        }
+        Insert: {
+          event_key: string
+          payload: Json
+          received_at?: string
+        }
+        Update: {
+          event_key?: string
+          payload?: Json
+          received_at?: string
         }
         Relationships: []
       }
@@ -2716,6 +2724,13 @@ export type Database = {
           wallet_part_kobo?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "payments_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "payment_batches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payments_engagement_id_fkey"
             columns: ["engagement_id"]
@@ -3441,6 +3456,7 @@ export type Database = {
           refresh_expires_at: string
           refresh_token_enc: string
           scopes: string[]
+          sharing_consent_at: string | null
           status: string
           updated_at: string
           user_id: string
@@ -3457,6 +3473,7 @@ export type Database = {
           refresh_expires_at: string
           refresh_token_enc: string
           scopes?: string[]
+          sharing_consent_at?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -3473,6 +3490,7 @@ export type Database = {
           refresh_expires_at?: string
           refresh_token_enc?: string
           scopes?: string[]
+          sharing_consent_at?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -3697,6 +3715,12 @@ export type Database = {
       verification_requests: {
         Row: {
           code: string
+          corrected_at: string | null
+          corrected_by: string | null
+          correction_lift_reason: string | null
+          correction_lifted_at: string | null
+          correction_lifted_by: string | null
+          correction_reason: string | null
           created_at: string
           expires_at: string
           follower_count_seen: number | null
@@ -3706,12 +3730,19 @@ export type Database = {
           rejection_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
+          source: string
           status: Database["public"]["Enums"]["verification_status"]
           submitted_at: string | null
           user_id: string
         }
         Insert: {
           code: string
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_lift_reason?: string | null
+          correction_lifted_at?: string | null
+          correction_lifted_by?: string | null
+          correction_reason?: string | null
           created_at?: string
           expires_at: string
           follower_count_seen?: number | null
@@ -3721,12 +3752,19 @@ export type Database = {
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          source?: string
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
           user_id: string
         }
         Update: {
           code?: string
+          corrected_at?: string | null
+          corrected_by?: string | null
+          correction_lift_reason?: string | null
+          correction_lifted_at?: string | null
+          correction_lifted_by?: string | null
+          correction_reason?: string | null
           created_at?: string
           expires_at?: string
           follower_count_seen?: number | null
@@ -3736,11 +3774,26 @@ export type Database = {
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          source?: string
           status?: Database["public"]["Enums"]["verification_status"]
           submitted_at?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "verification_requests_corrected_by_fkey"
+            columns: ["corrected_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verification_requests_correction_lifted_by_fkey"
+            columns: ["correction_lifted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "verification_requests_reviewed_by_fkey"
             columns: ["reviewed_by"]
@@ -3793,6 +3846,7 @@ export type Database = {
       creator_audience: {
         Row: {
           check_id: string | null
+          check_source: string | null
           checked_at: string | null
           follower_count: number | null
           handle: string | null
@@ -3820,6 +3874,44 @@ export type Database = {
         ]
       }
       creator_platform_status: {
+        Row: {
+          audience_checked_at: string | null
+          audience_follower_count: number | null
+          audience_from_connection: boolean | null
+          audience_post_count: number | null
+          audience_state: string | null
+          effective_range: Database["public"]["Enums"]["follower_range"] | null
+          figures_from_connection: boolean | null
+          followers_updated_at: string | null
+          handle: string | null
+          median_views: number | null
+          platform: Database["public"]["Enums"]["social_platform"] | null
+          self_reported_range:
+            | Database["public"]["Enums"]["follower_range"]
+            | null
+          user_id: string | null
+          verified: boolean | null
+          verified_at: string | null
+          verified_follower_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "influencer_platforms_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "influencer_profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "influencer_platforms_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_creators"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      creator_platform_status_shown: {
         Row: {
           audience_checked_at: string | null
           audience_follower_count: number | null
@@ -3961,10 +4053,6 @@ export type Database = {
       }
     }
     Functions: {
-      batch_payment_summary: {
-        Args: { batch_reference: string }
-        Returns: Json
-      }
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
@@ -3991,10 +4079,6 @@ export type Database = {
           early_release_blocked: boolean
           handle: string
         }[]
-      }
-      admin_ledger_corrections: {
-        Args: { page_limit: number; page_offset: number }
-        Returns: Json
       }
       admin_engagement_trail: { Args: { engagement: string }; Returns: Json }
       admin_feedback_requests: {
@@ -4033,6 +4117,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_ledger_corrections: {
+        Args: { page_limit: number; page_offset: number }
+        Returns: Json
+      }
       admin_list_hypes: {
         Args: {
           creator: string
@@ -4057,6 +4145,13 @@ export type Database = {
       answer_appeal: {
         Args: { answer: string; appeal: string; decline: boolean }
         Returns: undefined
+      }
+      api_figures_visible: {
+        Args: {
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
+        Returns: boolean
       }
       apply_to_campaign: {
         Args: { campaign: string; note: string; proposed_price_kobo: number }
@@ -4089,6 +4184,10 @@ export type Database = {
         Returns: string
       }
       audit_name: { Args: { person: string }; Returns: string }
+      batch_payment_summary: {
+        Args: { batch_reference: string }
+        Returns: Json
+      }
       block_user: { Args: { other: string }; Returns: undefined }
       business_cac_facts: { Args: { person: string }; Returns: Json }
       call_send_emails_route: { Args: never; Returns: undefined }
@@ -4111,8 +4210,7 @@ export type Database = {
       }
       campaign_click_results: { Args: { campaign: string }; Returns: Json }
       campaign_click_summary: { Args: { campaign: string }; Returns: Json }
-      fixed_price_clicks: { Args: { campaign: string }; Returns: Json }
-      fixed_price_own_link: { Args: { engagement: string }; Returns: Json }
+      campaign_is_finished: { Args: { campaign: string }; Returns: boolean }
       campaign_problems: {
         Args: { campaign: string; creator: string }
         Returns: Json
@@ -4168,11 +4266,16 @@ export type Database = {
         Args: { at: string; deliver_by: string }
         Returns: boolean
       }
+      complete_finished_campaigns: { Args: never; Returns: number }
       consume_rate_limit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
         Returns: boolean
       }
       contact_detail_kind: { Args: { body: string }; Returns: string }
+      correct_connected_verification: {
+        Args: { reason: string; request_id: string }
+        Returns: undefined
+      }
       count_qualifying_creators: { Args: { campaign: string }; Returns: number }
       create_app_user: {
         Args: { requested_role: Database["public"]["Enums"]["user_role"] }
@@ -4181,6 +4284,16 @@ export type Database = {
       create_hire_checkpoints: {
         Args: { campaign: string; engagement: string; started: string }
         Returns: undefined
+      }
+      creator_click_rates: {
+        Args: { creators: string[] }
+        Returns: {
+          clicks: number
+          followers: number
+          hires: number
+          rate_tenths: number
+          user_id: string
+        }[]
       }
       creator_completed_jobs: { Args: { creator: string }; Returns: number }
       creator_media_keys: {
@@ -4321,6 +4434,7 @@ export type Database = {
         Args: { e: Database["public"]["Tables"]["engagements"]["Row"] }
         Returns: boolean
       }
+      expire_idle_social_connections: { Args: never; Returns: number }
       expire_unpaid_engagements: {
         Args: { campaign?: string }
         Returns: number
@@ -4356,6 +4470,8 @@ export type Database = {
         }
         Returns: string
       }
+      fixed_price_clicks: { Args: { campaign: string }; Returns: Json }
+      fixed_price_own_link: { Args: { engagement: string }; Returns: Json }
       follower_range_for: {
         Args: { follower_count: number }
         Returns: Database["public"]["Enums"]["follower_range"]
@@ -4528,10 +4644,13 @@ export type Database = {
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
       lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
-      complete_finished_campaigns: { Args: never; Returns: number }
       lapse_rate_requests: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
+      lift_connection_correction: {
+        Args: { reason: string; request_id: string }
+        Returns: undefined
+      }
       lift_suspension: {
         Args: { person: string; reason: string }
         Returns: undefined
@@ -4570,6 +4689,19 @@ export type Database = {
           stars: number
         }[]
       }
+      list_connection_corrections: {
+        Args: never
+        Returns: {
+          corrected_at: string
+          display_name: string
+          handle: string
+          platform: Database["public"]["Enums"]["social_platform"]
+          reason: string
+          request_id: string
+          slug: string
+          user_id: string
+        }[]
+      }
       list_creator_ratings: {
         Args: { creator: string }
         Returns: {
@@ -4604,6 +4736,7 @@ export type Database = {
       }
       list_open_campaigns: {
         Args: {
+          content_style_filter?: string
           niche_slug?: string
           on_platform?: Database["public"]["Enums"]["social_platform"]
           page_offset?: number
@@ -4651,6 +4784,8 @@ export type Database = {
           state: string
           total_count: number
           user_id: string
+          verification_id: string
+          verification_source: string
           verified_follower_count: number
         }[]
       }
@@ -4815,11 +4950,15 @@ export type Database = {
           last_read_at: string
           platform: Database["public"]["Enums"]["social_platform"]
           scopes: string[]
+          sharing: boolean
           status: string
         }[]
       }
       pay_creator_debt: { Args: never; Returns: Json }
-      prune_notifications: { Args: never; Returns: number }
+      pay_from_wallet: {
+        Args: { engagement: string; fee_notice_seen: boolean }
+        Returns: undefined
+      }
       pay_out_business_wallet: {
         Args: {
           amount_kobo: number
@@ -4828,10 +4967,6 @@ export type Database = {
           reference: string
         }
         Returns: string
-      }
-      pay_from_wallet: {
-        Args: { engagement: string; fee_notice_seen: boolean }
-        Returns: undefined
       }
       payment_in_flight: { Args: { engagement: string }; Returns: boolean }
       paystack_charge: {
@@ -4860,7 +4995,24 @@ export type Database = {
         }
         Returns: boolean
       }
+      prune_notifications: { Args: never; Returns: number }
       public_rate_card: { Args: { h: string }; Returns: Json }
+      purge_social_figures: {
+        Args: {
+          actor: string
+          creator: string
+          only_platform: Database["public"]["Enums"]["social_platform"]
+          reason: string
+        }
+        Returns: {
+          checks_deleted: number
+          figures_deleted: number
+        }[]
+      }
+      raise_admin_alert: {
+        Args: { detail: string; kind: string; reference: string }
+        Returns: boolean
+      }
       rate_hire: {
         Args: { comment?: string; engagement: string; stars: number }
         Returns: string
@@ -4877,10 +5029,6 @@ export type Database = {
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
-      }
-      raise_admin_alert: {
-        Args: { detail: string; kind: string; reference: string }
-        Returns: boolean
       }
       reconciliation_figures: {
         Args: { paystack_balance_kobo: number; totals: Json }
@@ -4903,10 +5051,6 @@ export type Database = {
           paystack_fee_kobo: number
           reference: string
         }
-        Returns: Json
-      }
-      start_batch_payment: {
-        Args: { engagements: string[]; fee_notice_seen: boolean }
         Returns: Json
       }
       record_card_payment: {
@@ -5102,15 +5246,6 @@ export type Database = {
         Args: { report_id: string }
         Returns: undefined
       }
-      reverse_paid_payout: {
-        Args: {
-          payout: string
-          reason: string
-          reference: string
-          returned_kobo: number
-        }
-        Returns: string
-      }
       reverse_hype: {
         Args: {
           chargeback_fee_kobo: number
@@ -5119,6 +5254,15 @@ export type Database = {
           refunded_kobo: number
         }
         Returns: Json
+      }
+      reverse_paid_payout: {
+        Args: {
+          payout: string
+          reason: string
+          reference: string
+          returned_kobo: number
+        }
+        Returns: string
       }
       review_handle_verification: {
         Args: {
@@ -5210,6 +5354,7 @@ export type Database = {
         Args: {
           access_enc: string
           access_expires: string
+          account_followers: number
           account_handle: string
           account_id: string
           creator: string
@@ -5300,6 +5445,14 @@ export type Database = {
         Args: { required: boolean }
         Returns: boolean
       }
+      set_social_sharing: {
+        Args: {
+          allow: boolean
+          creator: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
+        Returns: boolean
+      }
       settle_click_hire: {
         Args: { actor: string; engagement: string; reason: string }
         Returns: boolean
@@ -5342,6 +5495,10 @@ export type Database = {
       slug_redirect_target: { Args: { old: string }; Returns: string }
       standing_problem: { Args: { person: string }; Returns: string }
       standing_review: { Args: never; Returns: Json }
+      start_batch_payment: {
+        Args: { engagements: string[]; fee_notice_seen: boolean }
+        Returns: Json
+      }
       start_conversation: {
         Args: { application?: string; creator: string }
         Returns: string
@@ -5460,6 +5617,15 @@ export type Database = {
       valid_metrics: { Args: { m: Json }; Returns: boolean }
       valid_metrics_entry: { Args: { entry: Json }; Returns: boolean }
       valid_proposed_price: { Args: { price: number }; Returns: boolean }
+      verify_by_connection: {
+        Args: {
+          creator: string
+          followers: number
+          handle: string
+          on_platform: Database["public"]["Enums"]["social_platform"]
+        }
+        Returns: undefined
+      }
       viewer_sees_creator_details: { Args: never; Returns: boolean }
       void_strike: {
         Args: { reason: string; strike: string }
@@ -5580,10 +5746,13 @@ export type Database = {
         | "appeal_declined"
         | "portfolio_sample_hidden"
         | "cover_removed"
-        | "rating_hidden"
-        | "rating_unhidden"
         | "campaign_attachment_removed"
         | "hub_background_removed"
+        | "rating_hidden"
+        | "rating_unhidden"
+        | "connected_verification_corrected"
+        | "connected_verification_restored"
+        | "social_data_purged"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -5609,8 +5778,6 @@ export type Database = {
         | "payout_paid"
         | "payout_failed"
         | "payout_rejected"
-        | "payout_reversed"
-        | "wallet_paid_out"
         | "payment_stranded"
         | "work_submitted"
         | "submission_denied"
@@ -5634,13 +5801,6 @@ export type Database = {
         | "portfolio_sample_hidden"
         | "cover_removed"
         | "feedback_shipped"
-        | "audience_flagged"
-        | "audience_cleared"
-        | "audience_recheck_done"
-        | "rating_requested"
-        | "rating_revealed"
-        | "rating_reply"
-        | "rating_hidden"
         | "campaign_attachment_removed"
         | "hype_received"
         | "hype_reversed"
@@ -5650,7 +5810,18 @@ export type Database = {
         | "rate_request_declined"
         | "rate_request_lapsed"
         | "hub_background_removed"
+        | "audience_flagged"
+        | "audience_cleared"
+        | "audience_recheck_done"
+        | "rating_requested"
+        | "rating_revealed"
+        | "rating_reply"
+        | "rating_hidden"
+        | "payout_reversed"
+        | "wallet_paid_out"
         | "social_needs_reconnect"
+        | "connected_verification_corrected"
+        | "connected_verification_restored"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -5868,10 +6039,13 @@ export const Constants = {
         "appeal_declined",
         "portfolio_sample_hidden",
         "cover_removed",
-        "rating_hidden",
-        "rating_unhidden",
         "campaign_attachment_removed",
         "hub_background_removed",
+        "rating_hidden",
+        "rating_unhidden",
+        "connected_verification_corrected",
+        "connected_verification_restored",
+        "social_data_purged",
       ],
       notification_kind: [
         "application_received",
@@ -5898,8 +6072,6 @@ export const Constants = {
         "payout_paid",
         "payout_failed",
         "payout_rejected",
-        "payout_reversed",
-        "wallet_paid_out",
         "payment_stranded",
         "work_submitted",
         "submission_denied",
@@ -5923,13 +6095,6 @@ export const Constants = {
         "portfolio_sample_hidden",
         "cover_removed",
         "feedback_shipped",
-        "audience_flagged",
-        "audience_cleared",
-        "audience_recheck_done",
-        "rating_requested",
-        "rating_revealed",
-        "rating_reply",
-        "rating_hidden",
         "campaign_attachment_removed",
         "hype_received",
         "hype_reversed",
@@ -5939,7 +6104,18 @@ export const Constants = {
         "rate_request_declined",
         "rate_request_lapsed",
         "hub_background_removed",
+        "audience_flagged",
+        "audience_cleared",
+        "audience_recheck_done",
+        "rating_requested",
+        "rating_revealed",
+        "rating_reply",
+        "rating_hidden",
+        "payout_reversed",
+        "wallet_paid_out",
         "social_needs_reconnect",
+        "connected_verification_corrected",
+        "connected_verification_restored",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [

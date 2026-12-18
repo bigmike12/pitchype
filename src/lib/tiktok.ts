@@ -312,17 +312,21 @@ export async function fetchAccount(
   const user = asObject(data.user);
   const openId = user?.open_id;
   if (typeof openId !== "string" || openId === "") fail("unknown", status);
+  // ASCII only, so letters that lower-case into ASCII (U+212A) can't pass as
+  // a handle that isn't theirs.
   const username = user?.username;
   const followers = user?.follower_count;
   return {
     openId,
     handle:
-      profile && typeof username === "string" && username !== ""
+      profile && typeof username === "string" && TIKTOK_USERNAME.test(username)
         ? username.toLowerCase()
         : null,
     followerCount: stats && isCount(followers) ? followers : null,
   };
 }
+
+const TIKTOK_USERNAME = /^[A-Za-z0-9._]{2,24}$/;
 
 export type TikTokVideo = {
   id: string;
