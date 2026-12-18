@@ -70,7 +70,7 @@ function SampleFields({
         type="url"
         inputMode="url"
         placeholder="https://"
-        hint="Only businesses see this link: a post’s address shows your account."
+        hint="Only businesses see this link, unless you switch post links on for your page (My page → Work): a post’s address shows your account."
         defaultValue={values.postUrl}
         error={state.errors?.postUrl}
       />

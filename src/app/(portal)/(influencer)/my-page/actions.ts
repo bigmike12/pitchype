@@ -26,6 +26,8 @@ import {
   checkHubColours,
   checkHubLink,
   checkSections,
+  checkWorkTitle,
+  HUB_WORK_TITLE_MESSAGE,
   checkSocialUrl,
   HUB_ACCENTS,
   HUB_COLOUR_MESSAGES,
@@ -67,6 +69,10 @@ export type HubSaveInput = {
     buttonText: string;
   } | null;
   sections: string[];
+  /** The owner's name for the Work section; blank keeps "Work". */
+  workTitle: string;
+  /** Visitors may open each sample's original post from the Hub. */
+  workLinks: boolean;
   links: { id?: string; title: string; url: string; featured: boolean }[];
   platformsOnHub: Record<string, boolean>;
   socialLinks: Record<string, string>;
@@ -103,6 +109,10 @@ export async function saveHubAction(
       return { ok: false, message, colourError: message };
     }
     colours = checked.value;
+  }
+  const workTitle = checkWorkTitle(String(input.workTitle ?? ""));
+  if (!workTitle.ok) {
+    return { ok: false, message: HUB_WORK_TITLE_MESSAGE };
   }
   if (input.published && !hub.handle) {
     return {
@@ -183,6 +193,8 @@ export async function saveHubAction(
       accent,
       colours,
       sections,
+      workTitle: workTitle.value,
+      workLinks: input.workLinks === true,
       hypeEnabled: sections.includes("hype"),
       links,
       platformsOnHub,

@@ -23,6 +23,7 @@ import {
   hubBackgroundUrl,
   linkThumbnailUrl,
   profilePhotoUrl,
+  sampleUrl,
 } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -77,6 +78,15 @@ type HubPageRow = {
     thumbnailVersion?: number | null;
   }[];
   rateCard?: HubPageData["rateCard"];
+  workTitle?: string | null;
+  workSamples?: {
+    id: string;
+    imageVersion: number;
+    caption: string | null;
+    platform: Platform | null;
+    /** Null unless the creator switched post links on. */
+    postUrl?: string | null;
+  }[];
   hypeEnabled: boolean;
   marketplacePublished: boolean;
   allowIndexing: boolean;
@@ -113,6 +123,15 @@ function toHubPageData(
     })),
     // A page cached before the card existed has no field: an empty card.
     rateCard: row.rateCard ?? [],
+    workTitle: row.workTitle ?? null,
+    // A page cached before the section existed has no field: no samples.
+    workSamples: (row.workSamples ?? []).map((sample) => ({
+      id: sample.id,
+      imageUrl: sampleUrl(row.photo.mediaKey, sample.id, sample.imageVersion),
+      caption: sample.caption,
+      platform: sample.platform,
+      postUrl: sample.postUrl ?? null,
+    })),
     hypeEnabled: row.hypeEnabled,
     marketplacePublished: row.marketplacePublished,
     allowIndexing: row.allowIndexing,
@@ -203,18 +222,21 @@ export type MyHub = {
   links: HubPageData["links"];
   /** The creator's switched-on lines, for the editor's preview. */
   rateCard: HubPageData["rateCard"];
+  workSamples: HubPageData["workSamples"];
+  workTitle: string | null;
+  workLinks: boolean;
   platforms: MyHubPlatform[];
   socialLinks: { platform: HubSocialPlatform; url: string }[];
 };
 
 export async function getMyHub(userId: string): Promise<MyHub | null> {
   const supabase = await createSessionClient();
-  const [profile, links, platforms, socials, rateLines, thumbnails] =
+  const [profile, links, platforms, socials, rateLines, thumbnails, samples] =
     await Promise.all([
       supabase
         .from("influencer_profiles")
         .select(
-          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, hub_background_version, published, hub_published, hub_theme, hub_accent, hub_colour_background, hub_colour_text, hub_colour_button, hub_colour_button_text, hub_sections, hype_enabled, allow_indexing, hidden_reason, updated_at",
+          "slug, handle_change_available, display_name, bio, media_key, photo_version, cover_version, hub_background_version, published, hub_published, hub_theme, hub_accent, hub_colour_background, hub_colour_text, hub_colour_button, hub_colour_button_text, hub_sections, hub_work_title, hub_work_links, hype_enabled, allow_indexing, hidden_reason, updated_at",
         )
         .eq("user_id", userId)
         .maybeSingle(),
@@ -240,6 +262,15 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
         .order("position"),
       // Row level security keeps this to the creator's own links.
       supabase.from("hub_link_thumbnails").select("link_id, url, version"),
+      // The samples the public page would show (hidden ones and ones still
+      // without a picture are left out), for the preview.
+      supabase
+        .from("portfolio_samples")
+        .select("id, image_version, caption, platform, post_url")
+        .eq("user_id", userId)
+        .is("hidden_at", null)
+        .not("image_version", "is", null)
+        .order("position"),
     ]);
   for (const result of [
     profile,
@@ -248,6 +279,7 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
     socials,
     rateLines,
     thumbnails,
+    samples,
   ]) {
     if (result.error) {
       throw new Error(`hub editor lookup failed (${result.error.code})`);
@@ -317,6 +349,27 @@ export async function getMyHub(userId: string): Promise<MyHub | null> {
           ]
         : [],
     ),
+    workTitle: row.hub_work_title,
+    workLinks: row.hub_work_links,
+    workSamples: (samples.data ?? []).flatMap((sample) =>
+      sample.image_version === null
+        ? []
+        : [
+            {
+              id: sample.id,
+              imageUrl: sampleUrl(
+                row.media_key,
+                sample.id,
+                sample.image_version,
+              ),
+              caption: sample.caption,
+              platform: sample.platform,
+              // The owner's own, for the preview: the editor shows it only
+              // while the switch is on, as the public page does.
+              postUrl: sample.post_url,
+            },
+          ],
+    ),
     platforms: platformRows.map((p) => ({
       platform: p.platform,
       handle: p.handle,
@@ -336,6 +389,10 @@ export type HubSettings = {
   accent: HubAccent;
   colours: HubColours | null;
   sections: HubSection[];
+  /** The owner's name for the Work section; null keeps "Work". */
+  workTitle: string | null;
+  /** Visitors may open each sample's original post from the Hub. */
+  workLinks: boolean;
   hypeEnabled: boolean;
 };
 
@@ -390,6 +447,8 @@ export async function saveMyHub(userId: string, input: HubSave): Promise<void> {
       hub_colour_button: input.colours?.button ?? null,
       hub_colour_button_text: input.colours?.buttonText ?? null,
       hub_sections: input.sections,
+      hub_work_title: input.workTitle,
+      hub_work_links: input.workLinks,
       hype_enabled: input.hypeEnabled,
     })
     .eq("user_id", userId);

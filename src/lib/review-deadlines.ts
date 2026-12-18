@@ -57,6 +57,7 @@ export type ReviewDeadlineDeps = {
   lapseRateRequests: () => Promise<number>;
   runRatingReveals: () => Promise<number>;
   completeFinishedCampaigns: () => Promise<number>;
+  pruneNotifications: () => Promise<number>;
   deleteOrphanProofFiles: () => Promise<string[]>;
   deleteProofObjects: (paths: string[]) => Promise<void>;
   deleteOrphanCampaignFiles: () => Promise<string[]>;
@@ -77,6 +78,8 @@ export type ReviewDeadlinesResult = {
   ratingReveals: number | null;
   /** Open campaigns marked completed this run; null when the step failed. */
   campaignsCompleted: number | null;
+  /** Old notifications deleted this run; null when the step failed. */
+  notificationsPruned: number | null;
   orphans: number | null;
   /** Orphan files that couldn't be deleted from storage this run. */
   proofObjectsFailed: number;
@@ -93,6 +96,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
   const rateCard = await import("./db/rate-card.ts");
   const ratings = await import("./db/ratings.ts");
   const campaigns = await import("./db/campaigns.ts");
+  const notifications = await import("./db/notifications.ts");
   const campaignFiles = await import("./db/campaign-files.ts");
   const storage = await import("./storage.ts");
   return {
@@ -102,6 +106,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
     lapseRateRequests: rateCard.lapseRateRequests,
     runRatingReveals: ratings.runRatingReveals,
     completeFinishedCampaigns: campaigns.completeFinishedCampaigns,
+    pruneNotifications: notifications.pruneNotifications,
     deleteOrphanProofFiles: submissions.deleteOrphanProofFiles,
     deleteProofObjects: storage.deleteProofObjects,
     deleteOrphanCampaignFiles: campaignFiles.deleteOrphanCampaignFiles,
@@ -134,6 +139,7 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.rateRequestsLapsed === null ||
     result.ratingReveals === null ||
     result.campaignsCompleted === null ||
+    result.notificationsPruned === null ||
     result.orphans === null ||
     result.proofObjectsFailed > 0 ||
     result.campaignOrphans === null ||
@@ -180,6 +186,11 @@ export async function runReviewDeadlines(
     "complete finished campaigns failed",
     d.completeFinishedCampaigns,
   );
+  // Housekeeping on notification rows only; it touches no money or status.
+  const notificationsPruned = await attempt(
+    "prune notifications failed",
+    d.pruneNotifications,
+  );
   const orphanPaths = await attempt(
     "orphan proof files failed",
     d.deleteOrphanProofFiles,
@@ -216,6 +227,7 @@ export async function runReviewDeadlines(
     rateRequestsLapsed,
     ratingReveals,
     campaignsCompleted,
+    notificationsPruned,
     orphans: orphanPaths ? orphanPaths.length : null,
     proofObjectsFailed,
     campaignOrphans: campaignPaths ? campaignPaths.length : null,

@@ -4,6 +4,7 @@
 
 import type { DeliverableKind } from "@/lib/campaign";
 import type { Platform } from "@/lib/creator-profile";
+import type { PortfolioSample } from "@/lib/db/creators";
 import type {
   HubAccent,
   HubColours,
@@ -55,6 +56,10 @@ export type HubPageData = {
   links: HubLinkData[];
   /** Active rate card lines; empty unless the creator is listed on the marketplace. */
   rateCard: RateLineData[];
+  /** Visible work samples, in order; empty unless the creator is listed. Never post links. */
+  workSamples: PortfolioSample[];
+  /** The owner's name for the Work section; null shows "Work". */
+  workTitle: string | null;
   hypeEnabled: boolean;
   marketplacePublished: boolean;
   allowIndexing: boolean;

@@ -6,7 +6,7 @@
 // tabs. One Save sends everything; the server checks it all again.
 
 import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 
 import { HubPage } from "@/components/hub/hub-page";
 import type { HubPageData, HubSocial } from "@/components/hub/types";
@@ -25,6 +25,7 @@ import {
   MIN_COLOUR_CONTRAST,
   readableTextOn,
   HUB_SECTION_LABELS,
+  HUB_WORK_TITLE_MAX,
   HUB_SECTIONS,
   HUB_SOCIAL_LABELS,
   HUB_SOCIAL_PLATFORMS,
@@ -166,7 +167,14 @@ function themeColours(theme: HubThemeName, accent: HubAccent): HubColours {
 
 let newKey = 0;
 
-export function HubEditor({ hub }: { hub: MyHub }) {
+export function HubEditor({
+  hub,
+  samples,
+}: {
+  hub: MyHub;
+  /** The work samples manager, drawn on the server (it saves on its own). */
+  samples: ReactNode;
+}) {
   const [published, setPublished] = useState(hub.published);
   const [theme, setTheme] = useState<HubThemeName>(hub.theme);
   const [accent, setAccent] = useState<HubAccent>(hub.accent);
@@ -181,6 +189,8 @@ export function HubEditor({ hub }: { hub: MyHub }) {
   const [sections, setSections] = useState<SectionRow[]>(() =>
     initialSections(hub.sections),
   );
+  const [workTitle, setWorkTitle] = useState(hub.workTitle ?? "");
+  const [workLinks, setWorkLinks] = useState(hub.workLinks);
   const [links, setLinks] = useState<EditableLink[]>(() =>
     hub.links.map((link) => ({ ...link, key: link.id })),
   );
@@ -235,6 +245,12 @@ export function HubEditor({ hub }: { hub: MyHub }) {
           )?.thumbnailUrl ?? null,
       })),
     rateCard: hub.rateCard,
+    // Links show in the preview as soon as the box is ticked.
+    workSamples: hub.workSamples.map((sample) => ({
+      ...sample,
+      postUrl: workLinks ? sample.postUrl : null,
+    })),
+    workTitle: workTitle.trim() || null,
     hypeEnabled: enabledSections.includes("hype"),
     marketplacePublished: hub.marketplacePublished,
     allowIndexing: hub.allowIndexing,
@@ -252,6 +268,8 @@ export function HubEditor({ hub }: { hub: MyHub }) {
           accent,
           colours: ownColours ? colours : null,
           sections: enabledSections,
+          workTitle,
+          workLinks,
           links: links.map(({ id, title, url, featured }) => ({
             ...(id ? { id } : {}),
             title,
@@ -722,6 +740,51 @@ export function HubEditor({ hub }: { hub: MyHub }) {
               <Plus aria-hidden="true" />
               Add a link
             </Button>
+          </SectionCard>
+
+          <SectionCard title="Work" id="hub-work" padded>
+            <p className="text-sm text-muted">
+              The pictures of your work that fans see on your page, and what
+              they’re called. The same pictures show on your Pitchype profile.
+              {!sections.some((row) => row.section === "work" && row.on) &&
+                " Switch Work on under Sections to show them on your page."}
+            </p>
+            <div className="mt-4">
+              <TextField
+                id="work-title"
+                name="work-title"
+                label="Name of this section"
+                hint="For example “Music videos” or “Shop”. Leave it empty to use “Work”. Saved with Save."
+                maxLength={HUB_WORK_TITLE_MAX}
+                value={workTitle}
+                onChange={(event) => setWorkTitle(event.target.value)}
+              />
+            </div>
+            <label className="mt-4 flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={workLinks}
+                onChange={(event) => setWorkLinks(event.target.checked)}
+                className="mt-1 size-5 accent-brand-violet"
+              />
+              <span>
+                <span className="font-semibold text-ink">
+                  Let visitors open the original post
+                </span>
+                <span className="block text-sm text-muted">
+                  Adds a “See the original post” link under each picture that
+                  has a post link. A post’s address shows your account, so this
+                  is off unless you switch it on. Saved with Save.
+                </span>
+              </span>
+            </label>
+            <div className="mt-6 border-t border-hairline pt-6">
+              <p className="mb-4 text-sm text-muted">
+                Pictures, captions and order save the moment you change them,
+                without the Save button.
+              </p>
+              {samples}
+            </div>
           </SectionCard>
 
           <SectionCard title="Socials" id="hub-socials" padded>

@@ -20,13 +20,17 @@ import { PlatformIcon } from "./platform-icon";
  * picture whole in a dialog, with Previous and Next (and the arrow keys).
  * Captions are the creator's own words. The link to the original post exists
  * only when the database sent one, which it does for businesses and admins.
+ * `scroll` lays the tiles in one row that scrolls sideways and snaps (the
+ * Hub's narrow column); the default is the grid.
  */
 export function PortfolioGallery({
   samples,
   creatorName,
+  scroll = false,
 }: {
   samples: PortfolioSample[];
   creatorName: string;
+  scroll?: boolean;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const current = open === null ? null : samples[open];
@@ -41,9 +45,18 @@ export function PortfolioGallery({
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <ul
+        className={
+          scroll
+            ? "-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2"
+            : "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+        }
+      >
         {samples.map((sample, index) => (
-          <li key={sample.id}>
+          <li
+            key={sample.id}
+            className={scroll ? "w-[44%] min-w-36 shrink-0 snap-start" : ""}
+          >
             <figure>
               <button
                 type="button"

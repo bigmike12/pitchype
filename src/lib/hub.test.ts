@@ -11,6 +11,7 @@ import {
   HUB_ACCENTS,
   HUB_SECTION_LABELS,
   HUB_SECTIONS,
+  checkWorkTitle,
   HUB_THEMES,
   linkIcon,
 } from "./hub.ts";
@@ -98,7 +99,9 @@ test("sections are a distinct list of known sections", () => {
   assert.equal(checkSections(["links", "links"]), null);
   assert.equal(checkSections(["links", "shop"]), null);
   assert.deepEqual(checkSections([]), []);
-  assert.equal(HUB_SECTIONS.length, 6);
+  assert.equal(HUB_SECTIONS.length, 7);
+  assert.deepEqual(checkSections(["work", "rate_card"]), ["work", "rate_card"]);
+  assert.equal(HUB_SECTION_LABELS.work, "Work");
   assert.deepEqual(checkSections(["links", "rate_card"]), [
     "links",
     "rate_card",
@@ -184,4 +187,19 @@ test("flowSections keeps the creator's order without hype and socials", () => {
     ["links", "supporters", "work_with_me"],
   );
   assert.deepEqual(flowSections(["hype"]), []);
+});
+
+test("the Work section's name: blank keeps the default, otherwise 1 to 40 characters", () => {
+  assert.deepEqual(checkWorkTitle("   "), { ok: true, value: null });
+  assert.deepEqual(checkWorkTitle("  Music videos "), {
+    ok: true,
+    value: "Music videos",
+  });
+  assert.deepEqual(checkWorkTitle("a".repeat(40)), {
+    ok: true,
+    value: "a".repeat(40),
+  });
+  assert.deepEqual(checkWorkTitle("a".repeat(41)), { ok: false });
+  assert.deepEqual(checkWorkTitle("Call me on 08012345678"), { ok: false });
+  assert.deepEqual(checkWorkTitle("Mail bayo@example.com"), { ok: false });
 });

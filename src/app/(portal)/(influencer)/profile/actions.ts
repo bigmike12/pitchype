@@ -538,6 +538,7 @@ export async function addSampleAction(
     if (sampleId) await deleteSample(user.id, sampleId).catch(() => undefined);
     return { status: "error", message: SAVE_FAILED };
   }
+  await refreshHubOf(user.id);
   refresh();
   return { status: "success", message: "Sample added." };
 }
@@ -559,6 +560,7 @@ export async function updateSampleAction(
     logFailure("sample update", error);
     return { status: "error", message: SAVE_FAILED };
   }
+  await refreshHubOf(user.id);
   refresh();
   return { status: "success", message: "Saved." };
 }
@@ -577,6 +579,7 @@ export async function removeSampleAction(form: FormData): Promise<void> {
       removed.imageVersion,
     ).catch((error) => logFailure("sample image delete", error));
   }
+  await refreshHubOf(user.id);
   refresh();
 }
 
@@ -593,6 +596,7 @@ export async function moveSampleAction(form: FormData): Promise<void> {
   const neighbour = samples[direction === "up" ? index - 1 : index + 1];
   if (index === -1 || !neighbour) return;
   await swapSamples(sampleId, neighbour.id);
+  await refreshHubOf(user.id);
   refresh();
 }
 
