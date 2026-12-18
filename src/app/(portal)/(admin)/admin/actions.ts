@@ -307,6 +307,8 @@ export async function hideReportedSampleAction(form: FormData): Promise<void> {
   if (sample.imageVersion !== null) {
     await deleteSampleImage(sample.mediaKey, sampleId, sample.imageVersion);
   }
+  // The creator's Hub shows their samples too.
+  await refreshHubOf(sample.creatorId);
   refresh();
 }
 

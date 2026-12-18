@@ -23,6 +23,8 @@ const BASE: HubPageData = {
   socials: [],
   links: [],
   rateCard: [],
+  workSamples: [],
+  workTitle: null,
   hypeEnabled: false,
   marketplacePublished: false,
   allowIndexing: true,

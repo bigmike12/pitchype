@@ -2057,6 +2057,8 @@ export type Database = {
           hub_published: boolean
           hub_sections: string[]
           hub_theme: Database["public"]["Enums"]["hub_theme"]
+          hub_work_links: boolean
+          hub_work_title: string | null
           hype_early_release_blocked_at: string | null
           hype_early_release_blocked_reason: string | null
           hype_enabled: boolean
@@ -2090,6 +2092,8 @@ export type Database = {
           hub_published?: boolean
           hub_sections?: string[]
           hub_theme?: Database["public"]["Enums"]["hub_theme"]
+          hub_work_links?: boolean
+          hub_work_title?: string | null
           hype_early_release_blocked_at?: string | null
           hype_early_release_blocked_reason?: string | null
           hype_enabled?: boolean
@@ -2123,6 +2127,8 @@ export type Database = {
           hub_published?: boolean
           hub_sections?: string[]
           hub_theme?: Database["public"]["Enums"]["hub_theme"]
+          hub_work_links?: boolean
+          hub_work_title?: string | null
           hype_early_release_blocked_at?: string | null
           hype_early_release_blocked_reason?: string | null
           hype_enabled?: boolean

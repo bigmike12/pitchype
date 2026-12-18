@@ -26,6 +26,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CreatorPhoto } from "@/components/creators/creator-photo";
+import { PortfolioGallery } from "@/components/creators/portfolio-gallery";
 import { ShareProfileButton } from "@/components/creators/share-profile-button";
 import { RateCardList } from "@/components/rate-card/rate-card-list";
 import {
@@ -254,6 +255,26 @@ function RateCard({ data, mode }: { data: HubPageData; mode: Mode }) {
   );
 }
 
+// The creator's work samples, the marketplace portfolio's grid and lightbox
+// without post links (the Hub is public). Empty unless listed (hub_page()).
+function Work({ data }: { data: HubPageData }) {
+  if (data.workSamples.length === 0 || !data.marketplacePublished) return null;
+  return (
+    <section aria-labelledby="hub-work-title">
+      <SectionTitle id="hub-work-title">
+        {data.workTitle ?? "Work"}
+      </SectionTitle>
+      <div className="mt-3">
+        <PortfolioGallery
+          samples={data.workSamples}
+          creatorName={data.displayName}
+          scroll
+        />
+      </div>
+    </section>
+  );
+}
+
 function WorkWithMe({ handle, mode }: { handle: string; mode: Mode }) {
   return (
     <section aria-labelledby="hub-work-title">
@@ -468,6 +489,8 @@ export function HubPage({
         return <Links key={section} links={data.links} mode={mode} />;
       case "rate_card":
         return <RateCard key={section} data={data} mode={mode} />;
+      case "work":
+        return <Work key={section} data={data} />;
       case "work_with_me":
         return data.marketplacePublished ? (
           <WorkWithMe key={section} handle={data.handle} mode={mode} />
