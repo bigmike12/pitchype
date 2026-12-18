@@ -4482,6 +4482,7 @@ export type Database = {
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
       lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
+      complete_finished_campaigns: { Args: never; Returns: number }
       lapse_rate_requests: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }

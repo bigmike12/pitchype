@@ -16,7 +16,8 @@ import { supabaseEnv } from "./env";
  * sealed tokens of connected social accounts (lib/db/social.ts), reading the
  * figures of submitted posts from them (lib/db/social-posts.ts), raising an
  * admin alert from the payment and money-check code (lib/db/admin-alerts.ts),
- * and the daily jobs that lapse unpaid approvals and release overdue reviews
+ * and the daily jobs that lapse unpaid approvals, release overdue reviews and
+ * complete finished campaigns
  * (lib/db/applications.ts, lib/db/submissions.ts, which act on no one
  * person's behalf). Every other use takes the user id from the session,
  * never from the request. CLAUDE.md §7.
