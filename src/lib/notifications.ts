@@ -12,6 +12,14 @@ import {
 import { transferFee } from "./fees.ts";
 import { formatNaira } from "./money.ts";
 
+/**
+ * How long notifications are kept, in days after they happened. The daily
+ * prune_notifications() (migration 20261218100300) uses the same two ages and
+ * keeps money and dispute notices for good; change them together.
+ */
+export const READ_KEPT_DAYS = 90;
+export const UNREAD_KEPT_DAYS = 180;
+
 export type NotificationRow = {
   id: string;
   kind: string;

@@ -4813,6 +4813,7 @@ export type Database = {
         }[]
       }
       pay_creator_debt: { Args: never; Returns: Json }
+      prune_notifications: { Args: never; Returns: number }
       pay_out_business_wallet: {
         Args: {
           amount_kobo: number

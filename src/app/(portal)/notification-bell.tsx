@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -193,6 +194,15 @@ export function NotificationBell({
             ))}
           </ul>
         )}
+        <div className="border-t border-hairline px-4">
+          <Link
+            href="/notifications"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center text-sm font-semibold text-ink underline-offset-4 hover:underline"
+          >
+            See all notifications
+          </Link>
+        </div>
       </PopoverContent>
     </Popover>
   );
