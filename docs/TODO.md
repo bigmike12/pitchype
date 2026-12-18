@@ -511,8 +511,12 @@ Deferred from Stage 7:
       `docs/campaign-spec-decisions.md` (accepted creators keep the terms they
       agreed to). Stage 7 shows the current campaign, which is safe only
       because price, requirements and deliverables are locked once live.
-- [ ] Move a campaign to `completed` once all its hires are settled. Stage 7
-      does not change campaign status.
+- [x] Move a campaign to `completed` once all its hires are settled: built
+      2026-12-18 (`complete_finished_campaigns()`, run by the daily
+      review-deadlines job; CLAUDE.md §5). Left out: a notice to the business
+      (nothing to act on), and the hidden rate-card campaigns, which stay
+      `in_progress` (nobody sees them). A campaign with an application nobody
+      decided stays open; revisit if businesses leave those hanging.
 - [ ] Auto-release runs in one transaction per cron run, so a statement
       timeout would roll back a whole backlog. Batch or cap
       `release_overdue_submissions()` if volume grows.

@@ -13,6 +13,10 @@
 //   - Checkpoint notices (reminders, overdue notices, warnings) are one more
 //     step after the review reminders. They only send notices and write the
 //     checkpoint trail: no money, no status, no review deadline.
+//   - Finished campaigns are marked `completed` after the rating reveals
+//     (complete_finished_campaigns()): a status only, once every hire on an
+//     open campaign has ended and nobody can be hired any more. It moves no
+//     money and changes no hire.
 //   - Rating reveals come after the checkpoint notices: they tell each rated
 //     person once that a rating revealed by time (14 days after settling) is
 //     visible, and mark it told. Notices only, nothing else changes.
@@ -52,6 +56,7 @@ export type ReviewDeadlineDeps = {
   runCheckpointNotices: () => Promise<CheckpointNoticeCounts>;
   lapseRateRequests: () => Promise<number>;
   runRatingReveals: () => Promise<number>;
+  completeFinishedCampaigns: () => Promise<number>;
   deleteOrphanProofFiles: () => Promise<string[]>;
   deleteProofObjects: (paths: string[]) => Promise<void>;
   deleteOrphanCampaignFiles: () => Promise<string[]>;
@@ -70,6 +75,8 @@ export type ReviewDeadlinesResult = {
   rateRequestsLapsed: number | null;
   /** People told a rating they received is now visible; null when the step failed. */
   ratingReveals: number | null;
+  /** Open campaigns marked completed this run; null when the step failed. */
+  campaignsCompleted: number | null;
   orphans: number | null;
   /** Orphan files that couldn't be deleted from storage this run. */
   proofObjectsFailed: number;
@@ -85,6 +92,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
   const checkpoints = await import("./db/checkpoints.ts");
   const rateCard = await import("./db/rate-card.ts");
   const ratings = await import("./db/ratings.ts");
+  const campaigns = await import("./db/campaigns.ts");
   const campaignFiles = await import("./db/campaign-files.ts");
   const storage = await import("./storage.ts");
   return {
@@ -93,6 +101,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
     runCheckpointNotices: checkpoints.runCheckpointNotices,
     lapseRateRequests: rateCard.lapseRateRequests,
     runRatingReveals: ratings.runRatingReveals,
+    completeFinishedCampaigns: campaigns.completeFinishedCampaigns,
     deleteOrphanProofFiles: submissions.deleteOrphanProofFiles,
     deleteProofObjects: storage.deleteProofObjects,
     deleteOrphanCampaignFiles: campaignFiles.deleteOrphanCampaignFiles,
@@ -124,6 +133,7 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.checkpointNotices.failed > 0 ||
     result.rateRequestsLapsed === null ||
     result.ratingReveals === null ||
+    result.campaignsCompleted === null ||
     result.orphans === null ||
     result.proofObjectsFailed > 0 ||
     result.campaignOrphans === null ||
@@ -164,6 +174,12 @@ export async function runReviewDeadlines(
     "rating reveals failed",
     d.runRatingReveals,
   );
+  // After the release step, so a hire auto-released today counts. A status
+  // only: it moves no money and changes no hire.
+  const campaignsCompleted = await attempt(
+    "complete finished campaigns failed",
+    d.completeFinishedCampaigns,
+  );
   const orphanPaths = await attempt(
     "orphan proof files failed",
     d.deleteOrphanProofFiles,
@@ -199,6 +215,7 @@ export async function runReviewDeadlines(
     checkpointNotices,
     rateRequestsLapsed,
     ratingReveals,
+    campaignsCompleted,
     orphans: orphanPaths ? orphanPaths.length : null,
     proofObjectsFailed,
     campaignOrphans: campaignPaths ? campaignPaths.length : null,

@@ -36,6 +36,7 @@ import {
 } from "@/lib/creator-profile";
 import { isNigerianState, type NigerianState } from "@/lib/profile";
 import { parseRatingSummary, type RatingSummary } from "@/lib/ratings";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
   createSessionClient,
@@ -587,6 +588,19 @@ export async function resolveCampaignReport(reportId: string): Promise<void> {
   if (error) throw new Error(`resolve campaign report failed (${error.code})`);
 }
 
+/**
+ * The daily job: marks open campaigns `completed` once they can take no more
+ * hires and every hire has ended (complete_finished_campaigns()). Moves no
+ * money. Safe to run twice or late. Returns how many it completed.
+ */
+export async function completeFinishedCampaigns(): Promise<number> {
+  const { data, error } = await createAdminClient().rpc(
+    "complete_finished_campaigns",
+  );
+  if (error) throw new Error(`complete campaigns failed (${error.code})`);
+  return typeof data === "number" ? data : 0;
+}
+
 // Parsing the JSON the database functions return; checked, not trusted ------------------------
 
 function isUuid(value: string) {
@@ -606,7 +620,8 @@ function toListing(value: Json): CampaignListing | null {
     id,
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
-    contentStyle: contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
+    contentStyle:
+      contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     businessName: str(value.business_name) ?? "",
     businessCity: str(value.business_city) ?? "",
     businessState: (str(value.business_state) ?? "Lagos") as NigerianState,
