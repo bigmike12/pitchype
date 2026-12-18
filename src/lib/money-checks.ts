@@ -16,9 +16,19 @@
 // No Supabase or fetch of its own: the database and Paystack come in through
 // `deps`, so node tests pass fakes without a mocking framework.
 
-import { stuckPayoutCutoff, type TransferResult } from "./payments.ts";
+import {
+  RECONCILIATION_REFERENCE,
+  reconciliationDetail,
+} from "./admin-alerts.ts";
+import { lagosDateStamp } from "./ledger-filter.ts";
+import {
+  stuckPayoutCutoff,
+  type RaiseAlert,
+  type TransferResult,
+} from "./payments.ts";
 
 export type MoneyCheckDeps = {
+  raiseAdminAlert: RaiseAlert;
   listProcessingPayoutsOlderThan: (
     cutoff: Date,
   ) => Promise<{ id: string; reference: string }[]>;
@@ -48,6 +58,8 @@ export type MoneyChecksResult = {
     ledgerBalanced: boolean;
   } | null;
   reconciliationError: boolean;
+  /** The run found a difference and an alert was raised for the admins. */
+  reconciliationAlerted: boolean;
 };
 
 // The real dependencies, in one place. The database modules are imported
@@ -58,7 +70,9 @@ async function realDeps(): Promise<MoneyCheckDeps> {
   const money = await import("./db/money.ts");
   const payouts = await import("./db/payouts.ts");
   const hypes = await import("./db/hypes.ts");
+  const alerts = await import("./db/admin-alerts.ts");
   return {
+    raiseAdminAlert: alerts.raiseAdminAlert,
     clearDueHypes: hypes.clearDueHypes,
     abandonStaleHypes: hypes.abandonStaleHypes,
     listProcessingPayoutsOlderThan: payouts.listProcessingPayoutsOlderThan,
@@ -101,6 +115,7 @@ export async function runMoneyChecks(
     hypesError: false,
     reconciliation: null,
     reconciliationError: false,
+    reconciliationAlerted: false,
   };
 
   try {
@@ -155,6 +170,28 @@ export async function runMoneyChecks(
   } catch (error) {
     result.reconciliationError = true;
     console.error("reconciliation failed", describeError(error));
+  }
+
+  // A difference is the one thing here that must not wait for someone to open
+  // /admin/money. One open alert at a time: while an admin hasn't resolved it,
+  // later runs add nothing. The run itself is already recorded, so a failure to
+  // raise the alert is logged and doesn't change the result.
+  const run = result.reconciliation;
+  if (run && (run.differenceKobo !== 0 || !run.ledgerBalanced)) {
+    try {
+      await d.raiseAdminAlert(
+        "reconciliation_difference",
+        RECONCILIATION_REFERENCE,
+        reconciliationDetail({
+          day: lagosDateStamp(now),
+          differenceKobo: run.differenceKobo,
+          ledgerBalanced: run.ledgerBalanced,
+        }),
+      );
+      result.reconciliationAlerted = true;
+    } catch (error) {
+      console.error("reconciliation alert failed", describeError(error));
+    }
   }
 
   return result;

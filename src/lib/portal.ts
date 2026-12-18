@@ -16,6 +16,7 @@ export type NavIcon =
   | "wallet"
   | "admin"
   | "overview"
+  | "alerts"
   | "standing"
   | "verification"
   | "identity"
@@ -34,6 +35,7 @@ export type NavIcon =
 
 /** What waits on an admin, one count per admin link that shows one. */
 export type AdminAttention = {
+  alerts: number;
   standing: number;
   campaigns: number;
   verification: number;
@@ -142,6 +144,14 @@ const NAV: Record<PortalRole, NavItem[]> = {
   ],
   admin: [
     { href: "/admin", label: "Overview", icon: "overview", group: "Review" },
+    {
+      href: "/admin/alerts",
+      label: "Alerts",
+      icon: "alerts",
+      group: "Review",
+      attention: "alerts",
+      badgeLabel: "open",
+    },
     {
       href: "/admin/standing",
       label: "Account standing",

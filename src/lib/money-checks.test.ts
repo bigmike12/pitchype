@@ -37,12 +37,23 @@ type Script = {
   balance?: number | Error;
   recordFails?: Error;
   clearFails?: Error;
+  /** What the reconciliation finds (default: a ₦2.50 difference). */
+  recon?: typeof RECON;
+  alertFails?: boolean;
 };
 
 function fakes(script: Script = {}) {
   const calls: string[] = [];
-  const state = { cutoff: null as Date | null, recorded: [] as number[] };
+  const state = {
+    cutoff: null as Date | null,
+    recorded: [] as number[],
+    alerts: [] as { kind: string; reference: string; detail: string }[],
+  };
   const deps: MoneyCheckDeps = {
+    raiseAdminAlert: async (kind, reference, detail) => {
+      if (script.alertFails) throw new Error("database down");
+      state.alerts.push({ kind, reference, detail });
+    },
     listProcessingPayoutsOlderThan: async (cutoff) => {
       state.cutoff = cutoff;
       return (script.payouts ?? []).map((reference, i) => ({
@@ -77,7 +88,7 @@ function fakes(script: Script = {}) {
       calls.push("record");
       if (script.recordFails) throw script.recordFails;
       state.recorded.push(balance);
-      return RECON;
+      return script.recon ?? RECON;
     },
   };
   return { deps, calls, state };
@@ -97,8 +108,65 @@ test("no stuck payouts: zero counts and the reconciliation is still recorded", a
     hypesError: false,
     reconciliation: RECON,
     reconciliationError: false,
+    reconciliationAlerted: true,
   });
   assert.deepEqual(state.recorded, [5_000_250]);
+});
+
+test("a difference raises one alert, in our words, for the Lagos day it was found", async () => {
+  const { deps, state } = fakes();
+  const result = await runMoneyChecks(NOW, deps);
+  assert.equal(result.reconciliationAlerted, true);
+  assert.deepEqual(state.alerts, [
+    {
+      kind: "reconciliation_difference",
+      reference: "reconciliation",
+      detail: "Checked 2026-11-13. Paystack and the ledger differed by ₦2.50.",
+    },
+  ]);
+});
+
+test("a ledger that doesn't balance raises an alert even when the cash agrees", async () => {
+  const { deps, state } = fakes({
+    recon: {
+      expectedCashKobo: 5_000_250,
+      differenceKobo: 0,
+      ledgerBalanced: false,
+    },
+  });
+  await runMoneyChecks(NOW, deps);
+  assert.equal(state.alerts.length, 1);
+  assert.match(state.alerts[0].detail, /don’t sum to zero/);
+});
+
+test("an agreeing reconciliation raises nothing", async () => {
+  const { deps, state } = fakes({
+    recon: {
+      expectedCashKobo: 5_000_250,
+      differenceKobo: 0,
+      ledgerBalanced: true,
+    },
+  });
+  const result = await runMoneyChecks(NOW, deps);
+  assert.deepEqual(state.alerts, []);
+  assert.equal(result.reconciliationAlerted, false);
+});
+
+test("no reconciliation, no alert: a failed run guesses nothing", async () => {
+  const { deps, state } = fakes({ balance: new Error("paystack down") });
+  await runMoneyChecks(NOW, deps);
+  assert.deepEqual(state.alerts, []);
+});
+
+test("a failing alert write is logged; the recorded run and the status are unchanged", async () => {
+  const { deps } = fakes({ alertFails: true });
+  const result = await runMoneyChecks(NOW, deps);
+  assert.deepEqual(result.reconciliation, RECON);
+  assert.equal(result.reconciliationAlerted, false);
+  assert.equal(cronStatus(result), 200);
+  assert.ok(
+    logged.some((line) => line.includes("reconciliation alert failed")),
+  );
 });
 
 test("Hypes clear and stale ones are abandoned before the reconciliation", async () => {
@@ -228,6 +296,7 @@ test("cronStatus is 200 only when every step worked", () => {
     hypesError: false,
     reconciliation: RECON,
     reconciliationError: false,
+    reconciliationAlerted: false,
   };
   assert.equal(cronStatus(ok), 200);
   assert.equal(cronStatus({ ...ok, hypesError: true }), 500);
