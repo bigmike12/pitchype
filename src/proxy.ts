@@ -22,6 +22,7 @@ const SIGNED_IN_ONLY = [
   "/my-page",
   "/hypes",
   "/ratings",
+  "/notifications",
 ];
 // Pages that make no sense once signed in.
 const SIGNED_OUT_ONLY = ["/login", "/signup", "/forgot-password"];

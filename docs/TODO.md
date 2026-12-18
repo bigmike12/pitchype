@@ -344,10 +344,14 @@ Design: `docs/superpowers/specs/2026-11-10-stage-5-applications-chat-design.md`.
 - [x] Stage 7: add kinds for submissions and auto-release (a trigger plus a
       case in `src/lib/notifications.ts`). The payment, work started, paid
       cancellation, settlement and payout kinds were added in Stage 6.
-- [ ] The bell shows the latest 20. Add a full `/notifications` page if
-      people need older ones.
-- [ ] Notifications are never deleted. Prune read ones after a few months
-      once the table grows.
+- [x] The bell shows the latest 20. Built 2026-12-18: a full `/notifications`
+      page (All / Unread, 25 a page, Mark all as read), linked from the bell.
+- [x] Notifications are never deleted. Built 2026-12-18: the daily
+      `review-deadlines` job runs `prune_notifications()` (read after 90 days,
+      unread after 180; money, payout, hype and dispute notices are never
+      pruned). **Owner:** the privacy notice should say how long notifications
+      are kept (not edited here: legal wording). Rows of a kind the app no
+      longer words are skipped on the page, so a page can show fewer than 25.
 - [ ] Admin notifications: admins have no bell and get no email; they check
       `/admin`. Notify them of new verification requests, reports and first
       campaigns.
