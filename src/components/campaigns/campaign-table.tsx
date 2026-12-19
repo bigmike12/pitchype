@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Chip } from "@/components/brand/fragments";
 import { TABLE } from "@/components/ui/table";
 
 import { formatDay, placesStatus } from "@/lib/campaign";
@@ -73,14 +74,17 @@ export function CampaignTable({
               className="relative p-4 motion-safe:transition-colors active:bg-surface-soft"
             >
               <div className="flex items-start justify-between gap-3">
-                <h3 className="min-w-0 truncate font-semibold text-ink">
-                  <Link
-                    href={`/business/campaigns/${c.id}`}
-                    className="after:absolute after:inset-0"
-                  >
-                    {c.title}
-                  </Link>
-                </h3>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h3 className="min-w-0 truncate font-semibold text-ink">
+                    <Link
+                      href={`/business/campaigns/${c.id}`}
+                      className="after:absolute after:inset-0"
+                    >
+                      {c.title}
+                    </Link>
+                  </h3>
+                  {c.campaignType === "ugc" && <Chip>UGC</Chip>}
+                </div>
                 <StatusPill
                   status={c.status}
                   takenDown={Boolean(c.removedReason)}
@@ -146,6 +150,9 @@ export function CampaignTable({
                   >
                     {c.title}
                   </Link>
+                  {c.campaignType === "ugc" && (
+                    <Chip className="ml-2 align-middle">UGC</Chip>
+                  )}
                   <span className="mt-0.5 block text-[0.8125rem] font-normal text-muted">
                     Applications close {formatDay(c.applicationsCloseOn)}
                   </span>

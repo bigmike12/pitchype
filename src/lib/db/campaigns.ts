@@ -375,6 +375,7 @@ export type CampaignListing = {
   id: string;
   title: string;
   status: CampaignStatus;
+  campaignType: CampaignType;
   /** What kind of content the business wants, or null for older campaigns. */
   contentStyle: ContentStyle | null;
   businessName: string;
@@ -551,6 +552,7 @@ export type CampaignForReview = {
   submittedAt: string;
   businessId: string;
   destinationUrl: string | null;
+  campaignType: CampaignType;
 };
 
 export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
@@ -558,7 +560,7 @@ export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, title, submitted_at, business_id, destination_url, business_profiles (business_name)",
+      "id, title, submitted_at, business_id, destination_url, campaign_type, business_profiles (business_name)",
     )
     .eq("status", "pending_review")
     .order("submitted_at")
@@ -571,6 +573,7 @@ export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
     submittedAt: c.submitted_at ?? "",
     businessId: c.business_id,
     destinationUrl: c.destination_url,
+    campaignType: c.campaign_type === "ugc" ? "ugc" : "influencer",
   }));
 }
 
@@ -660,6 +663,7 @@ function toListing(value: Json): CampaignListing | null {
     id,
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
+    campaignType: value.campaign_type === "ugc" ? "ugc" : "influencer",
     contentStyle:
       contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     businessName: str(value.business_name) ?? "",

@@ -14,6 +14,7 @@ import { removeAttachmentAction } from "@/app/(portal)/(admin)/admin/campaigns/a
 import { CampaignReviewActions } from "@/app/(portal)/(admin)/admin/campaigns/review-actions";
 import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
+import { UgcTermsCard } from "@/components/ugc/ugc-terms-card";
 import { RatingList } from "@/components/ratings/rating-list";
 import { RatingSummary } from "@/components/ratings/rating-summary";
 import {
@@ -41,6 +42,7 @@ import { listMyApplications } from "@/lib/db/applications";
 import { getCampaign } from "@/lib/db/campaigns";
 import { campaignDestinationState } from "@/lib/db/domains";
 import { listNiches } from "@/lib/db/creators";
+import { getOwnUgcCampaign } from "@/lib/db/ugc";
 import { listCampaignBusinessRatings } from "@/lib/db/ratings";
 import { formatNaira } from "@/lib/money";
 import { stateLabel } from "@/lib/profile";
@@ -120,6 +122,13 @@ async function Campaign({
         : Promise.resolve([]),
     ],
   );
+  // An admin reviewing a UGC campaign reads its terms and rights in place of
+  // the platform, timeline and follower sections, which don't apply to it.
+  // (The creator's own view of a UGC campaign is built separately.)
+  const adminUgc =
+    !isCreator && campaign.campaignType === "ugc"
+      ? await getOwnUgcCampaign(campaign.id)
+      : null;
   const linkState = campaign.destinationHost
     ? await campaignDestinationState(campaign.id)
     : null;
@@ -320,48 +329,58 @@ async function Campaign({
                 </p>
               </SectionCard>
             )}
-          <SectionCard id="timeline-title" title="Timeline" padded>
-            <CampaignSchedule
-              start={campaign.postFrom}
-              liveFrom={lagosToday()}
-              deliverBy={campaign.deliverBy}
-              endsOn={campaign.endsOn}
-              today={lagosToday()}
-              checkpointsEnabled={campaign.checkpointsEnabled}
-              checkpointIntervalDays={campaign.checkpointIntervalDays}
-              checkpointEvidence={campaign.checkpointEvidence}
-              checkpointDates={campaign.checkpointDates}
-              finalRequirements={campaign.finalRequirements}
+          {adminUgc ? (
+            <UgcTermsCard
+              shared={adminUgc.shared}
+              terms={adminUgc.terms}
+              nicheNames={nicheNames}
             />
-          </SectionCard>
-          <SectionCard id="posts-title" title="What you post" padded>
-            <div>
-              {campaign.contentStyle && (
-                <p className="mb-4 text-sm text-ink">
-                  <span className="text-muted">Type of content: </span>
-                  {contentStyleLabel(campaign.contentStyle)}
-                </p>
-              )}
-              <DeliverableList
-                deliverables={campaign.deliverables}
-                postFrom={campaign.postFrom}
-                deliverBy={campaign.deliverBy}
-              />
-            </div>
-          </SectionCard>
+          ) : (
+            <>
+              <SectionCard id="timeline-title" title="Timeline" padded>
+                <CampaignSchedule
+                  start={campaign.postFrom}
+                  liveFrom={lagosToday()}
+                  deliverBy={campaign.deliverBy}
+                  endsOn={campaign.endsOn}
+                  today={lagosToday()}
+                  checkpointsEnabled={campaign.checkpointsEnabled}
+                  checkpointIntervalDays={campaign.checkpointIntervalDays}
+                  checkpointEvidence={campaign.checkpointEvidence}
+                  checkpointDates={campaign.checkpointDates}
+                  finalRequirements={campaign.finalRequirements}
+                />
+              </SectionCard>
+              <SectionCard id="posts-title" title="What you post" padded>
+                <div>
+                  {campaign.contentStyle && (
+                    <p className="mb-4 text-sm text-ink">
+                      <span className="text-muted">Type of content: </span>
+                      {contentStyleLabel(campaign.contentStyle)}
+                    </p>
+                  )}
+                  <DeliverableList
+                    deliverables={campaign.deliverables}
+                    postFrom={campaign.postFrom}
+                    deliverBy={campaign.deliverBy}
+                  />
+                </div>
+              </SectionCard>
 
-          <SectionCard id="who-title" title="Who can apply" padded>
-            <div>
-              <RequirementList
-                platforms={campaign.platforms}
-                verifiedOnly={campaign.verifiedOnly}
-                viewsFitOnly={campaign.viewsFitOnly}
-                nicheNames={nicheNames}
-                states={campaign.states}
-                problems={isCreator ? campaign.problems : undefined}
-              />
-            </div>
-          </SectionCard>
+              <SectionCard id="who-title" title="Who can apply" padded>
+                <div>
+                  <RequirementList
+                    platforms={campaign.platforms}
+                    verifiedOnly={campaign.verifiedOnly}
+                    viewsFitOnly={campaign.viewsFitOnly}
+                    nicheNames={nicheNames}
+                    states={campaign.states}
+                    problems={isCreator ? campaign.problems : undefined}
+                  />
+                </div>
+              </SectionCard>
+            </>
+          )}
 
           <SectionCard id="brief-title" title="Brief" padded>
             {campaign.revisedAt && (
