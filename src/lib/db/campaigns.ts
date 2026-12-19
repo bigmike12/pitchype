@@ -47,12 +47,16 @@ import { isObject, list, num, str } from "./json";
 
 // A business's own campaigns ------------------------------------------------------
 
+export type CampaignType = "influencer" | "ugc";
+
 export type OwnCampaignSummary = {
   id: string;
   title: string;
   status: CampaignStatus;
   priceKobo: number | null;
   paymentModel: PaymentModel;
+  /** An influencer campaign, or a UGC campaign (its own form and terms). */
+  campaignType: CampaignType;
   /** The price per click on a per-click campaign. */
   cpcKobo: number | null;
   places: number;
@@ -76,7 +80,7 @@ export async function listOwnCampaigns(
   let query = supabase
     .from("campaigns")
     .select(
-      "id, title, status, price_kobo, payment_model, cpc_kobo, places, applications_close_on, review_note, removed_reason, updated_at",
+      "id, title, status, price_kobo, payment_model, campaign_type, cpc_kobo, places, applications_close_on, review_note, removed_reason, updated_at",
     )
     .eq("business_id", businessId);
   if (!withOrders) query = query.eq("source", "campaign");
@@ -90,6 +94,7 @@ export async function listOwnCampaigns(
     status: c.status,
     priceKobo: c.price_kobo,
     paymentModel: c.payment_model,
+    campaignType: c.campaign_type === "ugc" ? "ugc" : "influencer",
     cpcKobo: c.cpc_kobo,
     places: c.places,
     applicationsCloseOn: c.applications_close_on,
@@ -424,6 +429,8 @@ export async function listOpenCampaigns(filters: {
   niche?: string;
   platform?: Platform;
   contentStyle?: ContentStyle;
+  /** Influencer campaigns unless asked for UGC; the two are never mixed. */
+  campaignType?: CampaignType;
   qualifiedOnly: boolean;
   page: number;
 }): Promise<{ campaigns: CampaignListing[]; total: number }> {
@@ -436,6 +443,7 @@ export async function listOpenCampaigns(filters: {
     page_offset: (filters.page - 1) * CAMPAIGNS_PAGE_SIZE,
     search: filters.search,
     content_style_filter: filters.contentStyle,
+    campaign_type_filter: filters.campaignType ?? "influencer",
   });
   if (error) throw new Error(`campaign list failed (${error.code})`);
   return {
@@ -483,6 +491,25 @@ export async function openCampaignCount(): Promise<number> {
   } catch (error) {
     console.error(
       "open campaign count failed",
+      error instanceof Error ? error.message : error,
+    );
+    return 0;
+  }
+}
+
+/** For the landing page, beside openCampaignCount: UGC campaigns only. */
+export async function openUgcCampaignCount(): Promise<number> {
+  "use cache";
+  cacheLife("hours");
+  try {
+    const { data, error } = await createAnonServerClient().rpc(
+      "open_ugc_campaign_count",
+    );
+    if (error) throw new Error(error.code);
+    return data;
+  } catch (error) {
+    console.error(
+      "open ugc campaign count failed",
       error instanceof Error ? error.message : error,
     );
     return 0;

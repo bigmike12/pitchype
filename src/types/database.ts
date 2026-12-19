@@ -4692,6 +4692,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_own_ugc_campaign: { Args: { campaign: string }; Returns: Json }
       handle_availability: { Args: { h: string }; Returns: string }
       handle_in_use: { Args: { h: string }; Returns: boolean }
       handle_is_reserved: { Args: { h: string }; Returns: boolean }

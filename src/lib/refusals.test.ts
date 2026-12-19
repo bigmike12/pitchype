@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { REFUSALS, isRefusal, refusalText } from "./refusals.ts";
+import { REFUSALS, isRefusal, refusalText, type Refusal } from "./refusals.ts";
 
 test("every refusal the database can give has words", () => {
   for (const reason of REFUSALS) {
@@ -117,6 +117,25 @@ test("the rate card request refusals have words", () => {
     assert.equal(isRefusal(code), true, code);
   }
   assert.match(refusalText("request_open"), /already have a request waiting/);
+});
+
+test("the UGC campaign refusals have words and make no legal claim", () => {
+  for (const code of [
+    "wrong_campaign_type",
+    "ugc_terms_invalid",
+    "ugc_terms_incomplete",
+    "campaign_not_draft",
+    "usage_terms_not_accepted",
+    "samples_required",
+    "samples_invalid",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+    assert.doesNotMatch(
+      refusalText(code as Refusal),
+      /legal|licen[cs]e|binding/i,
+    );
+  }
+  assert.match(refusalText("usage_terms_not_accepted"), /usage terms/);
 });
 
 test("rating refusals say what went wrong", () => {
