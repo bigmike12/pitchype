@@ -135,7 +135,9 @@ test("states are required when the campaign is limited to states", () => {
 });
 
 test("dates follow the influencer form's rules", () => {
-  assert.ok(errorsOf(replace("applicationsCloseOn", "2026-12-18")).applicationsCloseOn);
+  assert.ok(
+    errorsOf(replace("applicationsCloseOn", "2026-12-18")).applicationsCloseOn,
+  );
   assert.ok(errorsOf(replace("applicationsCloseOn", "")).applicationsCloseOn);
   assert.ok(errorsOf(replace("deliverBy", "2026-12-29")).deliverBy);
   assert.ok(errorsOf(replace("deliverBy", "")).deliverBy);
@@ -144,7 +146,10 @@ test("dates follow the influencer form's rules", () => {
 
 test("rights_months accepts 3, 6, 12 and 24, and 'none' means no end date", () => {
   for (const months of UGC_RIGHTS_MONTHS) {
-    const parsed = parseUgcForm(form(replace("rights_months", String(months))), TODAY);
+    const parsed = parseUgcForm(
+      form(replace("rights_months", String(months))),
+      TODAY,
+    );
     assert.ok(parsed.ok && parsed.value.terms.rights_months === months);
   }
   const forever = parseUgcForm(form(replace("rights_months", "none")), TODAY);
@@ -262,31 +267,56 @@ test("contact details are refused in every free-text field", () => {
 });
 
 test("talking points: at most 8, each 1 to 200 characters, trimmed", () => {
-  const eight = Array.from({ length: 8 }, (_, i) => ["dos", `Point ${i}`] as [string, string]);
+  const eight = Array.from(
+    { length: 8 },
+    (_, i) => ["dos", `Point ${i}`] as [string, string],
+  );
   const ok = parseUgcForm(form([...without("dos"), ...eight]), TODAY);
   assert.ok(ok.ok && ok.value.terms.dos.length === 8);
   assert.ok(errorsOf([...without("dos"), ...eight, ["dos", "Ninth"]]).dos);
 
   const exact = parseUgcForm(
-    form([...without("talking_points"), ["talking_points", `  ${"a".repeat(200)}  `]]),
+    form([
+      ...without("talking_points"),
+      ["talking_points", `  ${"a".repeat(200)}  `],
+    ]),
     TODAY,
   );
-  assert.ok(exact.ok && exact.value.terms.talking_points[0] === "a".repeat(200));
   assert.ok(
-    errorsOf([...without("talking_points"), ["talking_points", "a".repeat(201)]])
-      .talking_points,
+    exact.ok && exact.value.terms.talking_points[0] === "a".repeat(200),
+  );
+  assert.ok(
+    errorsOf([
+      ...without("talking_points"),
+      ["talking_points", "a".repeat(201)],
+    ]).talking_points,
   );
 });
 
 test("a whitespace-only point is refused, an untouched empty row is skipped", () => {
   assert.ok(errorsOf([...COMPLETE, ["talking_points", "   "]]).talking_points);
-  const parsed = parseUgcForm(form([...COMPLETE, ["talking_points", ""]]), TODAY);
+  const parsed = parseUgcForm(
+    form([...COMPLETE, ["talking_points", ""]]),
+    TODAY,
+  );
   assert.ok(parsed.ok && parsed.value.terms.talking_points.length === 2);
 });
 
 test("lists are optional and default to empty", () => {
   const parsed = parseUgcForm(
-    form(without("talking_points", "dos", "donts", "languages", "usage_platforms", "equipment_note", "max_video_seconds", "niches", "content_style")),
+    form(
+      without(
+        "talking_points",
+        "dos",
+        "donts",
+        "languages",
+        "usage_platforms",
+        "equipment_note",
+        "max_video_seconds",
+        "niches",
+        "content_style",
+      ),
+    ),
     TODAY,
   );
   assert.ok(parsed.ok);
@@ -302,9 +332,14 @@ test("lists are optional and default to empty", () => {
 
 test("script modes", () => {
   assert.ok(errorsOf(replace("script_mode", "provided")).script);
-  assert.ok(errorsOf([...replace("script_mode", "provided"), ["script", "   "]]).script);
   assert.ok(
-    errorsOf([...replace("script_mode", "provided"), ["script", "x".repeat(2001)]]).script,
+    errorsOf([...replace("script_mode", "provided"), ["script", "   "]]).script,
+  );
+  assert.ok(
+    errorsOf([
+      ...replace("script_mode", "provided"),
+      ["script", "x".repeat(2001)],
+    ]).script,
   );
   const provided = parseUgcForm(
     form([...replace("script_mode", "provided"), ["script", "  Say hello.  "]]),
@@ -312,20 +347,31 @@ test("script modes", () => {
   );
   assert.ok(provided.ok && provided.value.terms.script === "Say hello.");
   // A script left over from a mode that has none is dropped.
-  const stray = parseUgcForm(form([...COMPLETE, ["script", "Left over"]]), TODAY);
+  const stray = parseUgcForm(
+    form([...COMPLETE, ["script", "Left over"]]),
+    TODAY,
+  );
   assert.ok(stray.ok && stray.value.terms.script === null);
   assert.ok(errorsOf(replace("script_mode", "magic")).script_mode);
   assert.ok(errorsOf(without("script_mode")).script_mode);
 });
 
 test("languages: only known ones, no repeats, at most 5", () => {
-  const six = UGC_LANGUAGES.slice(0, 6).map((l) => ["languages", l.value] as [string, string]);
+  const six = UGC_LANGUAGES.slice(0, 6).map(
+    (l) => ["languages", l.value] as [string, string],
+  );
   assert.ok(errorsOf([...without("languages"), ...six]).languages);
   const five = six.slice(0, 5);
   assert.ok(parseUgcForm(form([...without("languages"), ...five]), TODAY).ok);
-  assert.ok(errorsOf([...without("languages"), ["languages", "klingon"]]).languages);
+  assert.ok(
+    errorsOf([...without("languages"), ["languages", "klingon"]]).languages,
+  );
   const repeated = parseUgcForm(
-    form([...without("languages"), ["languages", "igbo"], ["languages", "igbo"]]),
+    form([
+      ...without("languages"),
+      ["languages", "igbo"],
+      ["languages", "igbo"],
+    ]),
     TODAY,
   );
   assert.ok(repeated.ok && repeated.value.terms.languages.length === 1);
@@ -337,12 +383,22 @@ test("product, objective, format and deliverables per creator", () => {
   assert.ok(errorsOf(replace("objective", "")).objective);
   assert.ok(errorsOf(replace("objective", "o".repeat(301))).objective);
   assert.ok(errorsOf(replace("content_format", "podcast")).content_format);
-  assert.ok(errorsOf(replace("deliverables_per_creator", "0")).deliverables_per_creator);
-  assert.ok(errorsOf(replace("deliverables_per_creator", "11")).deliverables_per_creator);
-  assert.ok(errorsOf(replace("deliverables_per_creator", "2.5")).deliverables_per_creator);
+  assert.ok(
+    errorsOf(replace("deliverables_per_creator", "0")).deliverables_per_creator,
+  );
+  assert.ok(
+    errorsOf(replace("deliverables_per_creator", "11"))
+      .deliverables_per_creator,
+  );
+  assert.ok(
+    errorsOf(replace("deliverables_per_creator", "2.5"))
+      .deliverables_per_creator,
+  );
   assert.ok(errorsOf(replace("max_video_seconds", "4")).max_video_seconds);
   assert.ok(errorsOf(replace("max_video_seconds", "601")).max_video_seconds);
-  assert.ok(errorsOf(replace("equipment_note", "e".repeat(301))).equipment_note);
+  assert.ok(
+    errorsOf(replace("equipment_note", "e".repeat(301))).equipment_note,
+  );
 });
 
 test("a length for images or carousels is dropped", () => {
@@ -351,7 +407,9 @@ test("a length for images or carousels is dropped", () => {
 });
 
 test("usage platforms: only known ones, at most 6", () => {
-  assert.ok(errorsOf([...COMPLETE, ["usage_platforms", "myspace"]]).usage_platforms);
+  assert.ok(
+    errorsOf([...COMPLETE, ["usage_platforms", "myspace"]]).usage_platforms,
+  );
 });
 
 test("checkDeliverableLinks accepts allowed hosts and subdomains", () => {
@@ -366,7 +424,11 @@ test("checkDeliverableLinks accepts allowed hosts and subdomains", () => {
     },
   );
   const sub = checkDeliverableLinks(
-    ["  https://www.youtube.com/watch?v=1 ", "https://abc.sharepoint.com/s/1", ""],
+    [
+      "  https://www.youtube.com/watch?v=1 ",
+      "https://abc.sharepoint.com/s/1",
+      "",
+    ],
     2,
   );
   assert.ok(sub.ok);
@@ -439,8 +501,14 @@ test("licenceWindow words each state", () => {
     licenceWindow("active", "2027-03-03T10:00:00Z", "2028-03-03T10:00:00Z"),
     /3 Mar 2027.*3 Mar 2028/,
   );
-  assert.match(licenceWindow("active", "2027-03-03T10:00:00Z", null), /no end date/i);
-  assert.match(licenceWindow("ended", "2027-03-03T10:00:00Z", "2028-03-03T10:00:00Z"), /Ended.*3 Mar 2028/);
+  assert.match(
+    licenceWindow("active", "2027-03-03T10:00:00Z", null),
+    /no end date/i,
+  );
+  assert.match(
+    licenceWindow("ended", "2027-03-03T10:00:00Z", "2028-03-03T10:00:00Z"),
+    /Ended.*3 Mar 2028/,
+  );
 });
 
 test("ugcContentLine says how many pieces, of what, and how long", () => {
@@ -448,12 +516,20 @@ test("ugcContentLine says how many pieces, of what, and how long", () => {
     content_format: "video" | "image" | "carousel" | "mixed",
     deliverables_per_creator: number,
     max_video_seconds: number | null,
-  ) => ugcContentLine({ content_format, deliverables_per_creator, max_video_seconds });
+  ) =>
+    ugcContentLine({
+      content_format,
+      deliverables_per_creator,
+      max_video_seconds,
+    });
   assert.equal(line("video", 3, 60), "3 videos, up to 60 seconds");
   assert.equal(line("video", 1, null), "1 video");
   // A length only means something where there is a video.
   assert.equal(line("image", 5, 30), "5 images");
-  assert.equal(line("mixed", 2, 45), "2 pieces (video and images), up to 45 seconds");
+  assert.equal(
+    line("mixed", 2, 45),
+    "2 pieces (video and images), up to 45 seconds",
+  );
 });
 
 // Sample links ----------------------------------------------------------------------
@@ -472,7 +548,9 @@ test("parseSampleLinks needs at least one when samples are required", () => {
   const none = parseSampleLinks([row("")], true);
   assert.equal(none.ok, false);
   assert.match(!none.ok ? none.message : "", /at least one/i);
-  assert.ok(parseSampleLinks([row("https://www.tiktok.com/@a/video/1")], true).ok);
+  assert.ok(
+    parseSampleLinks([row("https://www.tiktok.com/@a/video/1")], true).ok,
+  );
 });
 
 test("parseSampleLinks keeps links in order with a trimmed caption or null", () => {
@@ -553,9 +631,14 @@ test("parseSampleLinks refuses the same link twice", () => {
 });
 
 test("parseSampleLinks checks the caption: length, contact details, and needing a link", () => {
-  const over = parseSampleLinks([row("https://youtu.be/x", "a".repeat(101))], false);
+  const over = parseSampleLinks(
+    [row("https://youtu.be/x", "a".repeat(101))],
+    false,
+  );
   assert.equal(over.ok, false);
-  assert.ok(parseSampleLinks([row("https://youtu.be/x", "a".repeat(100))], false).ok);
+  assert.ok(
+    parseSampleLinks([row("https://youtu.be/x", "a".repeat(100))], false).ok,
+  );
   const contact = parseSampleLinks(
     [row("https://youtu.be/x", "call me on 08031234567")],
     false,
@@ -572,7 +655,10 @@ test("parseSampleLinks checks the caption: length, contact details, and needing 
 const link = { kind: "link" } as const;
 
 test("deliverablePreview embeds YouTube watch, short, youtu.be and embed links", () => {
-  const want = { kind: "embed", src: "https://www.youtube.com/embed/dQw4w9WgXcQ" };
+  const want = {
+    kind: "embed",
+    src: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+  };
   for (const url of [
     "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     "https://youtube.com/watch?v=dQw4w9WgXcQ&t=30s&list=PL1",
@@ -592,18 +678,29 @@ test("deliverablePreview embeds Vimeo and Drive file links", () => {
     kind: "embed",
     src: "https://player.vimeo.com/video/123456789",
   });
-  assert.deepEqual(deliverablePreview("https://player.vimeo.com/video/123456789?h=abc"), {
-    kind: "embed",
-    src: "https://player.vimeo.com/video/123456789",
-  });
   assert.deepEqual(
-    deliverablePreview("https://drive.google.com/file/d/1AbC_d-EfG/view?usp=sharing"),
-    { kind: "embed", src: "https://drive.google.com/file/d/1AbC_d-EfG/preview" },
+    deliverablePreview("https://player.vimeo.com/video/123456789?h=abc"),
+    {
+      kind: "embed",
+      src: "https://player.vimeo.com/video/123456789",
+    },
   );
-  assert.deepEqual(deliverablePreview("https://drive.google.com/file/d/1AbC_d-EfG/preview"), {
-    kind: "embed",
-    src: "https://drive.google.com/file/d/1AbC_d-EfG/preview",
-  });
+  assert.deepEqual(
+    deliverablePreview(
+      "https://drive.google.com/file/d/1AbC_d-EfG/view?usp=sharing",
+    ),
+    {
+      kind: "embed",
+      src: "https://drive.google.com/file/d/1AbC_d-EfG/preview",
+    },
+  );
+  assert.deepEqual(
+    deliverablePreview("https://drive.google.com/file/d/1AbC_d-EfG/preview"),
+    {
+      kind: "embed",
+      src: "https://drive.google.com/file/d/1AbC_d-EfG/preview",
+    },
+  );
 });
 
 test("deliverablePreview leaves file hosts and unparseable links as links", () => {
@@ -679,8 +776,16 @@ test("deliverablePreview builds the address from the id alone, never from the li
 });
 
 test("deliverableLinkView: a flagged link is not embedded and not openable", () => {
-  const view = deliverableLinkView("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "unsafe");
-  assert.deepEqual(view, { host: "youtube.com", embed: null, openable: false, note: "flagged" });
+  const view = deliverableLinkView(
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "unsafe",
+  );
+  assert.deepEqual(view, {
+    host: "youtube.com",
+    embed: null,
+    openable: false,
+    note: "flagged",
+  });
 });
 
 test("deliverableLinkView: a clean embeddable link plays and opens, with no note", () => {
@@ -713,7 +818,11 @@ test("deliverableLinkView: an unscanned link opens, plays if it can, and says so
 
 test("deliverableLinkView: a link that isn't https has no host, no embed and no anchor", () => {
   for (const state of ["clean", "unsafe", "not scanned"] as const) {
-    for (const href of ["http://youtu.be/dQw4w9WgXcQ", "javascript:alert(1)", "nonsense"]) {
+    for (const href of [
+      "http://youtu.be/dQw4w9WgXcQ",
+      "javascript:alert(1)",
+      "nonsense",
+    ]) {
       const view = deliverableLinkView(href, state);
       assert.equal(view.host, null, href);
       assert.equal(view.embed, null, href);

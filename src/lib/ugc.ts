@@ -43,7 +43,10 @@ export type UgcContentFormat = (typeof UGC_CONTENT_FORMATS)[number]["value"];
 
 export const UGC_SCRIPT_MODES = [
   { value: "provided", label: "I will give a script" },
-  { value: "optional", label: "A script is optional, creators may write their own" },
+  {
+    value: "optional",
+    label: "A script is optional, creators may write their own",
+  },
   { value: "creator_writes", label: "The creator writes it" },
 ] as const;
 export type UgcScriptMode = (typeof UGC_SCRIPT_MODES)[number]["value"];
@@ -206,7 +209,8 @@ function points(
   if (items.length > UGC_POINTS_MAX_ITEMS) {
     errors[name] = `Use ${UGC_POINTS_MAX_ITEMS} ${what}s or fewer.`;
   } else if (items.some((item) => item.length > UGC_POINT_MAX_CHARS)) {
-    errors[name] = `Keep each ${what} to ${UGC_POINT_MAX_CHARS} characters or fewer.`;
+    errors[name] =
+      `Keep each ${what} to ${UGC_POINT_MAX_CHARS} characters or fewer.`;
   } else {
     const problem = items.map(contactProblem).find((p) => p !== null);
     if (problem) errors[name] = problem;
@@ -277,14 +281,19 @@ export function parseUgcForm(
 
   // The brief -----------------------------------------------------------------------
   const product = tidy(text(form, "product"));
-  if (product.length < 2) errors.product = "Say what the content is for, in at least 2 characters.";
-  else if (product.length > UGC_PRODUCT_MAX) errors.product = `Use ${UGC_PRODUCT_MAX} characters or fewer.`;
+  if (product.length < 2)
+    errors.product = "Say what the content is for, in at least 2 characters.";
+  else if (product.length > UGC_PRODUCT_MAX)
+    errors.product = `Use ${UGC_PRODUCT_MAX} characters or fewer.`;
   else if (contactProblem(product)) errors.product = contactProblem(product)!;
 
   const objective = tidy(text(form, "objective"));
-  if (objective === "") errors.objective = "Say what the content should achieve.";
-  else if (objective.length > UGC_OBJECTIVE_MAX) errors.objective = `Use ${UGC_OBJECTIVE_MAX} characters or fewer.`;
-  else if (contactProblem(objective)) errors.objective = contactProblem(objective)!;
+  if (objective === "")
+    errors.objective = "Say what the content should achieve.";
+  else if (objective.length > UGC_OBJECTIVE_MAX)
+    errors.objective = `Use ${UGC_OBJECTIVE_MAX} characters or fewer.`;
+  else if (contactProblem(objective))
+    errors.objective = contactProblem(objective)!;
 
   const formatRaw = text(form, "content_format");
   if (!oneOf(UGC_CONTENT_FORMATS, formatRaw)) {
@@ -317,7 +326,11 @@ export function parseUgcForm(
   }
 
   const perCreator = wholeNumber(text(form, "deliverables_per_creator"));
-  if (perCreator === null || perCreator < 1 || perCreator > UGC_MAX_DELIVERABLES) {
+  if (
+    perCreator === null ||
+    perCreator < 1 ||
+    perCreator > UGC_MAX_DELIVERABLES
+  ) {
     errors.deliverables_per_creator = `Enter how many pieces each creator makes, from 1 to ${UGC_MAX_DELIVERABLES}.`;
   }
 
@@ -332,9 +345,12 @@ export function parseUgcForm(
   const scriptRaw = text(form, "script").trim();
   let script: string | null = null;
   if (scriptMode === "provided") {
-    if (scriptRaw === "") errors.script = "Add the script creators should follow.";
-    else if (scriptRaw.length > UGC_SCRIPT_MAX) errors.script = `Use ${UGC_SCRIPT_MAX} characters or fewer.`;
-    else if (contactProblem(scriptRaw)) errors.script = contactProblem(scriptRaw)!;
+    if (scriptRaw === "")
+      errors.script = "Add the script creators should follow.";
+    else if (scriptRaw.length > UGC_SCRIPT_MAX)
+      errors.script = `Use ${UGC_SCRIPT_MAX} characters or fewer.`;
+    else if (contactProblem(scriptRaw))
+      errors.script = contactProblem(scriptRaw)!;
     else script = scriptRaw;
   }
 
@@ -347,8 +363,10 @@ export function parseUgcForm(
     errors.languages = `Choose up to ${UGC_MAX_LANGUAGES} languages from the list.`;
   }
   const equipmentRaw = tidy(text(form, "equipment_note"));
-  if (equipmentRaw.length > UGC_EQUIPMENT_MAX) errors.equipment_note = `Use ${UGC_EQUIPMENT_MAX} characters or fewer.`;
-  else if (contactProblem(equipmentRaw)) errors.equipment_note = contactProblem(equipmentRaw)!;
+  if (equipmentRaw.length > UGC_EQUIPMENT_MAX)
+    errors.equipment_note = `Use ${UGC_EQUIPMENT_MAX} characters or fewer.`;
+  else if (contactProblem(equipmentRaw))
+    errors.equipment_note = contactProblem(equipmentRaw)!;
 
   // The usage rights ----------------------------------------------------------------
   const ticked = (name: string) => text(form, name) === "on";
@@ -367,10 +385,14 @@ export function parseUgcForm(
   let rightsMonths: number | null = null;
   if (monthsRaw !== "none") {
     const months = wholeNumber(monthsRaw);
-    if (months !== null && (UGC_RIGHTS_MONTHS as readonly number[]).includes(months)) {
+    if (
+      months !== null &&
+      (UGC_RIGHTS_MONTHS as readonly number[]).includes(months)
+    ) {
       rightsMonths = months;
     } else {
-      errors.rights_months = "Choose how long you will use the content, or no end date.";
+      errors.rights_months =
+        "Choose how long you will use the content, or no end date.";
     }
   }
   const territory = text(form, "rights_territory");
@@ -382,7 +404,12 @@ export function parseUgcForm(
     return { ok: false, errors };
   }
   // Narrowing the checks above can't express for the compiler.
-  if (!oneOf(UGC_CONTENT_FORMATS, formatRaw) || !oneOf(UGC_SCRIPT_MODES, scriptMode) || !oneOf(UGC_TERRITORIES, territory) || perCreator === null) {
+  if (
+    !oneOf(UGC_CONTENT_FORMATS, formatRaw) ||
+    !oneOf(UGC_SCRIPT_MODES, scriptMode) ||
+    !oneOf(UGC_TERRITORIES, territory) ||
+    perCreator === null
+  ) {
     return { ok: false, errors };
   }
   return {
@@ -516,7 +543,10 @@ function checkLink(
   try {
     url = new URL(entry);
   } catch {
-    return { ok: false, message: "Enter each link in full, starting with https://" };
+    return {
+      ok: false,
+      message: "Enter each link in full, starting with https://",
+    };
   }
   if (url.protocol !== "https:") {
     return { ok: false, message: "Use secure links, starting with https://" };
@@ -572,7 +602,8 @@ export function checkDeliverableLinks(
 
 // Previews -------------------------------------------------------------------------
 
-export type DeliverablePreview = { kind: "embed"; src: string } | { kind: "link" };
+export type DeliverablePreview =
+  { kind: "embed"; src: string } | { kind: "link" };
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const VIMEO_ID = /^\d{1,12}$/;
@@ -605,7 +636,11 @@ export function deliverablePreview(href: string): DeliverablePreview {
   const host = url.hostname;
   const path = url.pathname;
 
-  if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
+  if (
+    host === "youtube.com" ||
+    host === "www.youtube.com" ||
+    host === "m.youtube.com"
+  ) {
     const id =
       path === "/watch"
         ? url.searchParams.get("v")
@@ -620,7 +655,11 @@ export function deliverablePreview(href: string): DeliverablePreview {
       ? { kind: "embed", src: `https://www.youtube.com/embed/${id}` }
       : plain;
   }
-  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
+  if (
+    host === "vimeo.com" ||
+    host === "www.vimeo.com" ||
+    host === "player.vimeo.com"
+  ) {
     const id =
       host === "player.vimeo.com"
         ? /^\/video\/([^/]+)\/?$/.exec(path)?.[1]
@@ -670,7 +709,11 @@ export function deliverableLinkView(
     embed: preview.kind === "embed" ? preview.src : null,
     openable: host !== null && state !== "unsafe",
     note:
-      state === "unsafe" ? "flagged" : state === "not scanned" ? "not scanned" : null,
+      state === "unsafe"
+        ? "flagged"
+        : state === "not scanned"
+          ? "not scanned"
+          : null,
   };
 }
 
@@ -709,7 +752,10 @@ export function parseSampleLinks(
   const links: SampleLink[] = [];
   for (const row of rows) {
     if (row.url === "") {
-      return { ok: false, message: "Add the link that goes with each caption." };
+      return {
+        ok: false,
+        message: "Add the link that goes with each caption.",
+      };
     }
     const checked = checkLink(
       row.url,
@@ -730,7 +776,10 @@ export function parseSampleLinks(
         message: `Remove the ${found} from the caption. You’ll talk to the business through Pitchype, which keeps your payment protected.`,
       };
     }
-    links.push({ url: checked.href, caption: row.caption === "" ? null : row.caption });
+    links.push({
+      url: checked.href,
+      caption: row.caption === "" ? null : row.caption,
+    });
   }
   if (new Set(links.map((l) => l.url)).size !== links.length) {
     return { ok: false, message: "Each sample needs its own link." };
@@ -739,14 +788,20 @@ export function parseSampleLinks(
 }
 
 /** About what each piece costs: the price spread over the pieces, floored to a whole naira. */
-export function perDeliverableKobo(priceKobo: number, deliverables: number): number {
+export function perDeliverableKobo(
+  priceKobo: number,
+  deliverables: number,
+): number {
   const naira = Math.floor(priceKobo / Math.max(1, deliverables) / 100);
   return naira * 100;
 }
 
 /** What each creator makes, for a list: "3 videos, up to 60 seconds". */
 export function ugcContentLine(
-  terms: Pick<UgcTerms, "content_format" | "deliverables_per_creator" | "max_video_seconds">,
+  terms: Pick<
+    UgcTerms,
+    "content_format" | "deliverables_per_creator" | "max_video_seconds"
+  >,
 ): string {
   const count = terms.deliverables_per_creator;
   const one = count === 1;
@@ -756,7 +811,11 @@ export function ugcContentLine(
     carousel: one ? "carousel" : "carousels",
     mixed: one ? "piece (video or images)" : "pieces (video and images)",
   }[terms.content_format];
-  const hasVideo = terms.content_format === "video" || terms.content_format === "mixed";
-  const length = hasVideo && terms.max_video_seconds ? `, up to ${terms.max_video_seconds} seconds` : "";
+  const hasVideo =
+    terms.content_format === "video" || terms.content_format === "mixed";
+  const length =
+    hasVideo && terms.max_video_seconds
+      ? `, up to ${terms.max_video_seconds} seconds`
+      : "";
   return `${count} ${noun}${length}`;
 }

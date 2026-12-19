@@ -376,7 +376,10 @@ export const ATTACHMENT_LINK_HOSTS: readonly string[] = [
 export type AttachmentLink = { url: string; label: string | null };
 
 /** Equal to a listed domain or a subdomain of one, never a substring match. */
-export function hostOnList(hostname: string, domains: readonly string[]): boolean {
+export function hostOnList(
+  hostname: string,
+  domains: readonly string[],
+): boolean {
   const host = hostname.toLowerCase();
   return domains.some(
     (domain) => host === domain || host.endsWith(`.${domain}`),
@@ -753,7 +756,10 @@ export function wording(
   return { title, brief, guidelines: guidelines === "" ? null : guidelines };
 }
 
-export function places(form: FormData, errors: FieldErrors<CampaignField>): number {
+export function places(
+  form: FormData,
+  errors: FieldErrors<CampaignField>,
+): number {
   const raw = text(form, "places").trim();
   const value = Number(raw);
   if (!/^\d+$/.test(raw) || value < 1 || value > MAX_PLACES) {
