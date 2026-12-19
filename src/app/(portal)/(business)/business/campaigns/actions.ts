@@ -22,6 +22,8 @@ import {
   updateLiveCampaign,
 } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { recheckDomainForLink } from "@/lib/db/domains";
+import { scanCampaignLinks } from "@/lib/db/link-scans";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, type FormState } from "@/lib/form-data";
 import { refusalText } from "@/lib/refusals";
@@ -155,11 +157,27 @@ export async function campaignTransitionAction(
   _previous: ActionState,
   form: FormData,
 ): Promise<ActionState> {
-  await requireRole("business");
+  const user = await requireRole("business");
   const id = text(form, "campaignId");
   const action = text(form, "action") as CampaignAction;
   if (!BUSINESS_ACTIONS.includes(action)) {
     return { status: "error", message: "Unknown action." };
+  }
+
+  // A verified website stays verified only while its DNS record is there, so
+  // look again before the database decides (migration 20261219100000).
+  if (action === "submit") {
+    const campaign = await getOwnCampaign(user.id, id);
+    if (campaign?.destinationUrl) {
+      await recheckDomainForLink(user.id, campaign.destinationUrl);
+    }
+    if (campaign) {
+      // A scanner that is down must not stop a campaign: the database then
+      // sends it to an admin because no link has a clean answer.
+      await scanCampaignLinks(id, campaign.destinationUrl).catch((error) =>
+        logFailure("link scan", error),
+      );
+    }
   }
 
   const result = await transitionCampaign(id, action);

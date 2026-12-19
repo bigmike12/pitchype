@@ -295,6 +295,10 @@ const TIMELINE_REFUSALS: Record<string, string> = {
     "The start date has passed. Choose new dates, then send it again.",
   checkpoints_do_not_fit:
     "With these dates there is no room for a checkpoint before final delivery. Shorten the interval or turn checkpoints off.",
+  destination_unverified:
+    "Verify the website your link goes to before you send the campaign for listing. You can do it on your account page. A link to an Instagram, Spotify or Shopify page doesn’t need verifying.",
+  link_unsafe:
+    "A safety check flagged a link on this campaign, so it can’t be sent for listing. Remove it or use a different link.",
 };
 
 /** Every status change, for businesses and admins alike. */
@@ -515,13 +519,17 @@ export type CampaignForReview = {
   title: string;
   businessName: string;
   submittedAt: string;
+  businessId: string;
+  destinationUrl: string | null;
 };
 
 export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
   const supabase = await createSessionClient();
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id, title, submitted_at, business_profiles (business_name)")
+    .select(
+      "id, title, submitted_at, business_id, destination_url, business_profiles (business_name)",
+    )
     .eq("status", "pending_review")
     .order("submitted_at")
     .limit(200);
@@ -531,6 +539,8 @@ export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
     title: c.title,
     businessName: c.business_profiles?.business_name ?? "Unknown business",
     submittedAt: c.submitted_at ?? "",
+    businessId: c.business_id,
+    destinationUrl: c.destination_url,
   }));
 }
 

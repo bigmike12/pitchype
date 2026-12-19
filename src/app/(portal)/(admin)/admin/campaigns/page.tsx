@@ -15,6 +15,9 @@ import {
   countCampaignAttachments,
   type AttachmentCounts,
 } from "@/lib/db/campaign-files";
+import { destinationState } from "@/lib/db/domains";
+import { linkChecksFor, type LinkCheck } from "@/lib/db/link-scans";
+import type { DestinationState } from "@/lib/domain-verify";
 import {
   listCampaignsForReview,
   type CampaignForReview,
@@ -66,13 +69,32 @@ async function CampaignReview({
   const attachments = await countCampaignAttachments(
     paged.items.map((c) => c.id),
   );
+  const linkChecks = await linkChecksFor(paged.items);
+  const linkStates = new Map<string, DestinationState>(
+    await Promise.all(
+      paged.items
+        .filter((c) => c.destinationUrl)
+        .map(
+          async (c) =>
+            [
+              c.id,
+              await destinationState(c.businessId, c.destinationUrl ?? ""),
+            ] as const,
+        ),
+    ),
+  );
 
   return (
     <>
       <PageHeader
         title="Campaigns to review"
-        lead="A business’s first campaign waits here, every pay-per-click campaign (check its link belongs to the business) and every campaign with attachments. Later fixed-price campaigns from an approved business go live without review when nothing is attached."
+        lead="A business’s first campaign waits here, every pay-per-click campaign, every campaign with attachments and every campaign whose link is on another platform (Instagram, Spotify, a Shopify store) rather than a verified website. Later fixed-price campaigns from an approved business go live without review when nothing is attached."
       />
+      <p className="mb-4 text-sm">
+        <Link href="/admin/campaigns/platforms" className="link">
+          Platform links that wait for review
+        </Link>
+      </p>
       <QueueCard
         id="campaign-review-title"
         title="Waiting for review"
@@ -87,6 +109,8 @@ async function CampaignReview({
             key={c.id}
             campaign={c}
             attachments={attachments.get(c.id)}
+            linkState={linkStates.get(c.id)}
+            linkChecks={linkChecks.get(c.id)}
           />
         )}
       </QueueCard>
@@ -97,9 +121,13 @@ async function CampaignReview({
 function CampaignReviewItem({
   campaign,
   attachments,
+  linkState,
+  linkChecks,
 }: {
   campaign: CampaignForReview;
   attachments?: AttachmentCounts;
+  linkState?: DestinationState;
+  linkChecks?: LinkCheck[];
 }) {
   return (
     <li className="p-4 sm:p-5">
@@ -112,6 +140,28 @@ function CampaignReviewItem({
         {campaign.businessName}, submitted{" "}
         {formatDateTime(campaign.submittedAt)}
       </p>
+      {campaign.destinationUrl && linkState && (
+        <p className="mt-1 text-sm text-ink">
+          Link: {campaign.destinationUrl}.{" "}
+          {linkState === "verified"
+            ? "The business has verified this website."
+            : "This is a page on another platform, not a verified website: check that it belongs to the business."}
+        </p>
+      )}
+      {linkChecks && (
+        <ul className="mt-1 space-y-0.5 text-sm text-ink">
+          {linkChecks.map((l) => (
+            <li key={l.url} className="break-words">
+              {l.url}:{" "}
+              {l.state === "unsafe"
+                ? `flagged by the safety check (${l.threats.join(", ").toLowerCase().replaceAll("_", " ")})`
+                : l.state === "clean"
+                  ? "the safety check found nothing"
+                  : "not checked: look at it yourself"}
+            </li>
+          ))}
+        </ul>
+      )}
       {attachments && (
         <p className="mt-1 text-sm text-ink">
           Attachments: {attachmentSummary(attachments)}. Open the campaign to

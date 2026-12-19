@@ -18,6 +18,7 @@ import { RatingList } from "@/components/ratings/rating-list";
 import { RatingSummary } from "@/components/ratings/rating-summary";
 import {
   DeliverableList,
+  LinkSiteNote,
   PerClickTerms,
   RequirementList,
   StatusPill,
@@ -38,6 +39,7 @@ import {
 import { formatDate } from "@/lib/creator-profile";
 import { listMyApplications } from "@/lib/db/applications";
 import { getCampaign } from "@/lib/db/campaigns";
+import { campaignDestinationState } from "@/lib/db/domains";
 import { listNiches } from "@/lib/db/creators";
 import { listCampaignBusinessRatings } from "@/lib/db/ratings";
 import { formatNaira } from "@/lib/money";
@@ -118,6 +120,9 @@ async function Campaign({
         : Promise.resolve([]),
     ],
   );
+  const linkState = campaign.destinationHost
+    ? await campaignDestinationState(campaign.id)
+    : null;
   const application = myApplications.find((a) => a.campaign.id === campaign.id);
   const nicheName = new Map(niches.map((n) => [n.slug, n.name]));
   const nicheNames = campaign.niches.flatMap((s) => nicheName.get(s) ?? []);
@@ -296,12 +301,22 @@ async function Campaign({
                   }
                   blockedChannels={campaign.blockedChannels}
                   deliverBy={campaign.deliverBy}
+                  linkState={linkState}
                 />
                 <p className="mt-3 text-sm text-muted">
                   You can suggest a different price per click when you apply;
                   the business decides. You get your own short link when you
                   start. Only real, unique visits count; link previews, bots and
                   repeat visits within 24 hours don’t.
+                </p>
+              </SectionCard>
+            )}
+          {campaign.paymentModel !== "per_click" &&
+            campaign.destinationHost && (
+              <SectionCard id="link-title" title="Link" padded>
+                <p className="min-w-0 break-words text-ink">
+                  Your short link sends people to {campaign.destinationHost}
+                  <LinkSiteNote state={linkState} />
                 </p>
               </SectionCard>
             )}
