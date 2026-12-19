@@ -1,0 +1,538 @@
+// UGC campaigns: the rules in one pure module. No framework or provider
+// imports, so it can be unit-tested. The limits mirror
+// supabase/migrations/20261220100000_ugc_campaign_terms.sql, and the keys of
+// UgcCampaignInput are the jsonb keys save_ugc_campaign_draft() reads
+// (20261220100100), so the parsed value goes to the database as it is. Where the
+// database only counts a list (usage_platforms, languages), the allowed values
+// are checked here. Design: docs/superpowers/specs/2026-12-19-ugc-campaigns-design.md.
+//
+// Wording about the licence says what was ticked and when each side accepted.
+// It makes no claim about legal effect (CLAUDE.md §6.4).
+
+import {
+  MAX_CAMPAIGN_NICHES,
+  MAX_DAYS_AHEAD,
+  addDays,
+  contactProblem,
+  formatDay,
+  hostOnList,
+  isContentStyle,
+  isDay,
+  lagosToday,
+  parsePrice,
+  places,
+  tidy,
+  wording,
+  type ContentStyle,
+} from "./campaign.ts";
+import { text } from "./form-data.ts";
+import { isNigerianState, type NigerianState } from "./profile.ts";
+
+// What the business chooses ---------------------------------------------------------
+
+export const UGC_CONTENT_FORMATS = [
+  { value: "video", label: "Video" },
+  { value: "image", label: "Images" },
+  { value: "carousel", label: "Carousel" },
+  { value: "mixed", label: "Video and images" },
+] as const;
+export type UgcContentFormat = (typeof UGC_CONTENT_FORMATS)[number]["value"];
+
+export const UGC_SCRIPT_MODES = [
+  { value: "provided", label: "I will give a script" },
+  { value: "optional", label: "A script is optional, creators may write their own" },
+  { value: "creator_writes", label: "The creator writes it" },
+] as const;
+export type UgcScriptMode = (typeof UGC_SCRIPT_MODES)[number]["value"];
+
+// Where the content will run (at most 6 in the database).
+export const UGC_USAGE_PLATFORMS = [
+  { value: "instagram", label: "Instagram" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "facebook", label: "Facebook" },
+  { value: "youtube", label: "YouTube" },
+  { value: "x", label: "X" },
+  { value: "other", label: "Somewhere else" },
+] as const;
+
+// At most 5 per campaign (the database).
+export const UGC_LANGUAGES = [
+  { value: "english", label: "English" },
+  { value: "pidgin", label: "Pidgin" },
+  { value: "yoruba", label: "Yoruba" },
+  { value: "igbo", label: "Igbo" },
+  { value: "hausa", label: "Hausa" },
+  { value: "french", label: "French" },
+] as const;
+
+/** The five uses a business can ask for; at least one is needed. Keys are the column suffixes. */
+export const UGC_RIGHTS = [
+  { key: "organic_social", label: "Organic social posts" },
+  { key: "paid_ads", label: "Paid ads" },
+  { key: "website", label: "Website" },
+  { key: "product_pages", label: "Product pages" },
+  { key: "email", label: "Email" },
+] as const;
+
+/** How long the permission lasts; null in the database means no end date. */
+export const UGC_RIGHTS_MONTHS = [3, 6, 12, 24] as const;
+
+export const UGC_TERRITORIES = [
+  { value: "nigeria", label: "Nigeria" },
+  { value: "africa", label: "Africa" },
+  { value: "worldwide", label: "Worldwide" },
+] as const;
+
+// File and video hosts a creator may deliver through. No social or chat hosts.
+export const UGC_DELIVERABLE_HOSTS: readonly string[] = [
+  "drive.google.com",
+  "dropbox.com",
+  "onedrive.live.com",
+  "1drv.ms",
+  "sharepoint.com",
+  "icloud.com",
+  "wetransfer.com",
+  "we.tl",
+  "youtube.com",
+  "youtu.be",
+  "vimeo.com",
+];
+
+export const UGC_PRODUCT_MAX = 200;
+export const UGC_OBJECTIVE_MAX = 300;
+export const UGC_POINTS_MAX_ITEMS = 8;
+export const UGC_POINT_MAX_CHARS = 200;
+export const UGC_SCRIPT_MAX = 2000;
+export const UGC_EQUIPMENT_MAX = 300;
+export const UGC_MAX_LANGUAGES = 5;
+export const UGC_MAX_USAGE_PLATFORMS = 6;
+export const UGC_MAX_DELIVERABLES = 10;
+export const UGC_MIN_VIDEO_SECONDS = 5;
+export const UGC_MAX_VIDEO_SECONDS = 600;
+const MAX_DELIVERABLE_URL_LENGTH = 500;
+
+// The shape sent to the database ----------------------------------------------------
+
+/** The `terms` argument of save_ugc_campaign_draft(): the ugc_campaign_terms columns. */
+export type UgcTerms = {
+  product: string;
+  objective: string;
+  content_format: UgcContentFormat;
+  usage_platforms: string[];
+  max_video_seconds: number | null;
+  deliverables_per_creator: number;
+  talking_points: string[];
+  dos: string[];
+  donts: string[];
+  script_mode: UgcScriptMode;
+  script: string | null;
+  languages: string[];
+  equipment_note: string | null;
+  samples_required: boolean;
+  rights_organic_social: boolean;
+  rights_paid_ads: boolean;
+  rights_website: boolean;
+  rights_product_pages: boolean;
+  rights_email: boolean;
+  rights_repost_by_others: boolean;
+  rights_portfolio: boolean;
+  /** Null: no end date. */
+  rights_months: number | null;
+  rights_territory: "nigeria" | "africa" | "worldwide";
+};
+
+/** The `shared` argument: the fields every campaign has. */
+export type UgcShared = {
+  title: string;
+  brief: string;
+  guidelines: string | null;
+  niches: string[];
+  /** Empty: anywhere in Nigeria. */
+  states: NigerianState[];
+  price_kobo: number;
+  places: number;
+  applications_close_on: string;
+  deliver_by: string;
+  content_style: ContentStyle | null;
+};
+
+export type UgcCampaignInput = { shared: UgcShared; terms: UgcTerms };
+
+// The form --------------------------------------------------------------------------
+
+const oneOf = <T extends string>(
+  options: readonly { value: T }[],
+  value: string,
+): value is T => options.some((option) => option.value === value);
+
+/** A whole number as typed, or null when it isn't one. */
+function wholeNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/** Distinct values from a repeated field, in order; blanks are skipped. */
+function chosen(form: FormData, name: string): string[] {
+  const values = form
+    .getAll(name)
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter((v) => v !== "");
+  return [...new Set(values)];
+}
+
+/**
+ * A short list of points from repeated inputs. A row left empty is skipped; a
+ * row holding only spaces is refused, so nothing blank reaches the database.
+ */
+function points(
+  form: FormData,
+  name: string,
+  what: string,
+  errors: Record<string, string>,
+): string[] {
+  const rows = form
+    .getAll(name)
+    .filter((v): v is string => typeof v === "string")
+    .filter((v) => v !== "");
+  const items = rows.map((row) => tidy(row));
+  if (items.some((item) => item === "")) {
+    errors[name] = `Remove the empty ${what} or write something in it.`;
+    return [];
+  }
+  if (items.length > UGC_POINTS_MAX_ITEMS) {
+    errors[name] = `Use ${UGC_POINTS_MAX_ITEMS} ${what}s or fewer.`;
+  } else if (items.some((item) => item.length > UGC_POINT_MAX_CHARS)) {
+    errors[name] = `Keep each ${what} to ${UGC_POINT_MAX_CHARS} characters or fewer.`;
+  } else {
+    const problem = items.map(contactProblem).find((p) => p !== null);
+    if (problem) errors[name] = problem;
+  }
+  return items;
+}
+
+/**
+ * The UGC campaign form. `today` is Lagos today ("YYYY-MM-DD"); `nicheSlugs`,
+ * when given, drops niches that aren't on the current list (the influencer
+ * form does the same). Field names: the shared ones are the influencer form's
+ * (title, brief, guidelines, niches, where, states, price, places,
+ * applicationsCloseOn, deliverBy, content_style); the terms use their column
+ * names, with repeated inputs for lists and `rights_*` ticked as "on".
+ * `rights_portfolio` and `samples_required` are yes unless the value is "no".
+ */
+export function parseUgcForm(
+  form: FormData,
+  today: string,
+  nicheSlugs?: readonly string[],
+):
+  | { ok: true; value: UgcCampaignInput }
+  | { ok: false; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const { title, brief, guidelines } = wording(form, errors);
+
+  // Shared with the influencer form -------------------------------------------------
+  const niches = chosen(form, "niches").filter(
+    (slug) => nicheSlugs === undefined || nicheSlugs.includes(slug),
+  );
+  if (niches.length > MAX_CAMPAIGN_NICHES) {
+    errors.niches = `Choose up to ${MAX_CAMPAIGN_NICHES} niches, or none for any niche.`;
+  }
+  const states =
+    text(form, "where") === "states"
+      ? chosen(form, "states").filter(isNigerianState)
+      : [];
+  if (text(form, "where") === "states" && states.length === 0) {
+    errors.states = "Choose at least one state, or anywhere we operate.";
+  }
+
+  const price = parsePrice(text(form, "price"));
+  if ("error" in price) errors.price = price.error;
+  const placeCount = places(form, errors);
+
+  const applicationsCloseOn = text(form, "applicationsCloseOn");
+  const deliverBy = text(form, "deliverBy");
+  const latest = addDays(today, MAX_DAYS_AHEAD);
+  if (!isDay(applicationsCloseOn)) {
+    errors.applicationsCloseOn = "Choose when applications close.";
+  } else if (applicationsCloseOn < today) {
+    errors.applicationsCloseOn = "Choose today or a later day.";
+  } else if (applicationsCloseOn > latest) {
+    errors.applicationsCloseOn = "Choose a day within the next year.";
+  }
+  if (!isDay(deliverBy)) {
+    errors.deliverBy = "Choose the day posts must be up by.";
+  } else if (isDay(applicationsCloseOn) && deliverBy < applicationsCloseOn) {
+    errors.deliverBy = "Make this on or after the day applications close.";
+  } else if (deliverBy > addDays(latest, 90)) {
+    errors.deliverBy = "Choose a day within the next 15 months.";
+  }
+
+  const styleRaw = text(form, "content_style");
+  if (styleRaw !== "" && !isContentStyle(styleRaw)) {
+    errors.content_style = "Choose a kind of content from the list.";
+  }
+
+  // The brief -----------------------------------------------------------------------
+  const product = tidy(text(form, "product"));
+  if (product.length < 2) errors.product = "Say what the content is for, in at least 2 characters.";
+  else if (product.length > UGC_PRODUCT_MAX) errors.product = `Use ${UGC_PRODUCT_MAX} characters or fewer.`;
+  else if (contactProblem(product)) errors.product = contactProblem(product)!;
+
+  const objective = tidy(text(form, "objective"));
+  if (objective === "") errors.objective = "Say what the content should achieve.";
+  else if (objective.length > UGC_OBJECTIVE_MAX) errors.objective = `Use ${UGC_OBJECTIVE_MAX} characters or fewer.`;
+  else if (contactProblem(objective)) errors.objective = contactProblem(objective)!;
+
+  const formatRaw = text(form, "content_format");
+  if (!oneOf(UGC_CONTENT_FORMATS, formatRaw)) {
+    errors.content_format = "Choose the kind of content you want.";
+  }
+
+  const usagePlatforms = chosen(form, "usage_platforms");
+  if (
+    usagePlatforms.length > UGC_MAX_USAGE_PLATFORMS ||
+    usagePlatforms.some((p) => !oneOf(UGC_USAGE_PLATFORMS, p))
+  ) {
+    errors.usage_platforms = "Choose where the content will run from the list.";
+  }
+
+  // A length means something only for video; images and carousels have none.
+  const lengthRaw = text(form, "max_video_seconds").trim();
+  let maxVideoSeconds: number | null = null;
+  if (formatRaw === "video" || formatRaw === "mixed") {
+    if (lengthRaw !== "") {
+      maxVideoSeconds = wholeNumber(lengthRaw);
+      if (
+        maxVideoSeconds === null ||
+        maxVideoSeconds < UGC_MIN_VIDEO_SECONDS ||
+        maxVideoSeconds > UGC_MAX_VIDEO_SECONDS
+      ) {
+        errors.max_video_seconds = `Enter a length in seconds, from ${UGC_MIN_VIDEO_SECONDS} to ${UGC_MAX_VIDEO_SECONDS}.`;
+        maxVideoSeconds = null;
+      }
+    }
+  }
+
+  const perCreator = wholeNumber(text(form, "deliverables_per_creator"));
+  if (perCreator === null || perCreator < 1 || perCreator > UGC_MAX_DELIVERABLES) {
+    errors.deliverables_per_creator = `Enter how many pieces each creator makes, from 1 to ${UGC_MAX_DELIVERABLES}.`;
+  }
+
+  const talkingPoints = points(form, "talking_points", "talking point", errors);
+  const dos = points(form, "dos", "do", errors);
+  const donts = points(form, "donts", "don't", errors);
+
+  const scriptMode = text(form, "script_mode");
+  if (!oneOf(UGC_SCRIPT_MODES, scriptMode)) {
+    errors.script_mode = "Choose how the script works.";
+  }
+  const scriptRaw = text(form, "script").trim();
+  let script: string | null = null;
+  if (scriptMode === "provided") {
+    if (scriptRaw === "") errors.script = "Add the script creators should follow.";
+    else if (scriptRaw.length > UGC_SCRIPT_MAX) errors.script = `Use ${UGC_SCRIPT_MAX} characters or fewer.`;
+    else if (contactProblem(scriptRaw)) errors.script = contactProblem(scriptRaw)!;
+    else script = scriptRaw;
+  }
+
+  // The creators --------------------------------------------------------------------
+  const languages = chosen(form, "languages");
+  if (
+    languages.length > UGC_MAX_LANGUAGES ||
+    languages.some((l) => !oneOf(UGC_LANGUAGES, l))
+  ) {
+    errors.languages = `Choose up to ${UGC_MAX_LANGUAGES} languages from the list.`;
+  }
+  const equipmentRaw = tidy(text(form, "equipment_note"));
+  if (equipmentRaw.length > UGC_EQUIPMENT_MAX) errors.equipment_note = `Use ${UGC_EQUIPMENT_MAX} characters or fewer.`;
+  else if (contactProblem(equipmentRaw)) errors.equipment_note = contactProblem(equipmentRaw)!;
+
+  // The usage rights ----------------------------------------------------------------
+  const ticked = (name: string) => text(form, name) === "on";
+  const rights = {
+    rights_organic_social: ticked("rights_organic_social"),
+    rights_paid_ads: ticked("rights_paid_ads"),
+    rights_website: ticked("rights_website"),
+    rights_product_pages: ticked("rights_product_pages"),
+    rights_email: ticked("rights_email"),
+  };
+  if (!Object.values(rights).some(Boolean)) {
+    errors.rights = "Tick at least one way you will use the content.";
+  }
+
+  const monthsRaw = text(form, "rights_months");
+  let rightsMonths: number | null = null;
+  if (monthsRaw !== "none") {
+    const months = wholeNumber(monthsRaw);
+    if (months !== null && (UGC_RIGHTS_MONTHS as readonly number[]).includes(months)) {
+      rightsMonths = months;
+    } else {
+      errors.rights_months = "Choose how long you will use the content, or no end date.";
+    }
+  }
+  const territory = text(form, "rights_territory");
+  if (!oneOf(UGC_TERRITORIES, territory)) {
+    errors.rights_territory = "Choose where you will use the content.";
+  }
+
+  if (Object.keys(errors).length > 0 || "error" in price) {
+    return { ok: false, errors };
+  }
+  // Narrowing the checks above can't express for the compiler.
+  if (!oneOf(UGC_CONTENT_FORMATS, formatRaw) || !oneOf(UGC_SCRIPT_MODES, scriptMode) || !oneOf(UGC_TERRITORIES, territory) || perCreator === null) {
+    return { ok: false, errors };
+  }
+  return {
+    ok: true,
+    value: {
+      shared: {
+        title,
+        brief,
+        guidelines,
+        niches,
+        states: states as NigerianState[],
+        price_kobo: price.kobo,
+        places: placeCount,
+        applications_close_on: applicationsCloseOn,
+        deliver_by: deliverBy,
+        content_style: isContentStyle(styleRaw) ? styleRaw : null,
+      },
+      terms: {
+        product,
+        objective,
+        content_format: formatRaw,
+        usage_platforms: usagePlatforms,
+        max_video_seconds: maxVideoSeconds,
+        deliverables_per_creator: perCreator,
+        talking_points: talkingPoints,
+        dos,
+        donts,
+        script_mode: scriptMode,
+        script,
+        languages,
+        equipment_note: equipmentRaw === "" ? null : equipmentRaw,
+        samples_required: text(form, "samples_required") !== "no",
+        ...rights,
+        rights_repost_by_others: ticked("rights_repost_by_others"),
+        rights_portfolio: text(form, "rights_portfolio") !== "no",
+        rights_months: rightsMonths,
+        rights_territory: territory,
+      },
+    },
+  };
+}
+
+// Words about the licence ------------------------------------------------------------
+
+type RightsTerms = Pick<
+  UgcTerms,
+  | "rights_organic_social"
+  | "rights_paid_ads"
+  | "rights_website"
+  | "rights_product_pages"
+  | "rights_email"
+  | "rights_repost_by_others"
+  | "rights_months"
+  | "rights_territory"
+>;
+
+/**
+ * The one place that words the permission: what was ticked, how long, where.
+ * Portfolio use is the creator's own and is not listed here.
+ */
+export function rightsSummary(terms: RightsTerms): string[] {
+  const words: string[] = UGC_RIGHTS.filter(
+    (right) => terms[`rights_${right.key}`],
+  ).map((right) => right.label);
+  if (terms.rights_repost_by_others) words.push("Reposting by other creators");
+  words.push(
+    terms.rights_months == null
+      ? "No end date"
+      : `For ${terms.rights_months} months`,
+  );
+  words.push(
+    UGC_TERRITORIES.find((t) => t.value === terms.rights_territory)?.label ??
+      terms.rights_territory,
+  );
+  return words;
+}
+
+/**
+ * Where a hire's licence stands, from hire_usage_agreement(): `state` is
+ * none, pending, active or ended; the times are the database's timestamps.
+ */
+export function licenceWindow(
+  state: "none" | "pending" | "active" | "ended",
+  startsAt: string | null,
+  endsAt: string | null,
+): string {
+  const day = (when: string) => formatDay(lagosToday(new Date(when)));
+  switch (state) {
+    case "none":
+      return "No licence: the work was not released in full.";
+    case "pending":
+      return "Starts when payment is released.";
+    case "active":
+      if (!startsAt) return "Active.";
+      return endsAt
+        ? `Active from ${day(startsAt)} until ${day(endsAt)}.`
+        : `Active from ${day(startsAt)}, with no end date.`;
+    case "ended":
+      return endsAt ? `Ended on ${day(endsAt)}.` : "Ended.";
+  }
+}
+
+// Delivery --------------------------------------------------------------------------
+
+/**
+ * The links a creator delivers: one per piece of content, https, on a file or
+ * video host (or a subdomain of one), each different. Blank entries are ignored.
+ */
+export function checkDeliverableLinks(
+  raw: string[],
+  expected: number,
+): { ok: true; links: string[] } | { ok: false; message: string } {
+  const entries = raw.map((entry) => entry.trim()).filter((e) => e !== "");
+  if (entries.length !== expected) {
+    return {
+      ok: false,
+      message: `Add ${expected === 1 ? "1 link" : `${expected} links`}, one for each piece of content. You added ${entries.length}.`,
+    };
+  }
+  const links: string[] = [];
+  for (const entry of entries) {
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      return { ok: false, message: "Enter each link in full, starting with https://" };
+    }
+    if (url.protocol !== "https:") {
+      return { ok: false, message: "Use secure links, starting with https://" };
+    }
+    if (!hostOnList(url.hostname, UGC_DELIVERABLE_HOSTS)) {
+      return {
+        ok: false,
+        message:
+          "Use links from Google Drive, Dropbox, OneDrive, iCloud, WeTransfer, YouTube or Vimeo.",
+      };
+    }
+    if (url.href.length > MAX_DELIVERABLE_URL_LENGTH) {
+      return {
+        ok: false,
+        message: `Use links of ${MAX_DELIVERABLE_URL_LENGTH} characters or fewer.`,
+      };
+    }
+    links.push(url.href);
+  }
+  if (new Set(links).size !== links.length) {
+    return { ok: false, message: "Each piece of content needs its own link." };
+  }
+  return { ok: true, links };
+}
+
+/** About what each piece costs: the price spread over the pieces, floored to a whole naira. */
+export function perDeliverableKobo(priceKobo: number, deliverables: number): number {
+  const naira = Math.floor(priceKobo / Math.max(1, deliverables) / 100);
+  return naira * 100;
+}
