@@ -22,6 +22,7 @@ import { ClickSummary } from "@/components/clicks/click-summary";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
+import { AgreementCard } from "@/components/ugc/agreement-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -45,9 +46,11 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { linkScanStates } from "@/lib/db/link-scans";
 import { isRateCardOrder } from "@/lib/db/rate-card";
 import { hireRatingState } from "@/lib/db/ratings";
 import { listSubmissions } from "@/lib/db/submissions";
+import { getUsageAgreement } from "@/lib/db/ugc";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
 import { formatNaira } from "@/lib/money";
@@ -108,6 +111,13 @@ async function Engagement({ params }: { params: Params }) {
   // Newest round first: the one being reviewed leads the history.
   const rounds = (await listSubmissions(engagement.id)).reverse();
   const toReview = rounds.find((round) => round.status === "pending_review");
+  // Only a UGC hire has a usage agreement. On one, the delivered links are
+  // previewed, with what the link scanners said about each (read after the
+  // check above that this is the business's own hire).
+  const agreement = await getUsageAgreement(engagement.id);
+  const ugcScans = agreement
+    ? await linkScanStates([...new Set(rounds.flatMap((r) => r.links))])
+    : undefined;
   // Kept after the dispute ends, so either person can read how it went.
   const disputeId = await getLatestDisputeId(engagement.id);
   // Null unless this is a per-click hire.
@@ -264,6 +274,9 @@ async function Engagement({ params }: { params: Params }) {
               deleteAction={deleteHireRatingAction}
             />
           )}
+          {agreement && (
+            <AgreementCard agreement={agreement} viewer="business" />
+          )}
           {clicks && (
             <SectionCard id="clicks-title" title="Clicks" padded>
               <ClickSummary
@@ -325,7 +338,7 @@ async function Engagement({ params }: { params: Params }) {
           )}
           {showReview && (
             <SectionCard id="review-title" title="Work to review">
-              <Rounds rounds={[toReview]} />
+              <Rounds rounds={[toReview]} ugcScans={ugcScans} />
               <div className="space-y-4 border-t border-hairline p-4 sm:p-5">
                 <p className="text-sm font-semibold text-ink">
                   Review by{" "}
@@ -338,6 +351,7 @@ async function Engagement({ params }: { params: Params }) {
                   engagementId={engagement.id}
                   creatorName={engagement.creator.name}
                   priceKobo={engagement.agreedPriceKobo}
+                  ugc={agreement !== null}
                 />
               </div>
             </SectionCard>
@@ -352,7 +366,7 @@ async function Engagement({ params }: { params: Params }) {
                 rounds.length > 1 ? "All rounds of work" : "The work sent in"
               }
             >
-              <Rounds rounds={rounds} />
+              <Rounds rounds={rounds} ugcScans={ugcScans} />
             </SectionCard>
           )}
           {disputeId && (

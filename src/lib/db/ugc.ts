@@ -183,3 +183,64 @@ export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
     rights_territory: rightsTerritory,
   };
 }
+
+// The usage agreement on a hire ------------------------------------------------------------
+
+export type LicenceState = "none" | "pending" | "active" | "ended";
+
+export type UsageAgreement = {
+  /** The terms as the creator accepted them, frozen when they applied. */
+  terms: UgcTerms;
+  creatorAcceptedAt: string;
+  /** When the business approved the hire; null if the date is missing. */
+  businessApprovedAt: string | null;
+  licence: {
+    state: LicenceState;
+    startsAt: string | null;
+    endsAt: string | null;
+  };
+};
+
+/**
+ * The agreement on a hire, for the two people on it and admins: what the
+ * creator accepted and when, when the business approved, and where the licence
+ * stands. Null for a hire with no agreement (every influencer hire) and for a
+ * hire the caller isn't on, so it also tells a UGC hire from the rest.
+ */
+export async function getUsageAgreement(
+  engagementId: string,
+): Promise<UsageAgreement | null> {
+  if (!isUuid(engagementId)) return null;
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("hire_usage_agreement", {
+    engagement: engagementId,
+  });
+  if (error) {
+    if (error.message === "no_such_engagement") return null;
+    throw new Error(`usage agreement lookup failed (${error.code})`);
+  }
+  if (!isObject(data) || !isObject(data.licence)) return null;
+  const terms = parseUgcTerms(data.terms);
+  const accepted = str(data.creator_accepted_at);
+  const state = str(data.licence.state);
+  if (
+    !terms ||
+    !accepted ||
+    (state !== "none" &&
+      state !== "pending" &&
+      state !== "active" &&
+      state !== "ended")
+  ) {
+    return null;
+  }
+  return {
+    terms,
+    creatorAcceptedAt: accepted,
+    businessApprovedAt: str(data.business_approved_at),
+    licence: {
+      state,
+      startsAt: str(data.licence.starts_at),
+      endsAt: str(data.licence.ends_at),
+    },
+  };
+}

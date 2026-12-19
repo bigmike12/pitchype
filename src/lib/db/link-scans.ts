@@ -47,6 +47,68 @@ export async function scanCampaignLinks(
   );
 }
 
+/**
+ * Scans the links a creator delivers on a UGC hire, before they are saved.
+ * Same scanners and the same recording as a campaign's links: clean and unsafe
+ * answers are kept, and a link with no answer (no key set, a timeout, an
+ * error) comes back as `unscanned` and is let through; the business is told it
+ * wasn't scanned. A failure to record an answer is logged and never stops the
+ * delivery. The returned lists hold the links as given, in order.
+ */
+export async function scanSubmittedLinks(
+  urls: string[],
+): Promise<{ unsafe: string[]; unscanned: string[] }> {
+  const admin = createAdminClient();
+  const answers = await Promise.all(
+    urls.map(async (url) => {
+      const result = await scanUrl(url);
+      if (result.verdict !== "unscanned") {
+        const { error } = await admin.rpc("record_link_scan", {
+          scanned_url: url,
+          answer: result.verdict,
+          found: result.verdict === "unsafe" ? result.threats : [],
+          by_provider: result.providers.join("+"),
+        });
+        if (error) console.error(`link scan record failed (${error.code})`);
+      }
+      return { url, verdict: result.verdict };
+    }),
+  );
+  return {
+    unsafe: answers.filter((a) => a.verdict === "unsafe").map((a) => a.url),
+    unscanned: answers
+      .filter((a) => a.verdict === "unscanned")
+      .map((a) => a.url),
+  };
+}
+
+export type LinkScanState = "clean" | "unsafe" | "not scanned";
+
+/**
+ * What the scanners last said about each link, for the people on a hire. The
+ * scans table is for admins only, so this reads it with the secret-key client:
+ * call it only after the page has checked the person is on the hire, and only
+ * with links from that hire.
+ */
+export async function linkScanStates(
+  urls: string[],
+): Promise<Record<string, LinkScanState>> {
+  const states: Record<string, LinkScanState> = {};
+  for (const url of urls) states[url] = "not scanned";
+  if (urls.length === 0) return states;
+  const { data, error } = await createAdminClient()
+    .from("link_scans")
+    .select("url, verdict")
+    .in("url", urls);
+  if (error) throw new Error(`link scans read failed (${error.code})`);
+  for (const row of data) {
+    if (row.verdict === "clean" || row.verdict === "unsafe") {
+      states[row.url] = row.verdict;
+    }
+  }
+  return states;
+}
+
 export type LinkCheck = {
   url: string;
   state: "clean" | "unsafe" | "not scanned";

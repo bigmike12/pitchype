@@ -8,6 +8,7 @@ import {
   UGC_RIGHTS,
   UGC_RIGHTS_MONTHS,
   checkDeliverableLinks,
+  deliverablePreview,
   licenceWindow,
   parseSampleLinks,
   parseUgcForm,
@@ -565,4 +566,113 @@ test("parseSampleLinks checks the caption: length, contact details, and needing 
   assert.doesNotMatch(message, /Creators talk to you/);
   const orphan = parseSampleLinks([row("", "A caption with no link")], false);
   assert.equal(orphan.ok, false);
+});
+
+const link = { kind: "link" } as const;
+
+test("deliverablePreview embeds YouTube watch, short, youtu.be and embed links", () => {
+  const want = { kind: "embed", src: "https://www.youtube.com/embed/dQw4w9WgXcQ" };
+  for (const url of [
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://youtube.com/watch?v=dQw4w9WgXcQ&t=30s&list=PL1",
+    "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+    "https://youtu.be/dQw4w9WgXcQ",
+    "https://youtu.be/dQw4w9WgXcQ?si=abc",
+    "https://www.youtube.com/embed/dQw4w9WgXcQ",
+    "https://www.youtube.com/live/dQw4w9WgXcQ",
+  ]) {
+    assert.deepEqual(deliverablePreview(url), want, url);
+  }
+});
+
+test("deliverablePreview embeds Vimeo and Drive file links", () => {
+  assert.deepEqual(deliverablePreview("https://vimeo.com/123456789"), {
+    kind: "embed",
+    src: "https://player.vimeo.com/video/123456789",
+  });
+  assert.deepEqual(deliverablePreview("https://player.vimeo.com/video/123456789?h=abc"), {
+    kind: "embed",
+    src: "https://player.vimeo.com/video/123456789",
+  });
+  assert.deepEqual(
+    deliverablePreview("https://drive.google.com/file/d/1AbC_d-EfG/view?usp=sharing"),
+    { kind: "embed", src: "https://drive.google.com/file/d/1AbC_d-EfG/preview" },
+  );
+  assert.deepEqual(deliverablePreview("https://drive.google.com/file/d/1AbC_d-EfG/preview"), {
+    kind: "embed",
+    src: "https://drive.google.com/file/d/1AbC_d-EfG/preview",
+  });
+});
+
+test("deliverablePreview leaves file hosts and unparseable links as links", () => {
+  for (const url of [
+    "https://www.dropbox.com/s/abc/video.mp4?dl=0",
+    "https://wetransfer.com/downloads/abc",
+    "https://we.tl/t-abc",
+    "https://1drv.ms/v/s!abc",
+    "https://onedrive.live.com/?id=abc",
+    "https://www.icloud.com/iclouddrive/abc",
+    "https://drive.google.com/drive/folders/abc",
+    "https://drive.google.com/open?id=abc",
+    "https://www.youtube.com/channel/UC1234",
+    "https://www.youtube.com/watch",
+    "https://vimeo.com/channels/staffpicks",
+    "not a link",
+    "",
+    "http://youtu.be/dQw4w9WgXcQ",
+  ]) {
+    assert.deepEqual(deliverablePreview(url), link, url);
+  }
+});
+
+test("deliverablePreview never embeds look-alike hosts or hosts with credentials or ports", () => {
+  for (const url of [
+    "https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ",
+    "https://evil.example/youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://notyoutube.com/watch?v=dQw4w9WgXcQ",
+    "https://youtu.be.evil.example/dQw4w9WgXcQ",
+    "https://vimeo.com.evil.example/123456789",
+    "https://drive.google.com.evil.example/file/d/abc/view",
+    "https://evil.drive.google.com/file/d/abc/view",
+    "https://user:pass@youtu.be/dQw4w9WgXcQ",
+    "https://youtu.be:8443/dQw4w9WgXcQ",
+    "https://youtu.be./dQw4w9WgXcQ",
+  ]) {
+    assert.deepEqual(deliverablePreview(url), link, url);
+  }
+});
+
+test("deliverablePreview refuses ids that are not plain ids", () => {
+  for (const url of [
+    'https://www.youtube.com/watch?v=abc"onload="x',
+    "https://www.youtube.com/watch?v=abc<script>",
+    "https://www.youtube.com/watch?v=abc%20def",
+    "https://www.youtube.com/watch?v=abc/../x",
+    "https://www.youtube.com/watch?v=short",
+    "https://www.youtube.com/watch?v=waytoolongforanid1",
+    "https://youtu.be/abc%22def12",
+    "https://youtu.be/dQw4w9WgXcQ/extra",
+    "https://vimeo.com/12ab34",
+    "https://vimeo.com/video",
+    "https://drive.google.com/file/d/abc%22x/view",
+    "https://drive.google.com/file/d/abc def/view",
+    "https://drive.google.com/file/d/abc.def/view",
+  ]) {
+    assert.deepEqual(deliverablePreview(url), link, url);
+  }
+});
+
+test("deliverablePreview builds the address from the id alone, never from the link", () => {
+  const preview = deliverablePreview(
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ&autoplay=1&origin=https://evil.example#frag",
+  );
+  assert.deepEqual(preview, {
+    kind: "embed",
+    src: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+  });
+  assert.deepEqual(deliverablePreview("https://youtu.be/dQw4w9WgXcQ#t=1"), {
+    kind: "embed",
+    src: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+  });
 });

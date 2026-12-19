@@ -24,10 +24,13 @@ export function ReviewForm({
   engagementId,
   creatorName,
   priceKobo,
+  ugc = false,
 }: {
   engagementId: string;
   creatorName: string;
   priceKobo: number;
+  /** A UGC hire: sending it back is for what the brief didn't ask for. */
+  ugc?: boolean;
 }) {
   const [mode, setMode] = useState<"accept" | "deny" | null>(null);
 
@@ -62,6 +65,7 @@ export function ReviewForm({
         <DenyForm
           engagementId={engagementId}
           creatorName={creatorName}
+          ugc={ugc}
           onCancel={() => setMode(null)}
         />
       )}
@@ -153,10 +157,12 @@ function AcceptForm({
 function DenyForm({
   engagementId,
   creatorName,
+  ugc,
   onCancel,
 }: {
   engagementId: string;
   creatorName: string;
+  ugc: boolean;
   onCancel: () => void;
 }) {
   const [state, formAction, pending] = useActionState<ReviewState, FormData>(
@@ -173,6 +179,9 @@ function DenyForm({
       <p className="text-ink">
         Tell {creatorName} what to change. They’ll see every reason you give.
       </p>
+      {ugc && (
+        <p className="text-sm text-muted">Feedback must match the brief.</p>
+      )}
       {Array.from({ length: count }, (_, index) => (
         <TextField
           key={index}

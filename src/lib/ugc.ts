@@ -570,6 +570,74 @@ export function checkDeliverableLinks(
   return { ok: true, links };
 }
 
+// Previews -------------------------------------------------------------------------
+
+export type DeliverablePreview = { kind: "embed"; src: string } | { kind: "link" };
+
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const VIMEO_ID = /^\d{1,12}$/;
+const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
+
+/**
+ * Whether a delivered link can be played in the page. An embed address is
+ * built only from an id read out of the link, onto a fixed https address for
+ * that player (YouTube, Vimeo, a Google Drive file); the link itself is never
+ * used as the address. Anything that isn't exactly one of those shapes, with a
+ * host that is exactly the player's own (no look-alikes, no login, no port),
+ * and an id of plain letters, digits, "_" and "-" is just a link to open.
+ */
+export function deliverablePreview(href: string): DeliverablePreview {
+  const plain: DeliverablePreview = { kind: "link" };
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return plain;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.port !== ""
+  ) {
+    return plain;
+  }
+  const host = url.hostname;
+  const path = url.pathname;
+
+  if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
+    const id =
+      path === "/watch"
+        ? url.searchParams.get("v")
+        : /^\/(?:shorts|embed|live)\/([^/]+)\/?$/.exec(path)?.[1];
+    return id && YOUTUBE_ID.test(id)
+      ? { kind: "embed", src: `https://www.youtube.com/embed/${id}` }
+      : plain;
+  }
+  if (host === "youtu.be") {
+    const id = /^\/([^/]+)\/?$/.exec(path)?.[1];
+    return id && YOUTUBE_ID.test(id)
+      ? { kind: "embed", src: `https://www.youtube.com/embed/${id}` }
+      : plain;
+  }
+  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
+    const id =
+      host === "player.vimeo.com"
+        ? /^\/video\/([^/]+)\/?$/.exec(path)?.[1]
+        : /^\/([^/]+)\/?$/.exec(path)?.[1];
+    return id && VIMEO_ID.test(id)
+      ? { kind: "embed", src: `https://player.vimeo.com/video/${id}` }
+      : plain;
+  }
+  if (host === "drive.google.com") {
+    const id = /^\/file\/d\/([^/]+)\/(?:view|preview)\/?$/.exec(path)?.[1];
+    return id && DRIVE_ID.test(id)
+      ? { kind: "embed", src: `https://drive.google.com/file/d/${id}/preview` }
+      : plain;
+  }
+  return plain;
+}
+
 // Sample links ----------------------------------------------------------------------
 
 export const UGC_MAX_SAMPLES = 3;
