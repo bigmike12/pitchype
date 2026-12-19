@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { ATTACHMENT_LINK_HOSTS } from "./campaign.ts";
 import {
   UGC_DELIVERABLE_HOSTS,
   UGC_LANGUAGES,
@@ -8,6 +9,7 @@ import {
   UGC_RIGHTS_MONTHS,
   checkDeliverableLinks,
   licenceWindow,
+  parseSampleLinks,
   parseUgcForm,
   perDeliverableKobo,
   rightsSummary,
@@ -407,6 +409,21 @@ test("checkDeliverableLinks refuses the same link twice", () => {
   assert.equal(twice.ok, false);
 });
 
+test("checkDeliverableLinks refuses credentials, a trailing-dot host and an explicit port", () => {
+  for (const bad of [
+    "https://user:pw@youtu.be/x",
+    "https://user@youtu.be/x",
+    "https://:pw@drive.google.com/a",
+    "https://youtu.be./x",
+    "https://youtu.be:8443/x",
+    "https://drive.google.com:444/a",
+  ]) {
+    assert.equal(checkDeliverableLinks([bad], 1).ok, false, bad);
+  }
+  // 443 is https's own port, which the URL parser drops.
+  assert.equal(checkDeliverableLinks(["https://youtu.be:443/x"], 1).ok, true);
+});
+
 test("perDeliverableKobo floors to a whole naira", () => {
   assert.equal(perDeliverableKobo(4_500_000, 3), 1_500_000);
   assert.equal(perDeliverableKobo(1_000_000, 3), 333_300);
@@ -435,4 +452,114 @@ test("ugcContentLine says how many pieces, of what, and how long", () => {
   // A length only means something where there is a video.
   assert.equal(line("image", 5, 30), "5 images");
   assert.equal(line("mixed", 2, 45), "2 pieces (video and images), up to 45 seconds");
+});
+
+// Sample links ----------------------------------------------------------------------
+
+const row = (url: string, caption = "") => ({ url, caption });
+
+test("parseSampleLinks allows none when samples are not required", () => {
+  assert.deepEqual(parseSampleLinks([], false), { ok: true, links: [] });
+  assert.deepEqual(parseSampleLinks([row(""), row("  ", "")], false), {
+    ok: true,
+    links: [],
+  });
+});
+
+test("parseSampleLinks needs at least one when samples are required", () => {
+  const none = parseSampleLinks([row("")], true);
+  assert.equal(none.ok, false);
+  assert.match(!none.ok ? none.message : "", /at least one/i);
+  assert.ok(parseSampleLinks([row("https://www.tiktok.com/@a/video/1")], true).ok);
+});
+
+test("parseSampleLinks keeps links in order with a trimmed caption or null", () => {
+  const result = parseSampleLinks(
+    [
+      row(" https://www.instagram.com/reel/abc/ ", "  My best reel "),
+      row("https://youtu.be/x"),
+    ],
+    true,
+  );
+  assert.deepEqual(result, {
+    ok: true,
+    links: [
+      { url: "https://www.instagram.com/reel/abc/", caption: "My best reel" },
+      { url: "https://youtu.be/x", caption: null },
+    ],
+  });
+});
+
+test("parseSampleLinks allows three and refuses four", () => {
+  const link = (n: number) => row(`https://youtu.be/${n}`);
+  assert.ok(parseSampleLinks([link(1), link(2), link(3)], false).ok);
+  const four = parseSampleLinks([link(1), link(2), link(3), link(4)], false);
+  assert.equal(four.ok, false);
+  assert.match(!four.ok ? four.message : "", /3/);
+});
+
+test("parseSampleLinks takes any attachment-list host and subdomains of one", () => {
+  for (const host of ATTACHMENT_LINK_HOSTS) {
+    assert.ok(parseSampleLinks([row(`https://${host}/a`)], true).ok, host);
+  }
+  assert.ok(parseSampleLinks([row("https://vm.tiktok.com/abc")], true).ok);
+});
+
+test("parseSampleLinks refuses other hosts, http, look-alikes and links that are not links", () => {
+  for (const bad of [
+    "https://evil.example/",
+    "https://evil.example/tiktok.com",
+    "https://tiktok.com.evil.example/a",
+    "https://nottiktok.com/a",
+    "https://wa.me/2348000000000",
+    "http://tiktok.com/a",
+    "tiktok.com/a",
+    "not a link",
+  ]) {
+    assert.equal(parseSampleLinks([row(bad)], false).ok, false, bad);
+  }
+});
+
+test("parseSampleLinks refuses credentials, a trailing-dot host and an explicit port", () => {
+  for (const bad of [
+    "https://user:pw@tiktok.com/a",
+    "https://user@tiktok.com/a",
+    "https://tiktok.com@evil.example/a",
+    "https://tiktok.com./a",
+    "https://tiktok.com:8443/a",
+    "https://www.tiktok.com:444/a",
+  ]) {
+    assert.equal(parseSampleLinks([row(bad)], false).ok, false, bad);
+  }
+  assert.ok(parseSampleLinks([row("https://tiktok.com:443/a")], false).ok);
+});
+
+test("parseSampleLinks refuses a link over 500 characters", () => {
+  const long = `https://youtu.be/${"a".repeat(484)}`;
+  assert.equal(long.length, 501);
+  assert.equal(parseSampleLinks([row(long)], false).ok, false);
+  const fits = `https://youtu.be/${"a".repeat(483)}`;
+  assert.ok(parseSampleLinks([row(fits)], false).ok);
+});
+
+test("parseSampleLinks refuses the same link twice", () => {
+  const twice = parseSampleLinks(
+    [row("https://youtu.be/x"), row("https://youtu.be/x")],
+    false,
+  );
+  assert.equal(twice.ok, false);
+});
+
+test("parseSampleLinks checks the caption: length, contact details, and needing a link", () => {
+  const over = parseSampleLinks([row("https://youtu.be/x", "a".repeat(101))], false);
+  assert.equal(over.ok, false);
+  assert.ok(parseSampleLinks([row("https://youtu.be/x", "a".repeat(100))], false).ok);
+  const contact = parseSampleLinks(
+    [row("https://youtu.be/x", "call me on 08031234567")],
+    false,
+  );
+  assert.equal(contact.ok, false);
+  assert.match(!contact.ok ? contact.message : "", /Remove the/);
+  const orphan = parseSampleLinks([row("", "A caption with no link")], false);
+  assert.equal(orphan.ok, false);
 });

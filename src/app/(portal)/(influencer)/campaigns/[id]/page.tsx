@@ -38,7 +38,10 @@ import {
   problemText,
 } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
-import { listMyApplications } from "@/lib/db/applications";
+import {
+  listApplicationSampleLinks,
+  listMyApplications,
+} from "@/lib/db/applications";
 import { getCampaign } from "@/lib/db/campaigns";
 import { campaignDestinationState } from "@/lib/db/domains";
 import { listNiches } from "@/lib/db/creators";
@@ -49,6 +52,7 @@ import { stateLabel } from "@/lib/profile";
 
 import { ApplicationPanel } from "./application-panel";
 import { ApplyForm } from "./apply-form";
+import { ApplyUgcForm } from "./apply-ugc-form";
 import { CampaignReportForm } from "./report-form";
 import {
   HeaderSkeleton,
@@ -134,6 +138,13 @@ async function Campaign({
     ? await campaignDestinationState(campaign.id)
     : null;
   const application = myApplications.find((a) => a.campaign.id === campaign.id);
+  // What the creator sent with a UGC application (theirs alone: the database
+  // gives a creator only their own).
+  const sampleLinks =
+    creatorUgc && application
+      ? ((await listApplicationSampleLinks(campaign.id)).get(application.id) ??
+        [])
+      : [];
   const nicheName = new Map(niches.map((n) => [n.slug, n.name]));
   const nicheNames = campaign.niches.flatMap((s) => nicheName.get(s) ?? []);
   const qualifies = campaign.problems.length === 0;
@@ -234,6 +245,8 @@ async function Campaign({
                 application={application}
                 paymentModel={campaign.paymentModel}
                 identityRequired={!verified}
+                ugc={creatorUgc ? campaign.ugc : null}
+                sampleLinks={sampleLinks}
               />
             ) : places?.left === 0 ? (
               <Callout
@@ -245,9 +258,6 @@ async function Campaign({
                 campaign, so it isn’t taking more applications.
               </Callout>
             ) : qualifies && creatorUgc ? (
-              // Task 10 replaces this with the UGC application form. Until
-              // then the ordinary form must not show: the database refuses
-              // a UGC application that has no usage agreement.
               <section
                 aria-labelledby="apply-title"
                 className="rounded-card p-4 panel sm:p-5"
@@ -259,12 +269,23 @@ async function Campaign({
                   />
                   You qualify for this job
                 </p>
-                <h2 id="apply-title" className="mt-2 mb-2 text-display-md">
+                <h2 id="apply-title" className="mt-2 mb-5 text-display-md">
                   Apply
                 </h2>
-                <p className="text-sm text-muted">
-                  You’ll be able to apply here soon.
-                </p>
+                {campaign.ugc && campaign.priceKobo !== null ? (
+                  <ApplyUgcForm
+                    campaignId={campaign.id}
+                    campaignPriceKobo={campaign.priceKobo}
+                    terms={campaign.ugc}
+                    samplesRequired={campaign.ugc.samples_required}
+                    identityRequired={!verified}
+                  />
+                ) : (
+                  <p className="text-sm text-muted">
+                    This job’s terms can’t be shown right now, so you can’t
+                    apply yet. Try again in a little while.
+                  </p>
+                )}
               </section>
             ) : qualifies && campaign.priceKobo !== null ? (
               <section

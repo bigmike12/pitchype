@@ -4332,6 +4332,7 @@ export type Database = {
         Args: { answer: string; appeal: string; decline: boolean }
         Returns: undefined
       }
+      application_sample_links: { Args: { campaign: string }; Returns: Json }
       apply_to_campaign: {
         Args: { campaign: string; note: string; proposed_price_kobo: number }
         Returns: string

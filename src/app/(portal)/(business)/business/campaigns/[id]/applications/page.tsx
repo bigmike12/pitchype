@@ -10,6 +10,7 @@ import { Chip } from "@/components/brand/fragments";
 import { CreatorPhoto } from "@/components/creators/creator-photo";
 import { PlatformSummary } from "@/components/creators/platform-list";
 import { RatingSummary } from "@/components/ratings/rating-summary";
+import { SampleLinks } from "@/components/ugc/sample-links";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -26,6 +27,7 @@ import { isIdentityVerified } from "@/lib/db/identity";
 import { formatDate } from "@/lib/creator-profile";
 import {
   getApplicationCounts,
+  listApplicationSampleLinks,
   listCampaignApplications,
   type CampaignApplication,
 } from "@/lib/db/applications";
@@ -37,6 +39,7 @@ import { maxClicks, placesStatus } from "@/lib/campaign";
 import { formatNaira } from "@/lib/money";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
 import { stateLabel, type NigerianState } from "@/lib/profile";
+import type { SampleLink } from "@/lib/ugc";
 import type { RatingSummary as Summary } from "@/lib/ratings";
 import { cn } from "@/lib/utils";
 
@@ -108,10 +111,15 @@ async function Applications({
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const campaign = await getOwnCampaign(user.id, id);
   if (!campaign) notFound();
-  const [applications, niches, counts] = await Promise.all([
+  // A UGC job's applicants are judged on their samples, not their followers.
+  const ugc = campaign.campaignType === "ugc";
+  const [applications, niches, counts, sampleLinks] = await Promise.all([
     listCampaignApplications(campaign.id),
     listNiches(),
     getApplicationCounts(),
+    ugc
+      ? listApplicationSampleLinks(campaign.id)
+      : Promise.resolve(new Map<string, SampleLink[]>()),
   ]);
   if (!applications) notFound();
   const places = placesStatus(
@@ -210,6 +218,8 @@ async function Applications({
               key={a.id}
               verified={verified}
               application={a}
+              ugc={ugc}
+              samples={sampleLinks.get(a.id) ?? []}
               rating={ratings.get(a.creator.id) ?? null}
               campaignPriceKobo={campaign.priceKobo}
               campaignCpcKobo={campaignCpcKobo}
@@ -291,6 +301,8 @@ function RateComparison({
 
 function ApplicationCard({
   application: a,
+  ugc,
+  samples,
   rating,
   campaignPriceKobo,
   campaignCpcKobo,
@@ -299,6 +311,9 @@ function ApplicationCard({
 }: {
   verified: boolean;
   application: CampaignApplication;
+  /** A UGC job: the samples are shown and the follower and platform summary is not. */
+  ugc: boolean;
+  samples: SampleLink[];
   rating: Summary | null;
   campaignPriceKobo: number;
   campaignCpcKobo: number | null;
@@ -362,9 +377,11 @@ function ApplicationCard({
               ))}
             </ul>
           )}
-          <div className="mt-3">
-            <PlatformSummary platforms={a.creator.platforms} />
-          </div>
+          {!ugc && (
+            <div className="mt-3">
+              <PlatformSummary platforms={a.creator.platforms} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -386,6 +403,18 @@ function ApplicationCard({
             ? `At your price, ${formatNaira(campaignPriceKobo)}`
             : `Asks ${formatNaira(a.proposedPriceKobo)} · your price ${formatNaira(campaignPriceKobo)}`}
         </p>
+      )}
+      {ugc && (
+        <div className="mt-3">
+          <h3 className="text-sm font-semibold text-ink">Samples</h3>
+          {samples.length > 0 ? (
+            <div className="mt-1">
+              <SampleLinks links={samples} label="Sample links" />
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted">No sample links.</p>
+          )}
+        </div>
       )}
       {a.note && (
         <blockquote className="mt-2 border-l-2 border-hairline pl-3 whitespace-pre-line">

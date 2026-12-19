@@ -10,6 +10,7 @@
 // It makes no claim about legal effect (CLAUDE.md §6.4).
 
 import {
+  ATTACHMENT_LINK_HOSTS,
   MAX_CAMPAIGN_NICHES,
   MAX_DAYS_AHEAD,
   addDays,
@@ -27,6 +28,7 @@ import {
 } from "./campaign.ts";
 import { text } from "./form-data.ts";
 import { isNigerianState, type NigerianState } from "./profile.ts";
+import { refusalText } from "./refusals.ts";
 
 // What the business chooses ---------------------------------------------------------
 
@@ -485,6 +487,44 @@ export function licenceWindow(
 // Delivery --------------------------------------------------------------------------
 
 /**
+ * One link as typed: https, on a listed host (or a subdomain of one), no
+ * login in it, no port other than the default, no trailing dot on the host,
+ * and not over 500 characters. Returns the link as the URL parser writes it,
+ * so what is stored and compared is the normal form.
+ */
+function checkLink(
+  entry: string,
+  hosts: readonly string[],
+  hostMessage: string,
+): { ok: true; href: string } | { ok: false; message: string } {
+  let url: URL;
+  try {
+    url = new URL(entry);
+  } catch {
+    return { ok: false, message: "Enter each link in full, starting with https://" };
+  }
+  if (url.protocol !== "https:") {
+    return { ok: false, message: "Use secure links, starting with https://" };
+  }
+  if (url.username !== "" || url.password !== "" || url.port !== "") {
+    return {
+      ok: false,
+      message: "Use the plain link, with no username, password or port in it.",
+    };
+  }
+  if (url.hostname.endsWith(".") || !hostOnList(url.hostname, hosts)) {
+    return { ok: false, message: hostMessage };
+  }
+  if (url.href.length > MAX_DELIVERABLE_URL_LENGTH) {
+    return {
+      ok: false,
+      message: `Use links of ${MAX_DELIVERABLE_URL_LENGTH} characters or fewer.`,
+    };
+  }
+  return { ok: true, href: url.href };
+}
+
+/**
  * The links a creator delivers: one per piece of content, https, on a file or
  * video host (or a subdomain of one), each different. Blank entries are ignored.
  */
@@ -501,32 +541,75 @@ export function checkDeliverableLinks(
   }
   const links: string[] = [];
   for (const entry of entries) {
-    let url: URL;
-    try {
-      url = new URL(entry);
-    } catch {
-      return { ok: false, message: "Enter each link in full, starting with https://" };
-    }
-    if (url.protocol !== "https:") {
-      return { ok: false, message: "Use secure links, starting with https://" };
-    }
-    if (!hostOnList(url.hostname, UGC_DELIVERABLE_HOSTS)) {
-      return {
-        ok: false,
-        message:
-          "Use links from Google Drive, Dropbox, OneDrive, iCloud, WeTransfer, YouTube or Vimeo.",
-      };
-    }
-    if (url.href.length > MAX_DELIVERABLE_URL_LENGTH) {
-      return {
-        ok: false,
-        message: `Use links of ${MAX_DELIVERABLE_URL_LENGTH} characters or fewer.`,
-      };
-    }
-    links.push(url.href);
+    const checked = checkLink(
+      entry,
+      UGC_DELIVERABLE_HOSTS,
+      "Use links from Google Drive, Dropbox, OneDrive, iCloud, WeTransfer, YouTube or Vimeo.",
+    );
+    if (!checked.ok) return checked;
+    links.push(checked.href);
   }
   if (new Set(links).size !== links.length) {
     return { ok: false, message: "Each piece of content needs its own link." };
+  }
+  return { ok: true, links };
+}
+
+// Sample links ----------------------------------------------------------------------
+
+export const UGC_MAX_SAMPLES = 3;
+export const UGC_SAMPLE_CAPTION_MAX = 100;
+
+export type SampleLink = { url: string; caption: string | null };
+
+/**
+ * The sample links a creator applies with: up to 3, each a link on one of the
+ * hosts a business may attach (file, video and social sites, no chat apps)
+ * with an optional caption. A row left blank is skipped. `required` is the
+ * campaign's samples_required. The caption goes through the same contact check
+ * as other free text. The database checks https, length and count again.
+ */
+export function parseSampleLinks(
+  raw: { url: string; caption: string }[],
+  required: boolean,
+): { ok: true; links: SampleLink[] } | { ok: false; message: string } {
+  const rows = raw
+    .map((row) => ({ url: row.url.trim(), caption: tidy(row.caption) }))
+    .filter((row) => row.url !== "" || row.caption !== "");
+  if (rows.length === 0) {
+    return required
+      ? { ok: false, message: refusalText("samples_required") }
+      : { ok: true, links: [] };
+  }
+  if (rows.length > UGC_MAX_SAMPLES) {
+    return {
+      ok: false,
+      message: `Add up to ${UGC_MAX_SAMPLES} sample links.`,
+    };
+  }
+  const links: SampleLink[] = [];
+  for (const row of rows) {
+    if (row.url === "") {
+      return { ok: false, message: "Add the link that goes with each caption." };
+    }
+    const checked = checkLink(
+      row.url,
+      ATTACHMENT_LINK_HOSTS,
+      "Use links from a file, video or social site such as Google Drive, YouTube, TikTok or Instagram.",
+    );
+    if (!checked.ok) return checked;
+    if (row.caption.length > UGC_SAMPLE_CAPTION_MAX) {
+      return {
+        ok: false,
+        message: `Use ${UGC_SAMPLE_CAPTION_MAX} characters or fewer for each caption.`,
+      };
+    }
+    const problem = contactProblem(row.caption);
+    if (problem) return { ok: false, message: problem };
+    links.push({ url: checked.href, caption: row.caption === "" ? null : row.caption });
+  }
+  if (new Set(links.map((l) => l.url)).size !== links.length) {
+    return { ok: false, message: "Each sample needs its own link." };
   }
   return { ok: true, links };
 }
