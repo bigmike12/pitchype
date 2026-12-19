@@ -19,7 +19,7 @@ import {
 import { recordClickProof } from "@/lib/db/click-proofs";
 import { scanSubmittedLinks } from "@/lib/db/link-scans";
 import { submitWork, withdrawFromEngagement } from "@/lib/db/submissions";
-import { getUsageAgreement } from "@/lib/db/ugc";
+import { readHireAgreement } from "@/lib/db/ugc";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { text, typedValues, type FormState } from "@/lib/form-data";
 import { isSubmitLimited, SUBMIT_LIMITED_MESSAGE } from "@/lib/money-limits";
@@ -49,6 +49,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type JobActionState = FormState<never>;
 export type SubmitState = EvidenceFormState;
+
+const AGREEMENT_UNREADABLE =
+  "We couldn’t read this job’s usage agreement, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
 
 const SAVE_FAILED =
   "We couldn’t save your pictures just now. Try again in a moment.";
@@ -146,14 +149,19 @@ export async function submitWorkAction(
   }
 
   // A UGC hire has a usage agreement and delivers links, not proof. This is
-  // decided here from the database, never from the form.
-  const agreement = await getUsageAgreement(engagementId);
-  if (agreement) {
+  // decided here from the database, never from the form. An agreement that is
+  // there but can't be read stops the submission: it must not fall back to the
+  // influencer rules, which skip the link checks.
+  const agreement = await readHireAgreement(engagementId);
+  if (agreement.kind === "malformed") {
+    return { status: "error", message: AGREEMENT_UNREADABLE };
+  }
+  if (agreement.kind === "ok") {
     return submitUgcWork(
       user.id,
       engagementId,
       form,
-      agreement.terms.deliverables_per_creator,
+      agreement.agreement.terms.deliverables_per_creator,
     );
   }
 

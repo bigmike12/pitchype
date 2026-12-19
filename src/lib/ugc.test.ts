@@ -8,6 +8,7 @@ import {
   UGC_RIGHTS,
   UGC_RIGHTS_MONTHS,
   checkDeliverableLinks,
+  deliverableLinkView,
   deliverablePreview,
   licenceWindow,
   parseSampleLinks,
@@ -675,4 +676,48 @@ test("deliverablePreview builds the address from the id alone, never from the li
     kind: "embed",
     src: "https://www.youtube.com/embed/dQw4w9WgXcQ",
   });
+});
+
+test("deliverableLinkView: a flagged link is not embedded and not openable", () => {
+  const view = deliverableLinkView("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "unsafe");
+  assert.deepEqual(view, { host: "youtube.com", embed: null, openable: false, note: "flagged" });
+});
+
+test("deliverableLinkView: a clean embeddable link plays and opens, with no note", () => {
+  assert.deepEqual(
+    deliverableLinkView("https://youtu.be/dQw4w9WgXcQ", "clean"),
+    {
+      host: "youtu.be",
+      embed: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      openable: true,
+      note: null,
+    },
+  );
+});
+
+test("deliverableLinkView: an unscanned link opens, plays if it can, and says so", () => {
+  assert.deepEqual(
+    deliverableLinkView("https://vimeo.com/123456789", "not scanned"),
+    {
+      host: "vimeo.com",
+      embed: "https://player.vimeo.com/video/123456789",
+      openable: true,
+      note: "not scanned",
+    },
+  );
+  assert.deepEqual(
+    deliverableLinkView("https://www.dropbox.com/s/abc/v.mp4", "not scanned"),
+    { host: "dropbox.com", embed: null, openable: true, note: "not scanned" },
+  );
+});
+
+test("deliverableLinkView: a link that isn't https has no host, no embed and no anchor", () => {
+  for (const state of ["clean", "unsafe", "not scanned"] as const) {
+    for (const href of ["http://youtu.be/dQw4w9WgXcQ", "javascript:alert(1)", "nonsense"]) {
+      const view = deliverableLinkView(href, state);
+      assert.equal(view.host, null, href);
+      assert.equal(view.embed, null, href);
+      assert.equal(view.openable, false, href);
+    }
+  }
 });

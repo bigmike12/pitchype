@@ -88,7 +88,9 @@ export type LinkScanState = "clean" | "unsafe" | "not scanned";
  * What the scanners last said about each link, for the people on a hire. The
  * scans table is for admins only, so this reads it with the secret-key client:
  * call it only after the page has checked the person is on the hire, and only
- * with links from that hire.
+ * with links from that hire. If the read fails the page still loads: only the
+ * error code is logged (no links) and every link reads as not scanned, which
+ * is the cautious answer.
  */
 export async function linkScanStates(
   urls: string[],
@@ -100,7 +102,10 @@ export async function linkScanStates(
     .from("link_scans")
     .select("url, verdict")
     .in("url", urls);
-  if (error) throw new Error(`link scans read failed (${error.code})`);
+  if (error) {
+    console.error(`link scans read failed (${error.code})`);
+    return states;
+  }
   for (const row of data) {
     if (row.verdict === "clean" || row.verdict === "unsafe") {
       states[row.url] = row.verdict;

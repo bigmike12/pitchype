@@ -638,6 +638,42 @@ export function deliverablePreview(href: string): DeliverablePreview {
   return plain;
 }
 
+export type DeliverableScanState = "clean" | "unsafe" | "not scanned";
+
+/**
+ * How one delivered link is drawn, decided in one place. A link the scanners
+ * flagged is never played and never clickable: only its host is shown, with a
+ * warning. Any other https link can be opened; an embed plays only when the
+ * link has a preview and wasn't flagged; "not scanned" adds a note. A link
+ * that isn't https has no host and is shown as text only.
+ */
+export function deliverableLinkView(
+  href: string,
+  state: DeliverableScanState,
+): {
+  host: string | null;
+  embed: string | null;
+  openable: boolean;
+  note: "flagged" | "not scanned" | null;
+} {
+  let host: string | null = null;
+  try {
+    const url = new URL(href);
+    if (url.protocol === "https:") host = url.hostname.replace(/^www\./, "");
+  } catch {
+    // Not a link: no host, nothing to open.
+  }
+  const preview: DeliverablePreview =
+    host && state !== "unsafe" ? deliverablePreview(href) : { kind: "link" };
+  return {
+    host,
+    embed: preview.kind === "embed" ? preview.src : null,
+    openable: host !== null && state !== "unsafe",
+    note:
+      state === "unsafe" ? "flagged" : state === "not scanned" ? "not scanned" : null,
+  };
+}
+
 // Sample links ----------------------------------------------------------------------
 
 export const UGC_MAX_SAMPLES = 3;

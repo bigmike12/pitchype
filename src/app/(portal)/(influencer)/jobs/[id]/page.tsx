@@ -1,4 +1,5 @@
 import {
+  CircleAlert,
   CircleCheck,
   CircleSlash,
   Clock,
@@ -51,7 +52,7 @@ import { hireRatingState } from "@/lib/db/ratings";
 import { ownSocialConnections } from "@/lib/db/social";
 import { hirePostFigures } from "@/lib/db/social-posts";
 import { listSubmissions } from "@/lib/db/submissions";
-import { getUsageAgreement } from "@/lib/db/ugc";
+import { readHireAgreement } from "@/lib/db/ugc";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
@@ -133,7 +134,31 @@ async function Job({ params }: { params: Params }) {
   const disputeId = await getLatestDisputeId(engagement.id);
   // Null unless this is a UGC hire: only those have a usage agreement, and its
   // frozen terms say how many pieces to deliver.
-  const agreement = await getUsageAgreement(engagement.id);
+  const agreementRead = await readHireAgreement(engagement.id);
+  // There but unreadable: say so and show nothing that could be acted on. The
+  // influencer form must never stand in for a UGC job's.
+  if (agreementRead.kind === "malformed") {
+    return (
+      <>
+        <PageHeader
+          title={engagement.campaign.title}
+          crumbs={[{ href: "/applications", label: "Your work" }]}
+          lead={`A job for ${engagement.business.name}.`}
+        />
+        <Callout
+          tone="attention"
+          icon={CircleAlert}
+          title="We can’t show this job right now"
+        >
+          We couldn’t read this job’s usage agreement, so nothing can be sent in
+          from here until it is fixed. Try again later, and contact{" "}
+          {CONTACT_EMAIL} if it keeps happening.
+        </Callout>
+      </>
+    );
+  }
+  const agreement =
+    agreementRead.kind === "ok" ? agreementRead.agreement : null;
   // Null unless this is a per-click hire: then the clicks are the work, and
   // there is no proof to review (proof for the record comes in Part 2).
   const clicks = await getEngagementClicks(engagement.id);

@@ -8,17 +8,18 @@
 import { isContentStyle, type CampaignStatus } from "@/lib/campaign";
 import { isUuid } from "@/lib/form-data";
 import { isNigerianState } from "@/lib/profile";
+import type { UgcCampaignInput } from "@/lib/ugc";
 import {
-  UGC_CONTENT_FORMATS,
-  UGC_SCRIPT_MODES,
-  UGC_TERRITORIES,
-  type UgcCampaignInput,
-  type UgcTerms,
-} from "@/lib/ugc";
+  parseUgcTerms,
+  readUsageAgreement,
+  strings,
+  type AgreementRead,
+  type UsageAgreement,
+} from "@/lib/usage-agreement";
 import { createSessionClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
-import { isObject, list, num, str } from "./json";
+import { isObject, num, str } from "./json";
 import { refused, type Result } from "./refusal";
 
 /**
@@ -66,18 +67,6 @@ export async function getOwnUgcCampaign(
   });
   if (error) throw new Error(`ugc campaign lookup failed (${error.code})`);
   return toOwnUgcCampaign(data);
-}
-
-// Parsing the JSON the database returns; checked, not trusted ------------------------------
-
-const strings = (value: Json | undefined) =>
-  list(value).filter((item): item is string => typeof item === "string");
-
-function oneOf<T extends string>(
-  options: readonly { value: T }[],
-  value: string | null,
-): T | null {
-  return options.find((option) => option.value === value)?.value ?? null;
 }
 
 function toOwnUgcCampaign(
@@ -130,117 +119,48 @@ function toOwnUgcCampaign(
   };
 }
 
-/**
- * A campaign's UGC terms from the database's JSON (the own-campaign read and
- * the campaign card carry the same columns); null if the shape is wrong.
- */
-export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
-  if (!isObject(value)) return null;
-  const terms = value;
-
-  const contentFormat = oneOf(UGC_CONTENT_FORMATS, str(terms.content_format));
-  const scriptMode = oneOf(UGC_SCRIPT_MODES, str(terms.script_mode));
-  const rightsTerritory = oneOf(UGC_TERRITORIES, str(terms.rights_territory));
-  const product = str(terms.product);
-  const objective = str(terms.objective);
-  const deliverables = num(terms.deliverables_per_creator);
-
-  if (
-    !contentFormat ||
-    !scriptMode ||
-    !rightsTerritory ||
-    product === null ||
-    objective === null ||
-    deliverables === null
-  ) {
-    return null;
-  }
-
-  const flag = (key: keyof UgcTerms) => terms[key] === true;
-  return {
-    product,
-    objective,
-    content_format: contentFormat,
-    usage_platforms: strings(terms.usage_platforms),
-    max_video_seconds: num(terms.max_video_seconds),
-    deliverables_per_creator: deliverables,
-    talking_points: strings(terms.talking_points),
-    dos: strings(terms.dos),
-    donts: strings(terms.donts),
-    script_mode: scriptMode,
-    script: str(terms.script),
-    languages: strings(terms.languages),
-    equipment_note: str(terms.equipment_note),
-    samples_required: flag("samples_required"),
-    rights_organic_social: flag("rights_organic_social"),
-    rights_paid_ads: flag("rights_paid_ads"),
-    rights_website: flag("rights_website"),
-    rights_product_pages: flag("rights_product_pages"),
-    rights_email: flag("rights_email"),
-    rights_repost_by_others: flag("rights_repost_by_others"),
-    rights_portfolio: flag("rights_portfolio"),
-    rights_months: num(terms.rights_months),
-    rights_territory: rightsTerritory,
-  };
-}
-
 // The usage agreement on a hire ------------------------------------------------------------
 
-export type LicenceState = "none" | "pending" | "active" | "ended";
-
-export type UsageAgreement = {
-  /** The terms as the creator accepted them, frozen when they applied. */
-  terms: UgcTerms;
-  creatorAcceptedAt: string;
-  /** When the business approved the hire; null if the date is missing. */
-  businessApprovedAt: string | null;
-  licence: {
-    state: LicenceState;
-    startsAt: string | null;
-    endsAt: string | null;
-  };
-};
+export type { LicenceState, UsageAgreement } from "@/lib/usage-agreement";
+// The campaign card reads the same terms JSON.
+export { parseUgcTerms };
 
 /**
- * The agreement on a hire, for the two people on it and admins: what the
- * creator accepted and when, when the business approved, and where the licence
- * stands. Null for a hire with no agreement (every influencer hire) and for a
- * hire the caller isn't on, so it also tells a UGC hire from the rest.
+ * What a hire's usage agreement is: none (every influencer hire), a good one,
+ * or malformed (there, but unreadable). For the two people on the hire and
+ * admins; a hire the caller isn't on reads as none. Callers that decide which
+ * rules apply (delivery) must handle malformed as an error, not as none.
  */
-export async function getUsageAgreement(
+export async function readHireAgreement(
   engagementId: string,
-): Promise<UsageAgreement | null> {
-  if (!isUuid(engagementId)) return null;
+): Promise<AgreementRead> {
+  if (!isUuid(engagementId)) return { kind: "none" };
   const supabase = await createSessionClient();
   const { data, error } = await supabase.rpc("hire_usage_agreement", {
     engagement: engagementId,
   });
   if (error) {
-    if (error.message === "no_such_engagement") return null;
+    if (error.message === "no_such_engagement") return { kind: "none" };
     throw new Error(`usage agreement lookup failed (${error.code})`);
   }
-  if (!isObject(data) || !isObject(data.licence)) return null;
-  const terms = parseUgcTerms(data.terms);
-  const accepted = str(data.creator_accepted_at);
-  const state = str(data.licence.state);
-  if (
-    !terms ||
-    !accepted ||
-    (state !== "none" &&
-      state !== "pending" &&
-      state !== "active" &&
-      state !== "ended")
-  ) {
-    return null;
+  const read = readUsageAgreement(data);
+  if (read.kind === "malformed") {
+    console.error("usage agreement unreadable for engagement", engagementId);
   }
-  return {
-    terms,
-    creatorAcceptedAt: accepted,
-    businessApprovedAt: str(data.business_approved_at),
-    licence: {
-      state,
-      startsAt: str(data.licence.starts_at),
-      endsAt: str(data.licence.ends_at),
-    },
-  };
+  return read;
+}
+
+/**
+ * The agreement on a hire, null when there is none. Throws when one exists
+ * but can't be read, so a page shows its error state instead of quietly
+ * treating a UGC hire as an influencer one.
+ */
+export async function getUsageAgreement(
+  engagementId: string,
+): Promise<UsageAgreement | null> {
+  const read = await readHireAgreement(engagementId);
+  if (read.kind === "malformed") {
+    throw new Error("usage agreement unreadable");
+  }
+  return read.kind === "ok" ? read.agreement : null;
 }
