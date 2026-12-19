@@ -126,6 +126,7 @@ const NAV: Record<PortalRole, NavItem[]> = {
       icon: "campaigns",
       group: "Work",
     },
+    { href: "/ugc", label: "UGC jobs", icon: "campaigns", group: "Work" },
     {
       href: "/applications",
       label: "Your work",

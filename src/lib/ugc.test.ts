@@ -11,6 +11,7 @@ import {
   parseUgcForm,
   perDeliverableKobo,
   rightsSummary,
+  ugcContentLine,
 } from "./ugc.ts";
 
 const TODAY = "2026-12-19";
@@ -421,4 +422,17 @@ test("licenceWindow words each state", () => {
   );
   assert.match(licenceWindow("active", "2027-03-03T10:00:00Z", null), /no end date/i);
   assert.match(licenceWindow("ended", "2027-03-03T10:00:00Z", "2028-03-03T10:00:00Z"), /Ended.*3 Mar 2028/);
+});
+
+test("ugcContentLine says how many pieces, of what, and how long", () => {
+  const line = (
+    content_format: "video" | "image" | "carousel" | "mixed",
+    deliverables_per_creator: number,
+    max_video_seconds: number | null,
+  ) => ugcContentLine({ content_format, deliverables_per_creator, max_video_seconds });
+  assert.equal(line("video", 3, 60), "3 videos, up to 60 seconds");
+  assert.equal(line("video", 1, null), "1 video");
+  // A length only means something where there is a video.
+  assert.equal(line("image", 5, 30), "5 images");
+  assert.equal(line("mixed", 2, 45), "2 pieces (video and images), up to 45 seconds");
 });

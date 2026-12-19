@@ -536,3 +536,20 @@ export function perDeliverableKobo(priceKobo: number, deliverables: number): num
   const naira = Math.floor(priceKobo / Math.max(1, deliverables) / 100);
   return naira * 100;
 }
+
+/** What each creator makes, for a list: "3 videos, up to 60 seconds". */
+export function ugcContentLine(
+  terms: Pick<UgcTerms, "content_format" | "deliverables_per_creator" | "max_video_seconds">,
+): string {
+  const count = terms.deliverables_per_creator;
+  const one = count === 1;
+  const noun = {
+    video: one ? "video" : "videos",
+    image: one ? "image" : "images",
+    carousel: one ? "carousel" : "carousels",
+    mixed: one ? "piece (video or images)" : "pieces (video and images)",
+  }[terms.content_format];
+  const hasVideo = terms.content_format === "video" || terms.content_format === "mixed";
+  const length = hasVideo && terms.max_video_seconds ? `, up to ${terms.max_video_seconds} seconds` : "";
+  return `${count} ${noun}${length}`;
+}

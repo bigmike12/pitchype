@@ -86,7 +86,7 @@ function toOwnUgcCampaign(
   if (!isObject(value) || !isObject(value.shared) || !isObject(value.terms)) {
     return null;
   }
-  const { shared, terms } = value;
+  const { shared } = value;
 
   const status = str(value.status);
   const title = str(shared.title);
@@ -96,13 +96,7 @@ function toOwnUgcCampaign(
   const applicationsCloseOn = str(shared.applications_close_on);
   const deliverBy = str(shared.deliver_by);
   const contentStyle = str(shared.content_style);
-
-  const contentFormat = oneOf(UGC_CONTENT_FORMATS, str(terms.content_format));
-  const scriptMode = oneOf(UGC_SCRIPT_MODES, str(terms.script_mode));
-  const rightsTerritory = oneOf(UGC_TERRITORIES, str(terms.rights_territory));
-  const product = str(terms.product);
-  const objective = str(terms.objective);
-  const deliverables = num(terms.deliverables_per_creator);
+  const terms = parseUgcTerms(value.terms);
 
   if (
     !status ||
@@ -112,17 +106,11 @@ function toOwnUgcCampaign(
     places === null ||
     !applicationsCloseOn ||
     !deliverBy ||
-    !contentFormat ||
-    !scriptMode ||
-    !rightsTerritory ||
-    product === null ||
-    objective === null ||
-    deliverables === null
+    !terms
   ) {
     return null;
   }
 
-  const flag = (key: keyof UgcTerms) => terms[key] === true;
   return {
     status: status as CampaignStatus,
     shared: {
@@ -138,30 +126,60 @@ function toOwnUgcCampaign(
       content_style:
         contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     },
-    terms: {
-      product,
-      objective,
-      content_format: contentFormat,
-      usage_platforms: strings(terms.usage_platforms),
-      max_video_seconds: num(terms.max_video_seconds),
-      deliverables_per_creator: deliverables,
-      talking_points: strings(terms.talking_points),
-      dos: strings(terms.dos),
-      donts: strings(terms.donts),
-      script_mode: scriptMode,
-      script: str(terms.script),
-      languages: strings(terms.languages),
-      equipment_note: str(terms.equipment_note),
-      samples_required: flag("samples_required"),
-      rights_organic_social: flag("rights_organic_social"),
-      rights_paid_ads: flag("rights_paid_ads"),
-      rights_website: flag("rights_website"),
-      rights_product_pages: flag("rights_product_pages"),
-      rights_email: flag("rights_email"),
-      rights_repost_by_others: flag("rights_repost_by_others"),
-      rights_portfolio: flag("rights_portfolio"),
-      rights_months: num(terms.rights_months),
-      rights_territory: rightsTerritory,
-    },
+    terms,
+  };
+}
+
+/**
+ * A campaign's UGC terms from the database's JSON (the own-campaign read and
+ * the campaign card carry the same columns); null if the shape is wrong.
+ */
+export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
+  if (!isObject(value)) return null;
+  const terms = value;
+
+  const contentFormat = oneOf(UGC_CONTENT_FORMATS, str(terms.content_format));
+  const scriptMode = oneOf(UGC_SCRIPT_MODES, str(terms.script_mode));
+  const rightsTerritory = oneOf(UGC_TERRITORIES, str(terms.rights_territory));
+  const product = str(terms.product);
+  const objective = str(terms.objective);
+  const deliverables = num(terms.deliverables_per_creator);
+
+  if (
+    !contentFormat ||
+    !scriptMode ||
+    !rightsTerritory ||
+    product === null ||
+    objective === null ||
+    deliverables === null
+  ) {
+    return null;
+  }
+
+  const flag = (key: keyof UgcTerms) => terms[key] === true;
+  return {
+    product,
+    objective,
+    content_format: contentFormat,
+    usage_platforms: strings(terms.usage_platforms),
+    max_video_seconds: num(terms.max_video_seconds),
+    deliverables_per_creator: deliverables,
+    talking_points: strings(terms.talking_points),
+    dos: strings(terms.dos),
+    donts: strings(terms.donts),
+    script_mode: scriptMode,
+    script: str(terms.script),
+    languages: strings(terms.languages),
+    equipment_note: str(terms.equipment_note),
+    samples_required: flag("samples_required"),
+    rights_organic_social: flag("rights_organic_social"),
+    rights_paid_ads: flag("rights_paid_ads"),
+    rights_website: flag("rights_website"),
+    rights_product_pages: flag("rights_product_pages"),
+    rights_email: flag("rights_email"),
+    rights_repost_by_others: flag("rights_repost_by_others"),
+    rights_portfolio: flag("rights_portfolio"),
+    rights_months: num(terms.rights_months),
+    rights_territory: rightsTerritory,
   };
 }

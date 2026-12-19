@@ -124,11 +124,12 @@ async function Campaign({
   );
   // An admin reviewing a UGC campaign reads its terms and rights in place of
   // the platform, timeline and follower sections, which don't apply to it.
-  // (The creator's own view of a UGC campaign is built separately.)
+  // A creator reads the same terms from the campaign card (campaign.ugc).
   const adminUgc =
     !isCreator && campaign.campaignType === "ugc"
       ? await getOwnUgcCampaign(campaign.id)
       : null;
+  const creatorUgc = isCreator && campaign.campaignType === "ugc";
   const linkState = campaign.destinationHost
     ? await campaignDestinationState(campaign.id)
     : null;
@@ -148,7 +149,9 @@ async function Campaign({
         title={campaign.title}
         crumbs={[
           isCreator
-            ? { href: "/campaigns", label: "Campaigns" }
+            ? creatorUgc
+              ? { href: "/ugc", label: "UGC jobs" }
+              : { href: "/campaigns", label: "Campaigns" }
             : query.from === "review" || query.from === "reports"
               ? ADMIN_BACK[query.from]
               : { href: "/admin", label: "Admin" },
@@ -241,6 +244,28 @@ async function Campaign({
                 The business has hired every creator it needed for this
                 campaign, so it isn’t taking more applications.
               </Callout>
+            ) : qualifies && creatorUgc ? (
+              // Task 10 replaces this with the UGC application form. Until
+              // then the ordinary form must not show: the database refuses
+              // a UGC application that has no usage agreement.
+              <section
+                aria-labelledby="apply-title"
+                className="rounded-card p-4 panel sm:p-5"
+              >
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <BadgeCheck
+                    className="size-4 text-brand-green"
+                    aria-hidden="true"
+                  />
+                  You qualify for this job
+                </p>
+                <h2 id="apply-title" className="mt-2 mb-2 text-display-md">
+                  Apply
+                </h2>
+                <p className="text-sm text-muted">
+                  You’ll be able to apply here soon.
+                </p>
+              </section>
             ) : qualifies && campaign.priceKobo !== null ? (
               <section
                 aria-labelledby="apply-title"
@@ -336,6 +361,22 @@ async function Campaign({
               nicheNames={nicheNames}
               viewer="admin"
             />
+          ) : creatorUgc ? (
+            campaign.ugc && campaign.priceKobo !== null ? (
+              <UgcTermsCard
+                shared={{
+                  price_kobo: campaign.priceKobo,
+                  places: campaign.places,
+                  applications_close_on: campaign.applicationsCloseOn,
+                  deliver_by: campaign.deliverBy,
+                  states: campaign.states,
+                  content_style: campaign.contentStyle,
+                }}
+                terms={campaign.ugc}
+                nicheNames={nicheNames}
+                viewer="creator"
+              />
+            ) : null
           ) : (
             <>
               <SectionCard id="timeline-title" title="Timeline" padded>

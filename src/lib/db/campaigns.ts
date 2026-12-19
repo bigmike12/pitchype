@@ -36,6 +36,7 @@ import {
 } from "@/lib/creator-profile";
 import { isNigerianState, type NigerianState } from "@/lib/profile";
 import { parseRatingSummary, type RatingSummary } from "@/lib/ratings";
+import type { UgcTerms } from "@/lib/ugc";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
@@ -44,6 +45,7 @@ import {
 import type { Json } from "@/types/database";
 
 import { isObject, list, num, str } from "./json";
+import { parseUgcTerms } from "./ugc";
 
 // A business's own campaigns ------------------------------------------------------
 
@@ -376,6 +378,8 @@ export type CampaignListing = {
   title: string;
   status: CampaignStatus;
   campaignType: CampaignType;
+  /** A UGC campaign's terms (the card carries them); null for an influencer campaign. */
+  ugc: UgcTerms | null;
   /** What kind of content the business wants, or null for older campaigns. */
   contentStyle: ContentStyle | null;
   businessName: string;
@@ -664,6 +668,7 @@ function toListing(value: Json): CampaignListing | null {
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
     campaignType: value.campaign_type === "ugc" ? "ugc" : "influencer",
+    ugc: value.campaign_type === "ugc" ? parseUgcTerms(value.ugc) : null,
     contentStyle:
       contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     businessName: str(value.business_name) ?? "",
