@@ -268,3 +268,10 @@ Added 2026-12-11 (design: `docs/superpowers/specs/2026-12-11-social-connect-desi
 | Environment variables | `NEXT_PUBLIC_GTM_ID` (`GTM-…`; unset means no script and no banner). Production only | Yes | The new service's id |
 | Dashboard setup (once) | In GTM: a Google tag (GA4 measurement id) firing on all pages. GA4's enhanced measurement counts page changes from browser history, which is how pages reached by client-side navigation are counted. Keep Google signals and ads personalisation off: the privacy notice says we don't use details for advertising | Yes | The same at the new provider |
 | Privacy wording | `src/app/(marketing)/privacy/page.tsx` ("What we collect", "Who handles it") | No | Update the wording |
+
+## Link scanning and DNS (verified domains)
+
+| What | Where | Provider-specific? | To replace |
+|---|---|---|---|
+| Malware and phishing scan of campaign links | `src/lib/url-scan.ts`, the only file that calls Google Web Risk (`WEB_RISK_API_KEY`) and URLhaus (`ABUSECH_AUTH_KEY`) | Yes | Rewrite or add a check in `scanUrl()` for another scanner (VirusTotal...). Results are plain rows in `link_scans`; callers don't change |
+| TXT lookup for verified domains | `src/lib/dns.ts` (Node `dns/promises`) | No | Nothing to replace |

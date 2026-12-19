@@ -1254,6 +1254,18 @@ works in CLAUDE.md §5 "Ratings".
       researched, not designed. UGC is close to fixed price; clipping needs a
       pooled campaign budget, per-clip submissions and trusted view counts.
 
+## 23. Verified domains (2026-12-19)
+
+- [ ] Not seen in a browser or run against real DNS: add a domain on `/account#websites`, add the TXT record at a real domain, "Check now", then submit a campaign linking to it.
+- [ ] Existing live campaigns with platform links (Instagram, Linktree, shop subdomains) keep running; only campaigns submitted from now on are checked. Decide whether to review the live ones.
+- [ ] Google Safe Browsing check on destination links (follow-on).
+- [ ] Confirm the bumpa.shop and selar.co hosts in `destination_on_platform()` against real store links; add other platforms businesses use (a new migration changes the list).
+- [ ] Check the creator's "Verified website" badge in a browser (per-click card and the new Link card on fixed-price campaigns).
+- [ ] Owner: get an abuse.ch Auth-Key (auth.abuse.ch) and set `ABUSECH_AUTH_KEY`, and check abuse.ch's terms: its API page says commercial or for-profit use "may require a paid subscription" (Spamhaus's commercial API). The request and response shapes come from abuse.ch's API page and have never been run against the live service.
+- [ ] Owner: create a Google Cloud project, enable the Web Risk API, set `WEB_RISK_API_KEY` (not run against the real service; until then every link is "not scanned" and campaigns with links wait for an admin). Free for the first 100,000 lookups a month.
+- [ ] Links are scanned at submit only: a link whose page changes later isn't rescanned, and the attached links of a live campaign aren't either.
+- [ ] Privacy copy / help text for the TXT record, with a plain "send this to whoever manages your domain" explanation.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

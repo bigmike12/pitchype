@@ -115,6 +115,13 @@ select lives_ok($$
     blocked_channels => '{}')
 $$, 'Ada saves a fixed-price draft');
 
+reset role;
+insert into public.business_domains (user_id, domain, verified_at)
+select distinct business_id, regexp_replace(public.destination_host(destination_url), '^www\.', ''), now()
+  from public.campaigns where destination_url is not null
+on conflict do nothing; -- fixture: destinations must be on a verified domain (business_domains migration)
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "dcdcdcdc-0000-0000-0000-0000000dc001"}';
 -- Fixture: a new campaign needs a start and an end date (campaign_timeline migration).
 update public.campaigns set post_from = public.lagos_today() + 12, ends_on = deliver_by + 10
  where title in ('Konga Xmas clicks', 'Konga fixed reels');

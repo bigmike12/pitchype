@@ -338,6 +338,10 @@ select id, 'x' from public.campaigns where title = 'Click campaign';
 insert into public.campaign_deliverables (campaign_id, position, platform, kind, quantity)
 select id, 1, 'x', 'post', 1 from public.campaigns where title = 'Click campaign';
 
+insert into public.business_domains (user_id, domain, verified_at)
+select distinct business_id, regexp_replace(public.destination_host(destination_url), '^www\.', ''), now()
+  from public.campaigns where destination_url is not null
+on conflict do nothing; -- fixture: destinations must be on a verified domain (business_domains migration)
 update public.campaigns set post_from = public.lagos_today() + 6, ends_on = deliver_by + 10
  where title = 'Click campaign'; -- fixture: see campaign_timeline migration
 

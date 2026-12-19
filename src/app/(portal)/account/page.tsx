@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireUser } from "@/lib/auth";
+import { listMyDomains } from "@/lib/db/domains";
 import { identityChecksRequired } from "@/lib/db/identity";
 import { listMyBlocks } from "@/lib/db/moderation";
 import { getMyEmailPreferences } from "@/lib/db/notification-emails";
@@ -22,6 +23,7 @@ import { signOutAction } from "../actions";
 import { updateProfileAction } from "./actions";
 import { BlockControl } from "./block-control";
 import { EmailPreferencesForm } from "./email-preferences-form";
+import { DomainsPanel } from "./domains-panel";
 import { ProfileForm } from "./profile-form";
 import {
   FormSkeleton,
@@ -117,6 +119,17 @@ async function Account() {
                 pendingLabel="Saving…"
               />
             </div>
+          </Section>
+        )}
+
+        {profile?.role === "business" && (
+          <Section id="websites" title="Websites">
+            <p className="mb-6 max-w-xl">
+              A campaign’s link has to go to a website you control. Prove it by
+              adding a short record to the site’s DNS settings; whoever looks
+              after your domain can do it in a minute.
+            </p>
+            <DomainsPanel domains={await listMyDomains()} />
           </Section>
         )}
 

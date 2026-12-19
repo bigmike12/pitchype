@@ -26,6 +26,8 @@ import {
   useState,
 } from "react";
 
+import Link from "next/link";
+
 import { ClayTile } from "@/components/brand/stickers";
 
 import { Button } from "@/components/ui/button";
@@ -144,6 +146,21 @@ const MIN_OPTIONS = Object.entries(MIN_FOLLOWER_LABELS).map(
 );
 
 /** Create a campaign, or edit one that is still a draft. */
+/** Why a link has to be on a website the business has proved it controls. */
+function DomainHint() {
+  return (
+    <>
+      A link to your own website has to be on a site you’ve verified. A link to
+      an Instagram, Spotify or Shopify page is fine, but we check it before the
+      campaign goes live.{" "}
+      <Link href="/account#websites" className="underline">
+        Verify your website
+      </Link>
+      .
+    </>
+  );
+}
+
 export function CampaignForm({
   niches,
   today,
@@ -726,7 +743,14 @@ export function CampaignForm({
                   type="url"
                   inputMode="url"
                   placeholder="https://www.yourshop.com/sale"
-                  hint="If you add a link, each creator gets their own short link to it, and you see the visits Pitchype counts. It doesn’t change the price and can’t change once the campaign is live."
+                  hint={
+                    <>
+                      If you add a link, each creator gets their own short link
+                      to it, and you see the visits Pitchype counts. It doesn’t
+                      change the price and can’t change once the campaign is
+                      live. <DomainHint />
+                    </>
+                  }
                   defaultValue={
                     values.destinationUrl ?? campaign?.destinationUrl ?? ""
                   }
@@ -745,7 +769,13 @@ export function CampaignForm({
                       type="url"
                       inputMode="url"
                       placeholder="https://www.yourshop.com/sale"
-                      hint="Each creator gets their own short link to this page. It can’t change once the campaign is live."
+                      hint={
+                        <>
+                          Each creator gets their own short link to this page.
+                          It can’t change once the campaign is live.{" "}
+                          <DomainHint />
+                        </>
+                      }
                       defaultValue={
                         values.destinationUrl ?? campaign?.destinationUrl ?? ""
                       }

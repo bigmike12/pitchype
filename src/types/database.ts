@@ -325,6 +325,81 @@ export type Database = {
           },
         ]
       }
+      business_domains: {
+        Row: {
+          checked_at: string | null
+          created_at: string
+          domain: string
+          id: string
+          token: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          checked_at?: string | null
+          created_at?: string
+          domain: string
+          id?: string
+          token?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          checked_at?: string | null
+          created_at?: string
+          domain?: string
+          id?: string
+          token?: string
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      link_scans: {
+        Row: {
+          provider: string
+          scanned_at: string
+          threats: string[]
+          url: string
+          verdict: string
+        }
+        Insert: {
+          provider: string
+          scanned_at?: string
+          threats?: string[]
+          url: string
+          verdict: string
+        }
+        Update: {
+          provider?: string
+          scanned_at?: string
+          threats?: string[]
+          url?: string
+          verdict?: string
+        }
+        Relationships: []
+      }
+      platform_domains: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          domain: string
+          note: string | null
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          domain: string
+          note?: string | null
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          domain?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
       business_profiles: {
         Row: {
           business_name: string
@@ -3968,6 +4043,32 @@ export type Database = {
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
+      add_business_domain: { Args: { new_domain: string }; Returns: string }
+      add_platform_domain: {
+        Args: { new_domain: string; why: string }
+        Returns: undefined
+      }
+      remove_platform_domain: { Args: { dom: string }; Returns: undefined }
+      record_link_scan: {
+        Args: {
+          scanned_url: string
+          answer: string
+          found: string[]
+          by_provider: string
+        }
+        Returns: undefined
+      }
+      campaign_destination_state: { Args: { campaign: string }; Returns: string }
+      destination_on_platform: { Args: { url: string }; Returns: boolean }
+      destination_state: {
+        Args: { owner: string; url: string }
+        Returns: string
+      }
+      remove_business_domain: { Args: { dom: string }; Returns: undefined }
+      mark_business_domain_checked: {
+        Args: { owner: string; dom: string; found: boolean }
+        Returns: undefined
+      }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
       add_dispute_statement: {

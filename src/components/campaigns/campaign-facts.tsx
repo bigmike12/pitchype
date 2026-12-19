@@ -25,6 +25,7 @@ import {
   type Deliverable,
   type Problem,
 } from "@/lib/campaign";
+import type { DestinationState } from "@/lib/domain-verify";
 import {
   MIN_FOLLOWER_LABELS,
   PLATFORM_RULES,
@@ -107,12 +108,14 @@ export function PerClickTerms({
   destination,
   blockedChannels,
   deliverBy,
+  linkState,
 }: {
   cpcKobo: number;
   budgetKobo: number;
   destination: string | null;
   blockedChannels: Channel[];
   deliverBy: string;
+  linkState?: DestinationState | null;
 }) {
   return (
     <ul className="space-y-2.5 text-ink">
@@ -133,6 +136,7 @@ export function PerClickTerms({
           <Link2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">
             Sends people to {destination}
+            <LinkSiteNote state={linkState} />
           </span>
         </li>
       )}
@@ -146,6 +150,31 @@ export function PerClickTerms({
       </li>
     </ul>
   );
+}
+
+/**
+ * Whether the campaign's link is on a website the business has proved it
+ * controls (DNS record, see lib/dns.ts). A page on another platform is said
+ * plainly, without a claim about it; an unverified link (a campaign listed
+ * before verification existed) says nothing.
+ */
+export function LinkSiteNote({ state }: { state?: DestinationState | null }) {
+  if (state === "verified") {
+    return (
+      <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-ink">
+        <BadgeCheck className="size-4" aria-hidden="true" />
+        Verified website
+      </span>
+    );
+  }
+  if (state === "platform") {
+    return (
+      <span className="ml-2 text-sm text-muted">
+        A page on another platform
+      </span>
+    );
+  }
+  return null;
 }
 
 function listText(items: string[]): string {
