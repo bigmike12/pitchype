@@ -275,3 +275,15 @@ Added 2026-12-11 (design: `docs/superpowers/specs/2026-12-11-social-connect-desi
 |---|---|---|---|
 | Malware and phishing scan of campaign links | `src/lib/url-scan.ts`, the only file that calls Google Web Risk (`WEB_RISK_API_KEY`) and URLhaus (`ABUSECH_AUTH_KEY`) | Yes | Rewrite or add a check in `scanUrl()` for another scanner (VirusTotal...). Results are plain rows in `link_scans`; callers don't change |
 | TXT lookup for verified domains | `src/lib/dns.ts` (Node `dns/promises`) | No | Nothing to replace |
+
+## YouTube, Vimeo and Google Drive (previews of UGC deliveries)
+
+Added 2026-12-20 (design: `docs/superpowers/specs/2026-12-19-ugc-campaigns-design.md`). Pitchype stores no video: a creator delivers UGC as links, and the business's review page plays a YouTube, Vimeo or Google Drive file link in an iframe the visitor's browser loads from that provider. Our server never fetches these links (apart from the link scan below).
+
+| What | Where | Provider-specific? | To replace |
+|---|---|---|---|
+| The player address | `deliverablePreview()` in `src/lib/ugc.ts`: built only from an id parsed out of the link onto a fixed address (`https://www.youtube.com/embed/<id>`, `https://player.vimeo.com/video/<id>`, `https://drive.google.com/file/d/<id>/preview`); any other host is a plain "Open link" | Yes | Add or remove a case in that one function and its tests |
+| The iframe | `src/components/ugc/deliverable-links.tsx`: `sandbox="allow-scripts allow-same-origin"`, `allow="fullscreen"`, `referrerPolicy="strict-origin-when-cross-origin"` (YouTube refuses to play with no referrer), lazy loaded | No | Nothing |
+| Where creators may deliver | `UGC_DELIVERABLE_HOSTS` in `src/lib/ugc.ts` (Drive, Dropbox, OneDrive and SharePoint, iCloud, WeTransfer, YouTube, Vimeo) | No | Edit the list |
+| Scanning delivered links | `scanSubmittedLinks()` in `src/lib/db/link-scans.ts`, through `src/lib/url-scan.ts` (see "Link scanning and DNS"); without its keys every link shows "Not scanned" | Yes | As for the scanners |
+| If a Content-Security-Policy is ever added | There is none today (`next.config.ts` sets no headers). Its `frame-src` must list `https://www.youtube.com https://player.vimeo.com https://drive.google.com` | Yes | Update the policy with the list above |

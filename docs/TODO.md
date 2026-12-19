@@ -1250,9 +1250,21 @@ works in CLAUDE.md §5 "Ratings".
       buttons on data filters (PR #59, 2026-12-16).
 - [x] Read views from connected accounts into the results table: built for
       TikTok (2026-12-11); YouTube and Instagram follow with piece 3 (§18).
-- [ ] UGC creator campaigns and pay-per-view clipping (reference: vyro.com):
-      researched, not designed. UGC is close to fixed price; clipping needs a
-      pooled campaign budget, per-clip submissions and trusted view counts.
+- [x] UGC creator campaigns, fixed price (built on branch `ugc-campaigns`,
+      2026-12-19/20, **not merged, not on the live project**; design
+      `docs/superpowers/specs/2026-12-19-ugc-campaigns-design.md`; how it works in
+      CLAUDE.md §5; open items in §24 below). Checked on 2026-12-19: `npm run typecheck` and
+      `npm run lint` clean, `npm test` 1388/1388, pgTAP full suite 91 files / 3803 tests pass,
+      `scripts/money-race.mjs` 46/46 scenarios pass (throwaway local stack), and a browser
+      pass at 1280px and 390px of the whole journey (create and submit, admin approval,
+      `/ugc` only, apply with the agreement, hire, pay, start, deliver, send back,
+      resubmit, accept, wallet and licence on both sides, results panel; influencer
+      browse, campaign and hire pages unchanged). See §24 for what was not covered.
+      Nothing was run against Paystack, Web Risk, URLhaus, TikTok or the live project.
+- [ ] Pay-per-view clipping (reference: vyro.com), now "Project 2" in the UGC
+      design (§12 there): researched, not built. It needs a pooled or per-creator
+      budget, per-clip submissions and trusted view counts (connected accounts,
+      §18), and it **adds money code**, so it needs its own design, pgTAP and race tests.
 
 ## 23. Verified domains (2026-12-19)
 
@@ -1265,6 +1277,45 @@ works in CLAUDE.md §5 "Ratings".
 - [ ] Owner: create a Google Cloud project, enable the Web Risk API, set `WEB_RISK_API_KEY` (not run against the real service; until then every link is "not scanned" and campaigns with links wait for an admin). Free for the first 100,000 lookups a month.
 - [ ] Links are scanned at submit only: a link whose page changes later isn't rescanned, and the attached links of a live campaign aren't either.
 - [ ] Privacy copy / help text for the TXT record, with a plain "send this to whoever manages your domain" explanation.
+
+## 24. UGC campaigns (2026-12-19)
+
+Built on branch `ugc-campaigns` (migrations `20261220100000`–`20261220100700`); nothing here has shipped.
+
+### Before it ships to the live project (owner)
+- [ ] Push the eight migrations `20261220100000`–`20261220100700` to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups** (no Pro plan), so take the dry run's output and the migration list as the record. The only existing function signature replaced is `list_open_campaigns()` (drop and recreate in `20261220100200`); `transition_campaign()`, `open_campaign_count()` and `campaign_card()` are re-created with every influencer branch unchanged. Check after the push that an influencer campaign still lists, applies and submits.
+- [ ] Legal review of the licence wording and the items in the design's §11 (nothing in code decides these): copyright formalities for a licence versus an assignment and whether an in-app tick is a sufficient written record; personality, voice and image use in ads (and by other creators, for amplify) and Nigeria Data Protection Act implications for likeness and people shown in the content; advertising disclosure for sponsored content; whether paid-ad use (whitelisting, partnership ads) needs terms beyond the tick; licence start for splits and refunds (today: none unless an admin's written reason says use may continue); minors. Until then the copy says what was ticked and when each side accepted, and nothing about legal effect. Add a link to the lawyer-reviewed text on the agreement card when one exists.
+- [ ] Owner: set `WEB_RISK_API_KEY` and `ABUSECH_AUTH_KEY` (§23). Without them every delivered UGC link shows "Not scanned" to the business, and sample links are never scanned either.
+- [ ] Once UGC ships to production: mention it on the audience pages and the home page (deliberately not done on the branch).
+- [ ] If a Content-Security-Policy is ever added, its `frame-src` must list `https://www.youtube.com https://player.vimeo.com https://drive.google.com` (the delivery previews; `docs/PROVIDERS.md`). There is none today.
+
+### Not seen or not run
+- [ ] Not checked in a browser (the final pass paid hires through the real money functions in the database, so the Paystack checkout and the pay page after hiring were not re-seen; the pay page's amounts were seen in the task 10 pass): keyboard and screen-reader use of the UGC pages; the skeleton fallbacks (they stream too fast to catch); a non-qualifying creator on a UGC job; an empty `/ugc`; removing filter chips; a rating average from three or more raters on the UGC applicants and results screens; card payment through Paystack (hires were funded through the real money functions in the database); shortlist and pass on a UGC applicant; auto-release of a UGC hire; the creator and business dispute pages for a UGC hire (only the admin's was seen); a UGC hire with a split settlement in the results panel; the admin's results view; saving an influencer campaign after editing one in the same session.
+- [ ] A scanner's "unsafe" answer on a real delivered link (the refusal wording is code-reviewed only); real Drive playback of a private file.
+
+### Known gaps and polish
+- [ ] **Agreement immutability rests on the functions only.** `usage_agreements` and `application_samples` have no client grants, but `service_role` keeps the default write grants and the write-once rule is `on conflict do nothing`. Consider `revoke update, delete` for `service_role` (the cascade from `applications` must keep working) in a small migration.
+- [ ] **Sample links aren't link-scanned**, and the database accepts any https URL (up to 500 characters) if `apply_to_ugc_campaign()` is called by hand; the host allow-list and the credentials check are in TypeScript (`parseSampleLinks`). Either check the host in the database or scan samples best effort like deliveries.
+- [ ] **The delivery rules (count, hosts, scan) are in the server action only**, by design (spec §7), so a direct `submit_work()` call skips them. The business still reviews every submission. Move them into the database if that ever matters.
+- [ ] **A creator can swap or delete a file after delivery.** The submit form asks them to keep each file at its link until the business has reviewed it, and the business is told to download a copy; neither is enforceable. Direct upload to object storage (option B in the design, Cloudflare R2 a candidate behind `src/lib/storage.ts`, with `docs/PROVIDERS.md` updated in the same change) is the fix when volume justifies it.
+- [ ] **A malformed agreement shows the generic error page** on the business's hire page and the admin's dispute page (the creator's page has its own message and the submit action refuses). An admin can't open that dispute. Render those pages without the agreement card and a notice, using `readHireAgreement()`.
+- [ ] **UGC reference attachments are not in the form.** The influencer builder's links, PDF and images aren't offered on a UGC brief (the spec mentions them, no task built them); businesses describe references in the brief text. Add them to `ugc-campaign-form.tsx` using the existing attachment actions.
+- [ ] **`/ugc` filters:** language and content-format filters and a sort need another `list_open_campaigns()` signature change (filtering in TypeScript would break paging). Today it has search, niche and content style.
+- [ ] **Navigation:** the sidebar and top bar still highlight "Campaigns" (and say "Find campaigns") on a UGC job page (`/campaigns/<id>`), and "UGC jobs" shares the Campaigns icon.
+- [ ] UGC campaigns that are open or paused have no live-edit form (drafts only); a business that wants to change wording after listing can't yet.
+- [ ] A long UGC title truncates beside the type chip and status in the business's campaign list at 390px; the new-campaign picker skeleton has three columns where the page has two.
+- [ ] Results panel wording: a split-dispute release counts as "approved" so cost per deliverable is understated (say "including partial releases from a dispute"); "Released to creators, before our fee" should say it excludes our fees on both sides; hires refunded or cancelled aren't counted (say so); "delivered" can read "3 of 2" if a creator sends extra links; the skeleton appears for a UGC campaign with no paid hire and then disappears; a summary read failure goes to the error boundary rather than hiding the panel.
+- [ ] Small form follow-ups: focus after a refused save doesn't reach checkbox-group errors; the sample caption error doesn't say which of the three rows; error paragraphs lack `role="alert"`; "Reposting by other creators" is hard-coded in the rights fields and in `rightsSummary()` (share one constant); content style is optional for UGC but required for influencer campaigns (confirm intended); the sidebar spend ignores `MAX_PRICE_NAIRA`.
+- [ ] Admin queue: a UGC campaign whose terms fail to load shows no note (log it or say "terms couldn't load").
+- [ ] `save_campaign_draft()` can still be called by an owner with a UGC campaign's id (the form routes by type, but the function doesn't refuse). Confirm the influencer save action refuses a UGC campaign id.
+- [ ] Formatting: `npx prettier --check` fails on `src/lib/ugc.ts` and `src/lib/ugc.test.ts` (written without a final pass) and on `src/lib/campaign.ts` (two of its four findings are on lines this branch added: `hostOnList` and `places`; the other two were already failing). Run `prettier --write` on those three files in a formatting-only commit.
+
+### Later projects (design §12)
+- [ ] **Phase 2 of UGC:** a UGC section in the Hub's Work section and a UGC filter in Find creators; invitations; structured rate counter-offers; priced add-ons (ads usage, raw footage, rush, extra revisions) and licence extensions; per-deliverable approval; recurring monthly work; rate-card UGC lines; a UGC-only creator path with no platform; direct upload (see above); a CSV of UGC results.
+- [ ] **Project 2, pay per 1,000 views** (see §22): a third `payment_model` modelled on per-click. Prerequisite: connected-account views proven against the real TikTok service (§18).
+- [ ] **Project 3a, work with them again:** on a settled hire, a draft copied from the old campaign with invited creators who apply in one click, and optional invite-only visibility (touches listing and access checks, so security tests).
+- [ ] **Project 3b, amplify:** several creators post an existing winning piece, allowed only when the source hire's frozen agreement has `rights_repost_by_others`, an unexpired licence and the right territory. Needs the legal review above and a test of platform duplicate-content behaviour with a few creators first.
+- [ ] Revisit with real data: the "No end date" rights option (do creators avoid those jobs?), "no licence on a split by default", and whether the 12-month default is right.
 
 ## Done
 

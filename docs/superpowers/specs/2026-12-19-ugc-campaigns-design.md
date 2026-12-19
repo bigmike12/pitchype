@@ -1,6 +1,6 @@
 # UGC campaigns (design)
 
-Status: **approved by the owner 2026-12-19, with the three open questions settled as recommended (§15). Nothing is built.**
+Status: **approved by the owner 2026-12-19, with the three open questions settled as recommended (§15). Implemented 2026-12-19/20 on branch `ugc-campaigns` (not merged; the migrations `20261220100000`–`20261220100700` are not on the hosted project). Where the build differs from this text: reference links and images are not on the UGC form, `/ugc` filters only by search, niche and content style, the summary migration is `20261220100700`, and extra migrations added `get_own_ugc_campaign()`, the reserved handle `ugc` and `application_sample_links()`. See CLAUDE.md §5 and `docs/TODO.md` §24.**
 Scope of this document: Project 1, fixed-price UGC, in full. Projects 2 and 3 (pay per view, "work with them again", amplify) are outlined in §12 only so Project 1 doesn't block them.
 
 ## 1. Intent
