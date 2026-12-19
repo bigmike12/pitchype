@@ -11,6 +11,7 @@ import { MAX_NOTE_LENGTH } from "@/lib/applications";
 import { creatorReceivesKobo } from "@/lib/campaign";
 import { formatNaira, KOBO_PER_NAIRA } from "@/lib/money";
 import {
+  UGC_LICENCE_WORDS,
   UGC_MAX_SAMPLES,
   UGC_SAMPLE_CAPTION_MAX,
   type RightsTerms,
@@ -126,8 +127,9 @@ export function ApplyUgcForm({
       <div className="space-y-3 rounded-card bg-canvas p-4 ring-1 ring-hairline">
         <p className="font-semibold text-ink">Usage terms</p>
         <RightsSummary terms={terms} />
+        <p className="text-sm text-ink">{UGC_LICENCE_WORDS.creator}</p>
         <p className="text-sm text-muted">
-          The full terms are on this page, under “What the business asks for”.
+          The full terms are in “What the business asks for”, above.
         </p>
         <label className="flex cursor-pointer items-start gap-3">
           <input

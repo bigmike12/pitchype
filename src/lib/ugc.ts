@@ -26,6 +26,7 @@ import {
   wording,
   type ContentStyle,
 } from "./campaign.ts";
+import { findContactDetails } from "./contact-details.ts";
 import { text } from "./form-data.ts";
 import { isNigerianState, type NigerianState } from "./profile.ts";
 import { refusalText } from "./refusals.ts";
@@ -439,6 +440,20 @@ export type RightsTerms = Pick<
 >;
 
 /**
+ * The sentence that says what the licence is, for each reader: shown in the
+ * terms card and again inside the creator's agreement box, so the consent text
+ * stands on its own. Says what happens, claims nothing about legal effect.
+ */
+export const UGC_LICENCE_WORDS = {
+  business:
+    "You get a licence for what is ticked once payment is released; the creator keeps the copyright.",
+  creator:
+    "The business gets a licence for what is ticked once payment is released; you keep the copyright.",
+  admin:
+    "The business gets a licence for what is ticked once payment is released; the creator keeps the copyright.",
+} as const;
+
+/**
  * The one place that words the permission: what was ticked, how long, where.
  * Portfolio use is the creator's own and is not listed here.
  */
@@ -604,8 +619,13 @@ export function parseSampleLinks(
         message: `Use ${UGC_SAMPLE_CAPTION_MAX} characters or fewer for each caption.`,
       };
     }
-    const problem = contactProblem(row.caption);
-    if (problem) return { ok: false, message: problem };
+    const found = findContactDetails(row.caption);
+    if (found) {
+      return {
+        ok: false,
+        message: `Remove the ${found} from the caption. You’ll talk to the business through Pitchype, which keeps your payment protected.`,
+      };
+    }
     links.push({ url: checked.href, caption: row.caption === "" ? null : row.caption });
   }
   if (new Set(links.map((l) => l.url)).size !== links.length) {

@@ -7,6 +7,7 @@ import { stateLabel } from "@/lib/profile";
 import {
   UGC_CONTENT_FORMATS,
   UGC_LANGUAGES,
+  UGC_LICENCE_WORDS,
   UGC_SCRIPT_MODES,
   UGC_USAGE_PLATFORMS,
   perDeliverableKobo,
@@ -66,8 +67,7 @@ const WORDS: Record<
 > = {
   business: {
     title: "What you asked for",
-    licence:
-      "You get a licence for what is ticked once payment is released; the creator keeps the copyright.",
+    licence: UGC_LICENCE_WORDS.business,
     portfolio: [
       "Creators may show the finished work in their own portfolio.",
       "Creators may not show the finished work in their own portfolio.",
@@ -75,8 +75,7 @@ const WORDS: Record<
   },
   creator: {
     title: "What the business asks for",
-    licence:
-      "The business gets a licence for what is ticked once payment is released; you keep the copyright.",
+    licence: UGC_LICENCE_WORDS.creator,
     portfolio: [
       "You may show the finished work in your own portfolio.",
       "You may not show the finished work in your own portfolio.",
@@ -84,8 +83,7 @@ const WORDS: Record<
   },
   admin: {
     title: "What the business asked for",
-    licence:
-      "The business gets a licence for what is ticked once payment is released; the creator keeps the copyright.",
+    licence: UGC_LICENCE_WORDS.admin,
     portfolio: [
       "Creators may show the finished work in their own portfolio.",
       "Creators may not show the finished work in their own portfolio.",

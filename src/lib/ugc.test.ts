@@ -559,7 +559,10 @@ test("parseSampleLinks checks the caption: length, contact details, and needing 
     false,
   );
   assert.equal(contact.ok, false);
-  assert.match(!contact.ok ? contact.message : "", /Remove the/);
+  const message = !contact.ok ? contact.message : "";
+  assert.match(message, /Remove the .* from the caption/);
+  // Words for a creator, not the business-facing contact message.
+  assert.doesNotMatch(message, /Creators talk to you/);
   const orphan = parseSampleLinks([row("", "A caption with no link")], false);
   assert.equal(orphan.ok, false);
 });

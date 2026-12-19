@@ -154,6 +154,26 @@ async function Campaign({
       ? placesStatus(campaign.places, campaign.placesTaken)
       : null;
 
+  // The creator's view of a UGC job's terms. Drawn twice (one hidden by CSS at
+  // each width), so the card comes before the agreement form on every screen.
+  const creatorTermsCard = (id: string) =>
+    campaign.ugc && campaign.priceKobo !== null ? (
+      <UgcTermsCard
+        id={id}
+        shared={{
+          price_kobo: campaign.priceKobo,
+          places: campaign.places,
+          applications_close_on: campaign.applicationsCloseOn,
+          deliver_by: campaign.deliverBy,
+          states: campaign.states,
+          content_style: campaign.contentStyle,
+        }}
+        terms={campaign.ugc}
+        nicheNames={nicheNames}
+        viewer="creator"
+      />
+    ) : null;
+
   return (
     <>
       <PageHeader
@@ -239,6 +259,11 @@ async function Campaign({
             </div>
           </dl>
 
+          {creatorUgc && (
+            <div className="xl:hidden">
+              {creatorTermsCard("ugc-terms-title-narrow")}
+            </div>
+          )}
           {isCreator &&
             (application ? (
               <ApplicationPanel
@@ -383,21 +408,11 @@ async function Campaign({
               viewer="admin"
             />
           ) : creatorUgc ? (
-            campaign.ugc && campaign.priceKobo !== null ? (
-              <UgcTermsCard
-                shared={{
-                  price_kobo: campaign.priceKobo,
-                  places: campaign.places,
-                  applications_close_on: campaign.applicationsCloseOn,
-                  deliver_by: campaign.deliverBy,
-                  states: campaign.states,
-                  content_style: campaign.contentStyle,
-                }}
-                terms={campaign.ugc}
-                nicheNames={nicheNames}
-                viewer="creator"
-              />
-            ) : null
+            // Below xl the same card sits above the apply form in the first
+            // column (xl:hidden copy), so the terms are read before the tick.
+            <div className="hidden xl:block">
+              {creatorTermsCard("ugc-terms-title")}
+            </div>
           ) : (
             <>
               <SectionCard id="timeline-title" title="Timeline" padded>
