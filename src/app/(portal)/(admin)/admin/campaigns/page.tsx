@@ -82,7 +82,11 @@ async function CampaignReview({
       await Promise.all(
         paged.items
           .filter((c) => c.campaignType === "ugc")
-          .map(async (c) => [c.id, await getOwnUgcCampaign(c.id)] as const),
+          .map(
+            async (c) =>
+              // One campaign's terms failing to load must not hide the queue.
+              [c.id, await getOwnUgcCampaign(c.id).catch(() => null)] as const,
+          ),
       )
     ).flatMap(([id, ugc]) => (ugc ? [[id, ugc] as const] : [])),
   );

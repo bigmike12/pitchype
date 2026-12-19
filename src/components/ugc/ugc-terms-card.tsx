@@ -58,10 +58,45 @@ function Points({ items }: { items: string[] }) {
   );
 }
 
+export type UgcTermsViewer = "business" | "creator" | "admin";
+
+const WORDS: Record<
+  UgcTermsViewer,
+  { title: string; licence: string; portfolio: [string, string] }
+> = {
+  business: {
+    title: "What you asked for",
+    licence:
+      "You get a licence for what is ticked once payment is released; the creator keeps the copyright.",
+    portfolio: [
+      "Creators may show the finished work in their own portfolio.",
+      "Creators may not show the finished work in their own portfolio.",
+    ],
+  },
+  creator: {
+    title: "What the business asks for",
+    licence:
+      "The business gets a licence for what is ticked once payment is released; you keep the copyright.",
+    portfolio: [
+      "You may show the finished work in your own portfolio.",
+      "You may not show the finished work in your own portfolio.",
+    ],
+  },
+  admin: {
+    title: "What the business asked for",
+    licence:
+      "The business gets a licence for what is ticked once payment is released; the creator keeps the copyright.",
+    portfolio: [
+      "Creators may show the finished work in their own portfolio.",
+      "Creators may not show the finished work in their own portfolio.",
+    ],
+  },
+};
+
 /**
  * A UGC campaign's brief, what each creator makes, who it is for, the pay and
- * dates, and the usage rights asked for. For the business's own campaign page
- * and the admin's review; the creator's pages reuse it with the same props.
+ * dates, and the usage rights asked for. `viewer` decides the few lines that
+ * speak to someone ("you"); the business's own wording is the default.
  * `nicheNames` are the names for `shared.niches`.
  */
 export function UgcTermsCard({
@@ -69,6 +104,7 @@ export function UgcTermsCard({
   terms,
   nicheNames,
   id = "ugc-terms-title",
+  viewer = "business",
 }: {
   shared: Pick<
     UgcShared,
@@ -82,7 +118,9 @@ export function UgcTermsCard({
   terms: UgcTerms;
   nicheNames: string[];
   id?: string;
+  viewer?: UgcTermsViewer;
 }) {
+  const words = WORDS[viewer];
   const hasVideo =
     terms.content_format === "video" || terms.content_format === "mixed";
   const script =
@@ -95,7 +133,7 @@ export function UgcTermsCard({
   );
 
   return (
-    <SectionCard id={id} title="What you asked for" padded>
+    <SectionCard id={id} title={words.title} padded>
       <div className="space-y-6">
         <Group title="The content">
           <Facts
@@ -209,13 +247,10 @@ export function UgcTermsCard({
         <Group title="Usage rights">
           <RightsSummary terms={terms} />
           <p className="mt-3 max-w-[65ch] text-sm text-muted">
-            You get a licence for what is ticked once payment is released; the
-            creator keeps the copyright.
+            {words.licence}
           </p>
           <p className="mt-1 text-sm text-muted">
-            {terms.rights_portfolio
-              ? "Creators may show the finished work in their own portfolio."
-              : "Creators may not show the finished work in their own portfolio."}
+            {words.portfolio[terms.rights_portfolio ? 0 : 1]}
           </p>
         </Group>
       </div>

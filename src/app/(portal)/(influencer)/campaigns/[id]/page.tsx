@@ -334,6 +334,7 @@ async function Campaign({
               shared={adminUgc.shared}
               terms={adminUgc.terms}
               nicheNames={nicheNames}
+              viewer="admin"
             />
           ) : (
             <>
