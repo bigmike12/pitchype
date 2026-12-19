@@ -16,10 +16,14 @@ import {
   type AgreementRead,
   type UsageAgreement,
 } from "@/lib/usage-agreement";
+import { parseUgcSummary, type UgcSummary } from "@/lib/ugc-results";
+import type { RatingSummary } from "@/lib/ratings";
 import { createSessionClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
+import { listCampaignApplications } from "./applications";
 import { isObject, num, str } from "./json";
+import { creatorRatingSummaries } from "./ratings";
 import { refused, type Result } from "./refusal";
 
 /**
@@ -163,4 +167,97 @@ export async function getUsageAgreement(
     throw new Error("usage agreement unreadable");
   }
   return read.kind === "ok" ? read.agreement : null;
+}
+
+// Results for the campaign's business ---------------------------------------------------------
+
+/**
+ * The counts and money of a UGC campaign's hires, from campaign_ugc_summary().
+ * Null for a campaign that isn't theirs, isn't UGC or isn't there (the database
+ * gives all three the same refusal). An answer that can't be read throws, so
+ * the page shows its error state instead of zeros.
+ */
+export async function getUgcSummary(
+  campaignId: string,
+): Promise<UgcSummary | null> {
+  if (!isUuid(campaignId)) return null;
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("campaign_ugc_summary", {
+    campaign: campaignId,
+  });
+  if (error) {
+    if (error.message === "no_such_campaign") return null;
+    throw new Error(`ugc summary lookup failed (${error.code})`);
+  }
+  const summary = parseUgcSummary(data);
+  if (!summary) throw new Error("ugc summary unreadable");
+  return summary;
+}
+
+/** One hire on a UGC campaign, for the results table. */
+export type UgcHireRow = {
+  engagementId: string;
+  creatorName: string;
+  status: string;
+  /** Submissions made, denied ones included. */
+  rounds: number;
+  /** Links in the latest submission, one per deliverable. */
+  linksInLatest: number;
+  /** Null under 3 raters: the database says so, nothing is computed here. */
+  rating: RatingSummary | null;
+};
+
+/**
+ * The hires on a UGC campaign that are still on (not cancelled, lapsed or
+ * refunded), with each one's rounds and rating. Read through the business's own
+ * session, so row level security keeps it to their hires: the hire list is the
+ * one the applications screen uses and the submissions are read the way the
+ * fixed-price results read them.
+ */
+export async function listUgcHireRows(
+  campaignId: string,
+): Promise<UgcHireRow[]> {
+  const applications = await listCampaignApplications(campaignId);
+  if (!applications) return [];
+  const hires = applications.flatMap((a) =>
+    a.engagement &&
+    a.engagement.status !== "cancelled" &&
+    a.engagement.status !== "refunded"
+      ? [{ engagement: a.engagement, creator: a.creator }]
+      : [],
+  );
+  if (hires.length === 0) return [];
+
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase
+    .from("engagements")
+    .select("id, submissions (round, links)")
+    .in(
+      "id",
+      hires.map((h) => h.engagement.id),
+    );
+  if (error) throw new Error(`ugc submissions lookup failed (${error.code})`);
+  const submissions = new Map(data.map((row) => [row.id, row.submissions]));
+
+  // One call for every creator, not one per row.
+  const ratings = await creatorRatingSummaries(
+    hires.flatMap((h) => h.creator.id || []),
+  );
+
+  return hires.map(({ engagement, creator }) => {
+    const rounds = submissions.get(engagement.id) ?? [];
+    const latest = rounds.reduce<(typeof rounds)[number] | null>(
+      (best, round) =>
+        best === null || round.round > best.round ? round : best,
+      null,
+    );
+    return {
+      engagementId: engagement.id,
+      creatorName: creator.displayName,
+      status: engagement.status,
+      rounds: rounds.length,
+      linksInLatest: latest?.links.length ?? 0,
+      rating: ratings.get(creator.id) ?? null,
+    };
+  });
 }

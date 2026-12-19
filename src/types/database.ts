@@ -4409,6 +4409,7 @@ export type Database = {
         Args: { campaign: string; creator: string }
         Returns: Json
       }
+      campaign_ugc_summary: { Args: { campaign: string }; Returns: Json }
       cancel_engagement: { Args: { engagement: string }; Returns: undefined }
       cancel_funded_engagement: {
         Args: { engagement: string; fee_notice_seen: boolean }

@@ -15,6 +15,7 @@ import { Suspense, type ReactNode } from "react";
 import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
+import { UgcResultsSkeleton } from "@/components/ugc/ugc-results";
 import { UgcTermsCard } from "@/components/ugc/ugc-terms-card";
 import { CampaignClicks } from "@/components/clicks/campaign-clicks";
 import { FixedPriceCampaignClicks } from "@/components/clicks/fixed-price-clicks";
@@ -66,6 +67,7 @@ import { formatNaira } from "@/lib/money";
 
 import { deleteDraftAction } from "../actions";
 import { CampaignActions } from "./campaign-actions";
+import { UgcResultsSection } from "./ugc-results-section";
 import {
   HeaderSkeleton,
   PageLoading,
@@ -262,6 +264,22 @@ async function Campaign({ params }: { params: Params }) {
             now={new Date()}
           />
         </SectionCard>
+      )}
+
+      {/* A UGC campaign's own results, once a hire has been paid for. */}
+      {ugc && canHaveHires && (
+        <Suspense
+          fallback={
+            <PageLoading label="Loading the results…" className="mt-6">
+              <UgcResultsSkeleton />
+            </PageLoading>
+          }
+        >
+          <UgcResultsSection
+            campaignId={campaign.id}
+            deliverablesPerCreator={ugc.terms.deliverables_per_creator}
+          />
+        </Suspense>
       )}
 
       <div className="mt-6 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
