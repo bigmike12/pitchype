@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(65);
 
 -- People: business A owns the campaigns, business B is a stranger, an admin,
 -- three listed creators (Cleo applies, Dara is a stranger, Eze is unverified
@@ -220,8 +220,13 @@ select lives_ok(
   $$ select public.apply_to_ugc_campaign('d8000000-0000-0000-0000-000000000003', 500000, null, '[{"url":"https://a.example/first"}]'::jsonb, true) $$,
   'Cleo applies to the campaign that will lapse');
 reset role;
+-- Back-date the acceptance so keeping the first time is visible (inside one
+-- transaction now() never moves). The table is append-only, so the guard is
+-- switched off for this one set-up statement only.
+alter table public.usage_agreements disable trigger usage_agreements_append_only;
 update public.usage_agreements set accepted_at = now() - interval '2 days'
  where campaign_id = 'd8000000-0000-0000-0000-000000000003';
+alter table public.usage_agreements enable always trigger usage_agreements_append_only;
 update public.applications set status = 'approved'
  where campaign_id = 'd8000000-0000-0000-0000-000000000003';
 insert into public.engagements (application_id, campaign_id, business_id, creator_id, status, agreed_price_kobo,
@@ -285,6 +290,17 @@ select ('d8e00000-0000-0000-0000-00000000000' || n)::uuid, a.id, a.campaign_id, 
   from generate_series(1, 7) n
   join public.applications a on a.id = ('d8a00000-0000-0000-0000-00000000000' || n)::uuid;
 -- 8: a hire that was cancelled before it was paid (reuses Cleo's lapsed application, already holds its cancelled hire).
+-- 9: a hire still stored as awaiting payment whose 48 hours have run out: it lapsed, so it has no licence.
+insert into public.applications (id, campaign_id, creator_id, status) values
+  ('d8a00000-0000-0000-0000-000000000009', 'd8000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000d8111', 'approved');
+insert into public.usage_agreements (application_id, campaign_id, creator_id, terms, accepted_at)
+select a.id, a.campaign_id, a.creator_id, to_jsonb(t), now() - interval '3 days'
+  from public.applications a join public.ugc_campaign_terms t on t.campaign_id = a.campaign_id
+ where a.id = 'd8a00000-0000-0000-0000-000000000009';
+insert into public.engagements (id, application_id, campaign_id, business_id, creator_id, status, agreed_price_kobo, pay_by)
+select 'd8e00000-0000-0000-0000-000000000009', a.id, a.campaign_id, '00000000-0000-0000-0000-0000000d8001', a.creator_id,
+       'awaiting_payment', 500000, now() - interval '1 hour'
+  from public.applications a where a.id = 'd8a00000-0000-0000-0000-000000000009';
 
 create temp table expected as
   select (select to_jsonb(t) from public.ugc_campaign_terms t where t.campaign_id = 'd8000000-0000-0000-0000-000000000004') as terms,
@@ -357,6 +373,8 @@ select is(public.hire_usage_agreement('d8e00000-0000-0000-0000-000000000006') ->
   'null'::jsonb, 'and has no end');
 select is(public.hire_usage_agreement((select engagement_id from lapse_before)) -> 'licence' ->> 'state',
   'none', 'a hire cancelled before payment never has a licence');
+select is(public.hire_usage_agreement('d8e00000-0000-0000-0000-000000000009') -> 'licence' ->> 'state',
+  'none', 'an unpaid hire past its deadline has no licence, though its stored status has not caught up');
 select is(public.hire_usage_agreement('d8e00000-0000-0000-0000-000000000007'),
   null, 'an influencer hire has no usage agreement');
 

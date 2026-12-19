@@ -505,25 +505,6 @@ export async function openCampaignCount(): Promise<number> {
   }
 }
 
-/** For the landing page, beside openCampaignCount: UGC campaigns only. */
-export async function openUgcCampaignCount(): Promise<number> {
-  "use cache";
-  cacheLife("hours");
-  try {
-    const { data, error } = await createAnonServerClient().rpc(
-      "open_ugc_campaign_count",
-    );
-    if (error) throw new Error(error.code);
-    return data;
-  } catch (error) {
-    console.error(
-      "open ugc campaign count failed",
-      error instanceof Error ? error.message : error,
-    );
-    return 0;
-  }
-}
-
 export async function reportCampaign(
   campaignId: string,
   reason: CampaignReportReason,

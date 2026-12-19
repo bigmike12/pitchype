@@ -263,7 +263,7 @@ export function parseUgcForm(
     errors.applicationsCloseOn = "Choose a day within the next year.";
   }
   if (!isDay(deliverBy)) {
-    errors.deliverBy = "Choose the day posts must be up by.";
+    errors.deliverBy = "Choose the day the work is due.";
   } else if (isDay(applicationsCloseOn) && deliverBy < applicationsCloseOn) {
     errors.deliverBy = "Make this on or after the day applications close.";
   } else if (deliverBy > addDays(latest, 90)) {
@@ -488,7 +488,7 @@ export function licenceWindow(
     case "none":
       return "No licence: the work was not released in full.";
     case "pending":
-      return "Starts when payment is released.";
+      return "Starts if the payment is released in full.";
     case "active":
       if (!startsAt) return "Active.";
       return endsAt

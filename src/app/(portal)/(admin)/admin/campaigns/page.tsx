@@ -77,18 +77,25 @@ async function CampaignReview({
   const linkChecks = await linkChecksFor(paged.items);
   // A UGC campaign is judged on its brief and the rights asked for, so the
   // queue shows both; the whole brief is on the campaign page.
-  const ugcTerms = new Map<string, UgcCampaignInput>(
-    (
-      await Promise.all(
-        paged.items
-          .filter((c) => c.campaignType === "ugc")
-          .map(
-            async (c) =>
-              // One campaign's terms failing to load must not hide the queue.
-              [c.id, await getOwnUgcCampaign(c.id).catch(() => null)] as const,
-          ),
-      )
-    ).flatMap(([id, ugc]) => (ugc ? [[id, ugc] as const] : [])),
+  const ugcTerms = new Map<string, UgcCampaignInput | "unavailable">(
+    await Promise.all(
+      paged.items
+        .filter((c) => c.campaignType === "ugc")
+        .map(async (c) => {
+          // One campaign's terms failing to load must not hide the queue, but
+          // the row must say so: an admin must not approve rights unseen.
+          try {
+            const ugc = await getOwnUgcCampaign(c.id);
+            return [c.id, ugc ?? "unavailable"] as const;
+          } catch (error) {
+            console.error(
+              "admin campaigns: ugc terms failed",
+              error instanceof Error ? error.message : error,
+            );
+            return [c.id, "unavailable"] as const;
+          }
+        }),
+    ),
   );
   const linkStates = new Map<string, DestinationState>(
     await Promise.all(
@@ -150,7 +157,7 @@ function CampaignReviewItem({
   attachments?: AttachmentCounts;
   linkState?: DestinationState;
   linkChecks?: LinkCheck[];
-  ugc?: UgcCampaignInput;
+  ugc?: UgcCampaignInput | "unavailable";
 }) {
   return (
     <li className="p-4 sm:p-5">
@@ -164,7 +171,12 @@ function CampaignReviewItem({
         {campaign.businessName}, submitted{" "}
         {formatDateTime(campaign.submittedAt)}
       </p>
-      {ugc && (
+      {ugc === "unavailable" && (
+        <p className="mt-2 text-sm text-ink">
+          Terms couldn’t load; open the campaign to read them.
+        </p>
+      )}
+      {ugc && ugc !== "unavailable" && (
         <div className="mt-2 space-y-2 text-sm text-ink">
           <p>
             {ugc.terms.deliverables_per_creator}{" "}

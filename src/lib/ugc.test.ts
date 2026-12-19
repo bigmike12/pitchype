@@ -434,7 +434,7 @@ test("perDeliverableKobo floors to a whole naira", () => {
 
 test("licenceWindow words each state", () => {
   assert.match(licenceWindow("none", null, null), /No licence/);
-  assert.match(licenceWindow("pending", null, null), /released/);
+  assert.match(licenceWindow("pending", null, null), /released in full/);
   assert.match(
     licenceWindow("active", "2027-03-03T10:00:00Z", "2028-03-03T10:00:00Z"),
     /3 Mar 2027.*3 Mar 2028/,

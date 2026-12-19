@@ -156,6 +156,12 @@ async function Engagement({ params }: { params: Params }) {
     clickTiming,
   );
   const showReview = status.canReview && toReview !== undefined;
+  // On a UGC hire the round under review is drawn as video previews in the
+  // review panel, so the history leaves it out rather than drawing it twice.
+  const history =
+    ugcScans && showReview
+      ? rounds.filter((round) => round.id !== toReview?.id)
+      : rounds;
   const links = businessHireLinks(
     engagement.campaign,
     await isRateCardOrder(engagement.campaign.id),
@@ -359,14 +365,20 @@ async function Engagement({ params }: { params: Params }) {
           {/* The review panel shows the round being reviewed; whenever it
               isn't shown (including a lone round whose review time has
               ended) the history is, so the work is never hidden. */}
-          {(rounds.length > 1 || (rounds.length === 1 && !showReview)) && (
+          {(ugcScans && showReview
+            ? history.length > 0
+            : rounds.length > 1 || (rounds.length === 1 && !showReview)) && (
             <SectionCard
               id="rounds-title"
               title={
-                rounds.length > 1 ? "All rounds of work" : "The work sent in"
+                ugcScans && showReview
+                  ? "Earlier rounds of work"
+                  : rounds.length > 1
+                    ? "All rounds of work"
+                    : "The work sent in"
               }
             >
-              <Rounds rounds={rounds} ugcScans={ugcScans} />
+              <Rounds rounds={history} ugcScans={ugcScans} />
             </SectionCard>
           )}
           {disputeId && (

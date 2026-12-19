@@ -42,7 +42,20 @@ export async function saveCampaignAction(
   _previous: CampaignFormState,
   form: FormData,
 ): Promise<CampaignFormState> {
-  await requireRole("business");
+  const user = await requireRole("business");
+  const existing = text(form, "campaignId");
+  // A UGC campaign has its own form and its own save; this one would write
+  // influencer-only fields onto it (the database refuses those too).
+  if (existing) {
+    const current = await getOwnCampaign(user.id, existing);
+    if (current?.campaignType === "ugc") {
+      return {
+        status: "error",
+        message: refusalText("wrong_campaign_type"),
+        values: typed(form),
+      };
+    }
+  }
   const niches = await listNiches();
   const parsed = parseCampaignForm(
     form,
@@ -72,7 +85,6 @@ export async function saveCampaignAction(
     .getAll("attachmentFile")
     .filter((v): v is string => typeof v === "string" && v !== "");
 
-  const existing = text(form, "campaignId");
   let id: string;
   try {
     const saved = await saveCampaignDraft(existing || null, parsed.value);
@@ -120,6 +132,13 @@ export async function liveEditAction(
     return {
       status: "error",
       message: "This campaign can’t be edited now. Refresh to see why.",
+    };
+  }
+  if (campaign.campaignType === "ugc") {
+    return {
+      status: "error",
+      message: refusalText("wrong_campaign_type"),
+      values: typed(form),
     };
   }
 
