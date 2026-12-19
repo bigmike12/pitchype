@@ -348,7 +348,12 @@ export function CampaignForm({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 space-y-4">
-          <StepProgress step={step} furthest={furthest} onGo={goTo} />
+          <StepProgress
+            steps={STEPS}
+            step={step}
+            furthest={furthest}
+            onGo={goTo}
+          />
           {/* Outside the steps, so a refused save's message shows on
               whichever step opens to fix it. */}
           <FormMessage status={state.status} message={state.message} />
@@ -1023,7 +1028,7 @@ export function CampaignForm({
   );
 }
 
-function SpendSummary({
+export function SpendSummary({
   price,
   places,
   cpc,
@@ -1111,11 +1116,14 @@ function SpendSummary({
 }
 
 /** Where the campaign is in the four steps; finished steps can be revisited. */
-function StepProgress({
+export function StepProgress({
+  steps,
   step,
   furthest,
   onGo,
 }: {
+  /** The steps' short names, in order. */
+  steps: readonly string[];
   step: number;
   furthest: number;
   onGo: (index: number) => void;
@@ -1123,7 +1131,7 @@ function StepProgress({
   return (
     <nav aria-label="Campaign steps">
       <ol className="grid grid-cols-4 gap-2">
-        {STEPS.map((name, index) => (
+        {steps.map((name, index) => (
           <li key={name}>
             <button
               type="button"
@@ -1157,14 +1165,14 @@ function StepProgress({
         ))}
       </ol>
       <p className="mt-2 text-sm text-muted sm:hidden">
-        Step {step + 1} of {STEPS.length}: {STEPS[step]}
+        Step {step + 1} of {steps.length}: {steps[step]}
       </p>
     </nav>
   );
 }
 
 /** One step: a framed card with an icon, a title, why we ask, and its fields. */
-function BuilderStep({
+export function BuilderStep({
   index,
   step,
   stepRef,

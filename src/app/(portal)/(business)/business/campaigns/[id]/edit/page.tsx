@@ -11,8 +11,10 @@ import { clickWindowEnded } from "@/lib/campaign";
 import { getCampaignAttachments } from "@/lib/db/campaign-files";
 import { getOwnCampaign, isTrustedBusiness } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { getOwnUgcCampaign } from "@/lib/db/ugc";
 
 import { CampaignForm } from "../../campaign-form";
+import { UgcCampaignForm } from "../../ugc-campaign-form";
 import { LiveEditForm } from "./live-edit-form";
 import {
   FormSkeleton,
@@ -63,6 +65,9 @@ async function EditCampaign({
   const attachmentsFailed = (await searchParams).attachments === "failed";
   const campaign = await getOwnCampaign(user.id, id);
   if (!campaign) notFound();
+  if (campaign.campaignType === "ugc") {
+    return <EditUgcDraft campaignId={campaign.id} userId={user.id} />;
+  }
   if (!["draft", "open", "paused"].includes(campaign.status)) {
     redirect(`/business/campaigns/${campaign.id}`);
   }
@@ -128,6 +133,43 @@ async function EditCampaign({
           />
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * A UGC campaign opens in its own form, never the influencer one. Only a
+ * draft can be edited: its brief and usage rights lock when it is submitted.
+ */
+async function EditUgcDraft({
+  campaignId,
+  userId,
+}: {
+  campaignId: string;
+  userId: string;
+}) {
+  const campaign = await getOwnUgcCampaign(campaignId);
+  if (!campaign) notFound();
+  if (campaign.status !== "draft")
+    redirect(`/business/campaigns/${campaignId}`);
+  return (
+    <>
+      <PageHeader
+        title="Edit draft"
+        crumbs={[
+          { href: "/business/campaigns", label: "Campaigns" },
+          {
+            href: `/business/campaigns/${campaignId}`,
+            label: campaign.shared.title,
+          },
+        ]}
+      />
+      <UgcCampaignForm
+        niches={await listNiches()}
+        today={lagosToday()}
+        trusted={await isTrustedBusiness(userId)}
+        initial={{ ...campaign, id: campaignId }}
+      />
     </>
   );
 }

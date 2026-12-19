@@ -123,7 +123,10 @@ async function Campaign({ params }: { params: Params }) {
       : campaign.paymentModel === "per_click"
         ? Promise.resolve(false)
         : isTrustedBusiness(user.id),
-    live ? countQualifyingCreators(campaign.id) : Promise.resolve(null),
+    // Follower and platform criteria mean nothing for a UGC campaign.
+    live && campaign.campaignType !== "ugc"
+      ? countQualifyingCreators(campaign.id)
+      : Promise.resolve(null),
     getApplicationCounts(),
     campaign.paymentModel === "per_click" && campaign.status !== "draft"
       ? getCampaignClicks(campaign.id)

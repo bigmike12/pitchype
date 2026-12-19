@@ -31,6 +31,11 @@ export async function saveUgcDraft(
   input: UgcCampaignInput,
   campaignId: string | null,
 ): Promise<Result<string>> {
+  // A malformed id is never a campaign of theirs: the same answer, without
+  // sending it to the database.
+  if (campaignId !== null && !isUuid(campaignId)) {
+    return { ok: false, reason: "campaign_not_draft" };
+  }
   const supabase = await createSessionClient();
   const { data, error } = await supabase.rpc("save_ugc_campaign_draft", {
     // The generated types don't model SQL nulls for function arguments.

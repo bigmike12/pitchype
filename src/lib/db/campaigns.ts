@@ -107,6 +107,8 @@ export async function listOwnCampaigns(
 export type OwnCampaign = CampaignInput & {
   id: string;
   status: CampaignStatus;
+  /** A UGC campaign has its own form and terms (getOwnUgcCampaign). */
+  campaignType: CampaignType;
   reviewNote: string | null;
   removedReason: string | null;
   publishedAt: string | null;
@@ -122,7 +124,7 @@ export async function getOwnCampaign(
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, status, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
+      "id, status, campaign_type, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
     )
     .eq("id", campaignId)
     .eq("business_id", businessId)
@@ -133,6 +135,7 @@ export async function getOwnCampaign(
   return {
     id: data.id,
     status: data.status,
+    campaignType: data.campaign_type === "ugc" ? "ugc" : "influencer",
     title: data.title,
     brief: data.brief,
     guidelines: data.guidelines,

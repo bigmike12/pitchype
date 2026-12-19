@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { lagosToday } from "@/lib/campaign";
 import { listNiches } from "@/lib/db/creators";
 import { saveUgcDraft } from "@/lib/db/ugc";
-import { text, type FormState } from "@/lib/form-data";
+import { text, typedValues, type FormState } from "@/lib/form-data";
 import { refusalText } from "@/lib/refusals";
 import { parseUgcForm } from "@/lib/ugc";
 
@@ -40,7 +40,7 @@ export async function saveUgcCampaignAction(
       status: "error",
       message: "Check the highlighted fields.",
       errors: parsed.errors,
-      values: typed(form),
+      values: typedValues(form),
     };
   }
 
@@ -52,28 +52,14 @@ export async function saveUgcCampaignAction(
       "ugc campaigns: save failed",
       error instanceof Error ? error.message : error,
     );
-    return { status: "error", message: SAVE_FAILED, values: typed(form) };
+    return { status: "error", message: SAVE_FAILED, values: typedValues(form) };
   }
   if (!saved.ok) {
     return {
       status: "error",
       message: refusalText(saved.reason),
-      values: typed(form),
+      values: typedValues(form),
     };
   }
   redirect(`/business/campaigns/${saved.value}`);
-}
-
-/**
- * What was typed, so a failed save shows it again rather than clearing it.
- * A repeated field (a list of points, ticked platforms) is its values joined
- * by new lines.
- */
-function typed(form: FormData): UgcFormState["values"] {
-  const values: Record<string, string> = {};
-  for (const [name, value] of form.entries()) {
-    if (typeof value !== "string" || name.startsWith("$ACTION")) continue;
-    values[name] = name in values ? `${values[name]}\n${value}` : value.trim();
-  }
-  return values;
 }

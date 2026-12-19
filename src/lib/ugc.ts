@@ -424,7 +424,7 @@ export function parseUgcForm(
 
 // Words about the licence ------------------------------------------------------------
 
-type RightsTerms = Pick<
+export type RightsTerms = Pick<
   UgcTerms,
   | "rights_organic_social"
   | "rights_paid_ads"
