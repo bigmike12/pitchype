@@ -75,6 +75,35 @@ export type Database = {
           },
         ]
       }
+      application_samples: {
+        Row: {
+          application_id: string
+          caption: string | null
+          position: number
+          url: string
+        }
+        Insert: {
+          application_id: string
+          caption?: string | null
+          position: number
+          url: string
+        }
+        Update: {
+          application_id?: string
+          caption?: string | null
+          position?: number
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_samples_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           campaign_id: string
@@ -353,52 +382,15 @@ export type Database = {
           user_id?: string
           verified_at?: string | null
         }
-        Relationships: []
-      }
-      link_scans: {
-        Row: {
-          provider: string
-          scanned_at: string
-          threats: string[]
-          url: string
-          verdict: string
-        }
-        Insert: {
-          provider: string
-          scanned_at?: string
-          threats?: string[]
-          url: string
-          verdict: string
-        }
-        Update: {
-          provider?: string
-          scanned_at?: string
-          threats?: string[]
-          url?: string
-          verdict?: string
-        }
-        Relationships: []
-      }
-      platform_domains: {
-        Row: {
-          added_by: string | null
-          created_at: string
-          domain: string
-          note: string | null
-        }
-        Insert: {
-          added_by?: string | null
-          created_at?: string
-          domain: string
-          note?: string | null
-        }
-        Update: {
-          added_by?: string | null
-          created_at?: string
-          domain?: string
-          note?: string | null
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "business_domains_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       business_profiles: {
         Row: {
@@ -715,15 +707,16 @@ export type Database = {
           blocked_channels: string[]
           brief: string
           business_id: string
+          campaign_type: string
           checkpoint_evidence: string[] | null
           checkpoint_interval_days: number | null
           checkpoints_enabled: boolean
           closed_at: string | null
+          content_style: string | null
           cpc_kobo: number | null
           created_at: string
           deliver_by: string
           destination_url: string | null
-          content_style: string | null
           ends_on: string | null
           final_requirements: string[]
           guidelines: string | null
@@ -753,15 +746,16 @@ export type Database = {
           blocked_channels?: string[]
           brief: string
           business_id: string
+          campaign_type?: string
           checkpoint_evidence?: string[] | null
           checkpoint_interval_days?: number | null
           checkpoints_enabled?: boolean
           closed_at?: string | null
+          content_style?: string | null
           cpc_kobo?: number | null
           created_at?: string
           deliver_by: string
           destination_url?: string | null
-          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -791,15 +785,16 @@ export type Database = {
           blocked_channels?: string[]
           brief?: string
           business_id?: string
+          campaign_type?: string
           checkpoint_evidence?: string[] | null
           checkpoint_interval_days?: number | null
           checkpoints_enabled?: boolean
           closed_at?: string | null
+          content_style?: string | null
           cpc_kobo?: number | null
           created_at?: string
           deliver_by?: string
           destination_url?: string | null
-          content_style?: string | null
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -2439,6 +2434,30 @@ export type Database = {
           },
         ]
       }
+      link_scans: {
+        Row: {
+          provider: string
+          scanned_at: string
+          threats: string[]
+          url: string
+          verdict: string
+        }
+        Insert: {
+          provider: string
+          scanned_at?: string
+          threats?: string[]
+          url: string
+          verdict: string
+        }
+        Update: {
+          provider?: string
+          scanned_at?: string
+          threats?: string[]
+          url?: string
+          verdict?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           body: string
@@ -2690,24 +2709,6 @@ export type Database = {
           },
         ]
       }
-      payment_events: {
-        Row: {
-          event_key: string
-          payload: Json
-          received_at: string
-        }
-        Insert: {
-          event_key: string
-          payload: Json
-          received_at?: string
-        }
-        Update: {
-          event_key?: string
-          payload?: Json
-          received_at?: string
-        }
-        Relationships: []
-      }
       payment_batches: {
         Row: {
           business_id: string
@@ -2738,6 +2739,32 @@ export type Database = {
           reference?: string
           status?: string
           updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_batches_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_events: {
+        Row: {
+          event_key: string
+          payload: Json
+          received_at: string
+        }
+        Insert: {
+          event_key: string
+          payload: Json
+          received_at?: string
+        }
+        Update: {
+          event_key?: string
+          payload?: Json
+          received_at?: string
         }
         Relationships: []
       }
@@ -2791,6 +2818,13 @@ export type Database = {
           wallet_part_kobo?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "payments_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "payment_batches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payments_engagement_id_fkey"
             columns: ["engagement_id"]
@@ -2883,6 +2917,35 @@ export type Database = {
           {
             foreignKeyName: "payouts_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_domains: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          domain: string
+          note: string | null
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          domain: string
+          note?: string | null
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          domain?: string
+          note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_domains_added_by_fkey"
+            columns: ["added_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -3706,6 +3769,141 @@ export type Database = {
           },
         ]
       }
+      ugc_campaign_terms: {
+        Row: {
+          campaign_id: string
+          content_format: string
+          deliverables_per_creator: number
+          donts: string[]
+          dos: string[]
+          equipment_note: string | null
+          languages: string[]
+          max_video_seconds: number | null
+          objective: string
+          product: string
+          rights_email: boolean
+          rights_months: number | null
+          rights_organic_social: boolean
+          rights_paid_ads: boolean
+          rights_portfolio: boolean
+          rights_product_pages: boolean
+          rights_repost_by_others: boolean
+          rights_territory: string
+          rights_website: boolean
+          samples_required: boolean
+          script: string | null
+          script_mode: string
+          talking_points: string[]
+          usage_platforms: string[]
+        }
+        Insert: {
+          campaign_id: string
+          content_format: string
+          deliverables_per_creator: number
+          donts?: string[]
+          dos?: string[]
+          equipment_note?: string | null
+          languages?: string[]
+          max_video_seconds?: number | null
+          objective: string
+          product: string
+          rights_email?: boolean
+          rights_months?: number | null
+          rights_organic_social?: boolean
+          rights_paid_ads?: boolean
+          rights_portfolio?: boolean
+          rights_product_pages?: boolean
+          rights_repost_by_others?: boolean
+          rights_territory: string
+          rights_website?: boolean
+          samples_required?: boolean
+          script?: string | null
+          script_mode: string
+          talking_points?: string[]
+          usage_platforms?: string[]
+        }
+        Update: {
+          campaign_id?: string
+          content_format?: string
+          deliverables_per_creator?: number
+          donts?: string[]
+          dos?: string[]
+          equipment_note?: string | null
+          languages?: string[]
+          max_video_seconds?: number | null
+          objective?: string
+          product?: string
+          rights_email?: boolean
+          rights_months?: number | null
+          rights_organic_social?: boolean
+          rights_paid_ads?: boolean
+          rights_portfolio?: boolean
+          rights_product_pages?: boolean
+          rights_repost_by_others?: boolean
+          rights_territory?: string
+          rights_website?: boolean
+          samples_required?: boolean
+          script?: string | null
+          script_mode?: string
+          talking_points?: string[]
+          usage_platforms?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ugc_campaign_terms_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      usage_agreements: {
+        Row: {
+          accepted_at: string
+          application_id: string
+          campaign_id: string
+          creator_id: string
+          terms: Json
+        }
+        Insert: {
+          accepted_at?: string
+          application_id: string
+          campaign_id: string
+          creator_id: string
+          terms: Json
+        }
+        Update: {
+          accepted_at?: string
+          application_id?: string
+          campaign_id?: string
+          creator_id?: string
+          terms?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usage_agreements_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: true
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usage_agreements_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usage_agreements_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_blocks: {
         Row: {
           blocked_id: string
@@ -4036,41 +4234,12 @@ export type Database = {
       }
     }
     Functions: {
-      batch_payment_summary: {
-        Args: { batch_reference: string }
-        Returns: Json
-      }
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
-      add_business_domain: { Args: { new_domain: string }; Returns: string }
-      add_platform_domain: {
-        Args: { new_domain: string; why: string }
-        Returns: undefined
-      }
-      remove_platform_domain: { Args: { dom: string }; Returns: undefined }
-      record_link_scan: {
-        Args: {
-          scanned_url: string
-          answer: string
-          found: string[]
-          by_provider: string
-        }
-        Returns: undefined
-      }
-      campaign_destination_state: { Args: { campaign: string }; Returns: string }
-      destination_on_platform: { Args: { url: string }; Returns: boolean }
-      destination_state: {
-        Args: { owner: string; url: string }
-        Returns: string
-      }
-      remove_business_domain: { Args: { dom: string }; Returns: undefined }
-      mark_business_domain_checked: {
-        Args: { owner: string; dom: string; found: boolean }
-        Returns: undefined
-      }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
+      add_business_domain: { Args: { new_domain: string }; Returns: string }
       add_dispute_statement: {
         Args: {
           body: string
@@ -4079,6 +4248,10 @@ export type Database = {
           links: string[]
         }
         Returns: string
+      }
+      add_platform_domain: {
+        Args: { new_domain: string; why: string }
+        Returns: undefined
       }
       admin_business_wallets: { Args: never; Returns: Json }
       admin_creator_debts: {
@@ -4092,10 +4265,6 @@ export type Database = {
           early_release_blocked: boolean
           handle: string
         }[]
-      }
-      admin_ledger_corrections: {
-        Args: { page_limit: number; page_offset: number }
-        Returns: Json
       }
       admin_engagement_trail: { Args: { engagement: string }; Returns: Json }
       admin_feedback_requests: {
@@ -4134,6 +4303,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_ledger_corrections: {
+        Args: { page_limit: number; page_offset: number }
+        Returns: Json
+      }
       admin_list_hypes: {
         Args: {
           creator: string
@@ -4163,6 +4336,16 @@ export type Database = {
         Args: { campaign: string; note: string; proposed_price_kobo: number }
         Returns: string
       }
+      apply_to_ugc_campaign: {
+        Args: {
+          accept: boolean
+          campaign: string
+          note: string
+          proposed_price_kobo: number
+          sample_links: Json
+        }
+        Returns: string
+      }
       approve_application: {
         Args: { application: string; expected_price_kobo: number }
         Returns: string
@@ -4190,6 +4373,10 @@ export type Database = {
         Returns: string
       }
       audit_name: { Args: { person: string }; Returns: string }
+      batch_payment_summary: {
+        Args: { batch_reference: string }
+        Returns: Json
+      }
       block_user: { Args: { other: string }; Returns: undefined }
       business_cac_facts: { Args: { person: string }; Returns: Json }
       call_send_emails_route: { Args: never; Returns: undefined }
@@ -4212,8 +4399,11 @@ export type Database = {
       }
       campaign_click_results: { Args: { campaign: string }; Returns: Json }
       campaign_click_summary: { Args: { campaign: string }; Returns: Json }
-      fixed_price_clicks: { Args: { campaign: string }; Returns: Json }
-      fixed_price_own_link: { Args: { engagement: string }; Returns: Json }
+      campaign_destination_state: {
+        Args: { campaign: string }
+        Returns: string
+      }
+      campaign_is_finished: { Args: { campaign: string }; Returns: boolean }
       campaign_problems: {
         Args: { campaign: string; creator: string }
         Returns: Json
@@ -4269,6 +4459,7 @@ export type Database = {
         Args: { at: string; deliver_by: string }
         Returns: boolean
       }
+      complete_finished_campaigns: { Args: never; Returns: number }
       consume_rate_limit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
         Returns: boolean
@@ -4397,6 +4588,15 @@ export type Database = {
         Returns: string
       }
       destination_host: { Args: { url: string }; Returns: string }
+      destination_on_platform: { Args: { url: string }; Returns: boolean }
+      destination_state: {
+        Args: { owner: string; url: string }
+        Returns: string
+      }
+      destination_verified: {
+        Args: { owner: string; url: string }
+        Returns: boolean
+      }
       director_verified: { Args: { person: string }; Returns: boolean }
       discard_campaign_upload: {
         Args: { file_id: string; owner: string }
@@ -4457,6 +4657,8 @@ export type Database = {
         }
         Returns: string
       }
+      fixed_price_clicks: { Args: { campaign: string }; Returns: Json }
+      fixed_price_own_link: { Args: { engagement: string }; Returns: Json }
       follower_range_for: {
         Args: { follower_count: number }
         Returns: Database["public"]["Enums"]["follower_range"]
@@ -4534,6 +4736,7 @@ export type Database = {
       hire_rating_closes_at: { Args: { engagement: string }; Returns: string }
       hire_rating_revealed: { Args: { engagement: string }; Returns: boolean }
       hire_rating_state: { Args: { engagement: string }; Returns: Json }
+      hire_usage_agreement: { Args: { engagement: string }; Returns: Json }
       home_creators: {
         Args: never
         Returns: {
@@ -4629,7 +4832,6 @@ export type Database = {
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
       lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
-      complete_finished_campaigns: { Args: never; Returns: number }
       lapse_rate_requests: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
@@ -4705,6 +4907,8 @@ export type Database = {
       }
       list_open_campaigns: {
         Args: {
+          campaign_type_filter?: string
+          content_style_filter?: string
           niche_slug?: string
           on_platform?: Database["public"]["Enums"]["social_platform"]
           page_offset?: number
@@ -4754,6 +4958,10 @@ export type Database = {
           user_id: string
           verified_follower_count: number
         }[]
+      }
+      mark_business_domain_checked: {
+        Args: { dom: string; found: boolean; owner: string }
+        Returns: undefined
       }
       mark_conversation_read: {
         Args: { conversation: string }
@@ -4869,6 +5077,7 @@ export type Database = {
         }
         Returns: string
       }
+      open_ugc_campaign_count: { Args: never; Returns: number }
       own_audience: {
         Args: never
         Returns: {
@@ -4920,7 +5129,10 @@ export type Database = {
         }[]
       }
       pay_creator_debt: { Args: never; Returns: Json }
-      prune_notifications: { Args: never; Returns: number }
+      pay_from_wallet: {
+        Args: { engagement: string; fee_notice_seen: boolean }
+        Returns: undefined
+      }
       pay_out_business_wallet: {
         Args: {
           amount_kobo: number
@@ -4929,10 +5141,6 @@ export type Database = {
           reference: string
         }
         Returns: string
-      }
-      pay_from_wallet: {
-        Args: { engagement: string; fee_notice_seen: boolean }
-        Returns: undefined
       }
       payment_in_flight: { Args: { engagement: string }; Returns: boolean }
       paystack_charge: {
@@ -4961,7 +5169,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      prune_notifications: { Args: never; Returns: number }
       public_rate_card: { Args: { h: string }; Returns: Json }
+      raise_admin_alert: {
+        Args: { detail: string; kind: string; reference: string }
+        Returns: boolean
+      }
       rate_hire: {
         Args: { comment?: string; engagement: string; stars: number }
         Returns: string
@@ -4978,10 +5191,6 @@ export type Database = {
       recent_cac_cache: {
         Args: { person: string; rc_number: string }
         Returns: Json
-      }
-      raise_admin_alert: {
-        Args: { detail: string; kind: string; reference: string }
-        Returns: boolean
       }
       reconciliation_figures: {
         Args: { paystack_balance_kobo: number; totals: Json }
@@ -5004,10 +5213,6 @@ export type Database = {
           paystack_fee_kobo: number
           reference: string
         }
-        Returns: Json
-      }
-      start_batch_payment: {
-        Args: { engagements: string[]; fee_notice_seen: boolean }
         Returns: Json
       }
       record_card_payment: {
@@ -5069,6 +5274,15 @@ export type Database = {
           reference: string
         }
         Returns: string
+      }
+      record_link_scan: {
+        Args: {
+          answer: string
+          by_provider: string
+          found: string[]
+          scanned_url: string
+        }
+        Returns: undefined
       }
       record_post_snapshots: {
         Args: { hire: string; rows: Json }
@@ -5139,10 +5353,12 @@ export type Database = {
           released: number
         }[]
       }
+      remove_business_domain: { Args: { dom: string }; Returns: undefined }
       remove_campaign_attachment: {
         Args: { attachment: string; reason: string; what: string }
         Returns: string
       }
+      remove_platform_domain: { Args: { dom: string }; Returns: undefined }
       reply_to_rating: {
         Args: { body: string; rating: string }
         Returns: undefined
@@ -5203,15 +5419,6 @@ export type Database = {
         Args: { report_id: string }
         Returns: undefined
       }
-      reverse_paid_payout: {
-        Args: {
-          payout: string
-          reason: string
-          reference: string
-          returned_kobo: number
-        }
-        Returns: string
-      }
       reverse_hype: {
         Args: {
           chargeback_fee_kobo: number
@@ -5220,6 +5427,15 @@ export type Database = {
           refunded_kobo: number
         }
         Returns: Json
+      }
+      reverse_paid_payout: {
+        Args: {
+          payout: string
+          reason: string
+          reference: string
+          returned_kobo: number
+        }
+        Returns: string
       }
       review_handle_verification: {
         Args: {
@@ -5320,6 +5536,10 @@ export type Database = {
           refresh_expires: string
         }
         Returns: undefined
+      }
+      save_ugc_campaign_draft: {
+        Args: { campaign_id: string; shared: Json; terms: Json }
+        Returns: string
       }
       screening_facts: { Args: { person: string }; Returns: Json }
       screening_state: { Args: { person: string }; Returns: string }
@@ -5443,6 +5663,10 @@ export type Database = {
       slug_redirect_target: { Args: { old: string }; Returns: string }
       standing_problem: { Args: { person: string }; Returns: string }
       standing_review: { Args: never; Returns: Json }
+      start_batch_payment: {
+        Args: { engagements: string[]; fee_notice_seen: boolean }
+        Returns: Json
+      }
       start_conversation: {
         Args: { application?: string; creator: string }
         Returns: string
@@ -5533,6 +5757,12 @@ export type Database = {
         Args: { action: string; campaign_id: string; note?: string }
         Returns: Database["public"]["Enums"]["campaign_status"]
       }
+      ugc_clean_points: { Args: { points: Json }; Returns: string[] }
+      ugc_points_ok: {
+        Args: { max_chars: number; max_items: number; points: string[] }
+        Returns: boolean
+      }
+      ugc_text_list: { Args: { items: Json }; Returns: string[] }
       unblock_user: { Args: { other: string }; Returns: undefined }
       unhide_rating: {
         Args: { rating: string; reason: string }
@@ -5710,8 +5940,6 @@ export type Database = {
         | "payout_paid"
         | "payout_failed"
         | "payout_rejected"
-        | "payout_reversed"
-        | "wallet_paid_out"
         | "payment_stranded"
         | "work_submitted"
         | "submission_denied"
@@ -5752,6 +5980,8 @@ export type Database = {
         | "rate_request_lapsed"
         | "hub_background_removed"
         | "social_needs_reconnect"
+        | "payout_reversed"
+        | "wallet_paid_out"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -5999,8 +6229,6 @@ export const Constants = {
         "payout_paid",
         "payout_failed",
         "payout_rejected",
-        "payout_reversed",
-        "wallet_paid_out",
         "payment_stranded",
         "work_submitted",
         "submission_denied",
@@ -6041,6 +6269,8 @@ export const Constants = {
         "rate_request_lapsed",
         "hub_background_removed",
         "social_needs_reconnect",
+        "payout_reversed",
+        "wallet_paid_out",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [
