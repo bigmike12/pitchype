@@ -119,6 +119,20 @@ test("the rate card request refusals have words", () => {
   assert.match(refusalText("request_open"), /already have a request waiting/);
 });
 
+test("the rehire offer refusals have words", () => {
+  for (const code of [
+    "offer_closed",
+    "offer_limit_reached",
+    "offer_dates_passed",
+    "offer_not_allowed",
+    "hire_not_rehireable",
+    "open_offer_exists",
+    "no_such_offer",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+  }
+});
+
 test("the UGC campaign refusals have words and make no legal claim", () => {
   for (const code of [
     "wrong_campaign_type",

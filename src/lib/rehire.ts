@@ -1,0 +1,304 @@
+// Rehire offers ("Work with them again"): the rules and words for an offer a
+// business sends a creator it already worked with. Mirrors the checks on
+// `rehire_offers` in supabase/migrations/20261221100000_rehire_offers.sql (the
+// database has the final say); design in
+// docs/superpowers/specs/2026-12-20-rehire-offers-design.md. Pure, so it can be
+// unit-tested; today's date is passed in as a Lagos "YYYY-MM-DD".
+//
+// Nothing here repeats a rule that lives elsewhere: contact details, the price
+// and the dates come from campaign.ts, a UGC offer's terms go through the UGC
+// campaign form's own parser (ugc.ts), the fee from fees.ts and the countdown
+// words from rate-card.ts.
+
+import {
+  addDays,
+  contactProblem,
+  isDay,
+  isDeliverableKind,
+  MAX_DAYS_AHEAD,
+  MAX_QUANTITY,
+  parsePrice,
+  TITLE_MAX,
+  tidy,
+  type Deliverable,
+} from "./campaign.ts";
+import { isPlatform } from "./creator-profile.ts";
+import { feeExample } from "./fees.ts";
+import { expiresInWords } from "./rate-card.ts";
+import { parseUgcForm, type UgcTerms } from "./ugc.ts";
+
+export const REHIRE_LIMITS = {
+  minPriceKobo: 500000,
+  briefMin: 20,
+  briefMax: 2000,
+  noteMax: 500,
+  reasonMin: 2,
+  reasonMax: 200,
+  offerDays: 5,
+  minDaysAhead: 8,
+};
+
+/** An influencer offer lists up to this many lines of work. */
+const MAX_OFFER_DELIVERABLES = 6;
+const TITLE_MIN = 5;
+
+export type RehireOfferInput = {
+  campaignType: "influencer" | "ugc";
+  title: string;
+  brief: string;
+  priceNaira: string;
+  deliverBy: string;
+  note: string;
+  deliverables: { platform: string; kind: string; quantity: string }[];
+  terms: Record<string, unknown> | null;
+};
+
+/** What the database stores for an offer once every check has passed. */
+export type CheckedRehireOffer = {
+  campaignType: "influencer" | "ugc";
+  title: string;
+  brief: string;
+  priceKobo: number;
+  deliverBy: string;
+  note: string | null;
+  deliverables: Deliverable[];
+  terms: UgcTerms | null;
+};
+
+type Refused = { ok: false; field: string; message: string };
+
+const refuse = (field: string, message: string): Refused => ({
+  ok: false,
+  field,
+  message,
+});
+
+/**
+ * The UGC campaign form reads FormData, so an offer's frozen terms are laid out
+ * the way that form sends them and handed to its parser: one set of UGC rules,
+ * the same words. The shared fields are filled with what an offer implies (one
+ * place, open to anyone in Nigeria, applications closing today).
+ */
+function ugcFormFor(
+  terms: Record<string, unknown>,
+  shared: {
+    title: string;
+    brief: string;
+    priceNaira: string;
+    deliverBy: string;
+  },
+  today: string,
+): FormData {
+  const form = new FormData();
+  form.set("title", shared.title);
+  form.set("brief", shared.brief);
+  form.set("price", shared.priceNaira);
+  form.set("places", "1");
+  form.set("where", "anywhere");
+  form.set("applicationsCloseOn", today);
+  form.set("deliverBy", shared.deliverBy);
+
+  for (const [key, value] of Object.entries(terms)) {
+    if (Array.isArray(value)) {
+      for (const item of value) form.append(key, String(item));
+    } else if (key === "rights_months") {
+      form.set(key, value === null ? "none" : String(value));
+    } else if (key === "samples_required" || key === "rights_portfolio") {
+      form.set(key, value === false ? "no" : "yes");
+    } else if (typeof value === "boolean") {
+      if (value) form.set(key, "on");
+    } else if (value !== null && value !== undefined) {
+      form.set(key, String(value));
+    }
+  }
+  return form;
+}
+
+/** The work an influencer offer asks for: 1 to 6 lines, each from the allowed kinds. */
+function checkDeliverables(
+  rows: RehireOfferInput["deliverables"],
+): Deliverable[] | string {
+  const lines: Deliverable[] = [];
+  for (const row of rows) {
+    const quantityRaw = row.quantity.trim();
+    if (row.platform === "" && row.kind === "" && quantityRaw === "") continue;
+    const quantity = Number(quantityRaw);
+    if (
+      !isPlatform(row.platform) ||
+      !isDeliverableKind(row.platform, row.kind) ||
+      !/^\d+$/.test(quantityRaw) ||
+      quantity < 1 ||
+      quantity > MAX_QUANTITY
+    ) {
+      return `Each line needs a platform, a type, and a number from 1 to ${MAX_QUANTITY}.`;
+    }
+    lines.push({ platform: row.platform, kind: row.kind, quantity });
+  }
+  if (lines.length === 0) return "Add at least one thing for them to post.";
+  if (lines.length > MAX_OFFER_DELIVERABLES) {
+    return `Use ${MAX_OFFER_DELIVERABLES} lines or fewer.`;
+  }
+  return lines;
+}
+
+/**
+ * Checks what a business typed into an offer. `today` is Lagos today. Returns
+ * the first thing wrong, with the field it belongs to, or the offer as it will
+ * be stored.
+ */
+export function checkRehireOffer(
+  input: RehireOfferInput,
+  today: string,
+): { ok: true; offer: CheckedRehireOffer } | Refused {
+  const title = tidy(input.title);
+  if (title.length < TITLE_MIN) {
+    return refuse(
+      "title",
+      `Give it a title of at least ${TITLE_MIN} characters.`,
+    );
+  }
+  if (title.length > TITLE_MAX) {
+    return refuse("title", `Use ${TITLE_MAX} characters or fewer.`);
+  }
+  const titleContact = contactProblem(title);
+  if (titleContact) return refuse("title", titleContact);
+
+  const brief = input.brief.trim();
+  if (brief.length < REHIRE_LIMITS.briefMin) {
+    return refuse(
+      "brief",
+      `Tell them a little more: at least ${REHIRE_LIMITS.briefMin} characters (you have ${brief.length}).`,
+    );
+  }
+  if (brief.length > REHIRE_LIMITS.briefMax) {
+    return refuse(
+      "brief",
+      `Use ${REHIRE_LIMITS.briefMax.toLocaleString("en-NG")} characters or fewer (you have ${brief.length.toLocaleString("en-NG")}).`,
+    );
+  }
+  const briefContact = contactProblem(brief);
+  if (briefContact) return refuse("brief", briefContact);
+
+  const price = parsePrice(input.priceNaira);
+  if ("error" in price) return refuse("price", price.error);
+
+  const deliverBy = input.deliverBy.trim();
+  if (!isDay(deliverBy)) {
+    return refuse("deliverBy", "Choose the day the work is due.");
+  }
+  if (deliverBy < addDays(today, REHIRE_LIMITS.minDaysAhead)) {
+    return refuse(
+      "deliverBy",
+      `Give them at least ${REHIRE_LIMITS.minDaysAhead} days from today, so they have time to answer and make it.`,
+    );
+  }
+  if (deliverBy > addDays(today, MAX_DAYS_AHEAD + 90)) {
+    return refuse("deliverBy", "Choose a day within the next 15 months.");
+  }
+
+  const note = tidy(input.note);
+  if (note.length > REHIRE_LIMITS.noteMax) {
+    return refuse(
+      "note",
+      `Use ${REHIRE_LIMITS.noteMax} characters or fewer (you have ${note.length}).`,
+    );
+  }
+  const noteContact = contactProblem(note);
+  if (noteContact) return refuse("note", noteContact);
+
+  const common = {
+    title,
+    brief,
+    priceKobo: price.kobo,
+    deliverBy,
+    note: note === "" ? null : note,
+  };
+
+  if (input.campaignType === "influencer") {
+    if (input.terms !== null) {
+      return refuse("terms", "Usage terms belong to content offers only.");
+    }
+    const deliverables = checkDeliverables(input.deliverables);
+    if (typeof deliverables === "string") {
+      return refuse("deliverables", deliverables);
+    }
+    return {
+      ok: true,
+      offer: {
+        campaignType: "influencer",
+        ...common,
+        deliverables,
+        terms: null,
+      },
+    };
+  }
+
+  if (input.deliverables.length > 0) {
+    return refuse(
+      "deliverables",
+      "A content offer lists its pieces in the brief and terms.",
+    );
+  }
+  if (input.terms === null) {
+    return refuse("terms", "Fill in the content brief and usage terms.");
+  }
+  const parsed = parseUgcForm(
+    ugcFormFor(
+      input.terms,
+      { title, brief, priceNaira: input.priceNaira, deliverBy },
+      today,
+    ),
+    today,
+  );
+  if (!parsed.ok) {
+    const [field, message] = Object.entries(parsed.errors)[0];
+    return refuse(field, message);
+  }
+  return {
+    ok: true,
+    offer: {
+      campaignType: "ugc",
+      ...common,
+      deliverables: [],
+      terms: parsed.value.terms,
+    },
+  };
+}
+
+/** What the business pays for an offer at this price: the price plus the fee on top. */
+export function rehireFeePreview(priceKobo: number): {
+  priceKobo: number;
+  businessFeeKobo: number;
+  businessPaysKobo: number;
+} {
+  const { businessFeeKobo, businessPaysKobo } = feeExample(priceKobo);
+  return { priceKobo, businessFeeKobo, businessPaysKobo };
+}
+
+export type RehireOfferState =
+  "pending" | "accepted" | "declined" | "lapsed" | "withdrawn";
+
+/**
+ * The line both people see about an offer. A pending offer past its time reads
+ * as run out at once, because the stored status can lag the daily job.
+ */
+export function rehireOfferWords(
+  state: RehireOfferState,
+  expiresAt: Date,
+  now: Date,
+): string {
+  switch (state) {
+    case "pending":
+      return expiresAt.getTime() <= now.getTime()
+        ? "Ran out of time"
+        : `Waiting for an answer · ${expiresInWords(expiresAt, now)}`;
+    case "accepted":
+      return "Accepted";
+    case "declined":
+      return "Declined";
+    case "lapsed":
+      return "Ran out of time";
+    case "withdrawn":
+      return "Withdrawn";
+  }
+}

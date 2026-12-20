@@ -223,6 +223,20 @@ const REFUSAL_TEXT = {
   no_such_request: "We couldn’t find that request.",
   request_closed:
     "This request has already been answered, withdrawn or has run out of time.",
+  // Rehire offers
+  offer_closed:
+    "This offer has already been answered, withdrawn or has run out of time.",
+  offer_limit_reached:
+    "You’ve sent a lot of offers today. Wait until tomorrow before offering this creator again, or someone new.",
+  offer_dates_passed:
+    "The delivery date is too close now. Ask the business to send a new offer with a later date.",
+  offer_not_allowed:
+    "You can’t send this person an offer right now. Check your account standing, or that you haven’t blocked each other.",
+  hire_not_rehireable:
+    "You can offer a creator more work after a job that finished with the full payment released to them. Pick one of those jobs.",
+  open_offer_exists:
+    "You already have an offer waiting for this creator. Withdraw it, or wait for their answer, before sending another.",
+  no_such_offer: "We couldn’t find that offer.",
   // UGC campaigns
   wrong_campaign_type:
     "This isn’t the right kind of campaign for that. Open it from your campaigns list.",
