@@ -199,9 +199,16 @@ test("the post draft refusals have words that say what to do", () => {
     assert.equal(isRefusal(code), true, code);
   }
   assert.match(refusalText("draft_not_approved"), /approved/);
-  assert.match(refusalText("draft_pending"), /waiting|answer/);
-  assert.match(refusalText("approval_only"), /can’t be sent back|only approve/);
-  assert.match(refusalText("drafts_not_available"), /pay-per-click|per click/i);
+  assert.match(
+    refusalText("draft_pending"),
+    /still waiting for the business to answer\. If they send it back, you can send another\./,
+  );
+  assert.doesNotMatch(refusalText("draft_pending"), /once they do/);
+  assert.match(
+    refusalText("approval_only"),
+    /can only be approved\. It can’t be sent back/,
+  );
+  assert.match(refusalText("drafts_not_available"), /pay-per-click campaigns/);
 });
 
 test("contact_details words suit a draft caption as well as a dispute", () => {

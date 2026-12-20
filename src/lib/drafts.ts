@@ -317,7 +317,32 @@ export function draftAnsweredFirstWords(
       return {
         matches: false,
         message:
-          "This draft has changed since you opened the page. Check where it stands now.",
+          "This draft was answered since you opened the page. Check where it stands now.",
       };
   }
+}
+
+// The final submission's draft rule -----------------------------------------------------------------
+
+/**
+ * Whether the final submission should apply the 3-day rule first: only when
+ * the read worked and the campaign asks for drafts. A read that threw or
+ * can't be understood proceeds without it: the gate in the database (the
+ * `draft_not_approved` refusal) is the authority, and a failing extra read
+ * must not stop work on campaigns that have no drafts.
+ */
+export function shouldApplyDraftDeadline(read: "failed" | HireDrafts): boolean {
+  return read !== "failed" && read.ok && read.required;
+}
+
+/**
+ * What the final submission does with the answer of applying the rule: it
+ * stops only on a refusal. A call that failed outright proceeds, for the same
+ * reason as above.
+ */
+export function draftDeadlineVerdict<Reason extends string>(
+  applied: "failed" | { ok: true } | { ok: false; reason: Reason },
+): { proceed: true } | { proceed: false; reason: Reason } {
+  if (applied === "failed" || applied.ok) return { proceed: true };
+  return { proceed: false, reason: applied.reason };
 }

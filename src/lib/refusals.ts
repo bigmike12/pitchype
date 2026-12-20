@@ -261,7 +261,7 @@ const REFUSAL_TEXT = {
   drafts_not_required:
     "This campaign doesn’t ask for drafts. You can send your work in when it’s ready.",
   draft_pending:
-    "Your last draft is still waiting for the business to answer. You can send another once they do.",
+    "Your last draft is still waiting for the business to answer. If they send it back, you can send another.",
   no_drafts_left:
     "You’ve sent the most drafts a job allows. Send your final work, or talk to the business in chat.",
   draft_invalid:

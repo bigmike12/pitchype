@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { getEngagementDetails } from "@/lib/db/applications";
 import { applyDraftDeadline, getHireDrafts } from "@/lib/db/drafts";
+import { draftDeadlineVerdict, shouldApplyDraftDeadline } from "@/lib/drafts";
 import { cancelFundedEngagement, startEngagement } from "@/lib/db/money";
 import {
   parseMetricsForm,
@@ -54,9 +55,6 @@ export type SubmitState = EvidenceFormState;
 const AGREEMENT_UNREADABLE =
   "We couldn’t read this job’s usage agreement, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
 
-const DRAFTS_UNREADABLE =
-  "We couldn’t check this job’s drafts, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
-
 const SAVE_FAILED =
   "We couldn’t save your pictures just now. Try again in a moment.";
 
@@ -65,21 +63,32 @@ const SAVE_FAILED =
  * business never answered and whose 3 days have passed counts as approved, but
  * the database only writes that down when something applies the rule, and the
  * gate on submissions reads what is written. A campaign without drafts is
- * left alone. Returns a message when the work shouldn't be sent. This is a
- * plain helper, not an exported action: exports from this file are callable
- * from the browser.
+ * left alone. Returns a message only when applying the rule was refused; if
+ * the read or the call fails, the work goes on to submitWork and the gate in
+ * the database decides (`draft_not_approved`). This is a plain helper, not an
+ * exported action: exports from this file are callable from the browser.
  */
 async function applyDraftRuleFirst(
   engagementId: string,
 ): Promise<string | null> {
-  const drafts = await getHireDrafts(engagementId);
-  // Not this creator's hire: submitWork refuses it in its own words.
-  if (!drafts.ok) {
-    return drafts.reason === "unreadable" ? DRAFTS_UNREADABLE : null;
-  }
-  if (!drafts.required) return null;
-  const applied = await applyDraftDeadline(engagementId);
-  return applied.ok ? null : refusalText(applied.reason);
+  const read = await getHireDrafts(engagementId).catch((error: unknown) => {
+    console.error("draft rule read failed", errorClass(error));
+    return "failed" as const;
+  });
+  if (!shouldApplyDraftDeadline(read)) return null;
+  const applied = await applyDraftDeadline(engagementId).catch(
+    (error: unknown) => {
+      console.error("draft rule apply failed", errorClass(error));
+      return "failed" as const;
+    },
+  );
+  const verdict = draftDeadlineVerdict(applied);
+  return verdict.proceed ? null : refusalText(verdict.reason);
+}
+
+/** What kind of error, never its message. */
+function errorClass(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
 }
 
 /**

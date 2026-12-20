@@ -8,6 +8,8 @@ import {
   draftRoundsLeft,
   effectiveDraftStatus,
   draftAnsweredFirstWords,
+  draftDeadlineVerdict,
+  shouldApplyDraftDeadline,
   isFinalDraftRound,
   parseChangeReasons,
   parseDraftForm,
@@ -302,7 +304,7 @@ test("a draft answered first is worded by its state, with the business's intent 
   const late = draftAnsweredFirstWords("auto_approved", "changes");
   assert.equal(late.matches, false);
   assert.match(late.message, /approved automatically/);
-  assert.match(late.message, /can’t be sent back|already/);
+  assert.match(late.message, /It can’t be sent back now\./);
   const back = draftAnsweredFirstWords("changes_requested", "changes");
   assert.equal(back.matches, true);
   assert.match(back.message, /sent back/);
@@ -312,5 +314,58 @@ test("a draft answered first is worded by its state, with the business's intent 
   const closed = draftAnsweredFirstWords("closed", "approve");
   assert.equal(closed.matches, false);
   assert.match(closed.message, /ended/);
-  assert.equal(draftAnsweredFirstWords(null, "approve").matches, false);
+  const unknown = draftAnsweredFirstWords(null, "approve");
+  assert.equal(unknown.matches, false);
+  assert.match(unknown.message, /was answered since you opened the page/);
+});
+
+test("wrongly typed change_reasons, decided_at and caption are unreadable", () => {
+  const one = (draft: object) => ({
+    required: true,
+    rounds_used: 1,
+    rounds_left: 3,
+    drafts: [{ ...DRAFT_JSON, ...draft }],
+  });
+  const unreadable = { ok: false, reason: "unreadable" };
+  assert.deepEqual(
+    parseHireDrafts(one({ change_reasons: "Show the logo" })),
+    unreadable,
+  );
+  assert.deepEqual(
+    parseHireDrafts(one({ change_reasons: ["ok", 3] })),
+    unreadable,
+  );
+  assert.deepEqual(parseHireDrafts(one({ decided_at: 12345 })), unreadable);
+  assert.deepEqual(parseHireDrafts(one({ caption: 42 })), unreadable);
+});
+
+test("final submission applies the draft rule only after a read that says drafts are required", () => {
+  const read = (required: boolean) => ({
+    ok: true as const,
+    required,
+    roundsUsed: 0,
+    roundsLeft: 4,
+    drafts: [],
+  });
+  assert.equal(shouldApplyDraftDeadline(read(true)), true);
+  assert.equal(shouldApplyDraftDeadline(read(false)), false);
+  // The read threw: proceed, the database gate decides.
+  assert.equal(shouldApplyDraftDeadline("failed"), false);
+  assert.equal(
+    shouldApplyDraftDeadline({ ok: false, reason: "unreadable" }),
+    false,
+  );
+  assert.equal(
+    shouldApplyDraftDeadline({ ok: false, reason: "no_such_engagement" }),
+    false,
+  );
+});
+
+test("final submission stops only when applying the draft rule was refused", () => {
+  assert.deepEqual(draftDeadlineVerdict({ ok: true }), { proceed: true });
+  assert.deepEqual(draftDeadlineVerdict("failed"), { proceed: true });
+  assert.deepEqual(
+    draftDeadlineVerdict({ ok: false, reason: "engagement_locked" }),
+    { proceed: false, reason: "engagement_locked" },
+  );
 });

@@ -36,11 +36,20 @@ async function answeredFirst(
 ): Promise<DraftAnswerState> {
   let current: DraftView | null = null;
   if (isUuid(engagementId)) {
-    const hire = await getHireDrafts(engagementId);
-    if (hire.ok) {
-      current =
-        hire.drafts.find((draft) => draft.id === draftId)?.effectiveStatus ??
-        null;
+    // The answer already took effect: a failed read only means we can't say
+    // where the draft stands, not that the business should see an error page.
+    try {
+      const hire = await getHireDrafts(engagementId);
+      if (hire.ok) {
+        current =
+          hire.drafts.find((draft) => draft.id === draftId)?.effectiveStatus ??
+          null;
+      }
+    } catch (error) {
+      console.error(
+        "draft state read failed",
+        error instanceof Error ? error.name : typeof error,
+      );
     }
   }
   const words = draftAnsweredFirstWords(current, intent);
