@@ -10,11 +10,13 @@ import { SectionCard } from "@/components/ui/section-card";
 import { requireRole } from "@/lib/auth";
 import { formatDate } from "@/lib/creator-profile";
 import { listMyRateRequests, type RateRequest } from "@/lib/db/rate-card";
+import { myRehireOffers } from "@/lib/db/rehire";
 import { INFLUENCER_FEE_BPS } from "@/lib/fees";
 import { formatNaira } from "@/lib/money";
 import { expiresInWords } from "@/lib/rate-card";
 
 import { AnswerForm } from "./answer-form";
+import { OfferHistory, WaitingOffer } from "./offer-cards";
 
 export const metadata: Metadata = { title: "Requests" };
 
@@ -81,19 +83,28 @@ function History({ request }: { request: RateRequest }) {
 
 async function RequestsContent() {
   await requireRole("influencer");
-  const requests = await listMyRateRequests();
+  const [requests, offers] = await Promise.all([
+    listMyRateRequests(),
+    myRehireOffers(),
+  ]);
   const now = new Date();
   const waiting = requests.filter((r) => r.status === "pending");
   const earlier = requests.filter((r) => r.status !== "pending");
+  // A pending offer past its time is history at once: the stored status can
+  // lag the daily job.
+  const waitingOffers = offers.filter(
+    (o) => o.status === "pending" && new Date(o.expiresAt) > now,
+  );
+  const earlierOffers = offers.filter((o) => !waitingOffers.includes(o));
 
   return (
     <>
       <PageHeader
         title="Requests"
-        lead="Brands asking to hire you from your rate card. You choose which to take; nothing is paid until you accept."
+        lead="Brands asking to hire you, from your rate card or to work with you again. You choose which to take; nothing is paid until you accept."
       />
 
-      {requests.length === 0 ? (
+      {requests.length === 0 && offers.length === 0 ? (
         <EmptyState
           icon={Handshake}
           tone="lilac"
@@ -112,6 +123,14 @@ async function RequestsContent() {
         </EmptyState>
       ) : (
         <div className="space-y-6">
+          {waitingOffers.length > 0 && (
+            <div id="offers" className="space-y-6">
+              {waitingOffers.map((offer) => (
+                <WaitingOffer key={offer.id} offer={offer} now={now} />
+              ))}
+            </div>
+          )}
+
           {waiting.length > 0 && (
             <SectionCard
               id="waiting"
@@ -157,9 +176,33 @@ async function RequestsContent() {
             </SectionCard>
           )}
 
-          {earlier.length > 0 && (
+          {(earlier.length > 0 || earlierOffers.length > 0) && (
             <SectionCard id="earlier" title="Earlier">
               <ul className="divide-y divide-hairline">
+                {earlierOffers.map((offer) => (
+                  <li key={offer.id} className="space-y-1 px-4 py-3.5 sm:px-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                      <p className="font-semibold text-ink">
+                        {offer.counterpart.name}
+                      </p>
+                      <p className="text-sm text-muted tabular-nums">
+                        {formatNaira(offer.priceKobo)}
+                      </p>
+                    </div>
+                    <p className="text-sm break-words text-muted">
+                      Offer: {offer.title}
+                    </p>
+                    <div className="text-sm">
+                      <OfferHistory
+                        offer={
+                          offer.status === "pending"
+                            ? { ...offer, status: "lapsed" }
+                            : offer
+                        }
+                      />
+                    </div>
+                  </li>
+                ))}
                 {earlier.map((request) => (
                   <li
                     key={request.id}

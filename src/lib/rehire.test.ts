@@ -606,6 +606,11 @@ test("the offer's own words say title, brief and note where the rate card's say 
   assert.match(rehireRefusalText("offer_terms_invalid"), /terms|work/);
 });
 
+test("an unticked usage agreement on an offer says accept, not apply", () => {
+  assert.match(rehireRefusalText("usage_terms_not_accepted"), /usage terms/);
+  assert.doesNotMatch(rehireRefusalText("usage_terms_not_accepted"), /apply/);
+});
+
 // The "Work with them again" screens ----------------------------------------------------
 
 const oldInfluencerHire = {

@@ -78,6 +78,13 @@ export async function acceptRehireOfferAction(
     text(form, "accept_usage_terms") === "on",
   );
   if (!result.ok) {
+    // The missing tick is shown beside the tick, where the creator is looking.
+    if (result.reason === "usage_terms_not_accepted") {
+      return {
+        status: "error",
+        errors: { accept_usage_terms: rehireRefusalText(result.reason) },
+      };
+    }
     // Refresh too: an offer that ran out or was withdrawn moves to history.
     refresh();
     return { status: "error", message: rehireRefusalText(result.reason) };

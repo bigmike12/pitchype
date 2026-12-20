@@ -526,3 +526,87 @@ test("a reconnect email says what to do and that nothing else changed", () => {
   assert.match(all(copy), /campaigns and applications are not affected/);
   assert.doesNotMatch(all(copy), /token|error|refused|expired/i);
 });
+
+const OFFER_FACTS = {
+  ...TYPICAL,
+  offer_id: "o1",
+  title: "Dry season reels",
+  price_kobo: 8_000_000,
+  total_kobo: 8_000_000,
+  deliver_by: "2026-12-30",
+};
+
+test("a rehire offer email tells the creator what they'd earn, the date and to answer within 5 days", () => {
+  const copy = describeEmail(
+    row("rehire_offer_received", OFFER_FACTS),
+    "influencer",
+  );
+  assert.ok(copy);
+  const words = emailText(copy);
+  assert.match(words, /Tolu Eats/);
+  assert.match(words, /Dry season reels/);
+  assert.match(words, /₦80,000/);
+  assert.match(words, /₦76,000/);
+  assert.match(words, /30 Dec 2026/);
+  assert.match(words, /5 days/);
+  assert.equal(copy.href, "/requests");
+});
+
+test("an accepted offer email gives the brand 48 hours and the price plus our fee", () => {
+  const copy = describeEmail(
+    row("rehire_offer_accepted", OFFER_FACTS),
+    "business",
+  );
+  assert.ok(copy);
+  const words = emailText(copy);
+  assert.match(words, /48 hours/);
+  // The notice's total is the price before the fee: the email adds the fee.
+  assert.match(words, /₦84,000/);
+  assert.match(words, /₦80,000/);
+  assert.ok(!/8000000|8400000/.test(words), "no raw kobo");
+  assert.equal(copy.button, "Pay now");
+});
+
+test("a declined offer email quotes the reason only when there is one", () => {
+  const withReason = describeEmail(
+    row("rehire_offer_declined", { ...OFFER_FACTS, reason: "Fully booked" }),
+    "business",
+  );
+  assert.match(emailText(withReason!), /Fully booked/);
+  const without = describeEmail(
+    row("rehire_offer_declined", { ...OFFER_FACTS, reason: undefined }),
+    "business",
+  );
+  assert.ok(!without!.blocks.some((b) => b.type === "quote"));
+});
+
+test("a lapsed offer email is plain and invites another offer", () => {
+  const words = emailText(
+    describeEmail(row("rehire_offer_lapsed", OFFER_FACTS), "business")!,
+  );
+  assert.match(words, /didn’t answer/);
+  assert.match(words, /another/);
+  assert.match(words, /haven’t been charged/);
+});
+
+test("the lapse, cancel and withdrawal emails of a direct request or offer read right for both", () => {
+  const facts = { ...TYPICAL, rate_card: true };
+  const words = (kind: string, role: (typeof ROLES)[number], extra = {}) => {
+    const copy = describeEmail(row(kind, { ...facts, ...extra }), role);
+    return copy ? emailText(copy) : "";
+  };
+  assert.match(words("hire_lapsed", "business"), /new request or offer/i);
+  assert.match(words("hire_lapsed", "influencer"), /new request or offer/i);
+  assert.match(
+    words("funded_hire_cancelled", "business"),
+    /new request or offer/i,
+  );
+  assert.match(
+    words("engagement_settled", "business", {
+      status: "refunded",
+      outcome: "refund_creator_fault",
+      settled_by: "influencer",
+    }),
+    /new request or offer/i,
+  );
+});

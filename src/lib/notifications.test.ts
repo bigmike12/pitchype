@@ -1204,3 +1204,104 @@ test("a TikTok connection that needs reconnecting leads to the platforms tab", (
   );
   assert.equal(d?.href, "/profile#platforms");
 });
+
+const OFFER = {
+  offer_id: "o1",
+  name: "Tolu Eats",
+  title: "Dry season reels",
+  price_kobo: 8_000_000,
+  deliver_by: "2026-12-30",
+};
+
+test("a rehire offer tells the creator who offered what, for how much and by when", () => {
+  assert.deepEqual(
+    describeNotification(row("rehire_offer_received", OFFER), "influencer"),
+    {
+      title: "Tolu Eats offered you “Dry season reels”: ₦80,000 by 30 Dec 2026",
+      body: "You’d receive ₦76,000 after our fee. Answer within 5 days.",
+      href: "/requests",
+    },
+  );
+});
+
+test("an accepted offer sends the brand to pay within 48 hours, saying the price is before our fee", () => {
+  const view = describeNotification(
+    row("rehire_offer_accepted", {
+      ...OFFER,
+      total_kobo: 8_000_000,
+      engagement_id: "e1",
+    }),
+    "business",
+  );
+  assert.equal(
+    view?.title,
+    "Tolu Eats accepted your offer for “Dry season reels”",
+  );
+  assert.match(view?.body ?? "", /Pay within 48 hours/);
+  assert.match(view?.body ?? "", /₦80,000/);
+  assert.match(view?.body ?? "", /plus our 5% fee/);
+  assert.equal(view?.href, "/business/engagements/e1");
+  // No hire to go to yet: the brand's own list.
+  assert.equal(
+    describeNotification(row("rehire_offer_accepted", OFFER), "business")?.href,
+    "/business/requests",
+  );
+});
+
+test("a declined offer carries the creator's reason when there is one", () => {
+  const withReason = describeNotification(
+    row("rehire_offer_declined", { ...OFFER, reason: "Fully booked" }),
+    "business",
+  );
+  assert.equal(
+    withReason?.title,
+    "Tolu Eats declined your offer for “Dry season reels”",
+  );
+  assert.equal(withReason?.body, "Fully booked");
+  assert.equal(withReason?.href, "/business/requests");
+  assert.equal(
+    describeNotification(row("rehire_offer_declined", OFFER), "business")?.body,
+    null,
+  );
+});
+
+test("a lapsed offer says so and sends the brand back to its requests", () => {
+  assert.deepEqual(
+    describeNotification(row("rehire_offer_lapsed", OFFER), "business"),
+    {
+      title: "Tolu Eats didn’t answer your offer for “Dry season reels”",
+      body: "It lapsed after 5 days. You can send another.",
+      href: "/business/requests",
+    },
+  );
+});
+
+test("rehire offer notifications cope with missing facts", () => {
+  for (const kind of [
+    "rehire_offer_received",
+    "rehire_offer_accepted",
+    "rehire_offer_declined",
+    "rehire_offer_lapsed",
+  ]) {
+    const view = describeNotification(row(kind), "business");
+    assert.ok(view, kind);
+    assert.ok(
+      !/undefined|null|NaN/.test(`${view.title} ${view.body ?? ""}`),
+      kind,
+    );
+  }
+});
+
+test("a lapsed hire from a direct request or offer says send a new request or offer", () => {
+  const facts = {
+    ...campaign,
+    engagement_id: "e1",
+    name: "Someone",
+    rate_card: true,
+  };
+  const forBusiness = describeNotification(
+    row("hire_lapsed", facts),
+    "business",
+  );
+  assert.match(forBusiness?.body ?? "", /new request or offer/);
+});

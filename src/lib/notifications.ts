@@ -2,7 +2,7 @@
 // (a kind and the facts, see the create_notifications migration); this file
 // turns that into what a person reads, so copy changes need no migration.
 
-import { formatDay } from "./campaign.ts";
+import { creatorReceivesKobo, formatDay } from "./campaign.ts";
 import { lagosDate } from "./checkpoints.ts";
 import {
   formatDateTime,
@@ -88,6 +88,9 @@ export function describeNotification(
   const note = text(d.note);
   const engagementId = text(d.engagement_id);
   const requestLine = text(d.line) ?? "a service";
+  // A rehire offer's own title (the facts' `title`), quoted like a campaign's.
+  const offerTitle = text(d.title);
+  const offerQuoted = offerTitle ? `“${offerTitle}”` : "a job";
 
   // Where each side sees a hire; the business and creator pages differ.
   const businessHire = engagementId
@@ -158,14 +161,15 @@ export function describeNotification(
         href: creatorCampaign,
       };
     case "hire_lapsed": {
-      // An order from a rate card has no open place to go back to: the brand
-      // asks again, and the creator has no campaign page to open.
+      // An order from a rate card or a rehire offer has no open place to go
+      // back to: the brand asks again, and the creator has no campaign page
+      // to open. (`rate_card` is true for either.)
       const fromCard = d.rate_card === true;
       return role === "business"
         ? {
             title: `Your hire of ${name} for ${quoted} lapsed`,
             body: fromCard
-              ? "It wasn’t paid within 48 hours. Send a new request if you still want it."
+              ? "It wasn’t paid within 48 hours. Send a new request or offer if you still want it."
               : "It wasn’t paid within 48 hours, so the place is open again.",
             href: engagementId
               ? `/business/engagements/${engagementId}/pay`
@@ -476,6 +480,37 @@ export function describeNotification(
     case "rate_request_lapsed":
       return {
         title: `${name} didn’t answer your request for ${requestLine}`,
+        body: "It lapsed after 5 days. You can send another.",
+        href: "/business/requests",
+      };
+    case "rehire_offer_received": {
+      const price = kobo(d.price_kobo);
+      const by = text(d.deliver_by);
+      return {
+        title: `${name} offered you ${offerQuoted}${price === null ? "" : `: ${formatNaira(price)}`}${by ? ` by ${formatDay(by)}` : ""}`,
+        body: `${price === null ? "You’d receive the price on the offer" : `You’d receive ${formatNaira(creatorReceivesKobo(price))}`} after our fee. Answer within 5 days.`,
+        href: "/requests",
+      };
+    }
+    case "rehire_offer_accepted": {
+      // total_kobo is the price before our fee (the creator's), not what the
+      // brand pays: the words say the fee is added.
+      const price = kobo(d.total_kobo);
+      return {
+        title: `${name} accepted your offer for ${offerQuoted}`,
+        body: `Pay within 48 hours to start the work${price === null ? "" : `: ${formatNaira(price)} plus our 5% fee`}.`,
+        href: engagementId ? businessHire : "/business/requests",
+      };
+    }
+    case "rehire_offer_declined":
+      return {
+        title: `${name} declined your offer for ${offerQuoted}`,
+        body: text(d.reason),
+        href: "/business/requests",
+      };
+    case "rehire_offer_lapsed":
+      return {
+        title: `${name} didn’t answer your offer for ${offerQuoted}`,
         body: "It lapsed after 5 days. You can send another.",
         href: "/business/requests",
       };

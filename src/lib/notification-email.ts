@@ -102,6 +102,11 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   rate_request_accepted: "always",
   rate_request_declined: "always",
   rate_request_lapsed: "always",
+  // The same, for an offer to someone the brand has already worked with.
+  rehire_offer_received: "always",
+  rehire_offer_accepted: "always",
+  rehire_offer_declined: "always",
+  rehire_offer_lapsed: "always",
   // An admin removed something about you or that you wrote, like a hidden sample.
   rating_hidden: "always",
 };

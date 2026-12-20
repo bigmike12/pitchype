@@ -204,6 +204,10 @@ export function rehireRefusalText(reason: Refusal): string {
   if (reason === "brief_invalid") {
     return "Check the title, brief and note: the title 5 to 100 characters, the brief 20 to 2,000, the note up to 500, with no phone numbers, emails or links to other apps.";
   }
+  // The shared words say "before you apply"; an offer is accepted, not applied to.
+  if (reason === "usage_terms_not_accepted") {
+    return "Tick the box to accept the usage terms before you accept this offer.";
+  }
   return refusalText(reason);
 }
 
