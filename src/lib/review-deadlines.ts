@@ -13,6 +13,13 @@
 //   - Rehire offers nobody answered in 5 days are marked lapsed and their
 //     businesses told, right after the rate-card step (lapse_rehire_offers()).
 //     Same rule: no money moves, nothing is paid until an offer is accepted.
+//   - Post drafts nobody answered in 3 days are approved for the business, and
+//     the business is reminded once when 2 days or less are left, right after
+//     the rehire step (run_draft_deadlines()). Draft deadlines send notices
+//     and write a draft's own status and reminded_at only: no money, no
+//     engagement status, no review deadline. A hire that isn't in progress is
+//     skipped, each draft runs in its own subtransaction (a failure is
+//     counted, never blocks the rest) and a repeat run adds nothing.
 //   - Checkpoint notices (reminders, overdue notices, warnings) are one more
 //     step after the review reminders. They only send notices and write the
 //     checkpoint trail: no money, no status, no review deadline.
@@ -41,6 +48,13 @@
 //
 // The database comes in through `deps`, so node tests pass fakes.
 
+/** What the daily draft step did; `failed` counts drafts it couldn't finish (retried next run). */
+export type DraftDeadlineCounts = {
+  reminded: number;
+  autoApproved: number;
+  failed: number;
+};
+
 /** What the daily checkpoint step sent; `failed` counts hires it couldn't finish (retried next run). */
 export type CheckpointNoticeCounts = {
   reminded: number;
@@ -59,6 +73,7 @@ export type ReviewDeadlineDeps = {
   runCheckpointNotices: () => Promise<CheckpointNoticeCounts>;
   lapseRateRequests: () => Promise<number>;
   lapseRehireOffers: () => Promise<number>;
+  runDraftDeadlines: () => Promise<DraftDeadlineCounts>;
   runRatingReveals: () => Promise<number>;
   completeFinishedCampaigns: () => Promise<number>;
   pruneNotifications: () => Promise<number>;
@@ -80,6 +95,8 @@ export type ReviewDeadlinesResult = {
   rateRequestsLapsed: number | null;
   /** Rehire offers marked lapsed this run; null when the step failed. */
   rehireOffersLapsed: number | null;
+  /** Drafts auto-approved and reminders sent this run; null when the step failed. */
+  draftDeadlines: DraftDeadlineCounts | null;
   /** People told a rating they received is now visible; null when the step failed. */
   ratingReveals: number | null;
   /** Open campaigns marked completed this run; null when the step failed. */
@@ -101,6 +118,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
   const checkpoints = await import("./db/checkpoints.ts");
   const rateCard = await import("./db/rate-card.ts");
   const rehire = await import("./db/rehire.ts");
+  const drafts = await import("./db/drafts.ts");
   const ratings = await import("./db/ratings.ts");
   const campaigns = await import("./db/campaigns.ts");
   const notifications = await import("./db/notifications.ts");
@@ -112,6 +130,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
     runCheckpointNotices: checkpoints.runCheckpointNotices,
     lapseRateRequests: rateCard.lapseRateRequests,
     lapseRehireOffers: rehire.lapseRehireOffers,
+    runDraftDeadlines: drafts.runDraftDeadlines,
     runRatingReveals: ratings.runRatingReveals,
     completeFinishedCampaigns: campaigns.completeFinishedCampaigns,
     pruneNotifications: notifications.pruneNotifications,
@@ -146,6 +165,8 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.checkpointNotices.failed > 0 ||
     result.rateRequestsLapsed === null ||
     result.rehireOffersLapsed === null ||
+    result.draftDeadlines === null ||
+    result.draftDeadlines.failed > 0 ||
     result.ratingReveals === null ||
     result.campaignsCompleted === null ||
     result.notificationsPruned === null ||
@@ -189,6 +210,13 @@ export async function runReviewDeadlines(
     "rehire offer lapse failed",
     d.lapseRehireOffers,
   );
+  const draftDeadlines = await attempt(
+    "draft deadlines failed",
+    d.runDraftDeadlines,
+  );
+  if (draftDeadlines && draftDeadlines.failed > 0) {
+    console.error("draft deadlines failed for drafts", draftDeadlines.failed);
+  }
   const ratingReveals = await attempt(
     "rating reveals failed",
     d.runRatingReveals,
@@ -239,6 +267,7 @@ export async function runReviewDeadlines(
     checkpointNotices,
     rateRequestsLapsed,
     rehireOffersLapsed,
+    draftDeadlines,
     ratingReveals,
     campaignsCompleted,
     notificationsPruned,

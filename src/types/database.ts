@@ -4508,6 +4508,7 @@ export type Database = {
         Returns: undefined
       }
       application_sample_links: { Args: { campaign: string }; Returns: Json }
+      apply_draft_deadline: { Args: { engagement: string }; Returns: boolean }
       apply_to_campaign: {
         Args: { campaign: string; note: string; proposed_price_kobo: number }
         Returns: string
@@ -5583,6 +5584,7 @@ export type Database = {
           released: number
         }[]
       }
+      remind_post_draft_if_due: { Args: { draft: string }; Returns: boolean }
       remove_business_domain: { Args: { dom: string }; Returns: undefined }
       remove_campaign_attachment: {
         Args: { attachment: string; reason: string; what: string }
@@ -5694,6 +5696,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: Json
       }
+      run_draft_deadlines: { Args: never; Returns: Json }
       run_rating_reveals: { Args: never; Returns: number }
       save_bank_account: {
         Args: {
