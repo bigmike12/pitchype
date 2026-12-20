@@ -534,7 +534,7 @@ export function licenceWindow(
  * and not over 500 characters. Returns the link as the URL parser writes it,
  * so what is stored and compared is the normal form.
  */
-function checkLink(
+export function checkLink(
   entry: string,
   hosts: readonly string[],
   hostMessage: string,

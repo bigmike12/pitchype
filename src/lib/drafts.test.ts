@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  DRAFT_CAPTION_MAX,
+  DRAFT_SILENCE_NOTICE,
+  draftDeadlineWords,
+  draftRoundsLeft,
+  effectiveDraftStatus,
+  isFinalDraftRound,
+  parseChangeReasons,
+  parseDraftForm,
+} from "./drafts.ts";
+
+const DRIVE = "https://drive.google.com/file/d/abc123/view";
+
+test("the notice says what the spec says, word for word", () => {
+  assert.equal(
+    DRAFT_SILENCE_NOTICE,
+    "Creators send you a draft first. You have 3 days to answer each draft. If you don't answer, it's approved automatically and the creator can post.",
+  );
+});
+
+test("a draft with one Drive link and no caption is accepted", () => {
+  const result = parseDraftForm({ links: [DRIVE], caption: "" });
+  assert.deepEqual(result, { ok: true, links: [DRIVE], caption: null });
+});
+
+test("blank entries are ignored and the caption is trimmed", () => {
+  const result = parseDraftForm({
+    links: ["", `  ${DRIVE}  `, "   "],
+    caption: "  Love this bag  ",
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    links: [DRIVE],
+    caption: "Love this bag",
+  });
+});
+
+test("five links are fine, six are not, none is not", () => {
+  const five = [1, 2, 3, 4, 5].map((n) => `https://vimeo.com/${n}`);
+  assert.equal(parseDraftForm({ links: five, caption: "" }).ok, true);
+  const six = [...five, "https://vimeo.com/6"];
+  const tooMany = parseDraftForm({ links: six, caption: "" });
+  assert.equal(tooMany.ok, false);
+  assert.ok(!tooMany.ok && tooMany.errors.links);
+  const none = parseDraftForm({ links: ["", " "], caption: "" });
+  assert.equal(none.ok, false);
+  assert.ok(!none.ok && none.errors.links);
+});
+
+test("links must be https and on a delivery host", () => {
+  for (const link of [
+    "http://drive.google.com/file/d/abc123/view",
+    "https://www.tiktok.com/@zuri/video/1",
+    "https://drive.google.com.evil.example/file",
+    "https://evildrive.google.com.example/x",
+    "not a link",
+  ]) {
+    const result = parseDraftForm({ links: [link], caption: "" });
+    assert.equal(result.ok, false, link);
+    assert.ok(!result.ok && result.errors.links, link);
+  }
+});
+
+test("a subdomain of a delivery host is fine", () => {
+  const result = parseDraftForm({
+    links: ["https://company.sharepoint.com/sites/x/video.mp4"],
+    caption: "",
+  });
+  assert.equal(result.ok, true);
+});
+
+test("the same link twice is refused", () => {
+  const result = parseDraftForm({ links: [DRIVE, DRIVE], caption: "" });
+  assert.equal(result.ok, false);
+  assert.ok(!result.ok && result.errors.links);
+});
+
+test("a caption with a phone number is refused, and one too long", () => {
+  const phone = parseDraftForm({
+    links: [DRIVE],
+    caption: "Call me on 0803 123 4567",
+  });
+  assert.equal(phone.ok, false);
+  assert.ok(!phone.ok && phone.errors.caption);
+  assert.equal(phone.ok === false && phone.errors.links, undefined);
+
+  const long = parseDraftForm({
+    links: [DRIVE],
+    caption: "a".repeat(DRAFT_CAPTION_MAX + 1),
+  });
+  assert.equal(long.ok, false);
+  assert.ok(!long.ok && long.errors.caption);
+  assert.equal(
+    parseDraftForm({ links: [DRIVE], caption: "a".repeat(DRAFT_CAPTION_MAX) })
+      .ok,
+    true,
+  );
+});
+
+test("both a bad link and a bad caption are reported together", () => {
+  const result = parseDraftForm({
+    links: [],
+    caption: "mail me at a@b.com",
+  });
+  assert.equal(result.ok, false);
+  assert.ok(!result.ok && result.errors.links && result.errors.caption);
+});
+
+test("one to five change reasons, one per line", () => {
+  assert.deepEqual(parseChangeReasons("Add the product name"), {
+    ok: true,
+    reasons: ["Add the product name"],
+  });
+  const five = ["one one", "two two", "three", "four", "five5"].join("\n");
+  const result = parseChangeReasons(five);
+  assert.equal(result.ok && result.reasons.length, 5);
+});
+
+test("no reasons, six reasons and a two-character reason are refused", () => {
+  assert.equal(parseChangeReasons("  \n ").ok, false);
+  assert.equal(
+    parseChangeReasons(["aaa", "bbb", "ccc", "ddd", "eee", "fff"].join("\n"))
+      .ok,
+    false,
+  );
+  assert.equal(parseChangeReasons("ok").ok, false);
+  assert.equal(parseChangeReasons("a".repeat(501)).ok, false);
+  assert.equal(parseChangeReasons("a".repeat(500)).ok, true);
+});
+
+test("a pending draft reads auto_approved exactly at review_by", () => {
+  const reviewBy = "2026-12-23T10:00:00.000Z";
+  const draft = { status: "pending_review", review_by: reviewBy } as const;
+  assert.equal(
+    effectiveDraftStatus(draft, new Date("2026-12-23T09:59:59.999Z")),
+    "pending_review",
+  );
+  assert.equal(
+    effectiveDraftStatus(draft, new Date(reviewBy)),
+    "auto_approved",
+  );
+});
+
+test("a decided draft never changes with the clock", () => {
+  const late = new Date("2027-01-01T00:00:00Z");
+  for (const status of [
+    "approved",
+    "changes_requested",
+    "auto_approved",
+  ] as const) {
+    assert.equal(
+      effectiveDraftStatus({ status, review_by: "2026-12-23T10:00:00Z" }, late),
+      status,
+    );
+  }
+});
+
+test("rounds: the fourth is the last, and only the first three can be sent back", () => {
+  assert.equal(draftRoundsLeft(0), 4);
+  assert.equal(draftRoundsLeft(3), 1);
+  assert.equal(draftRoundsLeft(4), 0);
+  assert.equal(draftRoundsLeft(9), 0);
+  assert.equal(isFinalDraftRound(2), false);
+  assert.equal(isFinalDraftRound(3), true);
+  assert.equal(isFinalDraftRound(4), true);
+});
+
+test("deadline words count hours, then days, then say time is up", () => {
+  const now = new Date("2026-12-20T10:00:00Z");
+  assert.equal(
+    draftDeadlineWords(new Date("2026-12-23T10:00:00Z"), now),
+    "Answer within 3 days",
+  );
+  assert.equal(
+    draftDeadlineWords(new Date("2026-12-21T09:00:00Z"), now),
+    "Answer within 23 hours",
+  );
+  assert.equal(
+    draftDeadlineWords(new Date("2026-12-20T10:30:00Z"), now),
+    "Answer within 1 hour",
+  );
+  assert.equal(
+    draftDeadlineWords(new Date("2026-12-20T10:00:00Z"), now),
+    "Time to answer is up",
+  );
+});
