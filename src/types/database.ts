@@ -4345,6 +4345,10 @@ export type Database = {
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
+      accept_rehire_offer: {
+        Args: { accept_usage_terms?: boolean; offer: string }
+        Returns: string
+      }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
       add_business_domain: { Args: { new_domain: string }; Returns: string }
