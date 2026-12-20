@@ -4535,6 +4535,7 @@ export type Database = {
         Returns: string
       }
       approve_payout: { Args: { payout: string }; Returns: Json }
+      approve_post_draft: { Args: { draft: string }; Returns: string }
       audience_recheck_live: {
         Args: {
           creator: string
@@ -4549,6 +4550,10 @@ export type Database = {
         Returns: string
       }
       audit_name: { Args: { person: string }; Returns: string }
+      auto_approve_post_draft_if_overdue: {
+        Args: { draft: string }
+        Returns: boolean
+      }
       batch_payment_summary: {
         Args: { batch_reference: string }
         Returns: Json
@@ -4887,6 +4892,7 @@ export type Database = {
         Returns: undefined
       }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_post_drafts: { Args: { engagement: string }; Returns: Json }
       hire_post_figures: {
         Args: { hires: string[] }
         Returns: {
@@ -5615,6 +5621,10 @@ export type Database = {
         Args: { on_platform: Database["public"]["Enums"]["social_platform"] }
         Returns: string
       }
+      request_draft_changes: {
+        Args: { draft: string; reasons: string[] }
+        Returns: string
+      }
       request_handle_verification: {
         Args: {
           target_platform: Database["public"]["Enums"]["social_platform"]
@@ -5965,6 +5975,10 @@ export type Database = {
           file_ids: string[]
           note: string
         }
+        Returns: string
+      }
+      submit_post_draft: {
+        Args: { caption: string; engagement: string; links: string[] }
         Returns: string
       }
       submit_work:
