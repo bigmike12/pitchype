@@ -17,9 +17,11 @@ import {
   submitKickoff,
 } from "@/lib/db/checkpoints";
 import { recordClickProof } from "@/lib/db/click-proofs";
+import { scanSubmittedLinks } from "@/lib/db/link-scans";
 import { submitWork, withdrawFromEngagement } from "@/lib/db/submissions";
+import { readHireAgreement } from "@/lib/db/ugc";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
-import { text, type FormState } from "@/lib/form-data";
+import { text, typedValues, type FormState } from "@/lib/form-data";
 import { isSubmitLimited, SUBMIT_LIMITED_MESSAGE } from "@/lib/money-limits";
 import { openDisputeFromForm, type DisputeState } from "@/lib/open-dispute";
 import {
@@ -41,11 +43,15 @@ import {
 } from "@/lib/rate-hire";
 import { refusalText } from "@/lib/refusals";
 import { readHirePostsQuietly } from "@/lib/social-posts";
+import { checkDeliverableLinks } from "@/lib/ugc";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type JobActionState = FormState<never>;
 export type SubmitState = EvidenceFormState;
+
+const AGREEMENT_UNREADABLE =
+  "We couldn’t read this job’s usage agreement, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
 
 const SAVE_FAILED =
   "We couldn’t save your pictures just now. Try again in a moment.";
@@ -142,6 +148,23 @@ export async function submitWorkAction(
     return { status: "error", message: refusalText("no_such_engagement") };
   }
 
+  // A UGC hire has a usage agreement and delivers links, not proof. This is
+  // decided here from the database, never from the form. An agreement that is
+  // there but can't be read stops the submission: it must not fall back to the
+  // influencer rules, which skip the link checks.
+  const agreement = await readHireAgreement(engagementId);
+  if (agreement.kind === "malformed") {
+    return { status: "error", message: AGREEMENT_UNREADABLE };
+  }
+  if (agreement.kind === "ok") {
+    return submitUgcWork(
+      user.id,
+      engagementId,
+      form,
+      agreement.agreement.terms.deliverables_per_creator,
+    );
+  }
+
   const files = screenshotFiles(form);
   if (files.length > MAX_PROOF_FILES) {
     return { status: "error", errors: { screenshots: TOO_MANY_SCREENSHOTS } };
@@ -211,6 +234,64 @@ export async function submitWorkAction(
   sendEmailsAfterResponse();
   // The database has just checked the job is this creator's.
   after(() => readHirePostsQuietly(() => engagementId, new Date()));
+  return { status: "success", message: "Your work has been sent in." };
+}
+
+/**
+ * A UGC creator delivers one link per piece of content and a note, no files.
+ * Order: validate the links (count, hosts, no repeats), the note, rate limit,
+ * scan the links, then submit. A flagged link is refused without repeating it;
+ * a link the scanners couldn't answer for goes through and the business sees
+ * "not scanned". The count rule lives here, not in submit_work() (spec §7).
+ * Typed links are sent back with any error so they needn't be typed again.
+ */
+async function submitUgcWork(
+  userId: string,
+  engagementId: string,
+  form: FormData,
+  deliverables: number,
+): Promise<SubmitState> {
+  const values = typedValues(form);
+  const typed = form
+    .getAll("deliverableLink")
+    .filter((v): v is string => typeof v === "string");
+  const links = checkDeliverableLinks(typed, deliverables);
+  const note = parseProofNote(text(form, "note"));
+  if (!links.ok || !note.ok) {
+    return {
+      status: "error",
+      errors: {
+        links: links.ok ? undefined : links.message,
+        note: note.ok ? undefined : note.message,
+      },
+      values,
+    };
+  }
+  if (await isSubmitLimited(userId)) {
+    return { status: "error", message: SUBMIT_LIMITED_MESSAGE, values };
+  }
+
+  const scanned = await scanSubmittedLinks(links.links);
+  if (scanned.unsafe.length > 0) {
+    const which = scanned.unsafe.map((url) => links.links.indexOf(url) + 1);
+    return {
+      status: "error",
+      errors: {
+        links: `Our link check flagged ${
+          which.length === 1 ? `link ${which[0]}` : `links ${which.join(", ")}`
+        }, so we can’t take ${which.length === 1 ? "it" : "them"}. Check the file and send a clean copy.`,
+      },
+      values,
+    };
+  }
+
+  const result = await submitWork(engagementId, note.note, links.links, []);
+  // Refresh on a refusal too: the job may have changed under the creator.
+  refresh();
+  if (!result.ok) {
+    return { status: "error", message: refusalText(result.reason), values };
+  }
+  sendEmailsAfterResponse();
   return { status: "success", message: "Your work has been sent in." };
 }
 

@@ -8,7 +8,7 @@ import {
   ProofFields,
 } from "@/components/engagement/proof-fields";
 import { Button } from "@/components/ui/button";
-import { TextAreaField } from "@/components/ui/field";
+import { TextAreaField, TextField } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import type { Deliverable } from "@/lib/campaign";
 import { Callout } from "@/components/ui/callout";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/checkpoints";
 import type { Platform } from "@/lib/creator-profile";
 import { MAX_PROOF_NOTE_LENGTH } from "@/lib/proof";
+import { ugcContentLine, type UgcTerms } from "@/lib/ugc";
 import { CalendarClock } from "lucide-react";
 
 import { submitWorkAction, type SubmitState } from "./actions";
@@ -178,6 +179,122 @@ export function SubmitForm({
             : resubmit
               ? "Send it again"
               : "Send in your work"}
+      </Button>
+    </form>
+  );
+}
+
+/** One typed value of a repeated field, from the joined values an error sends back. */
+const rowValue = (joined: string | undefined, row: number) =>
+  (joined ?? "").split("\n")[row] ?? "";
+
+/**
+ * Delivers a UGC job: one link for each piece of content, and a note. No
+ * screenshots or files: the creator uploads each piece to a file or video site
+ * and pastes the link. Used for the first delivery and for every resubmission
+ * after the business sends it back (the database allows up to three more).
+ */
+export function UgcSubmitForm({
+  engagementId,
+  terms,
+  resubmit,
+  roundsLeft,
+}: {
+  engagementId: string;
+  terms: Pick<
+    UgcTerms,
+    "content_format" | "deliverables_per_creator" | "max_video_seconds"
+  >;
+  resubmit: boolean;
+  roundsLeft: number;
+}) {
+  const [state, formAction, pending] = useActionState<SubmitState, FormData>(
+    submitWorkAction,
+    { status: "idle" },
+  );
+  const count = terms.deliverables_per_creator;
+  const rows = Array.from({ length: count }, (_, i) => i);
+  const values = state.values ?? {};
+
+  return (
+    <form
+      action={formAction}
+      className="space-y-5 rounded-card panel p-5 sm:p-6"
+    >
+      <input type="hidden" name="engagementId" value={engagementId} />
+      <div>
+        <h2 className="text-display-md">
+          {resubmit ? "Send it again" : "Send in your work"}
+        </h2>
+        <p className="mt-1">
+          {resubmit
+            ? `Fix what the business asked for, then send your links again. ${roundsLeft} ${roundsLeft === 1 ? "resubmission" : "resubmissions"} left.`
+            : "Add a link for each piece. The business has 7 days to review it; after that the money is released to you."}
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          The job asks for {ugcContentLine(terms)}.
+        </p>
+      </div>
+
+      <fieldset
+        aria-describedby={
+          state.errors?.links
+            ? "deliver-links-error deliver-hint"
+            : "deliver-hint"
+        }
+        className="space-y-4"
+      >
+        <legend className="font-semibold text-ink">
+          {count === 1 ? "Your link" : `Your ${count} links`}
+        </legend>
+        <p id="deliver-hint" className="-mt-2 text-sm text-muted">
+          Upload each piece to Google Drive, Dropbox, OneDrive, iCloud,
+          WeTransfer, YouTube or Vimeo and paste its link. Set it so anyone with
+          the link can view it. Pitchype doesn’t store the video, so keep each
+          file at its link until the business has reviewed it.
+        </p>
+        {rows.map((row) => (
+          <TextField
+            key={row}
+            id={`deliverableLink-${row}`}
+            name="deliverableLink"
+            label={count === 1 ? "Link" : `Piece ${row + 1}`}
+            inputMode="url"
+            autoComplete="off"
+            placeholder="https://"
+            maxLength={500}
+            defaultValue={rowValue(values.deliverableLink, row)}
+          />
+        ))}
+        {state.errors?.links && (
+          <p
+            id="deliver-links-error"
+            className="text-sm font-medium text-danger"
+          >
+            {state.errors.links}
+          </p>
+        )}
+      </fieldset>
+
+      <TextAreaField
+        id="submit-note"
+        name="note"
+        label="Note"
+        optional
+        rows={3}
+        maxLength={MAX_PROOF_NOTE_LENGTH}
+        defaultValue={values.note ?? ""}
+        hint={`Anything the business should know. Up to ${MAX_PROOF_NOTE_LENGTH.toLocaleString("en-NG")} characters.`}
+        error={state.errors?.note}
+      />
+
+      <FormMessage status={state.status} message={state.message} />
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending
+          ? "Sending…"
+          : resubmit
+            ? "Send it again"
+            : "Send in your work"}
       </Button>
     </form>
   );

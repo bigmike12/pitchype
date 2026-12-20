@@ -375,12 +375,19 @@ export const ATTACHMENT_LINK_HOSTS: readonly string[] = [
 
 export type AttachmentLink = { url: string; label: string | null };
 
-/** Equal to an allowed domain or a subdomain of it, never a substring match. */
-function attachmentHostAllowed(hostname: string): boolean {
+/** Equal to a listed domain or a subdomain of one, never a substring match. */
+export function hostOnList(
+  hostname: string,
+  domains: readonly string[],
+): boolean {
   const host = hostname.toLowerCase();
-  return ATTACHMENT_LINK_HOSTS.some(
+  return domains.some(
     (domain) => host === domain || host.endsWith(`.${domain}`),
   );
+}
+
+function attachmentHostAllowed(hostname: string): boolean {
+  return hostOnList(hostname, ATTACHMENT_LINK_HOSTS);
 }
 
 /**
@@ -626,7 +633,7 @@ export function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-function isDay(value: string): boolean {
+export function isDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
@@ -712,16 +719,16 @@ export type CampaignField =
   | "finalRequirements"
   | "attachments";
 
-const tidy = (raw: string) => raw.trim().replace(/[ \t]+/g, " ");
+export const tidy = (raw: string) => raw.trim().replace(/[ \t]+/g, " ");
 
-function contactProblem(value: string): string | null {
+export function contactProblem(value: string): string | null {
   const found = findContactDetails(value);
   return found
     ? `Remove the ${found}. Creators talk to you through Pitchype, which keeps the deal protected.`
     : null;
 }
 
-function wording(
+export function wording(
   form: FormData,
   errors: FieldErrors<CampaignField>,
 ): { title: string; brief: string; guidelines: string | null } {
@@ -749,7 +756,10 @@ function wording(
   return { title, brief, guidelines: guidelines === "" ? null : guidelines };
 }
 
-function places(form: FormData, errors: FieldErrors<CampaignField>): number {
+export function places(
+  form: FormData,
+  errors: FieldErrors<CampaignField>,
+): number {
   const raw = text(form, "places").trim();
   const value = Number(raw);
   if (!/^\d+$/.test(raw) || value < 1 || value > MAX_PLACES) {

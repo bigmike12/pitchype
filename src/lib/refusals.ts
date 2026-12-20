@@ -223,6 +223,21 @@ const REFUSAL_TEXT = {
   no_such_request: "We couldn’t find that request.",
   request_closed:
     "This request has already been answered, withdrawn or has run out of time.",
+  // UGC campaigns
+  wrong_campaign_type:
+    "This isn’t the right kind of campaign for that. Open it from your campaigns list.",
+  ugc_terms_invalid:
+    "Check the brief and usage terms: a field is empty, too long or not one of the choices.",
+  ugc_terms_incomplete:
+    "Finish the brief and usage terms before you send this campaign for listing.",
+  campaign_not_draft:
+    "This campaign has been submitted, so its brief and usage terms can’t change any more.",
+  usage_terms_not_accepted:
+    "Tick the box to accept the usage terms before you apply.",
+  samples_required:
+    "This campaign asks for links to samples of your work. Add at least one.",
+  samples_invalid:
+    "Check your sample links: they must start with https:// and come from a site this campaign accepts.",
 } as const;
 
 export type Refusal = keyof typeof REFUSAL_TEXT;

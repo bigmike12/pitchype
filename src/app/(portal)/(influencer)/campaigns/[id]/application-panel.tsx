@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { SampleLinks } from "@/components/ugc/sample-links";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { hireEndedUnpaid } from "@/lib/applications";
@@ -15,9 +16,11 @@ import type { PaymentModel } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
 import type { MyApplication } from "@/lib/db/applications";
 import { formatNaira } from "@/lib/money";
+import type { SampleLink, UgcTerms } from "@/lib/ugc";
 
 import { withdrawAction } from "./actions";
 import { ApplyForm } from "./apply-form";
+import { ApplyUgcForm } from "./apply-ugc-form";
 
 type Tone = "info" | "attention" | "success" | "danger";
 
@@ -26,10 +29,16 @@ export function ApplicationPanel({
   application,
   paymentModel,
   identityRequired = false,
+  ugc = null,
+  sampleLinks = [],
 }: {
   application: MyApplication;
   paymentModel: PaymentModel;
   identityRequired?: boolean;
+  /** The campaign's terms when it is a UGC job: applying again then carries the agreement. */
+  ugc?: UgcTerms | null;
+  /** The sample links this creator applied with (UGC jobs). */
+  sampleLinks?: SampleLink[];
 }) {
   const { status, engagement, campaign } = application;
   const perClick = paymentModel === "per_click";
@@ -113,6 +122,24 @@ export function ApplicationPanel({
         {view.text}
       </Callout>
 
+      {ugc && (
+        <div className="rounded-card p-4 panel sm:p-5">
+          <h2 className="text-sm font-semibold text-ink">
+            What you sent with your application
+          </h2>
+          {sampleLinks.length > 0 ? (
+            <div className="mt-2">
+              <SampleLinks links={sampleLinks} label="Your sample links" />
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted">No sample links.</p>
+          )}
+          <p className="mt-3 text-sm text-muted">
+            You accepted the usage terms when you applied.
+          </p>
+        </div>
+      )}
+
       {application.briefEditedAt && (
         <Callout tone="attention" icon={PencilLine} title="The brief changed">
           The business edited it on {formatDate(application.briefEditedAt)},
@@ -127,13 +154,23 @@ export function ApplicationPanel({
             The place is open again. Apply and the business can hire you again,
             at the price you choose.
           </p>
-          <ApplyForm
-            campaignId={campaign.id}
-            campaignPriceKobo={campaign.priceKobo}
-            campaignCpcKobo={campaign.cpcKobo}
-            paymentModel={paymentModel}
-            identityRequired={identityRequired}
-          />
+          {ugc ? (
+            <ApplyUgcForm
+              campaignId={campaign.id}
+              campaignPriceKobo={campaign.priceKobo}
+              terms={ugc}
+              samplesRequired={ugc.samples_required}
+              identityRequired={identityRequired}
+            />
+          ) : (
+            <ApplyForm
+              campaignId={campaign.id}
+              campaignPriceKobo={campaign.priceKobo}
+              campaignCpcKobo={campaign.cpcKobo}
+              paymentModel={paymentModel}
+              identityRequired={identityRequired}
+            />
+          )}
         </div>
       )}
 

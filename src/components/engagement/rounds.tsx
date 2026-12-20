@@ -1,7 +1,10 @@
 import { formatDay } from "@/lib/campaign";
 import { metricsText } from "@/lib/checkpoint-words";
 import { formatDateTime } from "@/lib/creator-profile";
+import type { LinkScanState } from "@/lib/db/link-scans";
 import type { SubmissionStatus, SubmissionView } from "@/lib/db/submissions";
+
+import { DeliverableLinks } from "@/components/ugc/deliverable-links";
 
 import { ProofLinks, ProofShots } from "./proof-list";
 
@@ -20,14 +23,20 @@ const STATUS_WORDS: Record<SubmissionStatus, string> = {
 export function Rounds({
   rounds,
   linkNotes,
+  ugcScans,
 }: {
   rounds: SubmissionView[];
   /** Creator's page only: a line under a link, by the link. */
   linkNotes?: Record<string, string>;
+  /**
+   * Given on a UGC hire's business page: the delivered links are drawn as
+   * previews, with what the scanners said about each (by link).
+   */
+  ugcScans?: Record<string, LinkScanState>;
 }) {
   return (
     <ol className="divide-y divide-hairline">
-      {rounds.map((round) => (
+      {rounds.map((round, index) => (
         <li key={round.id} className="space-y-3 px-4 py-4 text-sm sm:px-5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="font-semibold text-ink">
@@ -42,7 +51,15 @@ export function Rounds({
             </time>
           </div>
 
-          <ProofLinks links={round.links} notes={linkNotes} />
+          {ugcScans ? (
+            <DeliverableLinks
+              links={round.links}
+              scans={ugcScans}
+              reminder={index === 0}
+            />
+          ) : (
+            <ProofLinks links={round.links} notes={linkNotes} />
+          )}
           <ProofShots files={round.files} label={`round ${round.round}`} />
 
           {round.note && (

@@ -78,6 +78,7 @@ export const RESERVED_HANDLES: readonly string[] = [
   "team",
   "terms",
   "twitter-image",
+  "ugc",
   "wallet",
   "www",
 ];

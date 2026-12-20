@@ -14,6 +14,7 @@ import { removeAttachmentAction } from "@/app/(portal)/(admin)/admin/campaigns/a
 import { CampaignReviewActions } from "@/app/(portal)/(admin)/admin/campaigns/review-actions";
 import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
+import { UgcTermsCard } from "@/components/ugc/ugc-terms-card";
 import { RatingList } from "@/components/ratings/rating-list";
 import { RatingSummary } from "@/components/ratings/rating-summary";
 import {
@@ -37,16 +38,21 @@ import {
   problemText,
 } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
-import { listMyApplications } from "@/lib/db/applications";
+import {
+  listApplicationSampleLinks,
+  listMyApplications,
+} from "@/lib/db/applications";
 import { getCampaign } from "@/lib/db/campaigns";
 import { campaignDestinationState } from "@/lib/db/domains";
 import { listNiches } from "@/lib/db/creators";
+import { getOwnUgcCampaign } from "@/lib/db/ugc";
 import { listCampaignBusinessRatings } from "@/lib/db/ratings";
 import { formatNaira } from "@/lib/money";
 import { stateLabel } from "@/lib/profile";
 
 import { ApplicationPanel } from "./application-panel";
 import { ApplyForm } from "./apply-form";
+import { ApplyUgcForm } from "./apply-ugc-form";
 import { CampaignReportForm } from "./report-form";
 import {
   HeaderSkeleton,
@@ -120,10 +126,25 @@ async function Campaign({
         : Promise.resolve([]),
     ],
   );
+  // An admin reviewing a UGC campaign reads its terms and rights in place of
+  // the platform, timeline and follower sections, which don't apply to it.
+  // A creator reads the same terms from the campaign card (campaign.ugc).
+  const adminUgc =
+    !isCreator && campaign.campaignType === "ugc"
+      ? await getOwnUgcCampaign(campaign.id)
+      : null;
+  const creatorUgc = isCreator && campaign.campaignType === "ugc";
   const linkState = campaign.destinationHost
     ? await campaignDestinationState(campaign.id)
     : null;
   const application = myApplications.find((a) => a.campaign.id === campaign.id);
+  // What the creator sent with a UGC application (theirs alone: the database
+  // gives a creator only their own).
+  const sampleLinks =
+    creatorUgc && application
+      ? ((await listApplicationSampleLinks(campaign.id)).get(application.id) ??
+        [])
+      : [];
   const nicheName = new Map(niches.map((n) => [n.slug, n.name]));
   const nicheNames = campaign.niches.flatMap((s) => nicheName.get(s) ?? []);
   const qualifies = campaign.problems.length === 0;
@@ -133,13 +154,35 @@ async function Campaign({
       ? placesStatus(campaign.places, campaign.placesTaken)
       : null;
 
+  // The creator's view of a UGC job's terms. Drawn twice (one hidden by CSS at
+  // each width), so the card comes before the agreement form on every screen.
+  const creatorTermsCard = (id: string) =>
+    campaign.ugc && campaign.priceKobo !== null ? (
+      <UgcTermsCard
+        id={id}
+        shared={{
+          price_kobo: campaign.priceKobo,
+          places: campaign.places,
+          applications_close_on: campaign.applicationsCloseOn,
+          deliver_by: campaign.deliverBy,
+          states: campaign.states,
+          content_style: campaign.contentStyle,
+        }}
+        terms={campaign.ugc}
+        nicheNames={nicheNames}
+        viewer="creator"
+      />
+    ) : null;
+
   return (
     <>
       <PageHeader
         title={campaign.title}
         crumbs={[
           isCreator
-            ? { href: "/campaigns", label: "Campaigns" }
+            ? creatorUgc
+              ? { href: "/ugc", label: "UGC jobs" }
+              : { href: "/campaigns", label: "Campaigns" }
             : query.from === "review" || query.from === "reports"
               ? ADMIN_BACK[query.from]
               : { href: "/admin", label: "Admin" },
@@ -216,12 +259,19 @@ async function Campaign({
             </div>
           </dl>
 
+          {creatorUgc && (
+            <div className="xl:hidden">
+              {creatorTermsCard("ugc-terms-title-narrow")}
+            </div>
+          )}
           {isCreator &&
             (application ? (
               <ApplicationPanel
                 application={application}
                 paymentModel={campaign.paymentModel}
                 identityRequired={!verified}
+                ugc={creatorUgc ? campaign.ugc : null}
+                sampleLinks={sampleLinks}
               />
             ) : places?.left === 0 ? (
               <Callout
@@ -232,6 +282,36 @@ async function Campaign({
                 The business has hired every creator it needed for this
                 campaign, so it isn’t taking more applications.
               </Callout>
+            ) : qualifies && creatorUgc ? (
+              <section
+                aria-labelledby="apply-title"
+                className="rounded-card p-4 panel sm:p-5"
+              >
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <BadgeCheck
+                    className="size-4 text-brand-green"
+                    aria-hidden="true"
+                  />
+                  You qualify for this job
+                </p>
+                <h2 id="apply-title" className="mt-2 mb-5 text-display-md">
+                  Apply
+                </h2>
+                {campaign.ugc && campaign.priceKobo !== null ? (
+                  <ApplyUgcForm
+                    campaignId={campaign.id}
+                    campaignPriceKobo={campaign.priceKobo}
+                    terms={campaign.ugc}
+                    samplesRequired={campaign.ugc.samples_required}
+                    identityRequired={!verified}
+                  />
+                ) : (
+                  <p className="text-sm text-muted">
+                    This job’s terms can’t be shown right now, so you can’t
+                    apply yet. Try again in a little while.
+                  </p>
+                )}
+              </section>
             ) : qualifies && campaign.priceKobo !== null ? (
               <section
                 aria-labelledby="apply-title"
@@ -320,48 +400,65 @@ async function Campaign({
                 </p>
               </SectionCard>
             )}
-          <SectionCard id="timeline-title" title="Timeline" padded>
-            <CampaignSchedule
-              start={campaign.postFrom}
-              liveFrom={lagosToday()}
-              deliverBy={campaign.deliverBy}
-              endsOn={campaign.endsOn}
-              today={lagosToday()}
-              checkpointsEnabled={campaign.checkpointsEnabled}
-              checkpointIntervalDays={campaign.checkpointIntervalDays}
-              checkpointEvidence={campaign.checkpointEvidence}
-              checkpointDates={campaign.checkpointDates}
-              finalRequirements={campaign.finalRequirements}
+          {adminUgc ? (
+            <UgcTermsCard
+              shared={adminUgc.shared}
+              terms={adminUgc.terms}
+              nicheNames={nicheNames}
+              viewer="admin"
             />
-          </SectionCard>
-          <SectionCard id="posts-title" title="What you post" padded>
-            <div>
-              {campaign.contentStyle && (
-                <p className="mb-4 text-sm text-ink">
-                  <span className="text-muted">Type of content: </span>
-                  {contentStyleLabel(campaign.contentStyle)}
-                </p>
-              )}
-              <DeliverableList
-                deliverables={campaign.deliverables}
-                postFrom={campaign.postFrom}
-                deliverBy={campaign.deliverBy}
-              />
+          ) : creatorUgc ? (
+            // Below xl the same card sits above the apply form in the first
+            // column (xl:hidden copy), so the terms are read before the tick.
+            <div className="hidden xl:block">
+              {creatorTermsCard("ugc-terms-title")}
             </div>
-          </SectionCard>
+          ) : (
+            <>
+              <SectionCard id="timeline-title" title="Timeline" padded>
+                <CampaignSchedule
+                  start={campaign.postFrom}
+                  liveFrom={lagosToday()}
+                  deliverBy={campaign.deliverBy}
+                  endsOn={campaign.endsOn}
+                  today={lagosToday()}
+                  checkpointsEnabled={campaign.checkpointsEnabled}
+                  checkpointIntervalDays={campaign.checkpointIntervalDays}
+                  checkpointEvidence={campaign.checkpointEvidence}
+                  checkpointDates={campaign.checkpointDates}
+                  finalRequirements={campaign.finalRequirements}
+                />
+              </SectionCard>
+              <SectionCard id="posts-title" title="What you post" padded>
+                <div>
+                  {campaign.contentStyle && (
+                    <p className="mb-4 text-sm text-ink">
+                      <span className="text-muted">Type of content: </span>
+                      {contentStyleLabel(campaign.contentStyle)}
+                    </p>
+                  )}
+                  <DeliverableList
+                    deliverables={campaign.deliverables}
+                    postFrom={campaign.postFrom}
+                    deliverBy={campaign.deliverBy}
+                  />
+                </div>
+              </SectionCard>
 
-          <SectionCard id="who-title" title="Who can apply" padded>
-            <div>
-              <RequirementList
-                platforms={campaign.platforms}
-                verifiedOnly={campaign.verifiedOnly}
-                viewsFitOnly={campaign.viewsFitOnly}
-                nicheNames={nicheNames}
-                states={campaign.states}
-                problems={isCreator ? campaign.problems : undefined}
-              />
-            </div>
-          </SectionCard>
+              <SectionCard id="who-title" title="Who can apply" padded>
+                <div>
+                  <RequirementList
+                    platforms={campaign.platforms}
+                    verifiedOnly={campaign.verifiedOnly}
+                    viewsFitOnly={campaign.viewsFitOnly}
+                    nicheNames={nicheNames}
+                    states={campaign.states}
+                    problems={isCreator ? campaign.problems : undefined}
+                  />
+                </div>
+              </SectionCard>
+            </>
+          )}
 
           <SectionCard id="brief-title" title="Brief" padded>
             {campaign.revisedAt && (

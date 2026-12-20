@@ -1,4 +1,5 @@
 import {
+  CircleAlert,
   CircleCheck,
   CircleSlash,
   Clock,
@@ -23,6 +24,7 @@ import { FixedPriceOwnLink } from "@/components/clicks/fixed-price-clicks";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
+import { AgreementCard } from "@/components/ugc/agreement-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -50,6 +52,7 @@ import { hireRatingState } from "@/lib/db/ratings";
 import { ownSocialConnections } from "@/lib/db/social";
 import { hirePostFigures } from "@/lib/db/social-posts";
 import { listSubmissions } from "@/lib/db/submissions";
+import { readHireAgreement } from "@/lib/db/ugc";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
@@ -66,7 +69,7 @@ import {
 } from "./actions";
 import { ClickProofForm } from "./click-proof-form";
 import { StartWorkForm } from "./start-form";
-import { SubmitForm } from "./submit-form";
+import { SubmitForm, UgcSubmitForm } from "./submit-form";
 import { WithdrawForm } from "./withdraw-form";
 
 export const metadata: Metadata = { title: "Your job" };
@@ -129,6 +132,33 @@ async function Job({ params }: { params: Params }) {
   const rounds = (await listSubmissions(engagement.id)).reverse();
   // Kept after the dispute ends, so either person can read how it went.
   const disputeId = await getLatestDisputeId(engagement.id);
+  // Null unless this is a UGC hire: only those have a usage agreement, and its
+  // frozen terms say how many pieces to deliver.
+  const agreementRead = await readHireAgreement(engagement.id);
+  // There but unreadable: say so and show nothing that could be acted on. The
+  // influencer form must never stand in for a UGC job's.
+  if (agreementRead.kind === "malformed") {
+    return (
+      <>
+        <PageHeader
+          title={engagement.campaign.title}
+          crumbs={[{ href: "/applications", label: "Your work" }]}
+          lead={`A job for ${engagement.business.name}.`}
+        />
+        <Callout
+          tone="attention"
+          icon={CircleAlert}
+          title="We can’t show this job right now"
+        >
+          We couldn’t read this job’s usage agreement, so nothing can be sent in
+          from here until it is fixed. Try again later, and contact{" "}
+          {CONTACT_EMAIL} if it keeps happening.
+        </Callout>
+      </>
+    );
+  }
+  const agreement =
+    agreementRead.kind === "ok" ? agreementRead.agreement : null;
   // Null unless this is a per-click hire: then the clicks are the work, and
   // there is no proof to review (proof for the record comes in Part 2).
   const clicks = await getEngagementClicks(engagement.id);
@@ -279,6 +309,9 @@ async function Job({ params }: { params: Params }) {
               deleteAction={deleteHireRatingAction}
             />
           )}
+          {agreement && (
+            <AgreementCard agreement={agreement} viewer="creator" />
+          )}
           {clicks && (
             <SectionCard id="clicks-title" title="Your clicks" padded>
               {engagement.settledAt && engagement.releasedKobo !== null && (
@@ -383,18 +416,28 @@ async function Job({ params }: { params: Params }) {
               <Rounds rounds={rounds} linkNotes={linkNotes} />
             </SectionCard>
           )}
-          {!clicks && (status.canSubmit || status.canResubmit) && (
-            <SubmitForm
+          {!clicks && agreement && (status.canSubmit || status.canResubmit) && (
+            <UgcSubmitForm
               engagementId={engagement.id}
-              deliverables={engagement.campaign.deliverables}
-              deliverBy={engagement.campaign.deliverBy}
+              terms={agreement.terms}
               resubmit={status.canResubmit}
               roundsLeft={engagement.roundsLeft}
-              finalRequirements={campaign.finalRequirements}
-              platforms={platforms}
-              outstanding={outstandingTitles}
             />
           )}
+          {!clicks &&
+            !agreement &&
+            (status.canSubmit || status.canResubmit) && (
+              <SubmitForm
+                engagementId={engagement.id}
+                deliverables={engagement.campaign.deliverables}
+                deliverBy={engagement.campaign.deliverBy}
+                resubmit={status.canResubmit}
+                roundsLeft={engagement.roundsLeft}
+                finalRequirements={campaign.finalRequirements}
+                platforms={platforms}
+                outstanding={outstandingTitles}
+              />
+            )}
           {disputeId && (
             <Link
               href={`/jobs/${engagement.id}/dispute`}

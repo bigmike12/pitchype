@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { AdminCheckpoints } from "@/components/checkpoints/admin-checkpoints";
 import { DisputeThread } from "@/components/engagement/dispute-thread";
+import { AgreementCard } from "@/components/ugc/agreement-card";
 import { PageHeader } from "@/components/ui/page-header";
 import { ClickSummary } from "@/components/clicks/click-summary";
 import { SectionCard } from "@/components/ui/section-card";
@@ -13,6 +14,7 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { getDispute } from "@/lib/db/disputes";
 import { getEscrowEngagement } from "@/lib/db/money";
 import { listSubmissions } from "@/lib/db/submissions";
+import { getUsageAgreement } from "@/lib/db/ugc";
 
 import { addAdminStatementAction } from "../actions";
 import { DecideForm } from "../decide-form";
@@ -28,9 +30,11 @@ export default async function AdminDisputePage({
   const { id } = await params;
   const dispute = await getDispute(id);
   if (!dispute) notFound();
-  const [hire, rounds] = await Promise.all([
+  const [hire, rounds, agreement] = await Promise.all([
     getEngagementDetails(dispute.engagementId),
     listSubmissions(dispute.engagementId),
+    // Null for an influencer hire: only a UGC hire has a usage agreement.
+    getUsageAgreement(dispute.engagementId),
   ]);
   if (!hire) notFound();
   // The fee snapshot and the funding charge the decision is previewed from.
@@ -62,6 +66,11 @@ export default async function AdminDisputePage({
         viewer={{ id: user.id, role: "admin" }}
         statementAction={addAdminStatementAction}
       />
+      {agreement && (
+        <div className="mt-4">
+          <AgreementCard agreement={agreement} viewer="admin" />
+        </div>
+      )}
       <AdminCheckpoints
         engagementId={hire.id}
         campaign={hire.campaign}

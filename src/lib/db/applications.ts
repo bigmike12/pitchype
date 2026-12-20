@@ -23,6 +23,7 @@ import {
 } from "@/lib/checkpoints";
 import { isPlatform, type PlatformListing } from "@/lib/creator-profile";
 import { profilePhotoUrl } from "@/lib/storage";
+import type { SampleLink } from "@/lib/ugc";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSessionClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/types/database";
@@ -51,6 +52,31 @@ export async function applyToCampaign(
     note: nullable<string>(input.note),
   });
   if (error) return refused(error, "apply");
+  return { ok: true, value: data };
+}
+
+/**
+ * Applies to a UGC campaign with sample links and the creator's acceptance of
+ * its usage terms, recorded in the same transaction as the application.
+ * `accepted` must be true; the database refuses usage_terms_not_accepted
+ * otherwise. Never use applyToCampaign() for a UGC campaign: it would skip the
+ * agreement (and a deferred trigger refuses the application at commit).
+ */
+export async function applyToUgcCampaign(
+  campaignId: string,
+  input: Pick<ApplicationInput, "proposedPriceKobo" | "note">,
+  sampleLinks: SampleLink[],
+  accepted: boolean,
+): Promise<Result<string>> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("apply_to_ugc_campaign", {
+    campaign: campaignId,
+    proposed_price_kobo: nullable<number>(input.proposedPriceKobo),
+    note: nullable<string>(input.note),
+    sample_links: sampleLinks,
+    accept: accepted,
+  });
+  if (error) return refused(error, "ugc apply");
   return { ok: true, value: data };
 }
 
@@ -296,6 +322,35 @@ export async function listCampaignApplications(
       },
     ];
   });
+}
+
+/**
+ * The sample links applicants sent on a UGC campaign, keyed by application id.
+ * The campaign's business and admins get every applicant's; a creator gets
+ * only their own; anyone else gets none. The table has no client grants, so
+ * this reads through application_sample_links().
+ */
+export async function listApplicationSampleLinks(
+  campaignId: string,
+): Promise<Map<string, SampleLink[]>> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("application_sample_links", {
+    campaign: campaignId,
+  });
+  if (error) throw new Error(`sample links lookup failed (${error.code})`);
+  const links = new Map<string, SampleLink[]>();
+  if (!isObject(data)) return links;
+  for (const [applicationId, rows] of Object.entries(data)) {
+    links.set(
+      applicationId,
+      list(rows).flatMap((row) => {
+        if (!isObject(row)) return [];
+        const url = str(row.url);
+        return url ? [{ url, caption: str(row.caption) }] : [];
+      }),
+    );
+  }
+  return links;
 }
 
 export type MyApplication = {

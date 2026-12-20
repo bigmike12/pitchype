@@ -11,6 +11,7 @@ import { PLATFORMS } from "./creator-profile.ts";
 /** The fields a checkpoint, kickoff or final-submission form can show an error on. */
 export type EvidenceField =
   | "links"
+  | "deliverableLink" // a UGC delivery's link fields, typed values only
   | "note"
   | "screenshots"
   | "metrics"

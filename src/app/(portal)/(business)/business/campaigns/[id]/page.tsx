@@ -15,6 +15,8 @@ import { Suspense, type ReactNode } from "react";
 import { CampaignAttachmentsCard } from "@/components/campaigns/campaign-attachments";
 import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSchedule } from "@/components/campaigns/campaign-schedule";
+import { UgcResultsSkeleton } from "@/components/ugc/ugc-results";
+import { UgcTermsCard } from "@/components/ugc/ugc-terms-card";
 import { CampaignClicks } from "@/components/clicks/campaign-clicks";
 import { FixedPriceCampaignClicks } from "@/components/clicks/fixed-price-clicks";
 import { ClickResults } from "@/components/clicks/click-results";
@@ -60,10 +62,12 @@ import {
   getFixedPriceClicks,
 } from "@/lib/db/clicks";
 import { listNiches } from "@/lib/db/creators";
+import { getOwnUgcCampaign } from "@/lib/db/ugc";
 import { formatNaira } from "@/lib/money";
 
 import { deleteDraftAction } from "../actions";
 import { CampaignActions } from "./campaign-actions";
+import { UgcResultsSection } from "./ugc-results-section";
 import {
   HeaderSkeleton,
   PageLoading,
@@ -104,6 +108,7 @@ async function Campaign({ params }: { params: Params }) {
   const live = ["draft", "pending_review", "open", "paused"].includes(
     campaign.status,
   );
+  const isUgc = campaign.campaignType === "ugc";
   const [
     niches,
     trusted,
@@ -115,6 +120,7 @@ async function Campaign({ params }: { params: Params }) {
     checkpointDates,
     attachmentCounts,
     paidHires,
+    ugc,
   ] = await Promise.all([
     listNiches(),
     // Per-click campaigns always go to review, trusted business or not.
@@ -123,7 +129,10 @@ async function Campaign({ params }: { params: Params }) {
       : campaign.paymentModel === "per_click"
         ? Promise.resolve(false)
         : isTrustedBusiness(user.id),
-    live ? countQualifyingCreators(campaign.id) : Promise.resolve(null),
+    // Follower and platform criteria mean nothing for a UGC campaign.
+    live && !isUgc
+      ? countQualifyingCreators(campaign.id)
+      : Promise.resolve(null),
     getApplicationCounts(),
     campaign.paymentModel === "per_click" && campaign.status !== "draft"
       ? getCampaignClicks(campaign.id)
@@ -144,10 +153,15 @@ async function Campaign({ params }: { params: Params }) {
       ? countCampaignAttachments([campaign.id])
       : Promise.resolve(new Map()),
     // Per-click campaigns have their own click results.
+    // Figures read from posts and per-click results are for influencer
+    // campaigns; a UGC campaign has no posts to read.
+    !isUgc &&
     campaign.paymentModel !== "per_click" &&
     !["draft", "pending_review"].includes(campaign.status)
       ? listPaidHires(campaign.id)
       : Promise.resolve(null),
+    // The brief and rights of a UGC campaign live in their own table.
+    isUgc ? getOwnUgcCampaign(campaign.id) : Promise.resolve(null),
   ]);
   const asksForFigures =
     campaign.finalRequirements.includes("analytics") ||
@@ -252,6 +266,22 @@ async function Campaign({ params }: { params: Params }) {
         </SectionCard>
       )}
 
+      {/* A UGC campaign's own results, once a hire has been paid for. */}
+      {ugc && canHaveHires && (
+        <Suspense
+          fallback={
+            <PageLoading label="Loading the results…" className="mt-6">
+              <UgcResultsSkeleton />
+            </PageLoading>
+          }
+        >
+          <UgcResultsSection
+            campaignId={campaign.id}
+            deliverablesPerCreator={ugc.terms.deliverables_per_creator}
+          />
+        </Suspense>
+      )}
+
       <div className="mt-6 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-3 xl:order-2 xl:sticky xl:top-0">
           <dl className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
@@ -334,58 +364,76 @@ async function Campaign({ params }: { params: Params }) {
               />
             </SectionCard>
           )}
-          <SectionCard id="timeline-title" title="Timeline" padded>
-            <CampaignSchedule
-              start={campaign.postFrom}
-              liveFrom={
-                campaign.publishedAt
-                  ? lagosDate(new Date(campaign.publishedAt))
-                  : lagosToday()
-              }
-              deliverBy={campaign.deliverBy}
-              endsOn={campaign.endsOn}
-              today={lagosToday()}
-              checkpointsEnabled={campaign.checkpointsEnabled}
-              checkpointIntervalDays={campaign.checkpointIntervalDays}
-              checkpointEvidence={campaign.checkpointEvidence}
-              checkpointDates={scheduleDates}
-              finalRequirements={campaign.finalRequirements}
-            />
-          </SectionCard>
-          <SectionCard id="posts-title" title="What each creator posts" padded>
-            <div>
-              {campaign.contentStyle && (
-                <p className="mb-4 text-sm text-ink">
-                  <span className="text-muted">Type of content: </span>
-                  {contentStyleLabel(campaign.contentStyle)}
-                </p>
-              )}
-              <DeliverableList
-                deliverables={campaign.deliverables}
-                postFrom={campaign.postFrom}
-                deliverBy={campaign.deliverBy}
-              />
-            </div>
-          </SectionCard>
-
-          <SectionCard id="who-title" title="Who can apply" padded>
-            <div>
-              <RequirementList
-                platforms={campaign.platforms}
-                verifiedOnly={campaign.verifiedOnly}
-                viewsFitOnly={campaign.viewsFitOnly}
-                nicheNames={campaign.niches.flatMap(
+          {isUgc ? (
+            ugc && (
+              <UgcTermsCard
+                shared={ugc.shared}
+                terms={ugc.terms}
+                nicheNames={ugc.shared.niches.flatMap(
                   (s) => nicheName.get(s) ?? [],
                 )}
-                states={campaign.states}
               />
-            </div>
-            <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-              <Clock className="size-4" aria-hidden="true" />
-              Applications close at the end of{" "}
-              {formatDay(campaign.applicationsCloseOn)} (Lagos time).
-            </p>
-          </SectionCard>
+            )
+          ) : (
+            <>
+              <SectionCard id="timeline-title" title="Timeline" padded>
+                <CampaignSchedule
+                  start={campaign.postFrom}
+                  liveFrom={
+                    campaign.publishedAt
+                      ? lagosDate(new Date(campaign.publishedAt))
+                      : lagosToday()
+                  }
+                  deliverBy={campaign.deliverBy}
+                  endsOn={campaign.endsOn}
+                  today={lagosToday()}
+                  checkpointsEnabled={campaign.checkpointsEnabled}
+                  checkpointIntervalDays={campaign.checkpointIntervalDays}
+                  checkpointEvidence={campaign.checkpointEvidence}
+                  checkpointDates={scheduleDates}
+                  finalRequirements={campaign.finalRequirements}
+                />
+              </SectionCard>
+              <SectionCard
+                id="posts-title"
+                title="What each creator posts"
+                padded
+              >
+                <div>
+                  {campaign.contentStyle && (
+                    <p className="mb-4 text-sm text-ink">
+                      <span className="text-muted">Type of content: </span>
+                      {contentStyleLabel(campaign.contentStyle)}
+                    </p>
+                  )}
+                  <DeliverableList
+                    deliverables={campaign.deliverables}
+                    postFrom={campaign.postFrom}
+                    deliverBy={campaign.deliverBy}
+                  />
+                </div>
+              </SectionCard>
+
+              <SectionCard id="who-title" title="Who can apply" padded>
+                <div>
+                  <RequirementList
+                    platforms={campaign.platforms}
+                    verifiedOnly={campaign.verifiedOnly}
+                    viewsFitOnly={campaign.viewsFitOnly}
+                    nicheNames={campaign.niches.flatMap(
+                      (s) => nicheName.get(s) ?? [],
+                    )}
+                    states={campaign.states}
+                  />
+                </div>
+                <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+                  <Clock className="size-4" aria-hidden="true" />
+                  Applications close at the end of{" "}
+                  {formatDay(campaign.applicationsCloseOn)} (Lagos time).
+                </p>
+              </SectionCard>
+            </>
+          )}
 
           <SectionCard id="brief-title" title="Brief" padded>
             <p className="max-w-[65ch] whitespace-pre-line">{campaign.brief}</p>

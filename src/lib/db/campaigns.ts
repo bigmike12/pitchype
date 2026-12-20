@@ -36,6 +36,7 @@ import {
 } from "@/lib/creator-profile";
 import { isNigerianState, type NigerianState } from "@/lib/profile";
 import { parseRatingSummary, type RatingSummary } from "@/lib/ratings";
+import type { UgcTerms } from "@/lib/ugc";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createAnonServerClient,
@@ -44,8 +45,11 @@ import {
 import type { Json } from "@/types/database";
 
 import { isObject, list, num, str } from "./json";
+import { parseUgcTerms } from "./ugc";
 
 // A business's own campaigns ------------------------------------------------------
+
+export type CampaignType = "influencer" | "ugc";
 
 export type OwnCampaignSummary = {
   id: string;
@@ -53,6 +57,8 @@ export type OwnCampaignSummary = {
   status: CampaignStatus;
   priceKobo: number | null;
   paymentModel: PaymentModel;
+  /** An influencer campaign, or a UGC campaign (its own form and terms). */
+  campaignType: CampaignType;
   /** The price per click on a per-click campaign. */
   cpcKobo: number | null;
   places: number;
@@ -76,7 +82,7 @@ export async function listOwnCampaigns(
   let query = supabase
     .from("campaigns")
     .select(
-      "id, title, status, price_kobo, payment_model, cpc_kobo, places, applications_close_on, review_note, removed_reason, updated_at",
+      "id, title, status, price_kobo, payment_model, campaign_type, cpc_kobo, places, applications_close_on, review_note, removed_reason, updated_at",
     )
     .eq("business_id", businessId);
   if (!withOrders) query = query.eq("source", "campaign");
@@ -90,6 +96,7 @@ export async function listOwnCampaigns(
     status: c.status,
     priceKobo: c.price_kobo,
     paymentModel: c.payment_model,
+    campaignType: c.campaign_type === "ugc" ? "ugc" : "influencer",
     cpcKobo: c.cpc_kobo,
     places: c.places,
     applicationsCloseOn: c.applications_close_on,
@@ -102,6 +109,8 @@ export async function listOwnCampaigns(
 export type OwnCampaign = CampaignInput & {
   id: string;
   status: CampaignStatus;
+  /** A UGC campaign has its own form and terms (getOwnUgcCampaign). */
+  campaignType: CampaignType;
   reviewNote: string | null;
   removedReason: string | null;
   publishedAt: string | null;
@@ -117,7 +126,7 @@ export async function getOwnCampaign(
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, status, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
+      "id, status, campaign_type, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
     )
     .eq("id", campaignId)
     .eq("business_id", businessId)
@@ -128,6 +137,7 @@ export async function getOwnCampaign(
   return {
     id: data.id,
     status: data.status,
+    campaignType: data.campaign_type === "ugc" ? "ugc" : "influencer",
     title: data.title,
     brief: data.brief,
     guidelines: data.guidelines,
@@ -367,6 +377,9 @@ export type CampaignListing = {
   id: string;
   title: string;
   status: CampaignStatus;
+  campaignType: CampaignType;
+  /** A UGC campaign's terms (the card carries them); null for an influencer campaign. */
+  ugc: UgcTerms | null;
   /** What kind of content the business wants, or null for older campaigns. */
   contentStyle: ContentStyle | null;
   businessName: string;
@@ -424,6 +437,8 @@ export async function listOpenCampaigns(filters: {
   niche?: string;
   platform?: Platform;
   contentStyle?: ContentStyle;
+  /** Influencer campaigns unless asked for UGC; the two are never mixed. */
+  campaignType?: CampaignType;
   qualifiedOnly: boolean;
   page: number;
 }): Promise<{ campaigns: CampaignListing[]; total: number }> {
@@ -436,6 +451,7 @@ export async function listOpenCampaigns(filters: {
     page_offset: (filters.page - 1) * CAMPAIGNS_PAGE_SIZE,
     search: filters.search,
     content_style_filter: filters.contentStyle,
+    campaign_type_filter: filters.campaignType ?? "influencer",
   });
   if (error) throw new Error(`campaign list failed (${error.code})`);
   return {
@@ -521,6 +537,7 @@ export type CampaignForReview = {
   submittedAt: string;
   businessId: string;
   destinationUrl: string | null;
+  campaignType: CampaignType;
 };
 
 export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
@@ -528,7 +545,7 @@ export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, title, submitted_at, business_id, destination_url, business_profiles (business_name)",
+      "id, title, submitted_at, business_id, destination_url, campaign_type, business_profiles (business_name)",
     )
     .eq("status", "pending_review")
     .order("submitted_at")
@@ -541,6 +558,7 @@ export async function listCampaignsForReview(): Promise<CampaignForReview[]> {
     submittedAt: c.submitted_at ?? "",
     businessId: c.business_id,
     destinationUrl: c.destination_url,
+    campaignType: c.campaign_type === "ugc" ? "ugc" : "influencer",
   }));
 }
 
@@ -630,6 +648,8 @@ function toListing(value: Json): CampaignListing | null {
     id,
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
+    campaignType: value.campaign_type === "ugc" ? "ugc" : "influencer",
+    ugc: value.campaign_type === "ugc" ? parseUgcTerms(value.ugc) : null,
     contentStyle:
       contentStyle && isContentStyle(contentStyle) ? contentStyle : null,
     businessName: str(value.business_name) ?? "",

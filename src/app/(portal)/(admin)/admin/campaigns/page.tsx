@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Chip } from "@/components/brand/fragments";
+import { RightsSummary } from "@/components/ugc/rights-summary";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   HeaderSkeleton,
@@ -22,7 +24,10 @@ import {
   listCampaignsForReview,
   type CampaignForReview,
 } from "@/lib/db/campaigns";
+import { getOwnUgcCampaign } from "@/lib/db/ugc";
+import { formatNaira } from "@/lib/money";
 import { pageOf, pagedHref, parsePage } from "@/lib/paging";
+import { UGC_CONTENT_FORMATS, type UgcCampaignInput } from "@/lib/ugc";
 
 import { QUEUE_PAGE_SIZE, QueueCard } from "../queue";
 import { CampaignReviewActions } from "./review-actions";
@@ -70,6 +75,28 @@ async function CampaignReview({
     paged.items.map((c) => c.id),
   );
   const linkChecks = await linkChecksFor(paged.items);
+  // A UGC campaign is judged on its brief and the rights asked for, so the
+  // queue shows both; the whole brief is on the campaign page.
+  const ugcTerms = new Map<string, UgcCampaignInput | "unavailable">(
+    await Promise.all(
+      paged.items
+        .filter((c) => c.campaignType === "ugc")
+        .map(async (c) => {
+          // One campaign's terms failing to load must not hide the queue, but
+          // the row must say so: an admin must not approve rights unseen.
+          try {
+            const ugc = await getOwnUgcCampaign(c.id);
+            return [c.id, ugc ?? "unavailable"] as const;
+          } catch (error) {
+            console.error(
+              "admin campaigns: ugc terms failed",
+              error instanceof Error ? error.message : error,
+            );
+            return [c.id, "unavailable"] as const;
+          }
+        }),
+    ),
+  );
   const linkStates = new Map<string, DestinationState>(
     await Promise.all(
       paged.items
@@ -111,6 +138,7 @@ async function CampaignReview({
             attachments={attachments.get(c.id)}
             linkState={linkStates.get(c.id)}
             linkChecks={linkChecks.get(c.id)}
+            ugc={ugcTerms.get(c.id)}
           />
         )}
       </QueueCard>
@@ -123,23 +151,49 @@ function CampaignReviewItem({
   attachments,
   linkState,
   linkChecks,
+  ugc,
 }: {
   campaign: CampaignForReview;
   attachments?: AttachmentCounts;
   linkState?: DestinationState;
   linkChecks?: LinkCheck[];
+  ugc?: UgcCampaignInput | "unavailable";
 }) {
   return (
     <li className="p-4 sm:p-5">
-      <p className="font-semibold text-ink">
+      <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
         <Link href={`/campaigns/${campaign.id}?from=review`} className="link">
           {campaign.title}
         </Link>
+        {campaign.campaignType === "ugc" && <Chip>UGC</Chip>}
       </p>
       <p className="text-sm text-muted">
         {campaign.businessName}, submitted{" "}
         {formatDateTime(campaign.submittedAt)}
       </p>
+      {ugc === "unavailable" && (
+        <p className="mt-2 text-sm text-ink">
+          Terms couldn’t load; open the campaign to read them.
+        </p>
+      )}
+      {ugc && ugc !== "unavailable" && (
+        <div className="mt-2 space-y-2 text-sm text-ink">
+          <p>
+            {ugc.terms.deliverables_per_creator}{" "}
+            {ugc.terms.deliverables_per_creator === 1 ? "piece" : "pieces"} (
+            {UGC_CONTENT_FORMATS.find(
+              (f) => f.value === ugc.terms.content_format,
+            )?.label.toLowerCase()}
+            ) per creator for {formatNaira(ugc.shared.price_kobo)}, for{" "}
+            {ugc.shared.places}{" "}
+            {ugc.shared.places === 1 ? "creator" : "creators"}. Product:{" "}
+            {ugc.terms.product}.
+          </p>
+          <p className="text-muted">The business asks for:</p>
+          <RightsSummary terms={ugc.terms} />
+          <p>Open the campaign to read the whole brief and the terms.</p>
+        </div>
+      )}
       {campaign.destinationUrl && linkState && (
         <p className="mt-1 text-sm text-ink">
           Link: {campaign.destinationUrl}.{" "}

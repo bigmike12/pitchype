@@ -31,6 +31,7 @@ test("each role gets its own links", () => {
     [
       ["/home", "Home"],
       ["/campaigns", "Campaigns"],
+      ["/ugc", "UGC jobs"],
       ["/applications", "Your work"],
       ["/requests", "Requests"],
       ["/inbox", "Inbox"],
@@ -171,7 +172,10 @@ test("the sidebar groups links under captions, keeping their order", () => {
       g.items.map((i) => i.label),
     ]),
     [
-      ["Work", ["Home", "Campaigns", "Your work", "Requests", "Inbox"]],
+      [
+        "Work",
+        ["Home", "Campaigns", "UGC jobs", "Your work", "Requests", "Inbox"],
+      ],
       ["Creator Hub", ["My page", "Hypes"]],
       ["Money", ["Wallet"]],
       ["You", ["Your profile", "Ratings"]],
