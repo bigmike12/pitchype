@@ -17,6 +17,7 @@ import {
   isDeliverableKind,
   MAX_DAYS_AHEAD,
   MAX_QUANTITY,
+  MIN_PRICE_NAIRA,
   parsePrice,
   TITLE_MAX,
   tidy,
@@ -24,11 +25,14 @@ import {
 } from "./campaign.ts";
 import { isPlatform } from "./creator-profile.ts";
 import { feeExample } from "./fees.ts";
+import { text } from "./form-data.ts";
+import { KOBO_PER_NAIRA } from "./money.ts";
 import { expiresInWords } from "./rate-card.ts";
+import { refusalText, type Refusal } from "./refusals.ts";
 import { parseUgcForm, type UgcTerms } from "./ugc.ts";
 
 export const REHIRE_LIMITS = {
-  minPriceKobo: 500000,
+  minPriceKobo: MIN_PRICE_NAIRA * KOBO_PER_NAIRA,
   briefMin: 20,
   briefMax: 2000,
   noteMax: 500,
@@ -112,6 +116,95 @@ function ugcFormFor(
     }
   }
   return form;
+}
+
+const TERM_LISTS = [
+  "usage_platforms",
+  "talking_points",
+  "dos",
+  "donts",
+  "languages",
+];
+const TERM_TEXTS = [
+  "product",
+  "objective",
+  "content_format",
+  "max_video_seconds",
+  "deliverables_per_creator",
+  "script_mode",
+  "script",
+  "equipment_note",
+  "rights_months",
+  "rights_territory",
+];
+const TERM_TICKS = [
+  "rights_organic_social",
+  "rights_paid_ads",
+  "rights_website",
+  "rights_product_pages",
+  "rights_email",
+  "rights_repost_by_others",
+];
+
+/**
+ * The offer form's fields. The shared ones carry the campaign forms' names
+ * (title, brief, price, deliverBy) plus `note` and a hidden `campaignType`;
+ * influencer rows are the campaign form's repeated deliverablePlatform,
+ * deliverableKind and deliverableQuantity; a content offer's terms use the UGC
+ * form's own names (parseUgcForm). Nothing is checked here: checkRehireOffer()
+ * does that. Null when the offer's type is missing or unknown.
+ */
+export function parseRehireOfferForm(form: FormData): RehireOfferInput | null {
+  const campaignType = text(form, "campaignType");
+  if (campaignType !== "influencer" && campaignType !== "ugc") return null;
+
+  const input: RehireOfferInput = {
+    campaignType,
+    title: text(form, "title"),
+    brief: text(form, "brief"),
+    priceNaira: text(form, "price"),
+    deliverBy: text(form, "deliverBy"),
+    note: text(form, "note"),
+    deliverables: [],
+    terms: null,
+  };
+
+  if (campaignType === "influencer") {
+    const platforms = form.getAll("deliverablePlatform").map(String);
+    const kinds = form.getAll("deliverableKind").map(String);
+    const quantities = form.getAll("deliverableQuantity").map(String);
+    input.deliverables = platforms.map((platform, index) => ({
+      platform,
+      kind: kinds[index] ?? "",
+      quantity: quantities[index] ?? "",
+    }));
+    return input;
+  }
+
+  const terms: Record<string, unknown> = {};
+  for (const name of TERM_LISTS) {
+    terms[name] = form
+      .getAll(name)
+      .filter((value): value is string => typeof value === "string");
+  }
+  for (const name of TERM_TEXTS) terms[name] = text(form, name);
+  for (const name of TERM_TICKS) terms[name] = text(form, name) === "on";
+  terms.samples_required = text(form, "samples_required") !== "no";
+  terms.rights_portfolio = text(form, "rights_portfolio") !== "no";
+  input.terms = terms;
+  return input;
+}
+
+/**
+ * The words for a refusal on an offer. The rate card's "brief" words are shared
+ * with offers, but an offer also has a title and a note that are checked the
+ * same way, so its words say so.
+ */
+export function rehireRefusalText(reason: Refusal): string {
+  if (reason === "brief_invalid") {
+    return "Check the title, brief and note: the title 5 to 100 characters, the brief 20 to 2,000, the note up to 500, with no phone numbers, emails or links to other apps.";
+  }
+  return refusalText(reason);
 }
 
 /** The work an influencer offer asks for: 1 to 6 lines, each from the allowed kinds. */
@@ -251,7 +344,10 @@ export function checkRehireOffer(
     today,
   );
   if (!parsed.ok) {
-    const [field, message] = Object.entries(parsed.errors)[0];
+    const [field, message] = Object.entries(parsed.errors)[0] ?? [
+      "terms",
+      "Check the usage terms.",
+    ];
     return refuse(field, message);
   }
   return {

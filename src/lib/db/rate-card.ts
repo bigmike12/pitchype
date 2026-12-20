@@ -29,8 +29,11 @@ export async function lapseRateRequests(): Promise<number> {
 }
 
 /**
- * Whether a campaign is the hidden one behind a rate-card order. Asked by its
- * owner (row level security shows a business only its own campaigns).
+ * Whether a campaign is the hidden one behind a direct hire: a rate-card order
+ * or a rehire offer (any source but a campaign the business listed). Asked by
+ * its owner (row level security shows a business only its own campaigns). The
+ * name is the rate card's; both kinds of hire send the business back to its
+ * Requests page.
  */
 export async function isRateCardOrder(campaignId: string): Promise<boolean> {
   const supabase = await createSessionClient();
@@ -40,7 +43,7 @@ export async function isRateCardOrder(campaignId: string): Promise<boolean> {
     .eq("id", campaignId)
     .maybeSingle();
   if (error) throw new Error(`campaign lookup failed (${error.code})`);
-  return data?.source === "rate_card";
+  return data !== null && data.source !== "campaign";
 }
 
 // A creator's own card ----------------------------------------------------------------

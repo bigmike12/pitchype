@@ -234,6 +234,8 @@ const REFUSAL_TEXT = {
     "You can’t send this person an offer right now. Check your account standing, or that you haven’t blocked each other.",
   hire_not_rehireable:
     "You can offer a creator more work after a job that finished with the full payment released to them. Pick one of those jobs.",
+  offer_terms_invalid:
+    "Check the work and usage terms in the offer: a field is empty, too long or not one of the choices.",
   open_offer_exists:
     "You already have an offer waiting for this creator. Withdraw it, or wait for their answer, before sending another.",
   no_such_offer: "We couldn’t find that offer.",

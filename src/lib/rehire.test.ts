@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { refusalText } from "./refusals.ts";
+import { MIN_PRICE_NAIRA } from "./campaign.ts";
+import { KOBO_PER_NAIRA } from "./money.ts";
+import { isRefusal, refusalText } from "./refusals.ts";
 import { parseRateRequest } from "./rate-card.ts";
 import {
   checkRehireOffer,
+  parseRehireOfferForm,
   REHIRE_LIMITS,
   rehireFeePreview,
   rehireOfferWords,
+  rehireRefusalText,
   type RehireOfferInput,
 } from "./rehire.ts";
 import type { UgcTerms } from "./ugc.ts";
@@ -395,4 +400,205 @@ test("the refusals the offer functions raise have words that name a next step", 
   ] as const) {
     assert.ok(refusalText(code).length > 20, code);
   }
+});
+
+test("the smallest price is the campaign minimum in kobo", () => {
+  assert.equal(REHIRE_LIMITS.minPriceKobo, MIN_PRICE_NAIRA * KOBO_PER_NAIRA);
+});
+
+test("a content offer with every usage right ticked and every option set keeps each term as typed", () => {
+  const terms: UgcTerms = {
+    product: "Our new sandwich range",
+    objective: "Make people hungry",
+    content_format: "mixed",
+    usage_platforms: ["instagram", "tiktok"],
+    max_video_seconds: 45,
+    deliverables_per_creator: 3,
+    talking_points: ["Fresh bread", "Ready in a minute"],
+    dos: ["Show the packaging"],
+    donts: ["No other brands"],
+    script_mode: "provided",
+    script: "Open with the first bite.",
+    languages: ["english", "pidgin"],
+    equipment_note: "A phone with a clear camera is enough",
+    samples_required: false,
+    rights_organic_social: true,
+    rights_paid_ads: true,
+    rights_website: true,
+    rights_product_pages: true,
+    rights_email: true,
+    rights_repost_by_others: true,
+    rights_portfolio: false,
+    rights_months: 24,
+    rights_territory: "worldwide",
+  };
+  const result = checkRehireOffer(ugc({ terms: { ...terms } }), TODAY);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.offer.terms, terms);
+});
+
+// What the form sends, laid out as the campaign forms name their fields.
+function offerForm(entries: [string, string][]): FormData {
+  const form = new FormData();
+  for (const [name, value] of entries) form.append(name, value);
+  return form;
+}
+
+const sharedFields: [string, string][] = [
+  ["title", "  More sandwich reels "],
+  ["brief", "Show the new sandwich range again."],
+  ["price", "40,000"],
+  ["deliverBy", "2026-12-28"],
+  ["note", "Same crew"],
+];
+
+test("an influencer offer form becomes an input, one deliverable per row", () => {
+  const input = parseRehireOfferForm(
+    offerForm([
+      ["campaignType", "influencer"],
+      ...sharedFields,
+      ["deliverablePlatform", "instagram"],
+      ["deliverableKind", "reel"],
+      ["deliverableQuantity", "2"],
+      ["deliverablePlatform", "tiktok"],
+      ["deliverableKind", "video"],
+      ["deliverableQuantity", "1"],
+    ]),
+  );
+  assert.deepEqual(input, {
+    campaignType: "influencer",
+    title: "  More sandwich reels ",
+    brief: "Show the new sandwich range again.",
+    priceNaira: "40,000",
+    deliverBy: "2026-12-28",
+    note: "Same crew",
+    deliverables: [
+      { platform: "instagram", kind: "reel", quantity: "2" },
+      { platform: "tiktok", kind: "video", quantity: "1" },
+    ],
+    terms: null,
+  });
+});
+
+test("a content offer form reads the UGC form's own field names and checks out", () => {
+  const input = parseRehireOfferForm(
+    offerForm([
+      ["campaignType", "ugc"],
+      ...sharedFields,
+      ["product", "Our new sandwich range"],
+      ["objective", "Make people hungry"],
+      ["content_format", "video"],
+      ["usage_platforms", "instagram"],
+      ["usage_platforms", "tiktok"],
+      ["max_video_seconds", "30"],
+      ["deliverables_per_creator", "2"],
+      ["talking_points", "Fresh bread"],
+      ["talking_points", "Ready in a minute"],
+      ["script_mode", "creator_writes"],
+      ["languages", "english"],
+      ["samples_required", "no"],
+      ["rights_organic_social", "on"],
+      ["rights_paid_ads", "on"],
+      ["rights_months", "6"],
+      ["rights_territory", "nigeria"],
+      ["rights_portfolio", "yes"],
+    ]),
+  );
+  assert.ok(input);
+  assert.equal(input.campaignType, "ugc");
+  assert.deepEqual(input.deliverables, []);
+  const checked = checkRehireOffer(input, TODAY);
+  assert.equal(checked.ok, true);
+  if (!checked.ok) return;
+  assert.equal(checked.offer.terms?.rights_paid_ads, true);
+  assert.equal(checked.offer.terms?.rights_website, false);
+  assert.equal(checked.offer.terms?.samples_required, false);
+  assert.equal(checked.offer.terms?.rights_portfolio, true);
+  assert.deepEqual(checked.offer.terms?.usage_platforms, [
+    "instagram",
+    "tiktok",
+  ]);
+  assert.deepEqual(checked.offer.terms?.talking_points, [
+    "Fresh bread",
+    "Ready in a minute",
+  ]);
+  assert.equal(checked.offer.terms?.rights_months, 6);
+});
+
+test("a content offer form with no end date and no tick on a right is refused with the form's own field", () => {
+  const input = parseRehireOfferForm(
+    offerForm([
+      ["campaignType", "ugc"],
+      ...sharedFields,
+      ["product", "Our new sandwich range"],
+      ["objective", "Make people hungry"],
+      ["content_format", "video"],
+      ["deliverables_per_creator", "2"],
+      ["script_mode", "creator_writes"],
+      ["rights_months", "none"],
+      ["rights_territory", "nigeria"],
+    ]),
+  );
+  assert.ok(input);
+  const checked = checkRehireOffer(input, TODAY);
+  assert.equal(checked.ok, false);
+  if (checked.ok) return;
+  assert.equal(checked.field, "rights");
+});
+
+test("a form with an unknown or missing offer type is not an offer", () => {
+  assert.equal(parseRehireOfferForm(offerForm(sharedFields)), null);
+  assert.equal(
+    parseRehireOfferForm(offerForm([["campaignType", "per_click"]])),
+    null,
+  );
+});
+
+test("an influencer form that sends usage terms carries them to be refused", () => {
+  const input = parseRehireOfferForm(
+    offerForm([
+      ["campaignType", "influencer"],
+      ...sharedFields,
+      ["deliverablePlatform", "instagram"],
+      ["deliverableKind", "reel"],
+      ["deliverableQuantity", "2"],
+    ]),
+  );
+  assert.equal(input?.terms, null);
+});
+
+test("every refusal the offer functions can raise has words", () => {
+  // The codes raised with errcode P0001 in the two offer migrations, read from
+  // the migrations themselves so a new one can't slip in without words. The
+  // standing check raises its code from a lookup, so those two are listed.
+  const files = [
+    "20261221100100_rehire_offer_functions.sql",
+    "20261221100200_accept_rehire_offer.sql",
+  ];
+  const codes = new Set(["activity_paused", "account_suspended"]);
+  for (const file of files) {
+    const sql = readFileSync(
+      new URL(`../../supabase/migrations/${file}`, import.meta.url),
+      "utf8",
+    );
+    for (const match of sql.matchAll(
+      /raise exception '([a-z_]+)'\s+using errcode = 'P0001'/g,
+    )) {
+      codes.add(match[1]);
+    }
+  }
+  assert.ok(codes.size >= 15, `found only ${codes.size} codes`);
+  for (const code of codes) {
+    assert.ok(isRefusal(code), `${code} has no words`);
+    assert.ok(rehireRefusalText(code as never).length > 20, code);
+  }
+});
+
+test("the offer's own words say title, brief and note where the rate card's say brief", () => {
+  assert.match(rehireRefusalText("brief_invalid"), /title/);
+  assert.match(rehireRefusalText("brief_invalid"), /note/);
+  assert.doesNotMatch(refusalText("brief_invalid"), /title/);
+  assert.equal(rehireRefusalText("offer_closed"), refusalText("offer_closed"));
+  assert.match(rehireRefusalText("offer_terms_invalid"), /terms|work/);
 });

@@ -128,6 +128,7 @@ test("the rehire offer refusals have words", () => {
     "hire_not_rehireable",
     "open_offer_exists",
     "no_such_offer",
+    "offer_terms_invalid",
   ]) {
     assert.equal(isRefusal(code), true, code);
   }
