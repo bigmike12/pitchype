@@ -14,9 +14,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(142);
+select plan(147);
 
--- Ada and Bola are businesses, Efe is an admin, creators 1..12 are hired by Ada
+-- Ada and Bola are businesses, Efe is an admin, creators 1..13 are hired by Ada
 -- (hire 10 is on a campaign without the switch).
 insert into public.users (id, auth_user_id, email, role) values
   ('00000000-0000-0000-0000-0000000d3001', 'd3d3d3d3-0000-0000-0000-0000000d3001', 'ada.draftfn@example.com', 'business'),
@@ -26,14 +26,14 @@ insert into public.users (id, auth_user_id, email, role)
 select ('00000000-0000-0000-0000-0000000d31' || lpad(n::text, 2, '0'))::uuid,
        ('d3d3d3d3-0000-0000-0000-0000000d31' || lpad(n::text, 2, '0'))::uuid,
        'c' || n || '.draftfn@example.com', 'influencer'
-  from generate_series(1, 12) n;
+  from generate_series(1, 13) n;
 insert into public.business_profiles (user_id, business_name, contact_name, state, city) values
   ('00000000-0000-0000-0000-0000000d3001', 'Ada Drafts Kitchen', 'Ada Obi', 'Lagos', 'Ikeja'),
   ('00000000-0000-0000-0000-0000000d3002', 'Bola Drafts Shop', 'Bola A', 'Oyo', 'Ibadan');
 insert into public.influencer_profiles (user_id, display_name, state, city, slug, niches, published)
 select ('00000000-0000-0000-0000-0000000d31' || lpad(n::text, 2, '0'))::uuid,
        'Creator ' || n || ' Drafts', 'Lagos', 'Yaba', 'draftfn-creator-' || n, '{fashion}', true
-  from generate_series(1, 12) n;
+  from generate_series(1, 13) n;
 
 -- Campaign A requires drafts, campaign P does not.
 insert into public.campaigns (id, business_id, status, title, brief, price_kobo, places,
@@ -48,14 +48,14 @@ insert into public.applications (id, campaign_id, creator_id, status)
 select ('d3000000-0000-0000-0000-0000000a00' || lpad(n::text, 2, '0'))::uuid,
        case when n = 10 then 'd3000000-0000-0000-0000-000000000002'::uuid else 'd3000000-0000-0000-0000-000000000001'::uuid end,
        ('00000000-0000-0000-0000-0000000d31' || lpad(n::text, 2, '0'))::uuid, 'approved'
-  from generate_series(1, 12) n;
+  from generate_series(1, 13) n;
 insert into public.engagements (id, application_id, campaign_id, business_id, creator_id, agreed_price_kobo, pay_by)
 select ('d3000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0'))::uuid,
        ('d3000000-0000-0000-0000-0000000a00' || lpad(n::text, 2, '0'))::uuid,
        case when n = 10 then 'd3000000-0000-0000-0000-000000000002'::uuid else 'd3000000-0000-0000-0000-000000000001'::uuid end,
        '00000000-0000-0000-0000-0000000d3001',
        ('00000000-0000-0000-0000-0000000d31' || lpad(n::text, 2, '0'))::uuid, 5000000, now() + interval '48 hours'
-  from generate_series(1, 12) n;
+  from generate_series(1, 13) n;
 
 -- Fund every hire by card, then every creator but creator 8 starts work.
 do $$
@@ -63,7 +63,7 @@ declare
   n integer;
   started jsonb;
 begin
-  for n in 1..12 loop
+  for n in 1..13 loop
     perform set_config('request.jwt.claims', '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3001"}', true);
     started := public.start_payment(('d3000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0'))::uuid, true);
     perform public.record_card_payment(started ->> 'reference', (started ->> 'card_amount_kobo')::bigint,
@@ -81,7 +81,7 @@ $$;
 select is((select array_agg(status::text order by id) from public.engagements
             where id::text like 'd3000000-0000-0000-0000-0000000e00%'),
   array['in_progress','in_progress','in_progress','in_progress','in_progress','in_progress','in_progress','funded',
-        'in_progress','in_progress','in_progress','in_progress'],
+        'in_progress','in_progress','in_progress','in_progress','in_progress'],
   'hire 8 is funded, the rest are in progress');
 
 -- How many draft notices of one kind a person has for one hire.
@@ -287,7 +287,7 @@ set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3001"}'
 select is(public.approve_post_draft((select id from ids where hire = 2 and round = 4)), 'approved', 'but it can be approved');
 set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3102"}';
 select throws_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0002', array['https://drive.google.com/f/e'], null) $$,
-  'P0001', 'no_drafts_left', 'a fifth draft is refused');
+  'P0001', 'draft_already_approved', 'after the approval no further draft is accepted');
 reset role;
 select is((select count(*)::integer from public.post_drafts where engagement_id = 'd3000000-0000-0000-0000-0000000e0002'), 4,
   'hire 2 has four drafts');
@@ -379,24 +379,59 @@ reset role;
 select is((select count(*)::integer from public.post_drafts where engagement_id = 'd3000000-0000-0000-0000-0000000e0006'), 1,
   'hire 6 still has its one draft');
 
--- Hire 11: a lapsed draft does not block the next one ---------------------------------------------------------------------
+-- Hire 11: a lapsed draft counts as approved, so no new draft ----------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3111"}';
-select lives_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0011', array['https://drive.google.com/f/a'], null) $$,
+select lives_ok($$ insert into ids select 11, 1, public.submit_post_draft('d3000000-0000-0000-0000-0000000e0011', array['https://drive.google.com/f/a'], null) $$,
   'creator 11 sends a draft');
+select throws_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0011', array['https://drive.google.com/f/b'], null) $$,
+  'P0001', 'draft_pending', 'while it waits and is inside its three days, draft_pending still answers first');
 reset role;
 update public.post_drafts set review_by = now() - interval '1 minute' where engagement_id = 'd3000000-0000-0000-0000-0000000e0011';
 set local role authenticated;
-select lives_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0011', array['https://drive.google.com/f/b'], null) $$,
-  'a second draft is accepted once the first has lapsed');
+select throws_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0011', array['https://drive.google.com/f/b'], null) $$,
+  'P0001', 'draft_already_approved', 'once it has lapsed the lapse approves it and a new draft is refused');
 reset role;
 select is((select array_agg(round::text || ':' || status order by round) from public.post_drafts
             where engagement_id = 'd3000000-0000-0000-0000-0000000e0011'),
-  array['1:auto_approved', '2:pending_review'], 'the first was auto-approved on the way and the second waits');
+  array['1:pending_review'], 'the error undid the lapse (the job or an answer writes it), and no second draft was stored');
 select is(pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3001', 11)
-        + pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3111', 11), 2,
-  'with one notice each');
-select is(pg_temp.cnt('draft_submitted', '00000000-0000-0000-0000-0000000d3001', 11), 2, 'and Ada heard about both drafts');
+        + pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3111', 11), 0, 'so no notice went out yet');
+-- Once the lapse is written (here by Ada answering), a new draft is still refused.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3001"}';
+select is(public.approve_post_draft((select id from ids where hire = 11 and round = 1)), 'auto_approved',
+  'Ada''s answer writes the lapse and is told auto_approved');
+set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3111"}';
+select throws_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0011', array['https://drive.google.com/f/b'], null) $$,
+  'P0001', 'draft_already_approved', 'with the auto-approval stored, a new draft is still refused');
+reset role;
+select is(pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3001', 11)
+        + pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3111', 11), 2, 'one notice each, from the one write');
+
+-- Hire 9: a draft on any host is accepted by the database, by design ---------------------------------------------------------
+-- The file and video host allow-list is checked only in the app (parseDraftForm),
+-- as for delivered work. The database checks the shape: https, no spaces, 1 to 5
+-- different links. This draft stays pending for the read tests below.
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3109"}';
+select lives_ok($$ insert into ids select 9, 1, public.submit_post_draft('d3000000-0000-0000-0000-0000000e0009',
+                     array['https://www.tiktok.com/@a/video/1'], null) $$,
+  'an https link on a host that is not on the allow-list is accepted at the database layer (the app refuses it first)');
+reset role;
+
+-- Hire 13: the limit of four drafts is a backstop ---------------------------------------------------------------------------------
+-- Every route to a fourth draft ends in approval, so four sent-back drafts cannot happen
+-- through the functions; the owner writes them here to prove the limit still holds.
+insert into public.post_drafts (engagement_id, round, links, review_by, status, decided_at, decided_by, change_reasons)
+select 'd3000000-0000-0000-0000-0000000e0013', r, array['https://drive.google.com/f/' || r], now(), 'changes_requested', now(),
+       '00000000-0000-0000-0000-0000000d3001', array['Too dark']
+  from generate_series(1, 4) r;
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3113"}';
+select throws_ok($$ select public.submit_post_draft('d3000000-0000-0000-0000-0000000e0013', array['https://drive.google.com/f/9'], null) $$,
+  'P0001', 'no_drafts_left', 'a fifth draft is refused by the limit when none is approved');
+reset role;
 
 -- Hire 12: lapsed and unanswered, only read ---------------------------------------------------------------------------------
 set local role authenticated;
@@ -487,15 +522,13 @@ select is((select count(*)::integer from public.post_drafts where status = 'pend
             and engagement_id in ('d3000000-0000-0000-0000-0000000e0005', 'd3000000-0000-0000-0000-0000000e0007')), 2,
   'both stay pending');
 -- A draft not yet due is left alone.
-insert into ids select 11, 2, id from public.post_drafts where engagement_id = 'd3000000-0000-0000-0000-0000000e0011' and round = 2;
-select is(public.auto_approve_post_draft_if_overdue((select id from ids where hire = 11 and round = 2)), false,
+select is(public.auto_approve_post_draft_if_overdue((select id from ids where hire = 9 and round = 1)), false,
   'a draft still inside its three days is left alone');
 
 -- Reading ---------------------------------------------------------------------------------------------------------------------------
 create temporary table reads (who text, hire integer, j jsonb) on commit drop;
 grant all on reads to authenticated;
 
--- Hire 9 is hire 12-style but unanswered: reuse hire 11's pending second draft and hire 2's four rounds.
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3101"}'; -- creator 1
 select lives_ok($$ insert into reads select 'creator1', 1, public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0001') $$,
@@ -505,7 +538,7 @@ select lives_ok($$ insert into reads select 'ada', 1, public.hire_post_drafts('d
   'the business reads them');
 insert into reads select 'ada', 2, public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0002');
 insert into reads select 'ada', 10, public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0010');
-insert into reads select 'ada', 11, public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0011');
+insert into reads select 'ada', 9, public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0009');
 set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3003"}'; -- Efe, an admin
 select lives_ok($$ insert into reads select 'admin', 1, public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0001') $$,
   'an admin reads them');
@@ -538,20 +571,20 @@ select is((select j -> 'drafts' -> 3 -> 'change_reasons' from reads where who = 
   'and an approved one shows none');
 select is((select j from reads where who = 'ada' and hire = 10), '{"required": false, "rounds_used": 0, "rounds_left": 4, "drafts": []}'::jsonb,
   'a campaign without the switch reads not required, with no drafts');
-select is((select j -> 'drafts' -> 1 ->> 'effective_status' from reads where who = 'ada' and hire = 11), 'pending_review',
+select is((select j -> 'drafts' -> 0 ->> 'effective_status' from reads where who = 'ada' and hire = 9), 'pending_review',
   'a draft inside its three days reads pending_review');
 
 -- A lapsed draft reads auto_approved without the read writing anything.
 update public.post_drafts set review_by = now() - interval '1 minute'
- where engagement_id = 'd3000000-0000-0000-0000-0000000e0011' and round = 2;
+ where engagement_id = 'd3000000-0000-0000-0000-0000000e0009' and round = 1;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "d3d3d3d3-0000-0000-0000-0000000d3001"}';
-select is((select public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0011') -> 'drafts' -> 1 ->> 'effective_status'),
+select is((select public.hire_post_drafts('d3000000-0000-0000-0000-0000000e0009') -> 'drafts' -> 0 ->> 'effective_status'),
   'auto_approved', 'a pending draft past its date reads auto_approved');
 reset role;
-select is((select status from public.post_drafts where engagement_id = 'd3000000-0000-0000-0000-0000000e0011' and round = 2),
+select is((select status from public.post_drafts where engagement_id = 'd3000000-0000-0000-0000-0000000e0009' and round = 1),
   'pending_review', 'but the read left the stored status alone');
-select is(pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3001', 11), 1,
+select is(pg_temp.cnt('draft_auto_approved', '00000000-0000-0000-0000-0000000d3001', 9), 0,
   'and sent no notice');
 
 select * from finish();

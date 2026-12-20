@@ -32,9 +32,15 @@
 --     campaign_title, name (the other person); review_by on draft_submitted
 --     and draft_auto_approved; reasons (a list of texts) on
 --     draft_changes_requested.
+--   * submit_post_draft() refuses, in this order: no_such_engagement,
+--     drafts_not_required, engagement_locked, draft_pending,
+--     draft_already_approved (an approved or auto-approved draft exists: one is
+--     enough, so no more drafts), no_drafts_left, draft_invalid,
+--     contact_details.
 --   * The link host allow-list (file and video hosts) is the app's, in
---     parseDraftForm(), as it is for delivered work; the database checks the
---     shape: 1 to 5 different https links of at most 500 characters.
+--     parseDraftForm(), as it is for delivered work, by design; the database
+--     checks the shape only: 1 to 5 different https links of at most 500
+--     characters (a link on any host is accepted here).
 
 -- Internal: the silence rule ------------------------------------------------------------------------------
 
@@ -149,6 +155,16 @@ begin
               where p.engagement_id = e.id and p.status = 'pending_review') then
     raise exception 'draft_pending' using errcode = 'P0001';
   end if;
+  -- One approved draft is enough: the final work is gated on it, and a later
+  -- draft would only ask the business to answer something that no longer matters.
+  -- (This includes a draft that has just been auto-approved above.)
+  if exists (select 1 from public.post_drafts p
+              where p.engagement_id = e.id and p.status in ('approved', 'auto_approved')) then
+    raise exception 'draft_already_approved' using errcode = 'P0001';
+  end if;
+  -- Unreachable in practice while the fourth draft can only be approved (every
+  -- fourth draft ends approved, so the check above answers first); kept so the
+  -- limit holds even if that rule changes.
   select count(*) into used from public.post_drafts p where p.engagement_id = e.id;
   if used >= 4 then
     raise exception 'no_drafts_left' using errcode = 'P0001';
