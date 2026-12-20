@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(29);
 
 -- Setup, as the database owner ---------------------------------------------------
 -- Ada (business) and Bayo (creator) did a hire together; Cora (business) and
@@ -111,6 +111,14 @@ select throws_ok($$
           'Show our new range in a fun video this month.', '{"a":1}', 500000,
           public.lagos_today() + 12, now() + interval '5 days')
 $$, '23514', null, 'an influencer offer carries no rights terms');
+select throws_ok($$
+  insert into public.rehire_offers
+    (business_id, creator_id, campaign_type, title, brief, price_kobo, deliver_by, expires_at)
+  values ('00000000-0000-0000-0000-0000000a7001', '00000000-0000-0000-0000-0000000b7002',
+          'influencer', 'No earlier hire',
+          'Show our new range in a fun video this month.', 500000,
+          public.lagos_today() + 12, now() + interval '5 days')
+$$, '23502', null, 'an offer must name the hire it comes from');
 select throws_ok($$
   update public.rehire_offers set status = 'accepted' where id = '71000000-0000-0000-0000-00000000f001'
 $$, '23514', null, 'an accepted offer must name its hire');

@@ -4676,6 +4676,10 @@ export type Database = {
         Args: { reason?: string; request: string }
         Returns: undefined
       }
+      decline_rehire_offer: {
+        Args: { offer: string; reason?: string }
+        Returns: undefined
+      }
       delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
@@ -4943,7 +4947,9 @@ export type Database = {
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
       lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
+      lapse_due_rehire_offers: { Args: { who?: string }; Returns: number }
       lapse_rate_requests: { Args: never; Returns: number }
+      lapse_rehire_offers: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
       lift_suspension: {
@@ -5163,6 +5169,7 @@ export type Database = {
         }[]
       }
       my_rate_requests: { Args: never; Returns: Json }
+      my_rehire_offers: { Args: never; Returns: Json }
       new_link_code: { Args: never; Returns: string }
       new_verification_code: { Args: never; Returns: string }
       non_delivery_dispute_at: {
@@ -5445,6 +5452,44 @@ export type Database = {
         }
         Returns: string
       }
+      rehire_eligible_hire: {
+        Args: { engagement: string; me: string }
+        Returns: {
+          agreed_price_kobo: number
+          application_id: string
+          approved_at: string
+          business_fee_kobo: number | null
+          business_id: string
+          campaign_id: string
+          cancel_fee_notice_seen_at: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          click_hold_notified_at: string | null
+          clicks_stopped_at: string | null
+          cpc_kobo: number | null
+          creator_fee_bps: number | null
+          creator_id: string
+          creator_min_fee_kobo: number | null
+          fee_config_id: string | null
+          funded_at: string | null
+          id: string
+          pay_by: string
+          refunded_kobo: number | null
+          released_kobo: number | null
+          settle_outcome: string | null
+          settled_at: string | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["engagement_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "engagements"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      rehire_prefill: { Args: { engagement: string }; Returns: Json }
       reject_payout: {
         Args: { payout: string; reason: string }
         Returns: undefined
@@ -5692,6 +5737,19 @@ export type Database = {
         Args: { brief: string; line: string; qty: number }
         Returns: string
       }
+      send_rehire_offer: {
+        Args: {
+          offer_brief: string
+          offer_deliver_by: string
+          offer_deliverables: Json
+          offer_note: string
+          offer_price_kobo: number
+          offer_terms: Json
+          offer_title: string
+          source_engagement: string
+        }
+        Returns: string
+      }
       send_review_reminders: { Args: never; Returns: number }
       set_application_rate: {
         Args: { application: string; rate_kobo: number }
@@ -5922,6 +5980,7 @@ export type Database = {
         Returns: undefined
       }
       withdraw_rate_request: { Args: { request: string }; Returns: undefined }
+      withdraw_rehire_offer: { Args: { offer: string }; Returns: undefined }
       write_audience_check: {
         Args: {
           actor: string
