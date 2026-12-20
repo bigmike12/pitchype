@@ -1353,6 +1353,9 @@ Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`)
 - [ ] The header comment of `20261221100200` about the database "aborts one of the two" is out of date; `20261221100300`'s header supersedes it (an applied migration isn't edited).
 - [ ] **A joined-terms false positive in the contact-detail check:** several short terms of a content offer are joined with spaces before the check, so words that happen to read as a number or address across two fields can be refused. Rare; the message asks the business to reword.
 - [ ] The rate card has the same instance of the accept-against-send-at-expiry lock order that `20261221100300` fixed for rehire offers (`lapse_rate_requests()` and `send_rate_request()`); race scenario 39 doesn't reach it. Apply the same `skip locked` change in a new migration if it ever shows.
+- [ ] **UGC `usage_platforms` and `languages` are bounded by count only** at send: no length or value limit in the database. A business calling the RPC directly can freeze long strings into an offer the creator reads (contact details are still refused). Consider a length check in a later migration.
+- [ ] **`my_rehire_offers()` has no limit** and returns the creator's handle and photo even after an admin hides the creator.
+- [ ] **Test gaps:** no positive `auto_released` source-hire case, no paused-business case and no identity-gate-on case.
 - [ ] Not seen in a browser: the business's offer form at 390px with a long content brief, the creator's accept with identity checks switched on, the skeleton fallbacks, and card payment of a rehire hire through Paystack (the hire was funded through the real money functions only).
 
 ## Done

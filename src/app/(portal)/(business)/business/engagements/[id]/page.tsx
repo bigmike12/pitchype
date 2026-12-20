@@ -193,8 +193,10 @@ async function Engagement({ params }: { params: Params }) {
       ? ratingState
       : null;
   const offerRating = ratings !== null && ratings.rateable && !ratings.mine;
-  // The database says whether the hire can be offered again (settled in full,
-  // fixed price, both people in good standing); a refusal is no button.
+  // The database says whether the hire can be offered again (the business's
+  // own hire, settled with the whole price released, fixed price). It doesn't
+  // check standing here: `send_rehire_offer` refuses `offer_not_allowed` later.
+  // A refusal is no button.
   const canRehire = await canRehireRead;
 
   const timeline = [

@@ -33,9 +33,11 @@ export default function RehirePage({ params }: { params: Params }) {
   );
 }
 
-// The database decides whether a hire can be offered again (settled, the whole
-// price released, a fixed-price job, both people in good standing); this page
-// only asks and shows what it says.
+// The database decides whether a hire can be offered again (`rehire_prefill`
+// checks only that it is the business's own hire, the whole price was released
+// and it was a fixed-price job; standing is checked later, when
+// `send_rehire_offer` can refuse `offer_not_allowed`); this page only asks and
+// shows what it says.
 async function Rehire({ params }: { params: Params }) {
   await requireRole("business");
   const { id } = await params;
