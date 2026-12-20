@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 import { hubRewrites, siteRedirects } from "./src/lib/hub-routing";
+import { securityHeaderRules } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -13,6 +14,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return siteRedirects(process.env.HUB_HOST ?? "");
+  },
+  async headers() {
+    return securityHeaderRules();
   },
   experimental: {
     serverActions: {

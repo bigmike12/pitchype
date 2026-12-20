@@ -1,6 +1,6 @@
 // UGC campaigns: the rules in one pure module. No framework or provider
 // imports, so it can be unit-tested. The limits mirror
-// supabase/migrations/20261220100000_ugc_campaign_terms.sql, and the keys of
+// supabase/migrations/20261220100050_ugc_campaign_terms.sql, and the keys of
 // UgcCampaignInput are the jsonb keys save_ugc_campaign_draft() reads
 // (20261220100100), so the parsed value goes to the database as it is. Where the
 // database only counts a list (usage_platforms, languages), the allowed values

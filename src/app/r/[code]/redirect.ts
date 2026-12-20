@@ -8,6 +8,7 @@ import {
   classifyClient,
   clickSource,
   destinationWithTags,
+  hashNetwork,
   hashUserAgent,
   hashVisitor,
   LINK_CODE,
@@ -25,6 +26,8 @@ export type LinkTarget = {
 export type RecordInput = {
   code: string;
   visitorHash: string;
+  /** The visitor's network, without the user agent (see hashNetwork). */
+  networkHash: string;
   uaHash: string | null;
   referrerHost: string | null;
   source: ClickSource;
@@ -59,6 +62,7 @@ export async function handleLinkHit(
       target = await deps.record({
         code: req.code,
         visitorHash: hashVisitor(deps.secret, req.ip, userAgent ?? ""),
+        networkHash: hashNetwork(deps.secret, req.ip),
         uaHash: userAgent ? hashUserAgent(deps.secret, userAgent) : null,
         referrerHost: referrerHost(referrer),
         source: clickSource(referrer, userAgent),

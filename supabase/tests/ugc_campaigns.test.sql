@@ -1,4 +1,4 @@
--- Proves the UGC campaign type and terms (migration 20261220100000):
+-- Proves the UGC campaign type and terms (migration 20261220100050):
 -- the type is one of two, UGC is fixed price, terms are checked, and both the
 -- type and the terms are locked once a campaign leaves draft.
 -- Run with: supabase test db

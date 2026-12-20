@@ -1280,10 +1280,10 @@ works in CLAUDE.md §5 "Ratings".
 
 ## 24. UGC campaigns (2026-12-19)
 
-Built on branch `ugc-campaigns` (migrations `20261220100000`–`20261220100700`); nothing here has shipped.
+Built on branch `ugc-campaigns` (migrations `20261220100050`–`20261220100700`); nothing here has shipped.
 
 ### Before it ships to the live project (owner)
-- [ ] Push the nine migrations `20261220100000`–`20261220100800` to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups** (no Pro plan), so take the dry run's output and the migration list as the record. The only existing function signature replaced is `list_open_campaigns()` (drop and recreate in `20261220100200`); `transition_campaign()`, `open_campaign_count()` and `campaign_card()` are re-created with every influencer branch unchanged. Check after the push that an influencer campaign still lists, applies and submits.
+- [ ] Push the nine migrations `20261220100050`–`20261220100800` to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups** (no Pro plan), so take the dry run's output and the migration list as the record. The only existing function signature replaced is `list_open_campaigns()` (drop and recreate in `20261220100200`); `transition_campaign()`, `open_campaign_count()` and `campaign_card()` are re-created with every influencer branch unchanged. Check after the push that an influencer campaign still lists, applies and submits.
 - [ ] Legal review of the licence wording and the items in the design's §11 (nothing in code decides these): copyright formalities for a licence versus an assignment and whether an in-app tick is a sufficient written record; personality, voice and image use in ads (and by other creators, for amplify) and Nigeria Data Protection Act implications for likeness and people shown in the content; advertising disclosure for sponsored content; whether paid-ad use (whitelisting, partnership ads) needs terms beyond the tick; licence start for splits and refunds (today: none unless an admin's written reason says use may continue); minors. Until then the copy says what was ticked and when each side accepted, and nothing about legal effect. Add a link to the lawyer-reviewed text on the agreement card when one exists.
 - [ ] Owner: set `WEB_RISK_API_KEY` and `ABUSECH_AUTH_KEY` (§23). Without them every delivered UGC link shows "Not scanned" to the business, and sample links are never scanned either.
 - [ ] Once UGC ships to production: mention it on the audience pages and the home page (deliberately not done on the branch).
@@ -1319,6 +1319,22 @@ Built on branch `ugc-campaigns` (migrations `20261220100000`–`20261220100700`)
 - [ ] **Project 3a, work with them again:** on a settled hire, a draft copied from the old campaign with invited creators who apply in one click, and optional invite-only visibility (touches listing and access checks, so security tests).
 - [ ] **Project 3b, amplify:** several creators post an existing winning piece, allowed only when the source hire's frozen agreement has `rights_repost_by_others`, an unexpired licence and the right territory. Needs the legal review above and a test of platform duplicate-content behaviour with a few creators first.
 - [ ] Revisit with real data: the "No end date" rights option (do creators avoid those jobs?), "no licence on a split by default", and whether the 12-month default is right.
+
+## 25. Security audit follow-ups (2026-12-19)
+
+From the application security audit. Click fraud and framing are fixed on branch `security-click-fraud-and-headers`; the rest is open.
+
+- [ ] Before the click-network limit goes live, apply `20261220100000` before the app deploys (the app sends `network_hash`; the database ignores a missing one, but a database without the new argument would reject it). Existing clicks have no network hash and are never counted against one.
+- [ ] Watch `network_limit` in the click dashboards after launch: if real creators lose clicks (many phones behind one address), raise `per_network_limit` in `record_click()` (a new migration).
+- [ ] Click fraud from many addresses (proxies, a botnet) isn't stopped by a per-network limit. Ideas, none built: a per-link billable-click velocity flag for admins, and "many different user agents from one network" on the dispute page.
+- [ ] Content-Security-Policy `script-src`: Google Tag Manager and Dojah's widget load scripts, so add nonces and run it report-only first. Then `form-action`, only after checking the Paystack hand-off (browsers also apply it to redirects after a form).
+- [ ] Permissions-Policy: leave the camera and location alone until Dojah's widget is settled (it runs on our own page).
+- [ ] Hosted Supabase Auth: captcha on sign-up, sign-in and reset (Turnstile or hCaptcha), minimum password 10+ with `password_requirements`, exact production redirect URLs. `supabase/config.toml` carries local values; don't `config push` it as it is.
+- [ ] Anonymous RPCs `report_creator()` and `handle_availability()` skip the app's rate limits when called through the Data API directly: move them behind service-role wrappers called from the rate-limited actions.
+- [ ] Hub view and link-click counts are forgeable by changing the User-Agent (`hubVisitorHash`): rate-limit `/api/hub/view` per address.
+- [ ] Delete `cray-signing-key.pem` and `.pub.pem` from the repo folder (ignored and never committed; a leftover from the dropped Cray integration).
+- [ ] Drop the unused `waitlist` INSERT policy (`with check (true)`).
+- [ ] Run `npm audit` (sends package names to the registry; get the owner's OK).
 
 ## Done
 

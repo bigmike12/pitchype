@@ -5,6 +5,7 @@ import {
   classifyClient,
   clickSource,
   destinationWithTags,
+  hashNetwork,
   hashUserAgent,
   hashVisitor,
   LINK_CODE,
@@ -130,6 +131,30 @@ test("visitors are hashed with a secret", () => {
   assert.notEqual(hashVisitor("s", "1.2.3.5", "ua"), a);
   assert.match(hashUserAgent("s", "ua"), /^[0-9a-f]{64}$/);
   assert.ok(!a.includes("1.2.3.4"));
+});
+
+// The visitor hash includes the User-Agent, so changing it makes a "new
+// visitor". The network hash is what a person can't change by editing a header:
+// the same address gives the same hash whatever the browser says.
+test("the network hash ignores the user agent and hides the address", () => {
+  const a = hashNetwork("s", "203.0.113.7");
+  assert.match(a, /^[0-9a-f]{64}$/);
+  assert.equal(hashNetwork("s", "203.0.113.7"), a);
+  assert.notEqual(hashNetwork("s2", "203.0.113.7"), a);
+  assert.notEqual(hashNetwork("s", "203.0.113.8"), a);
+  assert.notEqual(hashNetwork("s", "203.0.113.7"), hashVisitor("s", "203.0.113.7", ""));
+  assert.ok(!a.includes("203.0.113.7"));
+});
+
+test("one IPv6 /64 is one network, and a mapped IPv4 address is that IPv4", () => {
+  const home = hashNetwork("s", "2001:db8:1:2:aaaa:bbbb:cccc:dddd");
+  // A person's whole /64 is theirs to rotate through, so it counts as one.
+  assert.equal(hashNetwork("s", "2001:db8:1:2:1111:2222:3333:4444"), home);
+  assert.equal(hashNetwork("s", "2001:0DB8:1:2::1"), home);
+  assert.notEqual(hashNetwork("s", "2001:db8:1:3:aaaa:bbbb:cccc:dddd"), home);
+  assert.equal(hashNetwork("s", "::ffff:203.0.113.7"), hashNetwork("s", "203.0.113.7"));
+  // Anything unparseable still hashes, so a bad header can't skip the check.
+  assert.match(hashNetwork("s", "unknown"), /^[0-9a-f]{64}$/);
 });
 
 test("link codes are seven letters or digits", () => {

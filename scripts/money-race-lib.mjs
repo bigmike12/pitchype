@@ -462,6 +462,17 @@ export function clickCall(hire, visitor) {
   return `public.record_click(${lit(hire.code)}, ${lit(visitor)}, null, null, 'unknown', 'human') ->> 'reason'`;
 }
 
+// A click that also carries its network, as the redirect sends it: visitors
+// that differ only in user agent share one network hash. The pause comes
+// first, so every call stays in flight until the others have started. A click
+// takes a few milliseconds, which is shorter than the spread of the starts, so
+// without it the overlap check would fail for reasons that have nothing to do
+// with the limit. The click still runs and takes the link's row lock as it does
+// in the redirect.
+export function networkClickCall(hire, visitor, network) {
+  return `case when pg_sleep(0.2)::text = '' then (public.record_click(${lit(hire.code)}, ${lit(visitor)}, null, null, 'unknown', 'human', ${lit(network)}) ->> 'reason') end`;
+}
+
 export function eventKey(label) {
   return `race-${RUN}-${label}-${randomUUID().slice(0, 8)}`;
 }
