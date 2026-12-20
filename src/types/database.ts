@@ -717,6 +717,7 @@ export type Database = {
           created_at: string
           deliver_by: string
           destination_url: string | null
+          drafts_required: boolean
           ends_on: string | null
           final_requirements: string[]
           guidelines: string | null
@@ -756,6 +757,7 @@ export type Database = {
           created_at?: string
           deliver_by: string
           destination_url?: string | null
+          drafts_required?: boolean
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -795,6 +797,7 @@ export type Database = {
           created_at?: string
           deliver_by?: string
           destination_url?: string | null
+          drafts_required?: boolean
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -3011,6 +3014,66 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_drafts: {
+        Row: {
+          caption: string | null
+          change_reasons: string[] | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          engagement_id: string
+          id: string
+          links: string[]
+          reminded_at: string | null
+          review_by: string
+          round: number
+          status: string
+        }
+        Insert: {
+          caption?: string | null
+          change_reasons?: string[] | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          engagement_id: string
+          id?: string
+          links: string[]
+          reminded_at?: string | null
+          review_by: string
+          round: number
+          status?: string
+        }
+        Update: {
+          caption?: string | null
+          change_reasons?: string[] | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          engagement_id?: string
+          id?: string
+          links?: string[]
+          reminded_at?: string | null
+          review_by?: string
+          round?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_drafts_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_drafts_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
             referencedColumns: ["id"]
           },
         ]
@@ -5768,6 +5831,10 @@ export type Database = {
       }
       set_campaign_attachments: {
         Args: { campaign: string; files: string[]; links: Json }
+        Returns: undefined
+      }
+      set_campaign_drafts_required: {
+        Args: { campaign: string; required: boolean }
         Returns: undefined
       }
       set_creator_hidden: {
