@@ -11,6 +11,7 @@
 
 import { creatorReceivesKobo, formatDay } from "./campaign.ts";
 import { formatDateTime } from "./creator-profile.ts";
+import { DRAFT_SILENCE_NOTICE } from "./drafts.ts";
 import { feeExample } from "./fees.ts";
 import { formatNaira } from "./money.ts";
 import {
@@ -974,6 +975,94 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         ],
         button: "See your requests",
       };
+
+    // Post drafts -----------------------------------------------------------
+    case "draft_submitted": {
+      const by = text(d.review_by);
+      return {
+        subject: `${name} sent a draft for ${quoted}`,
+        blocks: [
+          p(
+            `${name} has sent you a draft for ${quoted} and is waiting for your answer before posting.`,
+          ),
+          p(
+            by
+              ? `Please answer by ${formatDateTime(by)} (Lagos time). Approve it, or send it back with what you’d like changed.`
+              : "Approve it, or send it back with what you’d like changed.",
+          ),
+          p(DRAFT_SILENCE_NOTICE),
+        ],
+        button: "Review the draft",
+      };
+    }
+    case "draft_reminder": {
+      const by = text(d.review_by);
+      return {
+        subject: `1 day left to answer the draft for ${quoted}`,
+        blocks: [
+          p(
+            `${text(d.name) ?? "A creator"}’s draft for ${quoted} is still waiting for you${by ? `, and the time to answer ends ${formatDateTime(by)} (Lagos time)` : ""}.`,
+          ),
+          p(DRAFT_SILENCE_NOTICE),
+        ],
+        button: "Review the draft",
+      };
+    }
+    case "draft_approved":
+      return {
+        subject: `Your draft for ${theirs} was approved`,
+        blocks: [
+          p(`Good news: your draft for ${theirs} was approved.`),
+          p(
+            "You can post it now. Once it’s up, send your work for review as usual.",
+          ),
+        ],
+        button: "See the job",
+      };
+    case "draft_changes_requested": {
+      const reasons = Array.isArray(d.reasons)
+        ? d.reasons.filter(
+            (r): r is string => typeof r === "string" && r.trim() !== "",
+          )
+        : [];
+      return {
+        subject: `Changes asked for on your draft for ${theirs}`,
+        blocks: [
+          p(
+            `${text(d.name) ?? "The business"} has looked at your draft for ${theirs} and would like some changes before you post.`,
+          ),
+          ...(reasons.length > 0 ? [list("What they said", reasons)] : []),
+          p(
+            "Please don’t post yet. Send a new draft when you’ve made the changes.",
+          ),
+        ],
+        button: "Send a new draft",
+      };
+    }
+    case "draft_auto_approved":
+      return business
+        ? {
+            subject: `The draft for ${quoted} was approved automatically`,
+            blocks: [
+              p(
+                `You didn’t answer ${them}’s draft for ${quoted} in time, so it was approved automatically.`,
+              ),
+              p(`${cap(them)} can post now.`),
+            ],
+            button: "See the hire",
+          }
+        : {
+            subject: `Your draft for ${theirs} was approved automatically`,
+            blocks: [
+              p(
+                `The business didn’t answer your draft for ${theirs} in time, so it was approved automatically.`,
+              ),
+              p(
+                "You can post it now. Once it’s up, send your work for review as usual.",
+              ),
+            ],
+            button: "See the job",
+          };
 
     // Chat ------------------------------------------------------------------
     case "new_message": {

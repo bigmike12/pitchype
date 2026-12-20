@@ -107,6 +107,11 @@ test("money and deadline kinds always send", () => {
     "audience_recheck_done",
     "rating_hidden",
     "social_needs_reconnect",
+    "draft_submitted",
+    "draft_reminder",
+    "draft_approved",
+    "draft_changes_requested",
+    "draft_auto_approved",
   ];
   for (const kind of always) {
     assert.equal(wantsEmail(kind, ALL_OFF), true, kind);

@@ -107,6 +107,12 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   rehire_offer_accepted: "always",
   rehire_offer_declined: "always",
   rehire_offer_lapsed: "always",
+  // The business has 3 days to answer a draft, and the creator waits on the answer.
+  draft_submitted: "always",
+  draft_reminder: "always",
+  draft_approved: "always",
+  draft_changes_requested: "always",
+  draft_auto_approved: "always",
   // An admin removed something about you or that you wrote, like a hidden sample.
   rating_hidden: "always",
 };

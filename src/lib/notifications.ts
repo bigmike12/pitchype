@@ -514,6 +514,67 @@ export function describeNotification(
         body: "It lapsed after 5 days. You can send another.",
         href: "/business/requests",
       };
+    // Post drafts (migration 20261222100000). Facts: engagement_id,
+    // campaign_id, campaign_title and `name` (the other person), plus
+    // `review_by` (the answer-by time) on submitted, reminder and
+    // auto_approved, and `reasons` (a list of texts) on changes_requested.
+    // The business gets submitted and reminder, the creator approved and
+    // changes_requested, both get auto_approved.
+    case "draft_submitted": {
+      const by = text(d.review_by);
+      return {
+        title: `${name} sent a draft for ${quoted}`,
+        body: by
+          ? `Answer by ${formatDateTime(by)}. If you don’t, it’s approved automatically.`
+          : "Answer within 3 days. If you don’t, it’s approved automatically.",
+        href: businessHire,
+      };
+    }
+    case "draft_reminder": {
+      const by = text(d.review_by);
+      return {
+        title: `About a day left to answer the draft for ${quoted}`,
+        body: by
+          ? `Answer by ${formatDateTime(by)}. If you don’t, it’s approved automatically and ${text(d.name) ?? "the creator"} can post.`
+          : `If you don’t answer, it’s approved automatically and ${text(d.name) ?? "the creator"} can post.`,
+        href: businessHire,
+      };
+    }
+    case "draft_approved":
+      return {
+        title: `Your draft for ${theirs} was approved`,
+        body: "You can post it now, then send your work for review.",
+        href: creatorJob,
+      };
+    case "draft_changes_requested": {
+      const reasons = Array.isArray(d.reasons)
+        ? d.reasons.filter(
+            (r): r is string => typeof r === "string" && r.trim() !== "",
+          )
+        : [];
+      return {
+        title: `${text(d.name) ?? "The business"} asked for changes to your draft for ${theirs}`,
+        body:
+          reasons.length > 0
+            ? reasons.join(" · ")
+            : "You can send a new draft.",
+        href: creatorJob,
+      };
+    }
+    case "draft_auto_approved": {
+      const them = text(d.name) ?? "the creator";
+      return role === "business"
+        ? {
+            title: `The draft for ${quoted} was approved automatically`,
+            body: `You didn’t answer in time, so ${them} can post now.`,
+            href: businessHire,
+          }
+        : {
+            title: `Your draft for ${theirs} was approved automatically`,
+            body: "The business didn’t answer in time, so you can post it now.",
+            href: creatorJob,
+          };
+    }
     case "identity_needs_review":
       return {
         title: "We’re taking a closer look",

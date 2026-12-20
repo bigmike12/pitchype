@@ -6161,6 +6161,11 @@ export type Database = {
         | "rehire_offer_accepted"
         | "rehire_offer_declined"
         | "rehire_offer_lapsed"
+        | "draft_submitted"
+        | "draft_reminder"
+        | "draft_approved"
+        | "draft_changes_requested"
+        | "draft_auto_approved"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -6460,6 +6465,11 @@ export const Constants = {
         "rehire_offer_accepted",
         "rehire_offer_declined",
         "rehire_offer_lapsed",
+        "draft_submitted",
+        "draft_reminder",
+        "draft_approved",
+        "draft_changes_requested",
+        "draft_auto_approved",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [

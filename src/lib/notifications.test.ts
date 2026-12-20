@@ -160,6 +160,11 @@ test("missing facts never show 'undefined'", () => {
     "rating_reply",
     "rating_hidden",
     "social_needs_reconnect",
+    "draft_submitted",
+    "draft_reminder",
+    "draft_approved",
+    "draft_changes_requested",
+    "draft_auto_approved",
   ]) {
     const d = describeNotification(row(kind));
     assert.ok(d, kind);
@@ -1304,4 +1309,92 @@ test("a lapsed hire from a direct request or offer says send a new request or of
     "business",
   );
   assert.match(forBusiness?.body ?? "", /new request or offer/);
+});
+
+const DRAFT = {
+  ...campaign,
+  engagement_id: "e1",
+  name: "Tolu Eats",
+  review_by: "2026-12-24T10:00:00Z",
+};
+
+test("a draft sent for approval tells the business who sent it and by when to answer", () => {
+  const view = describeNotification(row("draft_submitted", DRAFT), "business");
+  assert.equal(view?.title, "Tolu Eats sent a draft for “Zobo week”");
+  assert.match(view?.body ?? "", /Answer by /);
+  assert.match(view?.body ?? "", /approved automatically/);
+  assert.equal(view?.href, "/business/engagements/e1");
+});
+
+test("the reminder says about a day is left and leads to the hire", () => {
+  const view = describeNotification(row("draft_reminder", DRAFT), "business");
+  assert.match(view?.title ?? "", /About a day left/);
+  assert.match(view?.title ?? "", /“Zobo week”/);
+  assert.match(view?.body ?? "", /approved automatically/);
+  assert.equal(view?.href, "/business/engagements/e1");
+});
+
+test("an approved draft tells the creator they can post, and leads to the job", () => {
+  const view = describeNotification(row("draft_approved", DRAFT), "influencer");
+  assert.equal(view?.title, "Your draft for “Zobo week” was approved");
+  assert.match(view?.body ?? "", /post/i);
+  assert.equal(view?.href, "/jobs/e1");
+});
+
+test("a draft sent back carries the reasons", () => {
+  const view = describeNotification(
+    row("draft_changes_requested", {
+      ...DRAFT,
+      reasons: ["Cut the intro", "Add the hashtag"],
+    }),
+    "influencer",
+  );
+  assert.equal(
+    view?.title,
+    "Tolu Eats asked for changes to your draft for “Zobo week”",
+  );
+  assert.equal(view?.body, "Cut the intro · Add the hashtag");
+  assert.equal(view?.href, "/jobs/e1");
+  assert.equal(
+    describeNotification(row("draft_changes_requested", DRAFT), "influencer")
+      ?.body,
+    "You can send a new draft.",
+  );
+});
+
+test("an automatic approval reads differently for each side and links to their own page", () => {
+  const business = describeNotification(
+    row("draft_auto_approved", DRAFT),
+    "business",
+  );
+  const creator = describeNotification(
+    row("draft_auto_approved", DRAFT),
+    "influencer",
+  );
+  assert.match(business?.title ?? "", /approved automatically/);
+  assert.match(business?.body ?? "", /didn’t answer/);
+  assert.match(business?.body ?? "", /Tolu Eats can post/);
+  assert.equal(business?.href, "/business/engagements/e1");
+  assert.match(creator?.body ?? "", /business didn’t answer/);
+  assert.match(creator?.body ?? "", /you can post/);
+  assert.equal(creator?.href, "/jobs/e1");
+});
+
+test("draft notifications cope with missing facts", () => {
+  for (const kind of [
+    "draft_submitted",
+    "draft_reminder",
+    "draft_approved",
+    "draft_changes_requested",
+    "draft_auto_approved",
+  ]) {
+    for (const role of ["business", "influencer"] as const) {
+      const view = describeNotification(row(kind), role);
+      assert.ok(view, kind);
+      assert.ok(
+        !/undefined|null|NaN/.test(`${view.title} ${view.body ?? ""}`),
+        `${kind}/${role}`,
+      );
+    }
+  }
 });

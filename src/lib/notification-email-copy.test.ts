@@ -6,6 +6,7 @@ import {
   emailText,
   type EmailCopy,
 } from "./notification-email-copy.ts";
+import { DRAFT_SILENCE_NOTICE } from "./drafts.ts";
 import { EMAIL_POLICY } from "./notification-email.ts";
 import { describeNotification, type NotificationRow } from "./notifications.ts";
 
@@ -71,6 +72,7 @@ const TYPICAL = {
   median_views: 260,
   follower_count: 7394,
   state: "low_views",
+  review_by: "2026-12-24T10:00:00Z",
 };
 
 const all = (copy: EmailCopy) => emailText(copy);
@@ -612,4 +614,48 @@ test("the lapse, cancel and withdrawal emails of a direct request or offer read 
     }),
     /new request or offer/i,
   );
+});
+
+test("a draft for review gives the business the date and the silence sentence", () => {
+  for (const kind of ["draft_submitted", "draft_reminder"]) {
+    const copy = describeEmail(row(kind, TYPICAL), "business")!;
+    const words = emailText(copy);
+    assert.match(words, /24 Dec, 11:00/, kind);
+    assert.ok(words.includes(DRAFT_SILENCE_NOTICE), kind);
+    assert.equal(copy.href, "/business/engagements/e1", kind);
+  }
+  assert.match(
+    describeEmail(row("draft_reminder", TYPICAL), "business")!.subject,
+    /1 day left/,
+  );
+});
+
+test("an approved draft email tells the creator they can post", () => {
+  const copy = describeEmail(row("draft_approved", TYPICAL), "influencer")!;
+  assert.match(emailText(copy), /post/i);
+  assert.equal(copy.href, "/jobs/e1");
+});
+
+test("a draft sent back lists each reason", () => {
+  const copy = describeEmail(
+    row("draft_changes_requested", TYPICAL),
+    "influencer",
+  )!;
+  const list = copy.blocks.find((b) => b.type === "list");
+  assert.deepEqual(list?.type === "list" ? list.items : null, TYPICAL.reasons);
+  assert.match(emailText(copy), /new draft/);
+});
+
+test("an automatic approval names who may post, differently for each side", () => {
+  const business = emailText(
+    describeEmail(row("draft_auto_approved", TYPICAL), "business")!,
+  );
+  const creator = emailText(
+    describeEmail(row("draft_auto_approved", TYPICAL), "influencer")!,
+  );
+  assert.match(business, /Tolu Eats can post/);
+  assert.match(business, /didn’t answer/);
+  assert.match(creator, /you can post/i);
+  assert.match(creator, /didn’t answer/);
+  assert.notEqual(business, creator);
 });
