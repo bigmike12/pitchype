@@ -585,15 +585,26 @@ export function checkDeliverableLinks(
     };
   }
   const links: string[] = [];
-  for (const entry of entries) {
+  let problem: string | undefined;
+  // The form's own numbering: a blank box in the middle still counts as a piece.
+  raw.forEach((typed, position) => {
+    const entry = typed.trim();
+    if (entry === "") return;
     const checked = checkLink(
       entry,
       UGC_DELIVERABLE_HOSTS,
       "Use links from Google Drive, Dropbox, OneDrive, iCloud, WeTransfer, YouTube or Vimeo.",
     );
-    if (!checked.ok) return checked;
+    if (!checked.ok) {
+      problem ??=
+        expected > 1
+          ? `Piece ${position + 1}: ${checked.message}`
+          : checked.message;
+      return;
+    }
     links.push(checked.href);
-  }
+  });
+  if (problem) return { ok: false, message: problem };
   if (new Set(links).size !== links.length) {
     return { ok: false, message: "Each piece of content needs its own link." };
   }

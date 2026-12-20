@@ -465,6 +465,24 @@ test("checkDeliverableLinks refuses other hosts, http and look-alikes", () => {
   }
 });
 
+test("checkDeliverableLinks names the piece with the bad link", () => {
+  const second = checkDeliverableLinks(
+    ["https://youtu.be/abc", "https://www.instagram.com/reel/1"],
+    2,
+  );
+  assert.equal(second.ok, false);
+  if (!second.ok) assert.match(second.message, /^Piece 2: Use links from/);
+  // A blank box above it still counts as a piece, as the form numbers them.
+  const gap = checkDeliverableLinks(
+    ["", "https://youtu.be/abc", "https://vt.tiktok.com/x"],
+    2,
+  );
+  if (!gap.ok) assert.match(gap.message, /^Piece 3: /);
+  // One piece needs no number.
+  const only = checkDeliverableLinks(["https://vt.tiktok.com/x"], 1);
+  if (!only.ok) assert.match(only.message, /^Use links from/);
+});
+
 test("checkDeliverableLinks refuses the same link twice", () => {
   const twice = checkDeliverableLinks(
     ["https://youtu.be/x", "https://youtu.be/x"],
