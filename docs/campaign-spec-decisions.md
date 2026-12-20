@@ -145,6 +145,10 @@ Design `docs/superpowers/specs/2026-12-19-ugc-campaigns-design.md` (owner's deci
 - **Left out of the first version (see `docs/TODO.md` §24):** reference links and images on a UGC brief, language and format filters on `/ugc`, direct upload, per-deliverable approval, invitations, priced add-ons, recurring work, a UGC section on the Hub, pay per 1,000 views, "work with them again" and amplify.
 - **Legal review is still needed** before live use: copyright formalities for a licence and whether an in-app tick is a sufficient written record, personality and likeness rights (and the Nigeria Data Protection Act), advertising disclosure, paid-ad use, licence start for splits and refunds, and minors (spec §11).
 
+## Rehire offers (2026-12-21)
+
+A business can offer a creator it already worked with a new fixed-price job from a settled hire (`docs/superpowers/specs/2026-12-20-rehire-offers-design.md`). Accepting makes a hidden campaign (`campaigns.source = 'rehire'`, `in_progress`, one place, never listed) and a hire waiting for payment, so none of the campaign rules above (review, listing, edit locks, checkpoints) apply to it; the hire then follows the normal pay, escrow, review, dispute and rating flow. Only fixed-price hires that were released in full can be rehired; a content offer carries a frozen copy of the rights terms and the creator ticks them on accepting.
+
 ## Build order
 
 Follows the roadmap in `docs/BUILD_PROMPT.md`.

@@ -1316,7 +1316,7 @@ Built on branch `ugc-campaigns` (migrations `20261220100050`–`20261220100700`)
 ### Later projects (design §12)
 - [ ] **Phase 2 of UGC:** a UGC section in the Hub's Work section and a UGC filter in Find creators; invitations; structured rate counter-offers; priced add-ons (ads usage, raw footage, rush, extra revisions) and licence extensions; per-deliverable approval; recurring monthly work; rate-card UGC lines; a UGC-only creator path with no platform; direct upload (see above); a CSV of UGC results.
 - [ ] **Project 2, pay per 1,000 views** (see §22): a third `payment_model` modelled on per-click. Prerequisite: connected-account views proven against the real TikTok service (§18).
-- [ ] **Project 3a, work with them again:** on a settled hire, a draft copied from the old campaign with invited creators who apply in one click, and optional invite-only visibility (touches listing and access checks, so security tests).
+- [x] **Project 3a, work with them again:** built as direct offers to one creator (§26). Still open: invited creators on a draft copied from the old campaign, and optional invite-only visibility (touches listing and access checks, so security tests).
 - [ ] **Project 3b, amplify:** several creators post an existing winning piece, allowed only when the source hire's frozen agreement has `rights_repost_by_others`, an unexpired licence and the right territory. Needs the legal review above and a test of platform duplicate-content behaviour with a few creators first.
 - [ ] Revisit with real data: the "No end date" rights option (do creators avoid those jobs?), "no licence on a split by default", and whether the 12-month default is right.
 
@@ -1335,6 +1335,24 @@ From the application security audit. Click fraud and framing are fixed on branch
 - [ ] Delete `cray-signing-key.pem` and `.pub.pem` from the repo folder (ignored and never committed; a leftover from the dropped Cray integration).
 - [ ] Drop the unused `waitlist` INSERT policy (`with check (true)`).
 - [ ] Run `npm audit` (sends package names to the registry; get the owner's OK).
+
+## 26. Rehire offers (2026-12-21)
+
+Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`); nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-rehire-offers-design.md`.
+
+### Before it ships to the live project (owner)
+- [ ] Push the four migrations to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes; `campaigns.source` is widened to allow `rehire`.
+- [ ] **Check the TEMP privilege on the hosted database before the first content (UGC) offer.** `send_rehire_offer()` validates a content offer's terms by inserting them into a temporary table (`rehire_terms_trial`), which needs the `postgres` role to have TEMP on the database. A local dry run can't show it. Run `select has_database_privilege('postgres', current_database(), 'TEMP')` on the hosted database, or send one content offer there and watch for `offer_terms_invalid`. Influencer offers don't use the table.
+
+### Not covered
+- [ ] **Business standing is not checked when the creator accepts** beyond suspension (a business under a strike pause can still be accepted into a hire). This matches the rate card and `start_payment()`, which don't check it either; the business has 48 hours to pay and can't send new offers while paused.
+- [ ] **Content-brief extras are carried, not editable, in the rehire form:** format, length, usage platforms, talking points, dos and don'ts, script, languages, equipment note and samples are copied from the old campaign and shown read-only. Editing them needs the UGC form's `PointsField` and `PillChecks` exported from `ugc-campaign-form.tsx`. Rights, product, objective, deliverables per creator, price, dates and the brief are editable.
+- [ ] **Invite-only campaigns and offers to several creators stay open** (Project 3a's other half in §24): a draft copied from an old campaign with invited creators, and visibility limited to them.
+- [ ] **The fee label under ₦10,000** says "5% fee" although the ₦500 minimum applies per side; the amounts shown are right.
+- [ ] **A pending hire's page reads the rehire prefill serially,** and a database failure there takes the whole page down. The polish wave should read it alongside the rest and fall back to hiding the button.
+- [ ] **A joined-terms false positive in the contact-detail check:** several short terms of a content offer are joined with spaces before the check, so words that happen to read as a number or address across two fields can be refused. Rare; the message asks the business to reword.
+- [ ] The rate card has the same instance of the accept-against-send-at-expiry lock order that `20261221100300` fixed for rehire offers (`lapse_rate_requests()` and `send_rate_request()`); race scenario 39 doesn't reach it. Apply the same `skip locked` change in a new migration if it ever shows.
+- [ ] Not seen in a browser: the business's offer form at 390px with a long content brief, the creator's accept with identity checks switched on, the skeleton fallbacks, and card payment of a rehire hire through Paystack (the hire was funded through the real money functions only).
 
 ## Done
 

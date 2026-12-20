@@ -10,6 +10,9 @@
 //   - Rate-card requests nobody answered in 5 days are marked lapsed and their
 //     brands told, one step after the checkpoints (lapse_rate_requests()). It
 //     moves no money: nothing is paid until a request is accepted.
+//   - Rehire offers nobody answered in 5 days are marked lapsed and their
+//     businesses told, right after the rate-card step (lapse_rehire_offers()).
+//     Same rule: no money moves, nothing is paid until an offer is accepted.
 //   - Checkpoint notices (reminders, overdue notices, warnings) are one more
 //     step after the review reminders. They only send notices and write the
 //     checkpoint trail: no money, no status, no review deadline.
@@ -55,6 +58,7 @@ export type ReviewDeadlineDeps = {
   sendReviewReminders: () => Promise<number>;
   runCheckpointNotices: () => Promise<CheckpointNoticeCounts>;
   lapseRateRequests: () => Promise<number>;
+  lapseRehireOffers: () => Promise<number>;
   runRatingReveals: () => Promise<number>;
   completeFinishedCampaigns: () => Promise<number>;
   pruneNotifications: () => Promise<number>;
@@ -74,6 +78,8 @@ export type ReviewDeadlinesResult = {
   checkpointNotices: CheckpointNoticeCounts | null;
   /** Rate-card requests marked lapsed this run; null when the step failed. */
   rateRequestsLapsed: number | null;
+  /** Rehire offers marked lapsed this run; null when the step failed. */
+  rehireOffersLapsed: number | null;
   /** People told a rating they received is now visible; null when the step failed. */
   ratingReveals: number | null;
   /** Open campaigns marked completed this run; null when the step failed. */
@@ -94,6 +100,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
   const submissions = await import("./db/submissions.ts");
   const checkpoints = await import("./db/checkpoints.ts");
   const rateCard = await import("./db/rate-card.ts");
+  const rehire = await import("./db/rehire.ts");
   const ratings = await import("./db/ratings.ts");
   const campaigns = await import("./db/campaigns.ts");
   const notifications = await import("./db/notifications.ts");
@@ -104,6 +111,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
     sendReviewReminders: submissions.sendReviewReminders,
     runCheckpointNotices: checkpoints.runCheckpointNotices,
     lapseRateRequests: rateCard.lapseRateRequests,
+    lapseRehireOffers: rehire.lapseRehireOffers,
     runRatingReveals: ratings.runRatingReveals,
     completeFinishedCampaigns: campaigns.completeFinishedCampaigns,
     pruneNotifications: notifications.pruneNotifications,
@@ -137,6 +145,7 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.checkpointNotices === null ||
     result.checkpointNotices.failed > 0 ||
     result.rateRequestsLapsed === null ||
+    result.rehireOffersLapsed === null ||
     result.ratingReveals === null ||
     result.campaignsCompleted === null ||
     result.notificationsPruned === null ||
@@ -175,6 +184,10 @@ export async function runReviewDeadlines(
   const rateRequestsLapsed = await attempt(
     "rate request lapse failed",
     d.lapseRateRequests,
+  );
+  const rehireOffersLapsed = await attempt(
+    "rehire offer lapse failed",
+    d.lapseRehireOffers,
   );
   const ratingReveals = await attempt(
     "rating reveals failed",
@@ -225,6 +238,7 @@ export async function runReviewDeadlines(
     reminded,
     checkpointNotices,
     rateRequestsLapsed,
+    rehireOffersLapsed,
     ratingReveals,
     campaignsCompleted,
     notificationsPruned,

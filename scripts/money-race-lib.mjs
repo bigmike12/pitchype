@@ -432,6 +432,73 @@ select json_build_object(
               where q.business_id = ${lit(r.business.id)}))`);
 }
 
+// A rehire offer (20261221100000): a business, a creator, the settled hire the
+// offer comes from, and (unless `pending` is false) one pending offer from the
+// business to the creator. `expiresSql` is when it runs out.
+export async function rehireOffer({
+  pending = true,
+  expiresSql = "now() + interval '5 days'",
+} = {}) {
+  const business = newPerson("business", "biz");
+  const creator = newPerson("influencer", "creator");
+  const campaign = randomUUID();
+  const application = randomUUID();
+  const hire = randomUUID();
+  const offer = randomUUID();
+  const slug = `rh${randomUUID().slice(0, 8)}`;
+  await run(`
+insert into public.users (id, auth_user_id, email, role) values ${userRow(business)}, ${userRow(creator)};${verifiedSql(business)}${verifiedSql(creator)}
+insert into public.business_profiles (user_id, business_name, contact_name, state, city)
+values (${lit(business.id)}, 'Race Test Business', 'Race Tester', 'Lagos', 'Ikeja');
+insert into public.influencer_profiles (user_id, display_name, state, city, slug, niches, published)
+values (${lit(creator.id)}, 'Race Test Creator', 'Lagos', 'Yaba', ${lit(slug)}, '{fashion}', true);
+insert into public.campaigns (id, business_id, status, campaign_type, title, brief, price_kobo, places,
+                              applications_close_on, deliver_by, published_at, submitted_at)
+values (${lit(campaign)}, ${lit(business.id)}, 'in_progress', 'influencer', 'Earlier job',
+        'The brief of the earlier job, long enough.', 6000000, 1,
+        public.lagos_today() - 5, public.lagos_today() - 1, now(), now());
+insert into public.campaign_platforms (campaign_id, platform, min_followers)
+values (${lit(campaign)}, 'instagram', '1k_5k');
+insert into public.campaign_deliverables (campaign_id, position, platform, kind, quantity)
+values (${lit(campaign)}, 1, 'instagram', 'reel', 2);
+insert into public.applications (id, campaign_id, creator_id, status)
+values (${lit(application)}, ${lit(campaign)}, ${lit(creator.id)}, 'approved');
+insert into public.engagements (id, application_id, campaign_id, business_id, creator_id, status,
+                                agreed_price_kobo, pay_by, settled_at, settle_outcome, released_kobo, refunded_kobo)
+values (${lit(hire)}, ${lit(application)}, ${lit(campaign)}, ${lit(business.id)}, ${lit(creator.id)}, 'accepted',
+        6000000, now() + interval '48 hours', now() - interval '2 days', 'release', 6000000, 0);${
+          pending
+            ? `
+insert into public.rehire_offers (id, business_id, creator_id, source_engagement_id, campaign_type, title, brief,
+                                  deliverables, price_kobo, deliver_by, status, expires_at, created_at)
+values (${lit(offer)}, ${lit(business.id)}, ${lit(creator.id)}, ${lit(hire)}, 'influencer', 'Second job',
+        'A brief that is long enough for the checks.',
+        '[{"platform":"instagram","kind":"reel","quantity":2}]', 6000000, public.lagos_today() + 10,
+        'pending', ${expiresSql}, now() - interval '1 hour');`
+            : ""
+        }`);
+  return { business, creator, hire, offer };
+}
+
+// What the race left behind for a rehire offer: the offers from the business
+// to the creator, and the hires and hidden campaigns an accepted one made.
+export function rehireFacts(r) {
+  return json(`
+select json_build_object(
+  'status', (select status from public.rehire_offers where id = ${lit(r.offer)}),
+  'offers', (select count(*) from public.rehire_offers where business_id = ${lit(r.business.id)}),
+  'pending', (select count(*) from public.rehire_offers where business_id = ${lit(r.business.id)}
+               and creator_id = ${lit(r.creator.id)} and status = 'pending'),
+  'hires', (select count(*) from public.engagements e join public.campaigns k on k.id = e.campaign_id
+             where e.creator_id = ${lit(r.creator.id)} and k.source = 'rehire'),
+  'orders', (select count(*) from public.campaigns where business_id = ${lit(r.business.id)}
+              and source = 'rehire'),
+  'linked', (select count(*) from public.rehire_offers q join public.engagements e on e.id = q.engagement_id
+              where q.business_id = ${lit(r.business.id)}),
+  'lapsedNotices', (select count(*) from public.notifications
+                     where user_id = ${lit(r.business.id)} and kind = 'rehire_offer_lapsed'))`);
+}
+
 // A started per-click hire whose click window ended 4 days ago, so its 72-hour
 // hold is over and the daily job settles it.
 export async function heldClickHire(billable = 0) {

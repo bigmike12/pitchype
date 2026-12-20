@@ -68,6 +68,8 @@ import {
   rateRequest,
   rateRequestFacts,
   rateApplication,
+  rehireFacts,
+  rehireOffer,
   recordCall,
   requestPayout,
   resetOverlap,
@@ -2346,6 +2348,207 @@ select to_json(count(*)) from (
   return "4 rounds";
 }
 
+// 48-52 -------------------------------------------------------------------------------------------
+//
+// Rehire offers ("Work with them again", 20261221100000-100300). The creator
+// accepts through accept_rehire_offer(); the business withdraws or sends through
+// the offer functions. None moves money (the hire it makes waits for payment),
+// so the checks are about states and hires: one outcome, at most one hire, at
+// most one pending offer per pair.
+
+const acceptOfferCall = (r) =>
+  `public.accept_rehire_offer(${lit(r.offer)}, false)`;
+const withdrawOfferCall = (r) =>
+  `public.withdraw_rehire_offer(${lit(r.offer)})`;
+const declineOfferCall = (r) => `public.decline_rehire_offer(${lit(r.offer)})`;
+const sendOfferCall = (r) =>
+  `public.send_rehire_offer(${lit(r.hire)}, 'Third job', 'A brief that is long enough for the checks.', 6000000, ` +
+  `public.lagos_today() + 10, null, '[{"platform":"instagram","kind":"reel","quantity":1}]'::jsonb, null)`;
+
+async function acceptOfferFiveTimes(c) {
+  for (let round = 1; round <= 4; round++) {
+    const r = await rehireOffer();
+    const outcomes = await race(
+      times(5, () => ({ who: as.user(r.creator), call: acceptOfferCall(r) })),
+    );
+    c.eq(`round ${round}: one accepted`, outcomes.filter(isOk).length, 1);
+    c.eq(
+      `round ${round}: the other four are offer_closed`,
+      outcomes.filter((o) => !isOk(o)),
+      Array(4).fill("error:offer_closed"),
+    );
+    const f = await rehireFacts(r);
+    c.eq(
+      `round ${round}: one hire, one hidden campaign, linked`,
+      [f.status, f.hires, f.orders, f.linked, f.pending],
+      ["accepted", 1, 1, 1, 0],
+    );
+  }
+  return "4 rounds of 5";
+}
+
+async function acceptOfferVsWithdraw(c) {
+  const winners = [];
+  for (let round = 1; round <= 8; round++) {
+    const r = await rehireOffer();
+    // Withdrawing is much quicker than accepting; a short delay on it lets the
+    // accept win some rounds too.
+    const [accepted, withdrawn] = await racePair(
+      { who: as.user(r.creator), call: acceptOfferCall(r) },
+      {
+        who: as.user(r.business),
+        call: withdrawOfferCall(r),
+        delayMs: [0, 2, 4, 6][(round - 1) % 4],
+      },
+      round % 2 === 0,
+    );
+    c.eq(
+      `round ${round}: exactly one wins`,
+      [isOk(accepted), isOk(withdrawn)].filter(Boolean).length,
+      1,
+    );
+    const f = await rehireFacts(r);
+    if (isOk(accepted)) {
+      winners.push("accept");
+      c.eq(
+        `round ${round}: accepted means one hire`,
+        [f.status, f.hires],
+        ["accepted", 1],
+      );
+      c.eq(
+        `round ${round}: withdraw was refused`,
+        withdrawn,
+        "error:offer_closed",
+      );
+    } else {
+      winners.push("withdraw");
+      c.eq(
+        `round ${round}: withdrawn means no hire`,
+        [f.status, f.hires],
+        ["withdrawn", 0],
+      );
+      c.eq(
+        `round ${round}: accept was refused`,
+        accepted,
+        "error:offer_closed",
+      );
+    }
+  }
+  c.winners("accept against withdraw", winners);
+  return "8 rounds";
+}
+
+// The offer ran out a second ago: accept is always refused. The lapse either
+// writes it (and tells the business once) or, because skip locked passes over
+// a row the accept holds, leaves it for the next run, which writes it once.
+async function acceptOfferVsLapse(c) {
+  for (let round = 1; round <= 6; round++) {
+    const r = await rehireOffer({ expiresSql: "now() - interval '1 second'" });
+    const [accepted] = await racePair(
+      { who: as.user(r.creator), call: acceptOfferCall(r) },
+      { who: as.service, call: "public.lapse_rehire_offers()" },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: accept is refused`, accepted, "error:offer_closed");
+    await must(as.service, "public.lapse_rehire_offers()");
+    const f = await rehireFacts(r);
+    c.eq(
+      `round ${round}: lapsed, no hire, the business told once`,
+      [f.status, f.hires, f.orders, f.lapsedNotices],
+      ["lapsed", 0, 0, 1],
+    );
+    await must(as.service, "public.lapse_rehire_offers()");
+    c.eq(
+      `round ${round}: the next run tells nobody again`,
+      (await rehireFacts(r)).lapsedNotices,
+      1,
+    );
+  }
+  return "6 rounds";
+}
+
+async function sendOfferTwiceAtOnce(c) {
+  for (let round = 1; round <= 6; round++) {
+    const r = await rehireOffer({ pending: false });
+    const outcomes = await racePair(
+      { who: as.user(r.business), call: sendOfferCall(r) },
+      { who: as.user(r.business), call: sendOfferCall(r) },
+      round % 2 === 0,
+    );
+    c.eq(`round ${round}: one sent`, outcomes.filter(isOk).length, 1);
+    c.eq(
+      `round ${round}: the other is open_offer_exists`,
+      outcomes.filter((o) => !isOk(o)),
+      ["error:open_offer_exists"],
+    );
+    c.eq(`round ${round}: one pending row`, (await rehireFacts(r)).pending, 1);
+  }
+  return "6 rounds";
+}
+
+// An offer that runs out while the business sends a new one to the same
+// creator, and the creator answers it at that moment. The answering call's
+// transaction starts before the expiry (it finds the offer open and holds its
+// row); the send's starts after it (so its lapse step wants that same row, and
+// it has already locked the business's user row, which the answer's inserts
+// need). Without `skip locked` those two wait on each other and Postgres aborts
+// one; with it the send passes over the held row. Whatever the order, nothing
+// may deadlock, at most one hire may exist and at most one offer may be pending.
+async function answerVsSendAtExpiry(c) {
+  const winners = [];
+  let deadlocks = 0;
+  for (let round = 1; round <= 12; round++) {
+    const answerIsAccept = round % 2 === 1;
+    const r = await rehireOffer({
+      expiresSql: "now() + interval '2500 milliseconds'",
+    });
+    // The send's transaction is restarted once the offer's time has passed.
+    const afterExpiry = `select pg_sleep(greatest(0, extract(epoch from
+      (select expires_at - clock_timestamp() from public.rehire_offers where id = ${lit(r.offer)})) + 0.05));
+commit; begin;
+${as.user(r.business)}`;
+    // A short delay on the answer lets the send reach the business's row first
+    // in some rounds, so both orders are exercised.
+    const answer = {
+      who: as.user(r.creator),
+      call: answerIsAccept ? acceptOfferCall(r) : declineOfferCall(r),
+      delayMs: [0, 1, 2, 3, 4, 6][Math.floor((round - 1) / 2)],
+    };
+    const send = { who: afterExpiry, call: sendOfferCall(r) };
+    const [a, b] = await racePair(answer, send, round % 4 >= 2);
+    for (const o of [a, b]) if (/deadlock/i.test(o)) deadlocks++;
+    const f = await rehireFacts(r);
+    const allowed = ["offer_closed", "open_offer_exists"];
+    c.ok(
+      `round ${round}: only expected refusals`,
+      [a, b].every((o) => isOk(o) || allowed.includes(o.replace("error:", ""))),
+      `${a} / ${b}`,
+    );
+    c.ok(
+      `round ${round}: at most one pending offer`,
+      f.pending <= 1,
+      `${f.pending}`,
+    );
+    c.ok(`round ${round}: at most one hire`, f.hires <= 1, `${f.hires}`);
+    c.eq(
+      `round ${round}: a hire exists only if the offer was accepted`,
+      f.hires,
+      f.status === "accepted" ? 1 : 0,
+    );
+    if (answerIsAccept) {
+      c.eq(
+        `round ${round}: accept result matches the offer`,
+        isOk(a),
+        f.status === "accepted",
+      );
+    }
+    winners.push(`${f.status}/${isOk(b) ? "sent" : "not sent"}`);
+  }
+  c.eq("no call was aborted by a deadlock", deadlocks, 0);
+  c.facts.push(`outcomes by round (offer / new offer): ${winners.join(", ")}`);
+  return `12 rounds, ${deadlocks} deadlocks`;
+}
+
 const scenarios = [
   ["1 same event key ×5", sameEventKey],
   ["2 same reference, 5 event keys", differentEventKeys],
@@ -2394,6 +2597,11 @@ const scenarios = [
   ["45 batch confirmation vs paying one hire alone", batchVsSinglePayment],
   ["46 two overlapping batches at once", overlappingBatches],
   ["47 ten clicks from one network at once", clicksFromOneNetwork],
+  ["48 accept a rehire offer five times at once", acceptOfferFiveTimes],
+  ["49 accept a rehire offer vs withdraw", acceptOfferVsWithdraw],
+  ["50 accept a rehire offer vs the daily lapse", acceptOfferVsLapse],
+  ["51 send a rehire offer twice at once", sendOfferTwiceAtOnce],
+  ["52 answer an offer vs send at its expiry", answerVsSendAtExpiry],
 ];
 
 async function runOnce(scenario) {
@@ -2410,8 +2618,13 @@ async function runOnce(scenario) {
 
 console.log(`money race, run ${RUN}`);
 let failed = 0;
+let ran = 0;
 const overall = { races: 0, spreadMs: 0, marginMs: Infinity };
+// RACE_ONLY=52,48 runs just those scenarios (by their number).
+const only = process.env.RACE_ONLY?.split(",").map((n) => n.trim());
 for (const [name, scenario] of scenarios) {
+  if (only && !only.includes(name.split(" ")[0])) continue;
+  ran++;
   let { c, counts, stats } = await runOnce(scenario);
   // A race where some call finished before another started proves nothing.
   // That can be a scheduler hiccup, so the scenario (fresh fixtures) runs once more.
@@ -2457,9 +2670,7 @@ try {
 } catch (error) {
   totals = `not read (${error.message})`;
 }
-console.log(
-  `\n${scenarios.length - failed}/${scenarios.length} scenarios PASS  ledger_totals ${totals}`,
-);
+console.log(`\n${ran - failed}/${ran} scenarios PASS  ledger_totals ${totals}`);
 console.log(
   `${overall.races} races; starts within ${overall.spreadMs.toFixed(1)} ms; ` +
     `shortest time all of a race's calls were running together: ${overall.marginMs.toFixed(1)} ms ` +
