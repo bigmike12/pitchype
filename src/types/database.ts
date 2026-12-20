@@ -3483,6 +3483,111 @@ export type Database = {
         }
         Relationships: []
       }
+      rehire_offers: {
+        Row: {
+          brief: string
+          business_id: string
+          campaign_id: string | null
+          campaign_type: string
+          created_at: string
+          creator_id: string
+          decided_at: string | null
+          decline_reason: string | null
+          deliver_by: string
+          deliverables: Json
+          engagement_id: string | null
+          expires_at: string
+          id: string
+          note: string | null
+          price_kobo: number
+          source_engagement_id: string
+          status: Database["public"]["Enums"]["rehire_offer_status"]
+          terms: Json | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          brief: string
+          business_id: string
+          campaign_id?: string | null
+          campaign_type: string
+          created_at?: string
+          creator_id: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          deliver_by: string
+          deliverables?: Json
+          engagement_id?: string | null
+          expires_at: string
+          id?: string
+          note?: string | null
+          price_kobo: number
+          source_engagement_id: string
+          status?: Database["public"]["Enums"]["rehire_offer_status"]
+          terms?: Json | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          brief?: string
+          business_id?: string
+          campaign_id?: string | null
+          campaign_type?: string
+          created_at?: string
+          creator_id?: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          deliver_by?: string
+          deliverables?: Json
+          engagement_id?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          price_kobo?: number
+          source_engagement_id?: string
+          status?: Database["public"]["Enums"]["rehire_offer_status"]
+          terms?: Json | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rehire_offers_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_source_engagement_id_fkey"
+            columns: ["source_engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       screenings: {
         Row: {
           created_at: string
@@ -5989,6 +6094,10 @@ export type Database = {
         | "social_needs_reconnect"
         | "payout_reversed"
         | "wallet_paid_out"
+        | "rehire_offer_received"
+        | "rehire_offer_accepted"
+        | "rehire_offer_declined"
+        | "rehire_offer_lapsed"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -5997,6 +6106,12 @@ export type Database = {
         | "lapsed"
         | "withdrawn"
       rating_report_reason: "abusive" | "untrue" | "contact_details" | "other"
+      rehire_offer_status:
+        | "pending"
+        | "accepted"
+        | "declined"
+        | "lapsed"
+        | "withdrawn"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -6278,6 +6393,10 @@ export const Constants = {
         "social_needs_reconnect",
         "payout_reversed",
         "wallet_paid_out",
+        "rehire_offer_received",
+        "rehire_offer_accepted",
+        "rehire_offer_declined",
+        "rehire_offer_lapsed",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [
@@ -6288,6 +6407,13 @@ export const Constants = {
         "withdrawn",
       ],
       rating_report_reason: ["abusive", "untrue", "contact_details", "other"],
+      rehire_offer_status: [
+        "pending",
+        "accepted",
+        "declined",
+        "lapsed",
+        "withdrawn",
+      ],
       report_reason: [
         "inappropriate_photo",
         "impersonation",
