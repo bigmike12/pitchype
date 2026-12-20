@@ -12,17 +12,17 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(84);
+select plan(85);
 
 -- People ------------------------------------------------------------------------------
 -- Businesses: A main, B whose account is suspended after it sends, Admin Efua.
--- Creators c1..c19 (c19 is a stranger who owns no offer):
+-- Creators c1..c20 (c19 is a stranger who owns no offer):
 --   1 content hire (paid and settled below), 2 posts hire (paid and settled below),
 --   3 hire that lapses unpaid, 4 content offer accepted without ticking the terms first,
 --   5 double accept, 6 expires this very second, 7 withdrawn, 8 declined, 9 lapsed,
 --   10 blocked, 11 suspended, 12 paused, 13 business suspended, 14 dates too close,
 --   15 dates just far enough, 16 hidden, 17 identity unverified, 18 a content offer
---   whose stored terms break a table rule.
+--   whose stored terms break a table rule, 20 blocked the business.
 insert into public.users (id, auth_user_id, email, role)
 select ('00000000-0000-0000-0000-0000000ca' || lpad(n::text, 3, '0'))::uuid,
        ('fc000000-0000-0000-0000-0000000ca' || lpad(n::text, 3, '0'))::uuid,
@@ -32,7 +32,7 @@ insert into public.users (id, auth_user_id, email, role)
 select ('00000000-0000-0000-0000-0000000cb' || lpad((100 + n)::text, 3, '0'))::uuid,
        ('fc000000-0000-0000-0000-0000000cb' || lpad((100 + n)::text, 3, '0'))::uuid,
        'cre' || n || '.rehireaccept@example.com', 'influencer'
-  from generate_series(1, 19) n;
+  from generate_series(1, 20) n;
 
 insert into public.business_profiles (user_id, business_name, contact_name, state, city)
 select u.id, 'Biz ' || right(u.id::text, 4), 'Contact ' || right(u.id::text, 4), 'Lagos', 'Ikeja'
@@ -198,10 +198,13 @@ select public.rt_put('t14', 14, days_out => 2);
 select public.rt_put('t15', 15, days_out => 3);
 select public.rt_put('h16', 16);
 select public.rt_put('v17', 17);
+select public.rt_put('k20', 20);
 select public.rt_put('bad18', 18, 'ugc', terms => public.rt_terms('{"rights_organic_social":false}'));
 
 insert into public.user_blocks (blocker_id, blocked_id)
 values ('00000000-0000-0000-0000-0000000ca001', '00000000-0000-0000-0000-0000000cb110');
+insert into public.user_blocks (blocker_id, blocked_id)
+values ('00000000-0000-0000-0000-0000000cb120', '00000000-0000-0000-0000-0000000ca001');
 update public.users set suspended_at = now() where id = '00000000-0000-0000-0000-0000000cb111';
 update public.users set messaging_restricted_until = now() + interval '3 days'
  where id = '00000000-0000-0000-0000-0000000cb112';
@@ -248,15 +251,17 @@ select ok(
   (select p.prosecdef and p.proconfig @> array['search_path=""']
      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'accept_rehire_offer'),
   'accepting is security definer with an empty search path');
--- Lock order. Accepting takes the offer row and nothing else that another
--- money function locks, so it cannot wait on send_rehire_offer's lock on the
--- business's user row. Structural guard: the function never names the users
--- table, and its only row lock is the offer's own (`for update` once).
+-- Lock order. Accepting itself locks only the offer row and never names the
+-- users table. (Its inserts do take a share-style lock on the business's users
+-- row through a foreign key, first at the engagement insert, which is why
+-- 20261221100300 makes the lapse skip locked offers.) Structural guard: no
+-- mention of the users table, and its only explicit row lock is the offer's
+-- own (`for update` once).
 select ok(
   (select p.prosrc !~* 'public\.users'
           and (select count(*) from regexp_matches(p.prosrc, 'for update', 'gi')) = 1
      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'accept_rehire_offer'),
-  'it locks only the offer row and never reads or locks the users table itself');
+  'it locks only the offer row itself and never names the users table');
 
 -- Who may accept ---------------------------------------------------------------------------
 set local role authenticated;
@@ -293,6 +298,9 @@ select throws_ok($$ select public.accept_rehire_offer((select id from offer_ids 
 set local request.jwt.claims = '{"sub": "fc000000-0000-0000-0000-0000000cb110"}';
 select throws_ok($$ select public.accept_rehire_offer((select id from offer_ids where label = 'b10'), false) $$,
   'P0001', 'offer_not_allowed', 'a creator the business has blocked cannot accept');
+set local request.jwt.claims = '{"sub": "fc000000-0000-0000-0000-0000000cb120"}';
+select throws_ok($$ select public.accept_rehire_offer((select id from offer_ids where label = 'k20'), false) $$,
+  'P0001', 'offer_not_allowed', 'nor a creator who blocked the business');
 set local request.jwt.claims = '{"sub": "fc000000-0000-0000-0000-0000000cb111"}';
 select throws_ok($$ select public.accept_rehire_offer((select id from offer_ids where label = 's11'), false) $$,
   'P0001', 'account_suspended', 'a suspended creator cannot accept');

@@ -6,7 +6,6 @@ import { SectionCard } from "@/components/ui/section-card";
 import { creatorReceivesKobo, formatDay, lagosToday } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
 import type { RehireOffer } from "@/lib/db/rehire";
-import { INFLUENCER_FEE_BPS } from "@/lib/fees";
 import { formatNaira } from "@/lib/money";
 import { expiresInWords } from "@/lib/rate-card";
 
@@ -82,8 +81,7 @@ export function WaitingOffer({
                 {formatNaira(net)}
               </span>{" "}
               <span className="text-sm text-muted">
-                after our {INFLUENCER_FEE_BPS / 100}% fee (taken when you’re
-                paid)
+                after our fee (taken when you’re paid)
               </span>
             </dd>
             <dt className="text-sm text-muted">Deliver by</dt>

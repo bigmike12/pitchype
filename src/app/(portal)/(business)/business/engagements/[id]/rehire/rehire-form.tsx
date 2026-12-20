@@ -29,6 +29,7 @@ import { formatNaira, KOBO_PER_NAIRA } from "@/lib/money";
 import {
   MAX_OFFER_DELIVERABLES,
   REHIRE_LIMITS,
+  carriedTermsWords,
   rehireFeePreview,
   rehirePrefillNotes,
   unplacedErrors,
@@ -37,7 +38,6 @@ import {
   UGC_MAX_DELIVERABLES,
   UGC_OBJECTIVE_MAX,
   UGC_PRODUCT_MAX,
-  ugcContentLine,
   type UgcTerms,
 } from "@/lib/ugc";
 import { cn } from "@/lib/utils";
@@ -140,6 +140,8 @@ export function RehireForm({
   }
 
   const briefProblem = errors.brief ?? notes.brief ?? undefined;
+  const deliverablesProblem =
+    errors.deliverables ?? notes.deliverables ?? undefined;
 
   return (
     <form action={formAction} className="space-y-4">
@@ -227,12 +229,23 @@ export function RehireForm({
 
         {!ugc && (
           <div>
-            <h3 className="font-semibold text-ink">What they make</h3>
+            <h3 id="offer-lines" className="font-semibold text-ink">
+              What they make
+            </h3>
             <p className="mt-1 text-sm text-muted">
               Each line is one thing {creatorName} posts. Up to{" "}
               {MAX_OFFER_DELIVERABLES} lines.
             </p>
-            <ul className="mt-3 space-y-3">
+            <ul
+              role="group"
+              aria-labelledby="offer-lines"
+              aria-describedby={describedBy(
+                "deliverables",
+                false,
+                deliverablesProblem,
+              )}
+              className="mt-3 space-y-3"
+            >
               {rows.map((row, index) => {
                 const kinds = isPlatform(row.platform)
                   ? DELIVERABLE_KINDS[row.platform]
@@ -298,10 +311,7 @@ export function RehireForm({
                 );
               })}
             </ul>
-            <FieldMessages
-              id="deliverables"
-              error={errors.deliverables ?? notes.deliverables ?? undefined}
-            />
+            <FieldMessages id="deliverables" error={deliverablesProblem} />
             {rows.length < MAX_OFFER_DELIVERABLES && (
               <Button
                 type="button"
@@ -386,14 +396,8 @@ export function RehireForm({
               )),
             )}
             <p className="text-sm text-muted">
-              Same as before: {ugcContentLine(terms)}
-              {terms.talking_points.length +
-                terms.dos.length +
-                terms.donts.length >
-              0
-                ? ", with your talking points and do and don’t lists"
-                : ""}
-              . {creatorName} sees all of it with the offer.
+              Same as before: {carriedTermsWords(terms).join("; ")}.{" "}
+              {creatorName} sees all of it with the offer.
             </p>
           </div>
         )}

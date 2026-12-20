@@ -498,7 +498,7 @@ export function describeNotification(
       const price = kobo(d.total_kobo);
       return {
         title: `${name} accepted your offer for ${offerQuoted}`,
-        body: `Pay within 48 hours to start the work${price === null ? "" : `: ${formatNaira(price)} plus our 5% fee`}.`,
+        body: `Pay within 48 hours to start the work${price === null ? "" : `: ${formatNaira(price)} plus our fee`}.`,
         href: engagementId ? businessHire : "/business/requests",
       };
     }

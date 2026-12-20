@@ -8,7 +8,7 @@ import { acceptRehireOffer, declineRehireOffer } from "@/lib/db/rehire";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { isUuid, text, type FormState } from "@/lib/form-data";
 import { refusalText } from "@/lib/refusals";
-import { rehireRefusalText } from "@/lib/rehire";
+import { rehireRefusalText, usageTermsTicked } from "@/lib/rehire";
 
 export type AnswerState = FormState<"reason">;
 
@@ -73,10 +73,7 @@ export async function acceptRehireOfferAction(
     return { status: "error", message: "That didn’t work. Try again." };
   }
 
-  const result = await acceptRehireOffer(
-    id,
-    text(form, "accept_usage_terms") === "on",
-  );
+  const result = await acceptRehireOffer(id, usageTermsTicked(form));
   if (!result.ok) {
     // The missing tick is shown beside the tick, where the creator is looking.
     if (result.reason === "usage_terms_not_accepted") {

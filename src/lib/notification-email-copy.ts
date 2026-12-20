@@ -921,7 +921,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
             ? []
             : [
                 p(
-                  `The price is ${formatNaira(price)}. After our 5% fee you’d receive ${formatNaira(creatorReceivesKobo(price))}, and it’s paid into escrow before you start.`,
+                  `The price is ${formatNaira(price)}. After our fee you’d receive ${formatNaira(creatorReceivesKobo(price))}, and it’s paid into escrow before you start.`,
                 ),
               ]),
           p(
@@ -941,7 +941,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           p(
             price === null
               ? "Pay within 48 hours and the work can start. Your payment is held in escrow until you accept the finished work."
-              : `Pay within 48 hours and the work can start. You’ll pay ${formatNaira(feeExample(price).businessPaysKobo)}: ${formatNaira(price)} for the work plus our 5% fee. Your payment is held in escrow until you accept the finished work.`,
+              : `Pay within 48 hours and the work can start. You’ll pay ${formatNaira(feeExample(price).businessPaysKobo)}: ${formatNaira(price)} for the work plus our fee. Your payment is held in escrow until you accept the finished work.`,
           ),
         ],
         button: "Pay now",

@@ -7,6 +7,7 @@ import { KOBO_PER_NAIRA } from "./money.ts";
 import { isRefusal, refusalText } from "./refusals.ts";
 import { parseRateRequest } from "./rate-card.ts";
 import {
+  carriedTermsWords,
   checkRehireOffer,
   parseRehireOfferForm,
   REHIRE_LIMITS,
@@ -16,6 +17,7 @@ import {
   rehireRefusalText,
   tidyRehirePrefill,
   unplacedErrors,
+  usageTermsTicked,
   type RehireOfferInput,
 } from "./rehire.ts";
 import type { UgcTerms } from "./ugc.ts";
@@ -772,4 +774,67 @@ test("sending a normal-sized old campaign's prefill unchanged, with a new date, 
     assert.equal(ugcChecked.offer.terms?.product, "Zobo Fresh");
     assert.equal(ugcChecked.offer.terms?.rights_months, 6);
   }
+});
+
+test("the recap lists every content-brief field the form carries over", () => {
+  const full: UgcTerms = {
+    ...ugcTerms,
+    content_format: "mixed",
+    max_video_seconds: 45,
+    usage_platforms: ["instagram", "tiktok"],
+    talking_points: ["Fresh bread"],
+    dos: ["Show the filling"],
+    donts: ["Say cheap"],
+    script_mode: "provided",
+    script: "Open with the bread.",
+    languages: ["english", "pidgin"],
+    equipment_note: "A phone is fine.",
+    samples_required: true,
+  };
+  assert.deepEqual(carriedTermsWords(full), [
+    "video and images, up to 45 seconds",
+    "for Instagram and TikTok",
+    "your script",
+    "in English and Pidgin",
+    "talking points, dos and don’ts",
+    "an equipment note",
+    "a sample before filming",
+  ]);
+  // The pieces count is an input of its own on the form, so the recap never
+  // repeats it (it would go stale as soon as it was edited).
+  assert.ok(!carriedTermsWords(full).join(" ").includes(" 2 "));
+  assert.deepEqual(
+    carriedTermsWords({
+      ...ugcTerms,
+      content_format: "image",
+      max_video_seconds: null,
+      usage_platforms: [],
+      talking_points: [],
+      script_mode: "creator_writes",
+      script: null,
+      languages: [],
+      equipment_note: null,
+      samples_required: false,
+    }),
+    ["images", "the creator writes the script"],
+  );
+});
+
+test("a pending offer reads once as waiting for an answer", () => {
+  const words = rehireOfferWords(
+    "pending",
+    new Date("2026-12-25T12:00:00Z"),
+    new Date("2026-12-20T12:00:00Z"),
+  );
+  assert.equal(words.startsWith("Waiting for an answer"), true);
+  assert.equal(words.includes("Pending"), false);
+});
+
+test("the usage terms count as agreed only when the box was ticked", () => {
+  const form = (entries: Record<string, string> = {}) =>
+    new Map(Object.entries(entries)) as unknown as FormData;
+  assert.equal(usageTermsTicked(form()), false);
+  assert.equal(usageTermsTicked(form({ accept_usage_terms: "" })), false);
+  assert.equal(usageTermsTicked(form({ accept_usage_terms: "true" })), false);
+  assert.equal(usageTermsTicked(form({ accept_usage_terms: "on" })), true);
 });

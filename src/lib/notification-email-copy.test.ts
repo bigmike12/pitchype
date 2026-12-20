@@ -300,6 +300,8 @@ test("a rate request email tells the creator what they'd earn and to answer with
   assert.match(words, /2 Instagram reels/);
   assert.match(words, /₦80,000/);
   assert.match(words, /5 days/);
+  // The fee is the 5% with a ₦500 minimum, so the copy doesn't name a rate.
+  assert.ok(!/5%/.test(words));
   assert.equal(copy.href, "/requests");
 });
 
@@ -564,6 +566,7 @@ test("an accepted offer email gives the brand 48 hours and the price plus our fe
   assert.match(words, /₦84,000/);
   assert.match(words, /₦80,000/);
   assert.ok(!/8000000|8400000/.test(words), "no raw kobo");
+  assert.ok(!/5%/.test(words));
   assert.equal(copy.button, "Pay now");
 });
 

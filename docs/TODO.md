@@ -1336,7 +1336,7 @@ From the application security audit. Click fraud and framing are fixed on branch
 - [ ] Drop the unused `waitlist` INSERT policy (`with check (true)`).
 - [ ] Run `npm audit` (sends package names to the registry; get the owner's OK).
 
-## 26. Rehire offers (2026-12-21)
+## 26. Rehire offers (2026-12-20)
 
 Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`); nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-rehire-offers-design.md`.
 
@@ -1348,8 +1348,9 @@ Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`)
 - [ ] **Business standing is not checked when the creator accepts** beyond suspension (a business under a strike pause can still be accepted into a hire). This matches the rate card and `start_payment()`, which don't check it either; the business has 48 hours to pay and can't send new offers while paused.
 - [ ] **Content-brief extras are carried, not editable, in the rehire form:** format, length, usage platforms, talking points, dos and don'ts, script, languages, equipment note and samples are copied from the old campaign and shown read-only. Editing them needs the UGC form's `PointsField` and `PillChecks` exported from `ugc-campaign-form.tsx`. Rights, product, objective, deliverables per creator, price, dates and the brief are editable.
 - [ ] **Invite-only campaigns and offers to several creators stay open** (Project 3a's other half in §24): a draft copied from an old campaign with invited creators, and visibility limited to them.
-- [ ] **The fee label under ₦10,000** says "5% fee" although the ₦500 minimum applies per side; the amounts shown are right.
-- [ ] **A pending hire's page reads the rehire prefill serially,** and a database failure there takes the whole page down. The polish wave should read it alongside the rest and fall back to hiding the button.
+- [ ] **Skip locked can refuse a send for a moment.** Since `20261221100300` the lapse skips an expired offer that an answer or the daily lapse has locked, so a send to the same creator can refuse `open_offer_exists` or `offer_limit_reached` until that finishes; retrying works.
+- [ ] **Money-race scenario 50 is weak:** it is a copy of rate-card scenario 39 and doesn't race accepting an offer just before it expires against the daily lapse.
+- [ ] The header comment of `20261221100200` about the database "aborts one of the two" is out of date; `20261221100300`'s header supersedes it (an applied migration isn't edited).
 - [ ] **A joined-terms false positive in the contact-detail check:** several short terms of a content offer are joined with spaces before the check, so words that happen to read as a number or address across two fields can be refused. Rare; the message asks the business to reword.
 - [ ] The rate card has the same instance of the accept-against-send-at-expiry lock order that `20261221100300` fixed for rehire offers (`lapse_rate_requests()` and `send_rate_request()`); race scenario 39 doesn't reach it. Apply the same `skip locked` change in a new migration if it ever shows.
 - [ ] Not seen in a browser: the business's offer form at 390px with a long content brief, the creator's accept with identity checks switched on, the skeleton fallbacks, and card payment of a rehire hire through Paystack (the hire was funded through the real money functions only).

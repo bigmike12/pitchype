@@ -104,11 +104,27 @@ export default function EngagementPage({ params }: { params: Params }) {
   );
 }
 
+// The button is optional, so a real database failure (not a refusal) hides it
+// and is logged by its code alone; it must never take the hire page down.
+async function canOfferAgain(engagementId: string): Promise<boolean> {
+  try {
+    return (await getRehirePrefill(engagementId)).ok;
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : "rehire prefill failed",
+    );
+    return false;
+  }
+}
+
 async function Engagement({ params }: { params: Params }) {
   const user = await requireRole("business");
   const { id } = await params;
   const engagement = await getEngagementDetails(id);
   if (!engagement || engagement.business.id !== user.id) notFound();
+
+  // Started now so it runs beside the page's other reads; awaited below.
+  const canRehireRead = canOfferAgain(engagement.id);
 
   // Newest round first: the one being reviewed leads the history.
   const rounds = (await listSubmissions(engagement.id)).reverse();
@@ -179,7 +195,7 @@ async function Engagement({ params }: { params: Params }) {
   const offerRating = ratings !== null && ratings.rateable && !ratings.mine;
   // The database says whether the hire can be offered again (settled in full,
   // fixed price, both people in good standing); a refusal is no button.
-  const canRehire = (await getRehirePrefill(engagement.id)).ok;
+  const canRehire = await canRehireRead;
 
   const timeline = [
     { label: "Approved", at: engagement.approvedAt },

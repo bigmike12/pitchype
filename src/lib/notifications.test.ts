@@ -1239,7 +1239,7 @@ test("an accepted offer sends the brand to pay within 48 hours, saying the price
   );
   assert.match(view?.body ?? "", /Pay within 48 hours/);
   assert.match(view?.body ?? "", /₦80,000/);
-  assert.match(view?.body ?? "", /plus our 5% fee/);
+  assert.match(view?.body ?? "", /plus our fee/);
   assert.equal(view?.href, "/business/engagements/e1");
   // No hire to go to yet: the brand's own list.
   assert.equal(

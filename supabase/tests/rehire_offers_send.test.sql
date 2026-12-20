@@ -348,8 +348,10 @@ select throws_ok($$ select public.rt_send('ee000000-0000-0000-0000-000000000040'
 select lives_ok($$ select public.rt_send('ee000000-0000-0000-0000-000000000040', days_out => 8) $$,
   'and 8 days out is accepted');
 reset role;
+-- A refusal raises, so anything it wrote rolls back with it: this holds that no
+-- strike row survives the contact-detail refusals above, not that none was tried.
 select is((select count(*)::int from public.moderation_events where kind = 'strike'), 0,
-  'none of the contact-detail refusals left a strike');
+  'no strike row is left by the contact-detail refusals');
 select is((select count(*)::int from public.rehire_offers where business_id = '00000000-0000-0000-0000-0000000a9006'), 1,
   'and only the valid offer was stored');
 update public.rehire_offers set status = 'withdrawn', decided_at = now()

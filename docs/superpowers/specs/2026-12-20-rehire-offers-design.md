@@ -1,6 +1,6 @@
 # Work with them again: rehire offers (Project 3a)
 
-Status: implemented 2026-12-21 on branch `rehire-offers` (approved by the owner 2026-12-20; not yet pushed to the hosted project, see `docs/TODO.md` §26). Builds on the UGC campaigns work (PR #68) and copies the rate card's direct-ask pattern (`docs/superpowers/specs/2026-12-03-rate-card-design.md`). PR #68 (UGC campaigns) is merged.
+Status: implemented 2026-12-20 on branch `rehire-offers` (approved by the owner 2026-12-20; not yet pushed to the hosted project, see `docs/TODO.md` §26). Builds on the UGC campaigns work (PR #68) and copies the rate card's direct-ask pattern (`docs/superpowers/specs/2026-12-03-rate-card-design.md`). PR #68 (UGC campaigns) is merged.
 
 ## 1. Intent
 

@@ -29,7 +29,13 @@ import { text } from "./form-data.ts";
 import { KOBO_PER_NAIRA } from "./money.ts";
 import { expiresInWords } from "./rate-card.ts";
 import { refusalText, type Refusal } from "./refusals.ts";
-import { parseUgcForm, type UgcTerms } from "./ugc.ts";
+import {
+  parseUgcForm,
+  UGC_CONTENT_FORMATS,
+  UGC_LANGUAGES,
+  UGC_USAGE_PLATFORMS,
+  type UgcTerms,
+} from "./ugc.ts";
 
 export const REHIRE_LIMITS = {
   minPriceKobo: MIN_PRICE_NAIRA * KOBO_PER_NAIRA,
@@ -416,6 +422,70 @@ type PrefillText = {
 const trimmed = (value: string) => value.trim();
 const nonBlank = (items: string[]) =>
   items.map(trimmed).filter((item) => item !== "");
+
+/**
+ * Whether the creator ticked the usage-terms box. Only a ticked box counts: a
+ * missing, empty or other value is "not agreed", never agreed by default.
+ */
+export function usageTermsTicked(form: FormData): boolean {
+  return text(form, "accept_usage_terms") === "on";
+}
+
+/** "a", "a and b", "a, b and c". */
+function andList(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+const labelOf = (
+  options: readonly { value: string; label: string }[],
+  value: string,
+) => options.find((option) => option.value === value)?.label ?? value;
+
+/**
+ * What a content offer carries over from the old brief without letting the
+ * business edit it, one phrase per field that is set, for the form's "Same as
+ * before" line. It reads the same terms the form posts as hidden fields. The
+ * pieces count is left out: it is an input of its own on the form.
+ */
+export function carriedTermsWords(terms: UgcTerms): string[] {
+  const words: string[] = [];
+  const hasVideo =
+    terms.content_format === "video" || terms.content_format === "mixed";
+  const length =
+    hasVideo && terms.max_video_seconds
+      ? `, up to ${terms.max_video_seconds} seconds`
+      : "";
+  words.push(
+    `${labelOf(UGC_CONTENT_FORMATS, terms.content_format).toLowerCase()}${length}`,
+  );
+  if (terms.usage_platforms.length > 0) {
+    words.push(
+      `for ${andList(terms.usage_platforms.map((p) => labelOf(UGC_USAGE_PLATFORMS, p)))}`,
+    );
+  }
+  words.push(
+    {
+      provided: "your script",
+      optional: "an optional script",
+      creator_writes: "the creator writes the script",
+    }[terms.script_mode],
+  );
+  if (terms.languages.length > 0) {
+    words.push(
+      `in ${andList(terms.languages.map((l) => labelOf(UGC_LANGUAGES, l)))}`,
+    );
+  }
+  const lists = [
+    terms.talking_points.length > 0 ? "talking points" : "",
+    terms.dos.length > 0 ? "dos" : "",
+    terms.donts.length > 0 ? "don’ts" : "",
+  ].filter((name) => name !== "");
+  if (lists.length > 0) words.push(andList(lists));
+  if (terms.equipment_note) words.push("an equipment note");
+  if (terms.samples_required) words.push("a sample before filming");
+  return words;
+}
 
 /**
  * An earlier campaign's words with the stray spaces taken off, so a prefill

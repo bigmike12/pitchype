@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { RightsSummary } from "@/components/ugc/rights-summary";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
-import { UGC_LICENCE_WORDS, type RightsTerms } from "@/lib/ugc";
+import type { RightsTerms } from "@/lib/ugc";
 
 import {
   acceptRehireOfferAction,
@@ -46,9 +46,8 @@ export function OfferAnswer({
           <div className="space-y-3 rounded-card bg-canvas p-4 ring-1 ring-hairline">
             <p className="font-semibold text-ink">Usage terms</p>
             <RightsSummary terms={terms} />
-            <p className="text-sm text-ink">{UGC_LICENCE_WORDS.creator}</p>
             <p className="text-sm text-muted">
-              The full terms are in “What the business asks for”, above.
+              What the licence means is in “What the business asks for”, above.
             </p>
             <label className="flex cursor-pointer items-start gap-3">
               <input
