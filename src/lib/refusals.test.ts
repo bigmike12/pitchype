@@ -182,3 +182,28 @@ test("the connected account refusals have words", () => {
     assert.ok(isRefusal(reason), reason);
   }
 });
+
+test("the post draft refusals have words that say what to do", () => {
+  for (const code of [
+    "draft_not_approved",
+    "drafts_not_required",
+    "draft_pending",
+    "no_drafts_left",
+    "draft_invalid",
+    "approval_only",
+    "draft_decided",
+    "no_such_draft",
+    "drafts_not_available",
+    "draft_already_approved",
+  ] as const) {
+    assert.equal(isRefusal(code), true, code);
+  }
+  assert.match(refusalText("draft_not_approved"), /approved/);
+  assert.match(refusalText("draft_pending"), /waiting|answer/);
+  assert.match(refusalText("approval_only"), /can’t be sent back|only approve/);
+  assert.match(refusalText("drafts_not_available"), /pay-per-click|per click/i);
+});
+
+test("contact_details words suit a draft caption as well as a dispute", () => {
+  assert.doesNotMatch(refusalText("contact_details"), /disputes/);
+});

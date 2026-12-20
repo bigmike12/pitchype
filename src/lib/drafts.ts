@@ -140,3 +140,184 @@ export function draftRoundsLeft(count: number): number {
 export function isFinalDraftRound(count: number): boolean {
   return count >= MAX_DRAFTS - 1;
 }
+
+// Reading a hire's drafts -----------------------------------------------------------------------
+
+/** A draft as the hire's pages show it. `closed` is a draft still waiting on a hire that is no longer running. */
+export type DraftView = "pending_review" | DraftStatus | "closed";
+
+export type HireDraft = {
+  id: string;
+  round: number;
+  links: string[];
+  caption: string | null;
+  /** What the database stored. */
+  status: DraftStatus;
+  /** What it reads as now (lapsed and ended hires included); show this one. */
+  effectiveStatus: DraftView;
+  createdAt: string;
+  reviewBy: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  changeReasons: string[] | null;
+};
+
+/**
+ * A hire's drafts, or a reason they can't be shown: `no_such_engagement` (not
+ * the caller's hire) or `unreadable` (an answer in a shape we don't know, which
+ * must not read as "no drafts").
+ */
+export type HireDrafts =
+  | {
+      ok: true;
+      required: boolean;
+      roundsUsed: number;
+      roundsLeft: number;
+      drafts: HireDraft[];
+    }
+  | { ok: false; reason: "no_such_engagement" | "unreadable" };
+
+const UNREADABLE = { ok: false, reason: "unreadable" } as const;
+
+const DRAFT_STATUSES: readonly string[] = [
+  "pending_review",
+  "approved",
+  "changes_requested",
+  "auto_approved",
+];
+
+type Obj = { [key: string]: unknown };
+
+const isObj = (value: unknown): value is Obj =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const strings = (value: unknown): string[] | null =>
+  Array.isArray(value) && value.every((v) => typeof v === "string")
+    ? (value as string[])
+    : null;
+
+function parseDraft(value: unknown): HireDraft | null {
+  if (!isObj(value)) return null;
+  const { id, round, caption, status, effective_status } = value;
+  const links = strings(value.links);
+  const { created_at, review_by, decided_at, decided_by } = value;
+  const reasons = value.change_reasons;
+  const changeReasons = reasons == null ? null : strings(reasons);
+  if (
+    typeof id !== "string" ||
+    typeof round !== "number" ||
+    links === null ||
+    (caption != null && typeof caption !== "string") ||
+    typeof status !== "string" ||
+    !DRAFT_STATUSES.includes(status) ||
+    typeof effective_status !== "string" ||
+    !(
+      DRAFT_STATUSES.includes(effective_status) || effective_status === "closed"
+    ) ||
+    typeof created_at !== "string" ||
+    typeof review_by !== "string" ||
+    (decided_at != null && typeof decided_at !== "string") ||
+    (decided_by != null && typeof decided_by !== "string") ||
+    (reasons != null && changeReasons === null)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    round,
+    links,
+    caption: caption ?? null,
+    status: status as DraftStatus,
+    effectiveStatus: effective_status as DraftView,
+    createdAt: created_at,
+    reviewBy: review_by,
+    decidedAt: decided_at ?? null,
+    decidedBy: decided_by ?? null,
+    changeReasons,
+  };
+}
+
+/**
+ * Reads what hire_post_drafts() returns. Anything that isn't the shape the
+ * function documents is `unreadable`: a screen must say so, not show a hire
+ * with no drafts.
+ */
+export function parseHireDrafts(value: unknown): HireDrafts {
+  if (!isObj(value)) return UNREADABLE;
+  const { required, rounds_used, rounds_left, drafts } = value;
+  if (
+    typeof required !== "boolean" ||
+    typeof rounds_used !== "number" ||
+    typeof rounds_left !== "number" ||
+    !Array.isArray(drafts)
+  ) {
+    return UNREADABLE;
+  }
+  const read = drafts.map(parseDraft);
+  if (read.some((draft) => draft === null)) return UNREADABLE;
+  return {
+    ok: true,
+    required,
+    roundsUsed: rounds_used,
+    roundsLeft: rounds_left,
+    drafts: read as HireDraft[],
+  };
+}
+
+/**
+ * The words for a business whose answer came second (the database said
+ * `draft_decided`): where the draft stands now. `matches` is true when that is
+ * what they were trying to do, so the screen can treat it as done.
+ */
+export function draftAnsweredFirstWords(
+  current: DraftView | null,
+  intent: "approve" | "changes",
+): { matches: boolean; message: string } {
+  switch (current) {
+    case "approved":
+      return intent === "approve"
+        ? {
+            matches: true,
+            message: "This draft is already approved. The creator can post.",
+          }
+        : {
+            matches: false,
+            message:
+              "This draft was approved before you sent it back, so it can’t be sent back now.",
+          };
+    case "auto_approved":
+      return intent === "approve"
+        ? {
+            matches: true,
+            message:
+              "Your time to answer ran out, so this draft was approved automatically. The creator can post.",
+          }
+        : {
+            matches: false,
+            message:
+              "Your time to answer ran out, so this draft was approved automatically. It can’t be sent back now.",
+          };
+    case "changes_requested":
+      return intent === "changes"
+        ? {
+            matches: true,
+            message: "This draft has already been sent back to the creator.",
+          }
+        : {
+            matches: false,
+            message:
+              "This draft was already sent back to the creator, so there’s nothing to approve. They’ll send a new one.",
+          };
+    case "closed":
+      return {
+        matches: false,
+        message: "This job has ended, so this draft is closed.",
+      };
+    default:
+      return {
+        matches: false,
+        message:
+          "This draft has changed since you opened the page. Check where it stands now.",
+      };
+  }
+}

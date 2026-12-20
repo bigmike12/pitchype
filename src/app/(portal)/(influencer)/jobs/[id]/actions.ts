@@ -5,6 +5,7 @@ import { after } from "next/server";
 
 import { requireRole } from "@/lib/auth";
 import { getEngagementDetails } from "@/lib/db/applications";
+import { applyDraftDeadline, getHireDrafts } from "@/lib/db/drafts";
 import { cancelFundedEngagement, startEngagement } from "@/lib/db/money";
 import {
   parseMetricsForm,
@@ -53,8 +54,33 @@ export type SubmitState = EvidenceFormState;
 const AGREEMENT_UNREADABLE =
   "We couldn’t read this job’s usage agreement, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
 
+const DRAFTS_UNREADABLE =
+  "We couldn’t check this job’s drafts, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
+
 const SAVE_FAILED =
   "We couldn’t save your pictures just now. Try again in a moment.";
+
+/**
+ * Before final work goes in on a campaign that asks for drafts: a draft the
+ * business never answered and whose 3 days have passed counts as approved, but
+ * the database only writes that down when something applies the rule, and the
+ * gate on submissions reads what is written. A campaign without drafts is
+ * left alone. Returns a message when the work shouldn't be sent. This is a
+ * plain helper, not an exported action: exports from this file are callable
+ * from the browser.
+ */
+async function applyDraftRuleFirst(
+  engagementId: string,
+): Promise<string | null> {
+  const drafts = await getHireDrafts(engagementId);
+  // Not this creator's hire: submitWork refuses it in its own words.
+  if (!drafts.ok) {
+    return drafts.reason === "unreadable" ? DRAFTS_UNREADABLE : null;
+  }
+  if (!drafts.required) return null;
+  const applied = await applyDraftDeadline(engagementId);
+  return applied.ok ? null : refusalText(applied.reason);
+}
 
 /**
  * The creator starts work on a paid job. After this they can't cancel on
@@ -198,6 +224,8 @@ export async function submitWorkAction(
   if (await isSubmitLimited(user.id)) {
     return { status: "error", message: SUBMIT_LIMITED_MESSAGE };
   }
+  const draftProblem = await applyDraftRuleFirst(engagementId);
+  if (draftProblem) return { status: "error", message: draftProblem };
 
   let fileIds: string[] = [];
   if (files.length > 0) {
@@ -270,6 +298,8 @@ async function submitUgcWork(
   if (await isSubmitLimited(userId)) {
     return { status: "error", message: SUBMIT_LIMITED_MESSAGE, values };
   }
+  const draftProblem = await applyDraftRuleFirst(engagementId);
+  if (draftProblem) return { status: "error", message: draftProblem, values };
 
   const scanned = await scanSubmittedLinks(links.links);
   if (scanned.unsafe.length > 0) {

@@ -7,9 +7,11 @@ import {
   draftDeadlineWords,
   draftRoundsLeft,
   effectiveDraftStatus,
+  draftAnsweredFirstWords,
   isFinalDraftRound,
   parseChangeReasons,
   parseDraftForm,
+  parseHireDrafts,
 } from "./drafts.ts";
 
 const DRIVE = "https://drive.google.com/file/d/abc123/view";
@@ -186,4 +188,129 @@ test("deadline words count hours, then days, then say time is up", () => {
     draftDeadlineWords(new Date("2026-12-20T10:00:00Z"), now),
     "Time to answer is up",
   );
+});
+
+const DRAFT_JSON = {
+  id: "9b2f1c1e-0000-4000-8000-000000000001",
+  round: 1,
+  links: [DRIVE],
+  caption: "Love this bag",
+  status: "pending_review",
+  effective_status: "pending_review",
+  created_at: "2026-12-20T10:00:00+00:00",
+  review_by: "2026-12-23T10:00:00+00:00",
+  decided_at: null,
+  decided_by: null,
+  change_reasons: null,
+};
+
+test("hire_post_drafts JSON is read into a hire's drafts", () => {
+  const read = parseHireDrafts({
+    required: true,
+    rounds_used: 2,
+    rounds_left: 2,
+    drafts: [
+      {
+        ...DRAFT_JSON,
+        round: 1,
+        status: "changes_requested",
+        effective_status: "changes_requested",
+        decided_at: "2026-12-20T12:00:00+00:00",
+        decided_by: "9b2f1c1e-0000-4000-8000-000000000002",
+        change_reasons: ["Show the logo", "Shorter caption"],
+      },
+      { ...DRAFT_JSON, id: "9b2f1c1e-0000-4000-8000-000000000003", round: 2 },
+    ],
+  });
+  assert.equal(read.ok, true);
+  if (!read.ok) return;
+  assert.equal(read.required, true);
+  assert.equal(read.roundsUsed, 2);
+  assert.equal(read.roundsLeft, 2);
+  assert.equal(read.drafts.length, 2);
+  assert.deepEqual(read.drafts[0].changeReasons, [
+    "Show the logo",
+    "Shorter caption",
+  ]);
+  assert.equal(read.drafts[0].status, "changes_requested");
+  assert.equal(read.drafts[1].caption, "Love this bag");
+  assert.equal(read.drafts[1].effectiveStatus, "pending_review");
+  assert.equal(read.drafts[1].changeReasons, null);
+  assert.equal(read.drafts[1].decidedAt, null);
+});
+
+test("a campaign without drafts reads as not required, with none", () => {
+  const read = parseHireDrafts({
+    required: false,
+    rounds_used: 0,
+    rounds_left: 4,
+    drafts: [],
+  });
+  assert.deepEqual(read, {
+    ok: true,
+    required: false,
+    roundsUsed: 0,
+    roundsLeft: 4,
+    drafts: [],
+  });
+});
+
+test("a shape we don't know is an error value, never a quiet default", () => {
+  const unreadable = { ok: false, reason: "unreadable" };
+  for (const bad of [
+    null,
+    "nope",
+    [],
+    {},
+    { required: "yes", rounds_used: 0, rounds_left: 4, drafts: [] },
+    { required: true, rounds_used: "0", rounds_left: 4, drafts: [] },
+    { required: true, rounds_used: 0, rounds_left: 4 },
+    { required: true, rounds_used: 0, rounds_left: 4, drafts: {} },
+    { required: true, rounds_used: 0, rounds_left: 4, drafts: [{}] },
+    {
+      required: true,
+      rounds_used: 1,
+      rounds_left: 3,
+      drafts: [{ ...DRAFT_JSON, effective_status: "mystery" }],
+    },
+    {
+      required: true,
+      rounds_used: 1,
+      rounds_left: 3,
+      drafts: [{ ...DRAFT_JSON, links: "https://x" }],
+    },
+    {
+      required: true,
+      rounds_used: 1,
+      rounds_left: 3,
+      drafts: [{ ...DRAFT_JSON, status: "closed" }],
+    },
+  ]) {
+    assert.deepEqual(parseHireDrafts(bad), unreadable, JSON.stringify(bad));
+  }
+});
+
+test("a draft answered first is worded by its state, with the business's intent kept apart", () => {
+  assert.deepEqual(draftAnsweredFirstWords("approved", "approve"), {
+    matches: true,
+    message: "This draft is already approved. The creator can post.",
+  });
+  assert.equal(
+    draftAnsweredFirstWords("auto_approved", "approve").matches,
+    true,
+  );
+  const late = draftAnsweredFirstWords("auto_approved", "changes");
+  assert.equal(late.matches, false);
+  assert.match(late.message, /approved automatically/);
+  assert.match(late.message, /can’t be sent back|already/);
+  const back = draftAnsweredFirstWords("changes_requested", "changes");
+  assert.equal(back.matches, true);
+  assert.match(back.message, /sent back/);
+  const crossed = draftAnsweredFirstWords("changes_requested", "approve");
+  assert.equal(crossed.matches, false);
+  assert.match(crossed.message, /sent back/);
+  const closed = draftAnsweredFirstWords("closed", "approve");
+  assert.equal(closed.matches, false);
+  assert.match(closed.message, /ended/);
+  assert.equal(draftAnsweredFirstWords(null, "approve").matches, false);
 });

@@ -78,7 +78,8 @@ const REFUSAL_TEXT = {
   statement_invalid: "Write a statement of up to 2,000 characters.",
   no_such_dispute: "We couldn’t find that dispute.",
   dispute_closed: "This dispute has already been closed.",
-  contact_details: "Keep contact details out of disputes.",
+  contact_details:
+    "Keep contact details, such as phone numbers and emails, out of what you write here.",
   // Checkpoints
   kickoff_confirmations_required:
     "Tick both boxes to confirm the kickoff: you’ve read the brief and started the work.",
@@ -254,6 +255,26 @@ const REFUSAL_TEXT = {
     "This campaign asks for links to samples of your work. Add at least one.",
   samples_invalid:
     "Check your sample links: they must start with https:// and come from a site this campaign accepts.",
+  // Post drafts (approval before posting)
+  draft_not_approved:
+    "This campaign asks for an approved draft before you send your final work. Send a draft first, and send the final work once the business has approved it, or the 3 days to answer have passed.",
+  drafts_not_required:
+    "This campaign doesn’t ask for drafts. You can send your work in when it’s ready.",
+  draft_pending:
+    "Your last draft is still waiting for the business to answer. You can send another once they do.",
+  no_drafts_left:
+    "You’ve sent the most drafts a job allows. Send your final work, or talk to the business in chat.",
+  draft_invalid:
+    "Check your draft: 1 to 5 different links starting with https://, each up to 500 characters, and a caption of up to 1,000 characters.",
+  approval_only:
+    "This was the last draft a job allows, so it can only be approved. It can’t be sent back.",
+  draft_decided:
+    "This draft has already been answered, or its time to answer has run out.",
+  no_such_draft: "We couldn’t find that draft.",
+  drafts_not_available:
+    "Drafts aren’t available on pay-per-click campaigns, because a creator there only posts their tracked link.",
+  draft_already_approved:
+    "Your draft is already approved. Post it, then send your final work.",
 } as const;
 
 export type Refusal = keyof typeof REFUSAL_TEXT;
