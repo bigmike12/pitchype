@@ -43,7 +43,7 @@ export const REHIRE_LIMITS = {
 };
 
 /** An influencer offer lists up to this many lines of work. */
-const MAX_OFFER_DELIVERABLES = 6;
+export const MAX_OFFER_DELIVERABLES = 6;
 const TITLE_MIN = 5;
 
 export type RehireOfferInput = {
@@ -397,4 +397,84 @@ export function rehireOfferWords(
     case "withdrawn":
       return "Withdrawn";
   }
+}
+
+// The form's starting point ------------------------------------------------------------
+
+/** The parts of an earlier hire's prefill that a text check or tidy looks at. */
+type PrefillText = {
+  title: string;
+  brief: string;
+  deliverables: Deliverable[];
+  terms: UgcTerms | null;
+};
+
+const trimmed = (value: string) => value.trim();
+const nonBlank = (items: string[]) =>
+  items.map(trimmed).filter((item) => item !== "");
+
+/**
+ * An earlier campaign's words with the stray spaces taken off, so a prefill
+ * that was fine when it was written is still fine to send. Nothing is cut: a
+ * brief that is too long stays long, and rehirePrefillNotes() says so.
+ */
+export function tidyRehirePrefill<T extends PrefillText>(prefill: T): T {
+  const terms = prefill.terms;
+  return {
+    ...prefill,
+    title: tidy(prefill.title),
+    brief: prefill.brief.trim(),
+    terms: terms && {
+      ...terms,
+      product: trimmed(terms.product),
+      objective: trimmed(terms.objective),
+      usage_platforms: nonBlank(terms.usage_platforms),
+      talking_points: nonBlank(terms.talking_points),
+      dos: nonBlank(terms.dos),
+      donts: nonBlank(terms.donts),
+      languages: nonBlank(terms.languages),
+      script: terms.script?.trim() || null,
+      equipment_note: terms.equipment_note?.trim() || null,
+    },
+  };
+}
+
+/**
+ * What in a prefill is more than an offer allows, in words for the form. An
+ * old brief can be up to 3,000 characters and an old influencer job up to 20
+ * lines; an offer takes 2,000 and 6. The form shows these beside the field and
+ * leaves the text for the business to shorten.
+ */
+export function rehirePrefillNotes(prefill: {
+  brief: string;
+  deliverables: readonly unknown[];
+}): {
+  brief: string | null;
+  deliverables: string | null;
+} {
+  const lines = prefill.deliverables.length;
+  return {
+    brief:
+      prefill.brief.length > REHIRE_LIMITS.briefMax
+        ? `Your old brief is longer than an offer allows (${REHIRE_LIMITS.briefMax.toLocaleString("en-NG")} characters). Shorten it to send.`
+        : null,
+    deliverables:
+      lines > MAX_OFFER_DELIVERABLES
+        ? `Your old job lists ${lines} lines and an offer allows ${MAX_OFFER_DELIVERABLES}. Remove some to send.`
+        : null,
+  };
+}
+
+/**
+ * The field errors that have no input on the screen to sit beside (a UGC
+ * offer carries its script, lists and so on from the old brief), in the order
+ * they came, so the form can still say them above the send button.
+ */
+export function unplacedErrors(
+  errors: Partial<Record<string, string>> | undefined,
+  placed: readonly string[],
+): string[] {
+  return Object.entries(errors ?? {}).flatMap(([field, message]) =>
+    message !== undefined && !placed.includes(field) ? [message] : [],
+  );
 }

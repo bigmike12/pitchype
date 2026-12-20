@@ -5,6 +5,7 @@ import {
   Clock,
   Hammer,
   Hourglass,
+  Repeat,
   Scale,
   Undo2,
   type LucideIcon,
@@ -49,6 +50,7 @@ import { getLatestDisputeId } from "@/lib/db/disputes";
 import { linkScanStates } from "@/lib/db/link-scans";
 import { isRateCardOrder } from "@/lib/db/rate-card";
 import { hireRatingState } from "@/lib/db/ratings";
+import { getRehirePrefill } from "@/lib/db/rehire";
 import { listSubmissions } from "@/lib/db/submissions";
 import { getUsageAgreement } from "@/lib/db/ugc";
 import { feeExample } from "@/lib/fees";
@@ -175,6 +177,9 @@ async function Engagement({ params }: { params: Params }) {
       ? ratingState
       : null;
   const offerRating = ratings !== null && ratings.rateable && !ratings.mine;
+  // The database says whether the hire can be offered again (settled in full,
+  // fixed price, both people in good standing); a refusal is no button.
+  const canRehire = (await getRehirePrefill(engagement.id)).ok;
 
   const timeline = [
     { label: "Approved", at: engagement.approvedAt },
@@ -267,6 +272,24 @@ async function Engagement({ params }: { params: Params }) {
           </dl>
         </div>
         <div className="space-y-4 xl:col-start-1">
+          {canRehire && (
+            <Callout
+              tone="info"
+              icon={Repeat}
+              title={`Work with ${engagement.creator.name} again`}
+              action={
+                <Link
+                  href={`/business/engagements/${engagement.id}/rehire`}
+                  className={buttonVariants({ variant: "secondary" })}
+                >
+                  Work with them again
+                </Link>
+              }
+            >
+              Send them a new job, starting from this one. You can change
+              anything, and nothing is charged until they accept.
+            </Callout>
+          )}
           {ratings && (
             <RateHirePanel
               engagementId={engagement.id}

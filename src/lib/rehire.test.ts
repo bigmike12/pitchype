@@ -12,7 +12,10 @@ import {
   REHIRE_LIMITS,
   rehireFeePreview,
   rehireOfferWords,
+  rehirePrefillNotes,
   rehireRefusalText,
+  tidyRehirePrefill,
+  unplacedErrors,
   type RehireOfferInput,
 } from "./rehire.ts";
 import type { UgcTerms } from "./ugc.ts";
@@ -601,4 +604,167 @@ test("the offer's own words say title, brief and note where the rate card's say 
   assert.doesNotMatch(refusalText("brief_invalid"), /title/);
   assert.equal(rehireRefusalText("offer_closed"), refusalText("offer_closed"));
   assert.match(rehireRefusalText("offer_terms_invalid"), /terms|work/);
+});
+
+// The "Work with them again" screens ----------------------------------------------------
+
+const oldInfluencerHire = {
+  title: "  Sandwich reels  ",
+  brief: "  Show the new sandwich range in a short, fun video.  ",
+  deliverables: [
+    { platform: "instagram" as const, kind: "reel" as const, quantity: 2 },
+  ],
+  terms: null,
+};
+
+test("a prefill is tidied: stray spaces go from the text, empty list items are dropped", () => {
+  const tidied = tidyRehirePrefill({
+    ...oldInfluencerHire,
+    terms: {
+      ...ugcTerms,
+      product: "  Sandwiches ",
+      objective: " Make people hungry\n",
+      talking_points: [" Fresh bread ", "", "   "],
+      dos: ["  Smile "],
+      script: "  Hello  ",
+      equipment_note: "   ",
+    },
+  });
+  assert.equal(tidied.title, "Sandwich reels");
+  assert.equal(
+    tidied.brief,
+    "Show the new sandwich range in a short, fun video.",
+  );
+  assert.equal(tidied.terms?.product, "Sandwiches");
+  assert.equal(tidied.terms?.objective, "Make people hungry");
+  assert.deepEqual(tidied.terms?.talking_points, ["Fresh bread"]);
+  assert.deepEqual(tidied.terms?.dos, ["Smile"]);
+  assert.equal(tidied.terms?.script, "Hello");
+  assert.equal(tidied.terms?.equipment_note, null);
+});
+
+test("a prefill is never cut: a long brief or too many lines are kept and flagged", () => {
+  const longBrief = "x".repeat(2400);
+  const tidied = tidyRehirePrefill({
+    ...oldInfluencerHire,
+    brief: longBrief,
+    deliverables: Array.from({ length: 9 }, () => ({
+      platform: "instagram" as const,
+      kind: "reel" as const,
+      quantity: 1,
+    })),
+  });
+  assert.equal(tidied.brief.length, 2400);
+  assert.equal(tidied.deliverables.length, 9);
+  const notes = rehirePrefillNotes(tidied);
+  assert.equal(
+    notes.brief,
+    "Your old brief is longer than an offer allows (2,000 characters). Shorten it to send.",
+  );
+  assert.equal(
+    notes.deliverables,
+    "Your old job lists 9 lines and an offer allows 6. Remove some to send.",
+  );
+});
+
+test("a normal-sized old campaign has no notes, and neither does one right at the limits", () => {
+  assert.deepEqual(rehirePrefillNotes(tidyRehirePrefill(oldInfluencerHire)), {
+    brief: null,
+    deliverables: null,
+  });
+  const atLimits = rehirePrefillNotes({
+    ...oldInfluencerHire,
+    brief: "y".repeat(2000),
+    deliverables: Array.from(
+      { length: 6 },
+      () => oldInfluencerHire.deliverables[0],
+    ),
+  });
+  assert.deepEqual(atLimits, { brief: null, deliverables: null });
+});
+
+test("a UGC prefill has no deliverable-lines note", () => {
+  const notes = rehirePrefillNotes({
+    brief: "z".repeat(3000),
+    deliverables: [],
+  });
+  assert.equal(notes.deliverables, null);
+  assert.ok(notes.brief);
+});
+
+test("an error with no input of its own is listed above the send button, once", () => {
+  const spots = unplacedErrors(
+    {
+      title: "Give it a title of at least 5 characters.",
+      script: "Remove the phone number from the script.",
+      talking_points: "Use 10 points or fewer.",
+      deliverables: "Use 6 lines or fewer.",
+    },
+    ["title", "brief", "deliverables"],
+  );
+  assert.deepEqual(spots, [
+    "Remove the phone number from the script.",
+    "Use 10 points or fewer.",
+  ]);
+  assert.deepEqual(unplacedErrors(undefined, ["title"]), []);
+  assert.deepEqual(unplacedErrors({}, ["title"]), []);
+});
+
+test("sending a normal-sized old campaign's prefill unchanged, with a new date, is accepted", () => {
+  // What the form posts when nothing is touched: the prefill's own values.
+  const influencerForm = new FormData();
+  const tidied = tidyRehirePrefill(oldInfluencerHire);
+  influencerForm.set("campaignType", "influencer");
+  influencerForm.set("title", tidied.title);
+  influencerForm.set("brief", tidied.brief);
+  influencerForm.set("price", "40,000");
+  influencerForm.set("deliverBy", "2026-12-28");
+  influencerForm.set("note", "");
+  for (const d of tidied.deliverables) {
+    influencerForm.append("deliverablePlatform", d.platform);
+    influencerForm.append("deliverableKind", d.kind);
+    influencerForm.append("deliverableQuantity", String(d.quantity));
+  }
+  const parsed = parseRehireOfferForm(influencerForm);
+  assert.ok(parsed);
+  const checked = checkRehireOffer(parsed, TODAY);
+  assert.equal(checked.ok, true);
+
+  // A content hire: stray spaces in its text are tidied away before posting.
+  const messy = tidyRehirePrefill({
+    title: " Zobo videos ",
+    brief: "  Unbox the zobo bottles and show how easy they are to open.  ",
+    deliverables: [],
+    terms: { ...ugcTerms, product: " Zobo Fresh ", script: null },
+  });
+  const ugcForm = new FormData();
+  ugcForm.set("campaignType", "ugc");
+  ugcForm.set("title", messy.title);
+  ugcForm.set("brief", messy.brief);
+  ugcForm.set("price", "50,000");
+  ugcForm.set("deliverBy", "2026-12-28");
+  ugcForm.set("note", "");
+  const terms = messy.terms!;
+  for (const [key, value] of Object.entries(terms)) {
+    if (Array.isArray(value)) {
+      for (const item of value) ugcForm.append(key, item);
+    } else if (key.startsWith("rights_") && typeof value === "boolean") {
+      if (key === "rights_portfolio") ugcForm.set(key, value ? "yes" : "no");
+      else if (value) ugcForm.set(key, "on");
+    } else if (key === "samples_required") {
+      ugcForm.set(key, value ? "yes" : "no");
+    } else if (key === "rights_months") {
+      ugcForm.set(key, value === null ? "none" : String(value));
+    } else {
+      ugcForm.set(key, value === null ? "" : String(value));
+    }
+  }
+  const ugcParsed = parseRehireOfferForm(ugcForm);
+  assert.ok(ugcParsed);
+  const ugcChecked = checkRehireOffer(ugcParsed, TODAY);
+  assert.equal(ugcChecked.ok, true);
+  if (ugcChecked.ok) {
+    assert.equal(ugcChecked.offer.terms?.product, "Zobo Fresh");
+    assert.equal(ugcChecked.offer.terms?.rights_months, 6);
+  }
 });
