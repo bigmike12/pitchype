@@ -10,10 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-20-post-approval-design.md` (read it first; this plan only records the decisions the spec leaves to the implementer). Branch `post-approval` is cut from `rehire-offers` and must merge after it.
 
+## Execution order
+
+Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 adds the notification enum values and regenerates the types, so it must come before anything that calls `notify()` with a draft kind or that regenerates types again; Task 2 supplies the notice sentence its email words use. Task numbers stay as written so the ledger and commits can name them.
+
 ## Global Constraints
 
 - CLAUDE.md applies in full (§2 simplicity, §2a provider boundaries: DB access only in `src/lib/db/*`, §4 layout, §7 security, §9 workflow).
-- **No money function changes:** `start_payment`, `record_card_payment`, `settle_money`, `settle_engagement_internal`, `approve_application`, `start_engagement`, `submit_work`, `accept_submission`, `decide_dispute`, `record_click`. The only existing functions this plan re-creates are `non_delivery_dispute_at()`, `save_ugc_campaign_draft()`, `send_rate_request()`, `accept_rate_request()`, `send_rehire_offer()` and `accept_rehire_offer()`; `get_own_ugc_campaign()`, `campaign_card()` and `apply_to_ugc_campaign()` are re-created only if they turn out to name terms columns instead of returning the whole row. Each re-creation copies the latest definition and changes only the new part; the task's test proves the rest is unchanged.
+- **No money function changes:** `start_payment`, `record_card_payment`, `settle_money`, `settle_engagement_internal`, `approve_application`, `start_engagement`, `submit_work`, `accept_submission`, `decide_dispute`, `record_click`. The only existing functions this plan re-creates are `non_delivery_dispute_at()`, `save_ugc_campaign_draft()`, `campaign_card()`, `send_rate_request()`, `accept_rate_request()`, `send_rehire_offer()` and `accept_rehire_offer()`; `campaign_card()` is re-created in Task 6 (it names campaign columns, so it needs `drafts_required`); `get_own_ugc_campaign()` and `apply_to_ugc_campaign()` are re-created only if they turn out to name terms columns instead of returning the whole row. Each re-creation copies the latest definition and changes only the new part; the task's test proves the rest is unchanged.
 - Constants: review window **3 days** (`review_by = created_at + interval '3 days'`, stored, never recomputed); at most **4 drafts** per hire; drafts have **1 to 5 links**, https, on `UGC_DELIVERABLE_HOSTS`; caption up to **1,000** characters; change reasons **1 to 5** of **3 to 500** characters; dispute grace **2 days** after the latest draft event; reminder when **2 days or less** remain, worded "1 day left".
 - The fourth draft can only be approved. The first three can be sent back.
 - Per-click campaigns can never have `drafts_required` (database check, and the form doesn't offer it).
@@ -37,7 +41,7 @@
 ### Task 1: Schema, switch and gate
 
 **Files:**
-- Create: `supabase/migrations/20261222100000_post_drafts.sql`
+- Create: `supabase/migrations/20261222100010_post_drafts.sql`
 - Create: `supabase/tests/post_drafts_schema.test.sql`
 - Modify: `src/types/database.ts` (regenerated)
 
@@ -80,7 +84,7 @@
   - `submit_post_draft(engagement uuid, links text[], caption text) returns uuid`: the hire's creator only. Refusals (P0001 unless noted): `no_such_engagement` (not their hire), `drafts_not_required`, `engagement_locked` (hire not `in_progress`, or a submission already exists), `draft_pending`, `no_drafts_left` (4 sent), `draft_invalid` (links or caption shape), `contact_details`. Sets `review_by = now() + interval '3 days'`. Before checking, applies `auto_approve_post_draft_if_overdue` to any pending draft of the hire (so a creator can't be blocked by a lapsed pending one; in that case the new draft is refused `draft_pending` only if one is still pending after that). Notifies the business `draft_submitted` with `{ engagement, campaign, creator, review_by }`.
   - `approve_post_draft(draft uuid) returns text` and `request_draft_changes(draft uuid, reasons text[]) returns text`: the hire's business only. Both first apply the overdue rule and, if the draft turned `auto_approved`, **return** `'auto_approved'` without raising (so the change is kept). Otherwise return `'approved'` / `'changes_requested'`. `request_draft_changes` raises `approval_only` when the draft is round 4, `reasons_required` for bad reasons. Refuse `no_such_draft` (P0002 shape, same answer for strangers), `engagement_locked` if the hire isn't `in_progress`, `draft_decided` if already decided. Notify the creator (`draft_approved` / `draft_changes_requested` with reasons); never the actor.
   - `auto_approve_post_draft_if_overdue(draft uuid) returns boolean` (internal, no grants): under the locks, marks a pending draft past `review_by` on an `in_progress` hire `auto_approved` (`decided_at = now()`, `decided_by` null) and notifies both people `draft_auto_approved`.
-  - `hire_post_drafts(engagement uuid) returns jsonb`: the hire's two people and admins (else `no_such_engagement`); returns `{ required, rounds_used, rounds_left, drafts: [...] }` with each draft's fields and an `effective_status` computed on read (pending past `review_by` reads `auto_approved`; a draft on a hire not `in_progress` reads `closed`); does not write.
+  - `hire_post_drafts(engagement uuid) returns jsonb`: the hire's two people and admins (else `no_such_engagement`); returns `{ required, rounds_used, rounds_left, drafts: [...] }` with each draft's fields and an `effective_status` computed on read (pending past `review_by` reads `auto_approved`; a draft that is still `pending_review` on a hire not `in_progress` reads `closed`; decided drafts keep their status so a business can still see the approved draft after the final submission); does not write.
 - Consumes: `notify()` as used in `supabase/migrations/20261221100100_rehire_offer_functions.sql`; `contact_detail_kind()`; the `current_user_id()` helpers.
 
 - [ ] **Step 1: Write the pgTAP test.** Cover: creator submits (row, round 1, `review_by` about 3 days out, business notified once); a stranger and the business get `no_such_engagement`; refused on a campaign without the switch, on a hire not in progress, with a submission present, while one is pending, after four, with a phone number in the caption, with a TikTok link; business approves (status, decider, creator notified, actor not notified); request changes stores reasons and notifies; the fourth draft refuses `approval_only`; deciding twice refuses `draft_decided`; a draft past `review_by` is answered `'auto_approved'` by both approve and request-changes with exactly one `draft_auto_approved` notice per person; a draft on a withdrawn hire is refused and reads `closed`; after approval a `submissions` insert succeeds (via the real `submit_work`), and after a final denial a second submission still succeeds with no new draft; admin and the two people read `hire_post_drafts`, a stranger doesn't.
@@ -93,7 +97,7 @@
 
 **Files:**
 - Create: `supabase/migrations/20261222100200_post_draft_deadlines.sql`, `supabase/tests/post_drafts_deadlines.test.sql`
-- Modify: `src/lib/review-deadlines.ts`, `src/lib/review-deadlines.test.ts`, `src/app/api/cron/review-deadlines/route.ts` (wire the new dependency like `lapseRehireOffers`), `src/lib/db/drafts.ts` (created in Task 5; wire there)
+- Modify: `src/lib/review-deadlines.ts`, `src/lib/review-deadlines.test.ts`, `src/app/api/cron/review-deadlines/route.ts` (wire the new dependency like `lapseRehireOffers`), `src/lib/db/drafts.ts` (CREATE it here with only `runDraftDeadlines()`; Task 5 adds the rest)
 
 **Interfaces:**
 - Produces: `run_draft_deadlines() returns jsonb` (service role only) giving `{ "reminded": n, "auto_approved": n, "failed": n }`: for each pending draft on an `in_progress` hire, in its own subtransaction, call the helper from Task 3 for those past `review_by`, and send `draft_reminder` once (set `reminded_at`) when 2 days or less remain and `review_by` is still ahead. A hire not `in_progress` is skipped entirely.
@@ -109,8 +113,8 @@
 ### Task 5: Data access and the creator and business actions
 
 **Files:**
-- Create: `src/lib/db/drafts.ts`, `src/app/(portal)/(influencer)/jobs/[id]/draft-actions.ts`, `src/app/(portal)/(business)/business/engagements/[id]/draft-actions.ts`
-- Modify: `src/lib/refusals.ts` (words for every new code: `draft_not_approved`, `drafts_not_required`, `draft_pending`, `no_drafts_left`, `draft_invalid`, `approval_only`, `draft_decided`, `no_such_draft`, `drafts_not_available`), `src/lib/refusals.test.ts`
+- Create: `src/app/(portal)/(influencer)/jobs/[id]/draft-actions.ts`, `src/app/(portal)/(business)/business/engagements/[id]/draft-actions.ts`
+- Modify: `src/lib/db/drafts.ts` (created in Task 4: add the functions below), `src/lib/refusals.ts` (words for every new code: `draft_not_approved`, `drafts_not_required`, `draft_pending`, `no_drafts_left`, `draft_invalid`, `approval_only`, `draft_decided`, `no_such_draft`, `drafts_not_available`), `src/lib/refusals.test.ts`
 
 **Interfaces:**
 - Produces in `src/lib/db/drafts.ts` (the only caller of these functions): `submitPostDraft(engagementId: string, links: string[], caption: string | null): Promise<Result<string>>`, `approvePostDraft(draftId: string): Promise<Result<"approved" | "auto_approved">>`, `requestDraftChanges(draftId: string, reasons: string[]): Promise<Result<"changes_requested" | "auto_approved">>`, `getHireDrafts(engagementId: string): Promise<HireDrafts>` (parses `hire_post_drafts` with a tolerant reader: unknown shape returns an error value, never a quiet default), `setDraftsRequired(campaignId: string, required: boolean): Promise<Result<null>>`, `runDraftDeadlines()` (secret-key client, used by the cron route).
@@ -122,12 +126,12 @@
 ### Task 6: The switch on campaign forms, with the notice while building
 
 **Files:**
-- Create: `src/components/drafts/drafts-field.tsx`
+- Create: `src/components/drafts/drafts-field.tsx`, `supabase/migrations/20261222100600_campaign_card_drafts.sql`, `supabase/tests/campaign_card_drafts.test.sql`
 - Modify: `src/app/(portal)/(business)/business/campaigns/campaign-form.tsx`, `.../ugc-campaign-form.tsx`, `.../actions.ts`, `.../ugc-actions.ts`, the campaign review/submit summary where the business confirms before sending, the creator-facing terms (`src/components/campaign/*` card that lists a campaign's rules, and `src/components/ugc/ugc-terms-card.tsx`), `docs/DESIGN_SYSTEM.md` (the new component)
 
 **Interfaces:**
 - Produces: `<DraftsField defaultChecked: boolean, disabled?: boolean />` rendering a labelled checkbox named `draftsRequired` ("Creators send a draft for my approval before they post") and, directly beneath it, **shown whenever it is ticked**, `DRAFT_SILENCE_NOTICE`. It is not rendered for a per-click campaign (the influencer form hides it when payment model is per click and clears it).
-- The create/save actions read `draftsRequired` and call `setDraftsRequired` after the save succeeds (draft campaigns only); a refusal is shown beside the field. The send-for-listing summary repeats the notice when the switch is on. Creators see "You send a draft for approval before you post" in the campaign's terms before applying.
+- The create/save actions read `draftsRequired` and call `setDraftsRequired` after the save succeeds (draft campaigns only); a refusal is shown beside the field. The send-for-listing summary repeats the notice when the switch is on. Creators see "You send a draft for approval before you post" in the campaign's terms before applying: re-create `campaign_card()` from its latest definition (`20261220100200_ugc_browse.sql`), changing only to add `'drafts_required', k.drafts_required` to what it returns for an authorised viewer; the pgTAP test proves the card carries it and every other key is unchanged.
 
 - [ ] **Step 1: Write failing tests** for the pure parts (form-data to boolean; per-click clears it) and a component test only if the repo already tests components of this kind (it mostly doesn't: check, don't invent a harness).
 - [ ] **Step 2: Run, expect failure.** **Step 3: Implement.** **Step 4: Check in a browser** on `localhost` against the throwaway stack at 1280px and 390px: tick shows the notice, untick hides it, save and reopen keeps it, a per-click campaign doesn't offer it, a live campaign can't change it. **Step 5: Lint, type-check, commit.**
@@ -135,19 +139,19 @@
 ### Task 7: The draft screens (creator, business, admin)
 
 **Files:**
-- Create: `src/app/(portal)/(influencer)/jobs/[id]/draft-form.tsx`, `src/components/drafts/draft-card.tsx`, `src/app/(portal)/(business)/business/engagements/[id]/draft-review.tsx`
+- Create: `supabase/migrations/20261222100700_drafts_waiting.sql`, `supabase/tests/drafts_waiting.test.sql`, `src/app/(portal)/(influencer)/jobs/[id]/draft-form.tsx`, `src/components/drafts/draft-card.tsx`, `src/app/(portal)/(business)/business/engagements/[id]/draft-review.tsx`
 - Modify: `src/app/(portal)/(influencer)/jobs/[id]/page.tsx`, `src/app/(portal)/(business)/business/engagements/[id]/page.tsx`, the business home "Needs you" list, the admin hire and dispute trail pages (read-only list of drafts), `src/lib/db/drafts.ts` (a count of drafts waiting for the business, for "Needs you")
 
 **Interfaces:**
 - Consumes `getHireDrafts`, the Task 5 actions, `effectiveDraftStatus`, `draftDeadlineWords`.
-- Behaviour: on a drafts-required hire in progress with no final submission, the creator's page shows the draft form (links, caption) and, once a draft is approved, the existing final-submission form; until then the final form is replaced by "Send your draft for approval first" (the database also refuses). The business sees each draft with playable previews (reuse `deliverablePreview`/`DeliverableLinks` from `src/components/ugc`), the answer-by date, Approve and "Ask for changes" (reasons, one per line); on the fourth draft only Approve, with words saying why. A draft on an ended hire shows as closed. Business home lists "Draft waiting: <creator>, answer by <date>".
+- Behaviour: on a drafts-required hire in progress with no final submission, the creator's page shows the draft form (links, caption) and, once a draft is approved, the existing final-submission form; until then the final form is replaced by "Send your draft for approval first" (the database also refuses). The business sees each draft with playable previews (reuse `deliverablePreview`/`DeliverableLinks` from `src/components/ugc`), the answer-by date, Approve and "Ask for changes" (reasons, one per line); on the fourth draft only Approve, with words saying why. A draft on an ended hire shows as closed. Business home lists "Draft waiting: <creator>, answer by <date>", read through a new `drafts_waiting_for_me() returns jsonb` (business only; an array of `{engagement_id, draft_id, creator_name, campaign_title, review_by}` for pending drafts of its own `in_progress` hires, oldest `review_by` first; others get an empty array) with a pgTAP test for who sees what.
 
 - [ ] **Step 1: Failing tests** for any new pure helpers (e.g. the "Needs you" row words). **Step 2: Run, expect failure.** **Step 3: Implement.** **Step 4: Browser check** both roles at 1280px and 390px, all four states (pending, changes requested, approved, auto-approved by backdating `review_by` in the throwaway database), plus the fourth-draft case. **Step 5: Lint, type-check, commit.**
 
 ### Task 8: Notices and emails
 
 **Files:**
-- Modify: `src/lib/notifications.ts`, `src/lib/notification-email.ts`, `src/lib/notification-email-copy.ts` and their three test files; create `supabase/migrations/20261222100300_post_draft_notice_kinds.sql` only if a kind list is enforced in the database (check how `20261125100250_checkpoint_notice_kinds.sql` did it and follow it)
+- Modify: `src/lib/notifications.ts`, `src/lib/notification-email.ts`, `src/lib/notification-email-copy.ts` and their three test files, `src/types/database.ts` (regenerated). Create `supabase/migrations/20261222100000_post_draft_notice_kinds.sql`: `alter type public.notification_kind add value` for the five kinds and nothing else (enum values can't be used in the migration that adds them; follow `20261125100250_checkpoint_notice_kinds.sql`). Run this task before Task 1
 
 **Interfaces:**
 - The five kinds listed in Global Constraints, each with a bell line and link (the hire page of the reader), an `always` entry in `EMAIL_POLICY`, and an email subject, paragraphs and button. `draft_submitted` and `draft_reminder` carry the answer-by date and `DRAFT_SILENCE_NOTICE`; `draft_changes_requested` quotes the reasons; `draft_auto_approved` says who may post now, in words that differ for the business and the creator.
@@ -187,7 +191,7 @@
 - Modify: `src/lib/db/rate-card.ts`, `src/lib/db/rehire.ts`, the rate-card request form (`src/components/rate-card/`), the rehire offer form (`src/app/(portal)/(business)/business/engagements/[id]/rehire/`), their actions and the creator's request and offer cards (`src/app/(portal)/(influencer)/requests/`)
 
 **Interfaces:**
-- Produces: `rate_card_requests.drafts_required` and `rehire_offers.drafts_required boolean not null default false`; `send_rate_request(line uuid, qty integer, brief text, require_draft boolean default false)` and `send_rehire_offer(...existing, offer_require_draft boolean default false)` re-created (drop the old signature, copy the latest body, change only the new column); `accept_rate_request()` and `accept_rehire_offer()` re-created to write the frozen value to the hidden campaign's `drafts_required` (the constraint `campaigns_drafts_fixed_check` holds because both are fixed price). The creator's card says "You send a draft for approval before you post" and the forms show `DraftsField` with the notice.
+- Produces: `rate_card_requests.drafts_required` and `rehire_offers.drafts_required boolean not null default false`; `send_rate_request(line uuid, qty integer, brief text, require_draft boolean default false)` and `send_rehire_offer(...existing, offer_require_draft boolean default false)` re-created (drop the old signature, copy the latest body, change only the new column); `accept_rate_request()` and `accept_rehire_offer()` re-created to write the frozen value to the hidden campaign's `drafts_required` (the constraint `campaigns_drafts_fixed_check` holds because both are fixed price). A rehire offer for a UGC hire copies the source campaign's `post_on` into its frozen terms (shown in the recap; editing it in the form is deferred to `docs/TODO.md`), so accepting writes it onto the hidden campaign's terms row. The creator's card says "You send a draft for approval before you post" and the forms show `DraftsField` with the notice.
 
 - [ ] **Step 1: Write the pgTAP test:** default false; send stores it; accept copies it to the campaign; the campaign's hire then refuses a submission without an approved draft; with false, behaviour is exactly today's; the frozen value cannot be changed after sending (no function edits it). Run the existing `rate_card_requests`, `rate_card_accept`, `rehire_offers_send`, `rehire_offers_accept` tests unchanged.
 - [ ] **Step 2: Run, expect failure.** **Step 3: Implement.** **Step 4: Browser check** both forms and both creator cards at 390px and 1280px. **Step 5: Regenerate types, lint, commit.**
