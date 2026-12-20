@@ -1266,6 +1266,22 @@ works in CLAUDE.md §5 "Ratings".
 - [ ] Links are scanned at submit only: a link whose page changes later isn't rescanned, and the attached links of a live campaign aren't either.
 - [ ] Privacy copy / help text for the TXT record, with a plain "send this to whoever manages your domain" explanation.
 
+## 24. Security audit follow-ups (2026-12-19)
+
+From the application security audit. Click fraud and framing are fixed on branch `security-click-fraud-and-headers`; the rest is open.
+
+- [ ] Before the click-network limit goes live, apply `20261220100000` before the app deploys (the app sends `network_hash`; the database ignores a missing one, but a database without the new argument would reject it). Existing clicks have no network hash and are never counted against one.
+- [ ] Watch `network_limit` in the click dashboards after launch: if real creators lose clicks (many phones behind one address), raise `per_network_limit` in `record_click()` (a new migration).
+- [ ] Click fraud from many addresses (proxies, a botnet) isn't stopped by a per-network limit. Ideas, none built: a per-link billable-click velocity flag for admins, and "many different user agents from one network" on the dispute page.
+- [ ] Content-Security-Policy `script-src`: Google Tag Manager and Dojah's widget load scripts, so add nonces and run it report-only first. Then `form-action`, only after checking the Paystack hand-off (browsers also apply it to redirects after a form).
+- [ ] Permissions-Policy: leave the camera and location alone until Dojah's widget is settled (it runs on our own page).
+- [ ] Hosted Supabase Auth: captcha on sign-up, sign-in and reset (Turnstile or hCaptcha), minimum password 10+ with `password_requirements`, exact production redirect URLs. `supabase/config.toml` carries local values; don't `config push` it as it is.
+- [ ] Anonymous RPCs `report_creator()` and `handle_availability()` skip the app's rate limits when called through the Data API directly: move them behind service-role wrappers called from the rate-limited actions.
+- [ ] Hub view and link-click counts are forgeable by changing the User-Agent (`hubVisitorHash`): rate-limit `/api/hub/view` per address.
+- [ ] Delete `cray-signing-key.pem` and `.pub.pem` from the repo folder (ignored and never committed; a leftover from the dropped Cray integration).
+- [ ] Drop the unused `waitlist` INSERT policy (`with check (true)`).
+- [ ] Run `npm audit` (sends package names to the registry; get the owner's OK).
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

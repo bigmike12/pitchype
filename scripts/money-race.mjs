@@ -31,6 +31,7 @@ import {
   as,
   clickCall,
   clickHireFacts,
+  networkClickCall,
   heldClickHire,
   hypeFacts,
   hypePayCall,
@@ -1432,6 +1433,38 @@ async function twoClicksAtTheCap(c) {
   return "10 rounds";
 }
 
+async function clicksFromOneNetwork(c) {
+  // Ten visitors that differ only in user agent click one link from one
+  // network at once. The link row lock serialises them, so exactly five count
+  // (the per-network limit) and five are refused, never six.
+  for (let round = 1; round <= 5; round++) {
+    const hire = await startedClickHire(0);
+    const network = `race-net-${RUN}-${round}`;
+    const outcomes = await race(
+      times(10, (i) => ({
+        who: as.service,
+        call: networkClickCall(hire, `n${round}-${i}`, network),
+      })),
+    );
+    sameCounts(c, `round ${round}: outcomes`, outcomes, {
+      ok: 5,
+      network_limit: 5,
+    });
+    const counts = await json(`select jsonb_build_object(
+        'billable', t.billable_clicks, 'hits', t.total_hits,
+        'rowsBillable', (select count(*) filter (where l.is_billable) from public.link_clicks l where l.link_id = t.id),
+        'rows', (select count(*) from public.link_clicks l where l.link_id = t.id))
+      from public.tracked_links t where t.code = ${lit(hire.code)}`);
+    c.eq(`round ${round}: counters`, counts, {
+      hits: 10,
+      rows: 10,
+      billable: 5,
+      rowsBillable: 5,
+    });
+  }
+  return "5 rounds of 10";
+}
+
 async function clickVsHireEnding(c) {
   // A click while the creator withdraws: the click either counts (it read the
   // hire before the withdrawal committed) or is refused as hire_ended. The
@@ -2360,6 +2393,7 @@ const scenarios = [
   ["44 one batch confirmed five times at once", batchConfirmedManyTimes],
   ["45 batch confirmation vs paying one hire alone", batchVsSinglePayment],
   ["46 two overlapping batches at once", overlappingBatches],
+  ["47 ten clicks from one network at once", clicksFromOneNetwork],
 ];
 
 async function runOnce(scenario) {
