@@ -11,9 +11,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(71);
+select plan(88);
 
--- Ada is the business, Bola another, creators 1..13 are hired by Ada.
+-- Ada is the business, Bola another, creators 1..15 are hired by Ada.
 insert into public.users (id, auth_user_id, email, role) values
   ('00000000-0000-0000-0000-0000000d4001', 'd4d4d4d4-0000-0000-0000-0000000d4001', 'ada.draftdl@example.com', 'business'),
   ('00000000-0000-0000-0000-0000000d4002', 'd4d4d4d4-0000-0000-0000-0000000d4002', 'bola.draftdl@example.com', 'business');
@@ -21,14 +21,14 @@ insert into public.users (id, auth_user_id, email, role)
 select ('00000000-0000-0000-0000-0000000d41' || lpad(n::text, 2, '0'))::uuid,
        ('d4d4d4d4-0000-0000-0000-0000000d41' || lpad(n::text, 2, '0'))::uuid,
        'c' || n || '.draftdl@example.com', 'influencer'
-  from generate_series(1, 13) n;
+  from generate_series(1, 15) n;
 insert into public.business_profiles (user_id, business_name, contact_name, state, city) values
   ('00000000-0000-0000-0000-0000000d4001', 'Ada Deadline Kitchen', 'Ada Obi', 'Lagos', 'Ikeja'),
   ('00000000-0000-0000-0000-0000000d4002', 'Bola Deadline Shop', 'Bola A', 'Oyo', 'Ibadan');
 insert into public.influencer_profiles (user_id, display_name, state, city, slug, niches, published)
 select ('00000000-0000-0000-0000-0000000d41' || lpad(n::text, 2, '0'))::uuid,
        'Creator ' || n || ' Deadline', 'Lagos', 'Yaba', 'draftdl-creator-' || n, '{fashion}', true
-  from generate_series(1, 13) n;
+  from generate_series(1, 15) n;
 
 -- Campaign A requires drafts and delivers in the future. Campaign C requires
 -- drafts and its deliver-by date is long past, so the old dispute date is in
@@ -42,32 +42,45 @@ insert into public.campaigns (id, business_id, status, title, brief, price_kobo,
    'A brief that is long enough for the checks.', 5000000, 20, public.lagos_today() - 10, public.lagos_today() - 5, now(), now()),
   ('d4000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-0000000d4001', 'open', 'Deadlines D',
    'A brief that is long enough for the checks.', 5000000, 20, public.lagos_today() - 10, public.lagos_today() - 5, now(), now());
+-- Campaign E requires drafts and has checkpoints, to prove the two rules compose.
+insert into public.campaigns (id, business_id, status, title, brief, price_kobo, places,
+                              applications_close_on, post_from, ends_on, deliver_by, published_at, submitted_at,
+                              checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence) values
+  ('d4000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-0000000d4001', 'open', 'Deadlines E',
+   'A brief that is long enough for the checks.', 5000000, 20, public.lagos_today() + 10,
+   public.lagos_today() - 5, public.lagos_today() + 40, public.lagos_today() + 30, now(), now(),
+   true, 7, '{progress_update}');
+insert into public.campaign_checkpoints (campaign_id, seq, due_on) values
+  ('d4000000-0000-0000-0000-000000000005', 1, public.lagos_today() + 5),
+  ('d4000000-0000-0000-0000-000000000005', 2, public.lagos_today() + 12);
 update public.campaigns set drafts_required = true
- where id in ('d4000000-0000-0000-0000-000000000001', 'd4000000-0000-0000-0000-000000000003');
+ where id in ('d4000000-0000-0000-0000-000000000001', 'd4000000-0000-0000-0000-000000000003',
+              'd4000000-0000-0000-0000-000000000005');
 
--- Hires 1..8 on A; 9, 10, 11, 13 on C; 12 on D.
+-- Hires 1..8 on A; 9, 10, 11, 13 on C; 12 on D; 14 and 15 on E (with checkpoints).
 create function pg_temp.campaign_of(n integer) returns uuid language sql as $$
   select case when n <= 8 then 'd4000000-0000-0000-0000-000000000001'
               when n = 12 then 'd4000000-0000-0000-0000-000000000004'
+              when n >= 14 then 'd4000000-0000-0000-0000-000000000005'
               else 'd4000000-0000-0000-0000-000000000003' end::uuid
 $$;
 insert into public.applications (id, campaign_id, creator_id, status)
 select ('d4000000-0000-0000-0000-0000000a00' || lpad(n::text, 2, '0'))::uuid, pg_temp.campaign_of(n),
        ('00000000-0000-0000-0000-0000000d41' || lpad(n::text, 2, '0'))::uuid, 'approved'
-  from generate_series(1, 13) n;
+  from generate_series(1, 15) n;
 insert into public.engagements (id, application_id, campaign_id, business_id, creator_id, agreed_price_kobo, pay_by)
 select ('d4000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0'))::uuid,
        ('d4000000-0000-0000-0000-0000000a00' || lpad(n::text, 2, '0'))::uuid, pg_temp.campaign_of(n),
        '00000000-0000-0000-0000-0000000d4001',
        ('00000000-0000-0000-0000-0000000d41' || lpad(n::text, 2, '0'))::uuid, 5000000, now() + interval '48 hours'
-  from generate_series(1, 13) n;
+  from generate_series(1, 15) n;
 
 do $$
 declare
   n integer;
   started jsonb;
 begin
-  for n in 1..13 loop
+  for n in 1..15 loop
     perform set_config('request.jwt.claims', '{"sub": "d4d4d4d4-0000-0000-0000-0000000d4001"}', true);
     started := public.start_payment(('d4000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0'))::uuid, true);
     perform public.record_card_payment(started ->> 'reference', (started ->> 'card_amount_kobo')::bigint,
@@ -81,8 +94,8 @@ end;
 $$;
 
 select is((select count(*)::integer from public.engagements
-            where id::text like 'd4000000-0000-0000-0000-0000000e00%' and status = 'in_progress'), 13,
-  'all thirteen hires are in progress');
+            where id::text like 'd4000000-0000-0000-0000-0000000e00%' and status = 'in_progress'), 15,
+  'all fifteen hires are in progress');
 
 create function pg_temp.hire(n integer) returns uuid language sql as $$
   select ('d4000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0'))::uuid
@@ -276,6 +289,8 @@ select is((select array_agg(status::text order by id) from public.engagements
 update public.engagements set started_at = now() - interval '30 days'
  where id in (select pg_temp.hire(n) from generate_series(9, 13) n);
 
+-- The old rule without any checkpoint term: the hires compared with it (9..13) are on
+-- campaigns without checkpoints, so that term is null for them. Hires 14 and 15 test it.
 create function pg_temp.old_rule(hire_n integer) returns timestamptz language sql as $$
   select greatest(timezone('Africa/Lagos', (k.deliver_by + 1)::timestamp), e.started_at + interval '7 days')
     from public.engagements e join public.campaigns k on k.id = e.campaign_id
@@ -323,6 +338,54 @@ update public.post_drafts set decided_at = now() - interval '5 days', review_by 
 select is(pg_temp.dispute_at(10), (select decided_at + interval '2 days' from public.post_drafts where engagement_id = pg_temp.hire(10)),
   'five days after approval the date is decided_at plus two days, not review_by plus two days');
 select ok(pg_temp.dispute_at(10) < now(), 'which has passed, so the business can dispute');
+
+-- Composition with the checkpoint rule, and the checkpoint notice ---------------------------------------------------------------
+-- Hires 14 and 15 (campaign E, fixed price with checkpoints) have an overdue kickoff,
+-- warned two days ago and due four days ago: the checkpoint rule opens a dispute from
+-- one day ago. Hire 14 also has a draft.
+update public.hire_checkpoints set status = 'overdue', due_at = now() - interval '4 days'
+ where engagement_id in (pg_temp.hire(14), pg_temp.hire(15)) and kind = 'kickoff';
+insert into public.checkpoint_events (hire_checkpoint_id, engagement_id, event, detail, created_at)
+select c.id, c.engagement_id, 'warned', '{}', now() - interval '2 days'
+  from public.hire_checkpoints c
+ where c.engagement_id in (pg_temp.hire(14), pg_temp.hire(15)) and c.kind = 'kickoff';
+select pg_temp.send(14);
+update public.post_drafts set review_by = now() + interval '1 day' where engagement_id = pg_temp.hire(14);
+
+select is(pg_temp.dispute_at(15), now() - interval '1 day',
+  'without a draft the checkpoint rule alone sets the date (the least of the old rule and the checkpoint branch)');
+select is(pg_temp.dispute_at(14), now() + interval '3 days',
+  'with a pending draft the date is the greatest of that and review_by plus two days');
+
+-- The checkpoint notice must not say "you can dispute" while a draft holds the date.
+select is(public.run_checkpoint_notices() ->> 'dispute_available', '1',
+  'only the hire without a draft is told it can dispute');
+select is(pg_temp.cnt('checkpoint_dispute_available', pg_temp.ada(), 15), 1, 'hire 15 (no draft) is told, as before');
+select is(pg_temp.cnt('checkpoint_dispute_available', pg_temp.ada(), 14), 0, 'hire 14 (draft pending) is not told');
+select is((select count(*)::integer from public.checkpoint_events
+            where engagement_id = pg_temp.hire(14) and event = 'dispute_available'), 0,
+  'and no dispute_available entry is written, so the notice can still go out');
+select is(public.run_checkpoint_notices() ->> 'dispute_available', '0', 'a second run changes nothing');
+
+-- The draft window passes: 3 days after it was sent, plus 2 days, is now behind us.
+update public.post_drafts set review_by = now() - interval '3 days' where engagement_id = pg_temp.hire(14);
+select is(pg_temp.dispute_at(14), now() - interval '1 day', 'once the draft window has passed the checkpoint date stands again');
+select is(public.run_checkpoint_notices() ->> 'dispute_available', '1', 'a later run tells the business, once the date is past');
+select is(pg_temp.cnt('checkpoint_dispute_available', pg_temp.ada(), 14), 1, 'hire 14 has exactly one notice');
+select is(public.run_checkpoint_notices() ->> 'dispute_available', '0', 'and a further run sends nothing more');
+
+-- Recording an auto-approval does not move the date.
+select is(public.run_draft_deadlines() ->> 'auto_approved', '1', 'the job auto-approves hire 14''s lapsed draft');
+select is(pg_temp.dispute_at(14), now() - interval '1 day', 'and the date is the same after the approval was recorded');
+update public.post_drafts set review_by = now() + interval '1 day', status = 'pending_review', decided_at = null
+ where engagement_id = pg_temp.hire(14);
+select is(pg_temp.dispute_at(14), now() + interval '3 days', 'a pending draft with a day left holds the date three days out');
+update public.post_drafts set review_by = now() - interval '1 minute' where engagement_id = pg_temp.hire(14);
+select is(pg_temp.dispute_at(14), (select review_by + interval '2 days' from public.post_drafts where engagement_id = pg_temp.hire(14)),
+  'the date for a pending lapsed draft is review_by plus two days');
+select is(public.run_draft_deadlines() ->> 'auto_approved', '1', 'the job approves it');
+select is(pg_temp.dispute_at(14), (select review_by + interval '2 days' from public.post_drafts where engagement_id = pg_temp.hire(14)),
+  'and the date is exactly the same after the approval');
 
 -- Every draft event across all hires: the date is never earlier than today's value.
 select ok((select bool_and(pg_temp.dispute_at(n) >= pg_temp.old_rule(n)) from generate_series(9, 13) n),

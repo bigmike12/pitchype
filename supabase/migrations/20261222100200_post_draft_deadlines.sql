@@ -34,9 +34,17 @@
 --     the gate on submissions counts only stored approved/auto_approved rows: a
 --     draft past review_by reads approved on the creator's page, so the submit
 --     action applies the rule first and submit_work() then passes.
+--   * "Dispute available" is told once and never corrected, so it must not go out
+--     early: run_checkpoint_notices_for() is re-created (from its only
+--     definition, 20261125100300) with one change. For a hire that has drafts it
+--     skips the notice, and writes no dispute_available event, while now() is
+--     not past non_delivery_dispute_at(), so the notice goes out on a later run
+--     once the business really can open the dispute. A hire with no drafts takes
+--     exactly the old path.
 --   * non_delivery_dispute_at() only ever moves later: it becomes the greater of
---     today's value and 2 days after the latest draft event (the later of a
---     draft's answer time and, while it waits, its review_by), so a business
+--     today's value and 2 days after the latest draft event (a draft's
+--     answer time; its review_by while it waits, and for an auto-approved one,
+--     so recording the approval never moves the date), so a business
 --     can't open a non-delivery dispute while it is still deciding on a draft
 --     or just after a draft went back. A hire with no drafts gets exactly
 --     today's value. The function stays internal (no role may call it), stable,
@@ -69,8 +77,12 @@ as $$
           and k.payment_model = 'fixed'
           and k.checkpoints_enabled)
     ),
-    -- Null with no drafts, so then the result is exactly the value above.
-    (select max(coalesce(d.decided_at, d.review_by)) + interval '2 days'
+    -- Null with no drafts, so then the result is exactly the value above. An
+    -- auto-approved draft's event is its review_by, not the time the job or
+    -- apply_draft_deadline() wrote the approval, so the date doesn't drift
+    -- later when the approval is recorded.
+    (select max(case when d.status = 'auto_approved' then d.review_by
+                     else coalesce(d.decided_at, d.review_by) end) + interval '2 days'
        from public.post_drafts d
       where d.engagement_id = e.id)
   )
@@ -80,6 +92,138 @@ $$;
 
 revoke all on function public.non_delivery_dispute_at(public.engagements)
   from public, anon, authenticated, service_role;
+
+-- The checkpoint notice ---------------------------------------------------------------------------------------
+
+-- One hire's checkpoint notices, under its locks. Returns the counts as jsonb.
+-- Re-created from 20261125100300 with one change, in the dispute-available
+-- step (see this migration's header).
+create or replace function public.run_checkpoint_notices_for(engagement uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  business uuid;
+  e public.engagements;
+  k public.campaigns;
+  fixed boolean;
+  r record;
+  base jsonb;
+  facts jsonb;
+  due_day date;
+  dispute_from timestamptz;
+  counts jsonb := jsonb_build_object('reminded', 0, 'overdue', 0, 'warned', 0, 'dispute_available', 0);
+begin
+  select g.business_id into business from public.engagements g where g.id = engagement;
+  perform 1 from public.users u where u.id = business for no key update;
+  select * into e from public.engagements x where x.id = engagement for update;
+  if e.id is null or e.settled_at is not null
+     or e.status not in ('in_progress', 'submitted', 'denied', 'disputed') then
+    return counts;
+  end if;
+  select * into k from public.campaigns c where c.id = e.campaign_id;
+  fixed := k.payment_model = 'fixed';
+  base := jsonb_build_object('campaign_id', k.id, 'campaign_title', k.title, 'engagement_id', e.id);
+
+  -- Reminder: due within the next 24 hours, no evidence, once.
+  for r in
+    select h.*, cc.due_on from public.hire_checkpoints h
+      left join public.campaign_checkpoints cc on cc.id = h.campaign_checkpoint_id
+     where h.engagement_id = e.id and h.status = 'due'
+       and h.due_at > now() and h.due_at <= now() + interval '24 hours'
+       and not exists (select 1 from public.checkpoint_events ev
+                        where ev.hire_checkpoint_id = h.id and ev.event = 'reminded')
+     order by h.due_at
+  loop
+    insert into public.checkpoint_events (hire_checkpoint_id, engagement_id, event, detail)
+    values (r.id, e.id, 'reminded', jsonb_build_object('due_at', r.due_at));
+    perform public.notify(e.creator_id, 'checkpoint_reminder',
+      base || jsonb_build_object('name', public.display_name_of(e.business_id),
+        'kickoff', r.kind = 'kickoff', 'due_on', r.due_on, 'due_at', r.due_at));
+    counts := jsonb_set(counts, '{reminded}', to_jsonb((counts ->> 'reminded')::int + 1));
+  end loop;
+
+  -- Overdue: the due time has passed with no evidence. Both people are told.
+  for r in
+    select h.*, cc.due_on from public.hire_checkpoints h
+      left join public.campaign_checkpoints cc on cc.id = h.campaign_checkpoint_id
+     where h.engagement_id = e.id and h.status = 'due' and h.due_at <= now()
+     order by h.due_at
+       for update of h
+  loop
+    update public.hire_checkpoints x set status = 'overdue' where x.id = r.id;
+    insert into public.checkpoint_events (hire_checkpoint_id, engagement_id, event, detail)
+    values (r.id, e.id, 'overdue', jsonb_build_object('due_at', r.due_at));
+    facts := base || jsonb_build_object('kickoff', r.kind = 'kickoff', 'due_on', r.due_on, 'due_at', r.due_at);
+    perform public.notify(e.creator_id, 'checkpoint_overdue',
+      facts || jsonb_build_object('name', public.display_name_of(e.business_id)));
+    perform public.notify(e.business_id, 'checkpoint_overdue',
+      facts || jsonb_build_object('name', public.display_name_of(e.creator_id)));
+    counts := jsonb_set(counts, '{overdue}', to_jsonb((counts ->> 'overdue')::int + 1));
+  end loop;
+
+  if not fixed then
+    return counts;
+  end if;
+
+  -- Warning: two days overdue, once. Tells the creator when a dispute could open.
+  for r in
+    select h.*, cc.due_on from public.hire_checkpoints h
+      left join public.campaign_checkpoints cc on cc.id = h.campaign_checkpoint_id
+     where h.engagement_id = e.id and h.status = 'overdue'
+       and h.due_at <= now() - interval '2 days'
+       and not exists (select 1 from public.checkpoint_events ev
+                        where ev.hire_checkpoint_id = h.id and ev.event = 'warned')
+     order by h.due_at
+  loop
+    dispute_from := greatest(r.due_at + interval '3 days', now() + interval '24 hours');
+    insert into public.checkpoint_events (hire_checkpoint_id, engagement_id, event, detail)
+    values (r.id, e.id, 'warned', jsonb_build_object('dispute_from', dispute_from));
+    perform public.notify(e.creator_id, 'checkpoint_warning',
+      base || jsonb_build_object('name', public.display_name_of(e.business_id),
+        'kickoff', r.kind = 'kickoff', 'due_on', r.due_on, 'due_at', r.due_at,
+        'dispute_from', dispute_from));
+    counts := jsonb_set(counts, '{warned}', to_jsonb((counts ->> 'warned')::int + 1));
+  end loop;
+
+  -- Dispute available: still overdue, more than 3 days late and warned at least
+  -- 24 hours ago. Only while the work is in progress (the early dispute's own rule).
+  if e.status = 'in_progress' then
+    for r in
+      select h.*, cc.due_on,
+             (select min(ev.created_at) from public.checkpoint_events ev
+               where ev.hire_checkpoint_id = h.id and ev.event = 'warned') as warned_at
+        from public.hire_checkpoints h
+        left join public.campaign_checkpoints cc on cc.id = h.campaign_checkpoint_id
+       where h.engagement_id = e.id and h.status = 'overdue'
+         and not exists (select 1 from public.checkpoint_events ev
+                          where ev.hire_checkpoint_id = h.id and ev.event = 'dispute_available')
+       order by h.due_at
+    loop
+      continue when r.warned_at is null
+        or now() <= greatest(r.due_at + interval '3 days', r.warned_at + interval '24 hours');
+      -- A draft can hold the date later than the checkpoint rule does (the
+      -- business is still deciding on it, or answered it under 2 days ago):
+      -- wait, and write no entry, so a later run sends it once the date is past.
+      continue when exists (select 1 from public.post_drafts d where d.engagement_id = e.id)
+        and now() <= public.non_delivery_dispute_at(e);
+      insert into public.checkpoint_events (hire_checkpoint_id, engagement_id, event, detail)
+      values (r.id, e.id, 'dispute_available', jsonb_build_object('due_at', r.due_at));
+      perform public.notify(e.business_id, 'checkpoint_dispute_available',
+        base || jsonb_build_object('name', public.display_name_of(e.creator_id),
+          'kickoff', r.kind = 'kickoff', 'due_on', r.due_on, 'due_at', r.due_at));
+      counts := jsonb_set(counts, '{dispute_available}', to_jsonb((counts ->> 'dispute_available')::int + 1));
+    end loop;
+  end if;
+
+  return counts;
+end;
+$$;
+
+revoke all on function public.run_checkpoint_notices_for(uuid) from public, anon, authenticated, service_role;
 
 -- Internal: the reminder ---------------------------------------------------------------------------------------
 
