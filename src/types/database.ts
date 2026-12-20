@@ -2402,6 +2402,7 @@ export type Database = {
           id: number
           is_billable: boolean
           link_id: string
+          network_hash: string | null
           referrer_host: string | null
           source: string
           ua_hash: string | null
@@ -2413,6 +2414,7 @@ export type Database = {
           id?: never
           is_billable: boolean
           link_id: string
+          network_hash?: string | null
           referrer_host?: string | null
           source: string
           ua_hash?: string | null
@@ -2424,6 +2426,7 @@ export type Database = {
           id?: never
           is_billable?: boolean
           link_id?: string
+          network_hash?: string | null
           referrer_host?: string | null
           source?: string
           ua_hash?: string | null
@@ -5024,6 +5027,7 @@ export type Database = {
         Args: {
           client_class: string
           code: string
+          network_hash?: string
           referrer_host: string
           source: string
           ua_hash: string

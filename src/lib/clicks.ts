@@ -4,6 +4,7 @@
 // decides what is billable. Design: docs/superpowers/specs/2026-11-18-pay-per-click-design.md §6.
 
 import { createHmac } from "node:crypto";
+import { isIPv6 } from "node:net";
 
 import type { Channel } from "./campaign.ts";
 
@@ -143,6 +144,38 @@ export function hashVisitor(
 ): string {
   return createHmac("sha256", secret)
     .update(`${ip}|${userAgent}`)
+    .digest("hex");
+}
+
+/**
+ * What a visitor cannot change by editing a header: their IPv4 address, or
+ * their IPv6 /64 (a home connection is handed a whole /64, so each address in
+ * it is not a different person). An IPv4-mapped IPv6 address counts as the
+ * IPv4. Anything else, such as "unknown", is hashed as it is so that a missing
+ * or odd header can't skip the network limit in record_click().
+ */
+function networkOf(ip: string): string {
+  const address = ip.trim().toLowerCase();
+  const mapped = address.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mapped) return mapped[1];
+  if (!address.includes(":") || !isIPv6(address)) return address;
+
+  // Expand "::" so the first four groups are always the first four.
+  const [head, tail] = address.split("::");
+  const front = head ? head.split(":") : [];
+  const back = tail ? tail.split(":") : [];
+  const fill = address.includes("::") ? 8 - front.length - back.length : 0;
+  const groups = [...front, ...Array(fill).fill("0"), ...back];
+  return groups
+    .slice(0, 4)
+    .map((group) => group.padStart(4, "0"))
+    .join(":");
+}
+
+/** The keyed hash behind the per-network limit on one link (never the address). */
+export function hashNetwork(secret: string, ip: string): string {
+  return createHmac("sha256", secret)
+    .update(`net:${networkOf(ip)}`)
     .digest("hex");
 }
 

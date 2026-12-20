@@ -36,6 +36,7 @@ function toTarget(value: Json): LinkTarget | null {
 export async function recordClick(input: {
   code: string;
   visitorHash: string;
+  networkHash: string;
   uaHash: string | null;
   referrerHost: string | null;
   source: ClickSource;
@@ -46,6 +47,7 @@ export async function recordClick(input: {
   const { data, error } = await createAdminClient().rpc("record_click", {
     code: input.code,
     visitor_hash: input.visitorHash,
+    network_hash: input.networkHash,
     ua_hash: nullable<string>(input.uaHash),
     referrer_host: nullable<string>(input.referrerHost),
     source: input.source,

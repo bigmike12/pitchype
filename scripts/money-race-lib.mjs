@@ -462,6 +462,12 @@ export function clickCall(hire, visitor) {
   return `public.record_click(${lit(hire.code)}, ${lit(visitor)}, null, null, 'unknown', 'human') ->> 'reason'`;
 }
 
+// A click that also carries its network, as the redirect sends it: visitors
+// that differ only in user agent share one network hash.
+export function networkClickCall(hire, visitor, network) {
+  return `public.record_click(${lit(hire.code)}, ${lit(visitor)}, null, null, 'unknown', 'human', ${lit(network)}) ->> 'reason'`;
+}
+
 export function eventKey(label) {
   return `race-${RUN}-${label}-${randomUUID().slice(0, 8)}`;
 }

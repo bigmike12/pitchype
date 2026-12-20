@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hashVisitor } from "../../../lib/clicks.ts";
+import { hashNetwork, hashVisitor } from "../../../lib/clicks.ts";
 
 import {
   handleLinkHit,
@@ -123,4 +123,18 @@ test("the visitor is recorded as a keyed hash, never the IP", async () => {
   const input = calls.record[0];
   assert.equal(input.visitorHash, hashVisitor("s3cret", "1.2.3.4", SAFARI));
   assert.ok(!JSON.stringify(input).includes("1.2.3.4"));
+});
+
+test("the network hash is the same whatever user agent the visitor sends", async () => {
+  const seen: RecordInput[] = [];
+  for (const ua of [SAFARI, `${SAFARI} one`, `${SAFARI} two`]) {
+    const { d, calls } = deps();
+    await handleLinkHit(hit("k7Xq2ab", { ua }), d);
+    seen.push(calls.record[0]);
+  }
+  assert.equal(new Set(seen.map((r) => r.visitorHash)).size, 3);
+  assert.deepEqual(
+    [...new Set(seen.map((r) => r.networkHash))],
+    [hashNetwork("s3cret", "1.2.3.4")],
+  );
 });

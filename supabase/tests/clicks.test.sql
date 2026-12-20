@@ -176,9 +176,9 @@ select throws_ok($$ delete from public.link_clicks $$, 'P0001', 'clicks_append_o
   'clicks cannot be deleted, even by the owner');
 select throws_ok($$ truncate public.link_clicks $$, 'P0001', 'clicks_append_only',
   'clicks cannot be truncated');
-select ok(not has_function_privilege('authenticated', 'public.record_click(text, text, text, text, text, text)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.record_click(text, text, text, text, text, text, text)', 'execute'),
   'signed-in people cannot record clicks');
-select ok(not has_function_privilege('anon', 'public.record_click(text, text, text, text, text, text)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.record_click(text, text, text, text, text, text, text)', 'execute'),
   'visitors cannot record clicks');
 select ok(not has_table_privilege('service_role', 'public.link_clicks', 'insert'),
   'nobody inserts clicks directly');
