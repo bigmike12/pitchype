@@ -1359,6 +1359,37 @@ Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`)
 - [ ] **Test gaps:** no positive `auto_released` source-hire case, no paused-business case and no identity-gate-on case.
 - [ ] Not seen in a browser: the business's offer form at 390px with a long content brief, the creator's accept with identity checks switched on, the skeleton fallbacks, and card payment of a rehire hire through Paystack (the hire was funded through the real money functions only).
 
+## 27. Approval before posting (2026-12-21)
+
+Built on branch `post-approval` (migrations `20261222100000`–`20261222100700`), cut from `rehire-offers`; nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
+
+### Before it ships to the live project (owner)
+- [ ] Merge `rehire-offers` first. Then push **in this order, before the code deploys**: `20261221100000`–`20261221100300` (rehire offers), then `20261222100000`–`20261222100700` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
+- [ ] Owner question: the switch is offered on **any** UGC campaign (builder and rehire offers), but the spec (§2) says "UGC campaigns that require posting". Keep it on every UGC campaign, or show it only when "creators also post it" is ticked?
+- [ ] Not seen in a browser by the reviewers: only the implementers' own checks at 1280px and 390px for the draft screens (creator form, business review, admin list, "Needs you" row), the switch on the campaign, UGC, request and rehire forms, and the four UGC submit combinations.
+
+### Not built
+- [ ] **The ₦500 referral bonus** (design §2).
+- [ ] **Enforcing disclosure labels** (TikTok commercial content, Instagram paid partnership): the brief can ask; nothing verifies it.
+- [ ] **Editing or withdrawing a sent draft**; a new draft after the final submission; hosted video (drafts are links to a hosted file).
+- [ ] **Drafts on pay-per-click campaigns** (the database refuses the switch there).
+- [ ] **Edit "creators also post it" on a rehire offer:** see §24 (an offer copies the source campaign's `post_on`; not repeated here).
+
+### Known gaps and polish (from the task reviews, not fixed)
+- [ ] (Task 2) The host help string is written twice (`drafts.ts` and `ugc.ts` `checkDeliverableLinks`); the change-reason limits 3 and 500 are hard-coded in `drafts.ts`; no tests for an emoji caption or for links that differ only by case or a trailing slash.
+- [ ] (Task 8) The reasons-list filter block is copied three times (`notifications.ts`, and twice in `notification-email-copy.ts`); the bell says "Answer by <date>" without "(Lagos time)"; the reminder's subject is fixed to "1 day left" while the job sends it at 2 days or less (a reminder sent at 2 days, never earlier, is still worded as 1 day).
+- [ ] (Task 1) `post_drafts_reasons_check` accepts a non-`changes_requested` row with an empty or over-long reasons array (false = false); the functions never write one, and a direct caller has no grant. Missing tests: payment model changed to per click while the switch is on, and a direct insert of `drafts_required` (the column grant refuses it, 42501); `service_role` keeps the usual column UPDATE (server only).
+- [ ] (Task 3) `hire_post_drafts()` returns `decided_by` to the creator (harmless); a same-instant answer race maps to `draft_decided`, which the action re-reads; a TikTok draft link is accepted by the database by design (no host allow-list in SQL; the action's allow-list and scan are the check), and a direct caller of `submit_post_draft()` could store any https link: the business sees it as "Open link" with its real host.
+- [ ] (Task 4) No pgTAP test for the per-draft failure path (the TypeScript side has one).
+- [ ] (Task 5) A few loose single-word regexes remain in the refusals and drafts tests (`/approved/`, `/sent back/`, `/ended/`); two exported pure helpers answer one small decision; `scanSubmittedLinks` runs before the database authorises the call (bounded to 10 an hour, as on the UGC path).
+- [ ] (Task 6) The influencer edit page shows a refused switch twice (callout and under the field); `DraftsField`'s `aria-describedby` doesn't point at the error's id; no TypeScript test that old card JSON without `drafts_required` reads false; the string "Creators send a draft for approval before they post" is retyped next to `DRAFT_CREATOR_TERM`; a campaign saved as per click clears the switch before the save, so a failed save leaves it off (harmless).
+- [ ] (Task 7) The business hire page says "creator sends you a draft... no draft yet" even on a cancelled, withdrawn or settled hire (show it only while in progress or earlier); `docs/DESIGN_SYSTEM.md`'s `DraftForm` row documents only one of its callout titles; the business home's draft row uses `formatDateTime` with no "Lagos time" label (confirm it is Lagos-based).
+- [ ] (Task 9) "You also post it on …" is creator-voiced but shows to business and admin readers and joins into the /ugc card's "Rights:" list with a capital "You"; consider neutral wording ("Also posted on TikTok") or render it outside "Rights:".
+- [ ] (Task 10) The flagged-live-link refusal says "send a clean copy"; if the drafts read fails on the business page of a live-post job, every link reads "Piece" (display only); the creator's page lists the file and live links together without a "Live posts" label.
+- [ ] (Task 11) `DraftsField` is controlled: after a refused native `<form action>` React 19 resets the form, so it shows unticked while its state stays ticked, and a resend would drop the switch. The campaign builders submit by hand and are unaffected; the request and rehire forms work around it with a `key`. Smallest fix: key the export on `String(defaultChecked)` inside the component and drop both callers' keys. The rehire form's `RightsFields` checkboxes and deliverable selects may reset the same way after a refused send (not checked in a browser).
+- [ ] (Task 11) `post_drafts_requests_offers.test.sql` doesn't assert that a UGC rehire offer's hidden campaign has `drafts_required = true` or that its hire is gated.
+- [ ] (Task 12) `scripts/money-race.mjs` scenario 53 reaches both orders only by held-back calls of a few milliseconds, so on a very slow machine one order can go unseen (it prints a warning, not a failure). Scenarios 53–56 run on any local database; `RACE_DB_CONTAINER` points the script at a throwaway stack.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project
