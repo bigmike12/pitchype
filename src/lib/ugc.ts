@@ -113,6 +113,8 @@ export const UGC_EQUIPMENT_MAX = 300;
 export const UGC_MAX_LANGUAGES = 5;
 export const UGC_MAX_USAGE_PLATFORMS = 6;
 export const UGC_MAX_DELIVERABLES = 10;
+/** Links in one submission, pieces and live posts together (submit_work() and the column allow 10). */
+const MAX_SUBMISSION_LINKS = 10;
 export const UGC_MIN_VIDEO_SECONDS = 5;
 export const UGC_MAX_VIDEO_SECONDS = 600;
 const MAX_DELIVERABLE_URL_LENGTH = 500;
@@ -424,6 +426,17 @@ export function parseUgcForm(
   // Platforms the creator also posts on. Repeated checkboxes named postOn; a value
   // that isn't a platform is ignored (only our own form sends them).
   const postOn = chosen(form, "postOn").filter(isPostPlatform);
+  // A final submission carries every piece's link plus at least one live post
+  // link, and submit_work() takes at most 10 links, so 10 pieces could never be
+  // sent in. The database holds the same cap (ugc_terms_post_on_deliverables_check).
+  if (
+    postOn.length > 0 &&
+    perCreator !== null &&
+    perCreator > MAX_SUBMISSION_LINKS - 1 &&
+    !errors.deliverables_per_creator
+  ) {
+    errors.deliverables_per_creator = `When creators also post, ask for at most ${MAX_SUBMISSION_LINKS - 1} pieces so the live post link fits in the ${MAX_SUBMISSION_LINKS} links a submission allows.`;
+  }
 
   const monthsRaw = text(form, "rights_months");
   let rightsMonths: number | null = null;
@@ -697,9 +710,6 @@ export function checkLivePostLinks(
 
 // The final submission ---------------------------------------------------------------
 
-/** A submission's links, files and live posts together, as submit_work() allows. */
-const MAX_SUBMISSION_LINKS = 10;
-
 /**
  * What the final submission of a UGC hire asks for. `fileLinks`: "required" is
  * one link per piece (today's rule); "from_draft" means the files are the
@@ -778,21 +788,6 @@ export function checkUgcFinalLinks(input: {
     };
   }
   return { ok: true, files, live };
-}
-
-/**
- * A stored submission's links split the way they were written: pieces first,
- * live posts after (no column of their own). `deliverables` is the pieces a
- * "required" plan carries.
- */
-export function splitSubmissionLinks(
-  links: string[],
-  plan: UgcSubmissionPlan,
-  deliverables: number,
-): { files: string[]; live: string[] } {
-  if (plan.liveLinks === "none") return { files: links, live: [] };
-  const fileCount = plan.fileLinks === "required" ? deliverables : 0;
-  return { files: links.slice(0, fileCount), live: links.slice(fileCount) };
 }
 
 // Previews -------------------------------------------------------------------------

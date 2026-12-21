@@ -11,7 +11,6 @@ import {
   checkDeliverableLinks,
   checkLivePostLinks,
   checkUgcFinalLinks,
-  splitSubmissionLinks,
   ugcSubmissionPlan,
   deliverableLinkView,
   deliverablePreview,
@@ -1177,26 +1176,43 @@ test("checkUgcFinalLinks: the same link as a piece and as a live post is refused
   assert.equal(read.ok, false);
 });
 
-test("splitSubmissionLinks: pieces first, live posts after, by the plan", () => {
-  const links = [DRIVE, DRIVE2, TIKTOK];
-  assert.deepEqual(
-    splitSubmissionLinks(
-      links,
-      ugcSubmissionPlan({ post_on: ["tiktok"] }, false),
-      2,
-    ),
-    { files: [DRIVE, DRIVE2], live: [TIKTOK] },
+// The piece cap when creators also post ----------------------------------------------
+
+test("deliverables: 10 pieces is refused when creators also post, with the reason", () => {
+  const read = parseUgcForm(
+    form([
+      ...COMPLETE.filter(([n]) => n !== "deliverables_per_creator"),
+      ["deliverables_per_creator", "10"],
+      ["postOn", "tiktok"],
+    ]),
+    TODAY,
   );
-  assert.deepEqual(
-    splitSubmissionLinks(
-      [TIKTOK],
-      ugcSubmissionPlan({ post_on: ["tiktok"] }, true),
-      2,
-    ),
-    { files: [], live: [TIKTOK] },
+  assert.equal(read.ok, false);
+  assert.match(
+    !read.ok ? (read.errors.deliverables_per_creator ?? "") : "",
+    /at most 9 pieces.*10 links/,
   );
-  assert.deepEqual(
-    splitSubmissionLinks(links, ugcSubmissionPlan({ post_on: [] }, true), 2),
-    { files: links, live: [] },
+});
+
+test("deliverables: 9 pieces is accepted when creators also post", () => {
+  const read = parseUgcForm(
+    form([
+      ...COMPLETE.filter(([n]) => n !== "deliverables_per_creator"),
+      ["deliverables_per_creator", "9"],
+      ["postOn", "tiktok"],
+    ]),
+    TODAY,
   );
+  assert.equal(read.ok && read.value.terms.deliverables_per_creator, 9);
+});
+
+test("deliverables: 10 pieces is still accepted when creators do not post", () => {
+  const read = parseUgcForm(
+    form([
+      ...COMPLETE.filter(([n]) => n !== "deliverables_per_creator"),
+      ["deliverables_per_creator", "10"],
+    ]),
+    TODAY,
+  );
+  assert.equal(read.ok && read.value.terms.deliverables_per_creator, 10);
 });
