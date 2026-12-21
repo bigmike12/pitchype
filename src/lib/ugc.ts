@@ -117,6 +117,44 @@ export const UGC_MIN_VIDEO_SECONDS = 5;
 export const UGC_MAX_VIDEO_SECONDS = 600;
 const MAX_DELIVERABLE_URL_LENGTH = 500;
 
+// Where a creator may also be asked to post the content (the database's check on
+// ugc_campaign_terms.post_on lists the same four). Empty means delivery only.
+export type PostPlatform = "tiktok" | "instagram" | "youtube" | "x";
+export const POST_PLATFORMS: readonly PostPlatform[] = [
+  "tiktok",
+  "instagram",
+  "youtube",
+  "x",
+];
+export const POST_PLATFORM_LABELS: Record<PostPlatform, string> = {
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  x: "X",
+};
+const POST_PLATFORM_HOSTS: Record<PostPlatform, readonly string[]> = {
+  tiktok: ["tiktok.com", "vm.tiktok.com"],
+  instagram: ["instagram.com"],
+  youtube: ["youtube.com", "youtu.be", "m.youtube.com"],
+  x: ["x.com", "twitter.com"],
+};
+
+/** The hosts a live post on this platform may be linked from (and their subdomains). */
+export function postPlatformHosts(platform: PostPlatform): readonly string[] {
+  return POST_PLATFORM_HOSTS[platform];
+}
+
+export function isPostPlatform(value: unknown): value is PostPlatform {
+  return POST_PLATFORMS.some((platform) => platform === value);
+}
+
+/** "TikTok", "TikTok or Instagram", "TikTok, Instagram or X". */
+function platformWords(platforms: readonly PostPlatform[]): string {
+  const names = platforms.map((platform) => POST_PLATFORM_LABELS[platform]);
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+}
+
 // The shape sent to the database ----------------------------------------------------
 
 /** The `terms` argument of save_ugc_campaign_draft(): the ugc_campaign_terms columns. */
@@ -145,6 +183,8 @@ export type UgcTerms = {
   /** Null: no end date. */
   rights_months: number | null;
   rights_territory: "nigeria" | "africa" | "worldwide";
+  /** Platforms the creator must also post the content on; empty: delivery only. */
+  post_on: PostPlatform[];
 };
 
 /** The `shared` argument: the fields every campaign has. */
@@ -381,6 +421,10 @@ export function parseUgcForm(
     errors.rights = "Tick at least one way you will use the content.";
   }
 
+  // Platforms the creator also posts on. Repeated checkboxes named postOn; a value
+  // that isn't a platform is ignored (only our own form sends them).
+  const postOn = chosen(form, "postOn").filter(isPostPlatform);
+
   const monthsRaw = text(form, "rights_months");
   let rightsMonths: number | null = null;
   if (monthsRaw !== "none") {
@@ -447,6 +491,7 @@ export function parseUgcForm(
         rights_portfolio: text(form, "rights_portfolio") !== "no",
         rights_months: rightsMonths,
         rights_territory: territory,
+        post_on: postOn,
       },
     },
   };
@@ -464,7 +509,10 @@ export type RightsTerms = Pick<
   | "rights_repost_by_others"
   | "rights_months"
   | "rights_territory"
->;
+> & {
+  /** Absent reads as none: terms frozen before the posting duty existed. */
+  post_on?: readonly PostPlatform[];
+};
 
 /**
  * The sentence that says what the licence is, for each reader: shown in the
@@ -498,6 +546,11 @@ export function rightsSummary(terms: RightsTerms): string[] {
     UGC_TERRITORIES.find((t) => t.value === terms.rights_territory)?.label ??
       terms.rights_territory,
   );
+  // The duty to post is not part of the licence, but it is part of what the
+  // creator agrees to, so it is worded here with the rest.
+  if (terms.post_on && terms.post_on.length > 0) {
+    words.push(`You also post it on ${platformWords(terms.post_on)}`);
+  }
   return words;
 }
 
@@ -607,6 +660,37 @@ export function checkDeliverableLinks(
   if (problem) return { ok: false, message: problem };
   if (new Set(links).size !== links.length) {
     return { ok: false, message: "Each piece of content needs its own link." };
+  }
+  return { ok: true, links };
+}
+
+/**
+ * The links to a creator's live posts when the campaign asks them to also post:
+ * one or more, https, each on a host of a platform the business chose (or a
+ * subdomain of it), each different. Blank entries are ignored. A file link from
+ * a draft or delivery is not a live post and is refused with the others.
+ */
+export function checkLivePostLinks(
+  raw: string[],
+  postOn: readonly PostPlatform[],
+): { ok: true; links: string[] } | { ok: false; message: string } {
+  const entries = raw.map((entry) => entry.trim()).filter((e) => e !== "");
+  if (entries.length === 0) {
+    return { ok: false, message: "Add the link to your live post." };
+  }
+  const hosts = postOn.flatMap((platform) => postPlatformHosts(platform));
+  const hostMessage =
+    postOn.length > 0
+      ? `Use the link to your post on ${platformWords(postOn)}.`
+      : "This campaign does not ask for a live post.";
+  const links: string[] = [];
+  for (const entry of entries) {
+    const checked = checkLink(entry, hosts, hostMessage);
+    if (!checked.ok) return checked;
+    links.push(checked.href);
+  }
+  if (new Set(links).size !== links.length) {
+    return { ok: false, message: "Each post needs its own link." };
   }
   return { ok: true, links };
 }

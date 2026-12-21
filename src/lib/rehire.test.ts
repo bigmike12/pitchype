@@ -48,6 +48,7 @@ const ugcTerms: UgcTerms = {
   rights_portfolio: true,
   rights_months: 6,
   rights_territory: "nigeria",
+  post_on: [],
 };
 
 const influencer = (
@@ -436,6 +437,7 @@ test("a content offer with every usage right ticked and every option set keeps e
     rights_portfolio: false,
     rights_months: 24,
     rights_territory: "worldwide",
+    post_on: [],
   };
   const result = checkRehireOffer(ugc({ terms: { ...terms } }), TODAY);
   assert.equal(result.ok, true);

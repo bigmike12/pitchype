@@ -89,3 +89,29 @@ test("every licence state is accepted", () => {
     assert.equal(read.kind, "ok", state);
   }
 });
+
+test("an agreement frozen before post_on existed reads as ok with no posting platforms", () => {
+  const read = readUsageAgreement(GOOD);
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") assert.deepEqual(read.agreement.terms.post_on, []);
+});
+
+test("a frozen agreement keeps the platforms the creator agreed to post on", () => {
+  const read = readUsageAgreement({
+    ...GOOD,
+    terms: { ...TERMS, post_on: ["tiktok", "instagram"] },
+  });
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") {
+    assert.deepEqual(read.agreement.terms.post_on, ["tiktok", "instagram"]);
+  }
+});
+
+test("post_on values that are not platforms are dropped, not trusted", () => {
+  const read = readUsageAgreement({
+    ...GOOD,
+    terms: { ...TERMS, post_on: ["tiktok", "facebook", 7] },
+  });
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") assert.deepEqual(read.agreement.terms.post_on, ["tiktok"]);
+});

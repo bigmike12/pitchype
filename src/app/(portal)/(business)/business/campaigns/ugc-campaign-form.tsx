@@ -61,6 +61,7 @@ import {
   UGC_SCRIPT_MAX,
   UGC_SCRIPT_MODES,
   UGC_USAGE_PLATFORMS,
+  isPostPlatform,
   perDeliverableKobo,
   type UgcCampaignInput,
 } from "@/lib/ugc";
@@ -157,6 +158,7 @@ function initialValues(initial?: UgcCampaignInput): Record<string, string> {
     rights_months: terms.rights_months?.toString() ?? "none",
     rights_territory: terms.rights_territory,
     rights_portfolio: terms.rights_portfolio ? "yes" : "no",
+    postOn: terms.post_on.join("\n"),
   };
   for (const right of UGC_RIGHTS) {
     if (terms[`rights_${right.key}`]) values[`rights_${right.key}`] = "on";
@@ -700,6 +702,7 @@ export function UgcCampaignForm({
                     ? (value("rights_territory") as "africa" | "worldwide")
                     : "nigeria",
                 rights_portfolio: value("rights_portfolio") !== "no",
+                post_on: splitRepeated(values.postOn).filter(isPostPlatform),
               }}
               errors={errors}
             />

@@ -7,13 +7,16 @@ import {
   UGC_LANGUAGES,
   UGC_RIGHTS,
   UGC_RIGHTS_MONTHS,
+  POST_PLATFORMS,
   checkDeliverableLinks,
+  checkLivePostLinks,
   deliverableLinkView,
   deliverablePreview,
   licenceWindow,
   parseSampleLinks,
   parseUgcForm,
   perDeliverableKobo,
+  postPlatformHosts,
   rightsSummary,
   ugcContentLine,
 } from "./ugc.ts";
@@ -109,6 +112,7 @@ test("a complete UGC form maps onto the database keys", () => {
         rights_portfolio: true,
         rights_months: 12,
         rights_territory: "nigeria",
+        post_on: [],
       },
     },
   });
@@ -847,4 +851,133 @@ test("deliverableLinkView: a link that isn't https has no host, no embed and no 
       assert.equal(view.openable, false, href);
     }
   }
+});
+
+test("post_on: platforms read from repeated postOn values, in order, once each", () => {
+  const parsed = parseUgcForm(
+    form([
+      ...COMPLETE,
+      ["postOn", "instagram"],
+      ["postOn", "tiktok"],
+      ["postOn", "instagram"],
+    ]),
+    TODAY,
+  );
+  assert.equal(parsed.ok && parsed.value.terms.post_on.join(), "instagram,tiktok");
+});
+
+test("post_on: unknown values are ignored and none means delivery only", () => {
+  const parsed = parseUgcForm(
+    form([...COMPLETE, ["postOn", "facebook"], ["postOn", ""], ["postOn", "x"]]),
+    TODAY,
+  );
+  assert.equal(parsed.ok && parsed.value.terms.post_on.join(), "x");
+  const none = parseUgcForm(form(COMPLETE), TODAY);
+  assert.deepEqual(none.ok && none.value.terms.post_on, []);
+});
+
+test("rightsSummary adds a line naming the platforms the creator also posts on", () => {
+  const base = {
+    rights_organic_social: true,
+    rights_paid_ads: false,
+    rights_website: false,
+    rights_product_pages: false,
+    rights_email: false,
+    rights_repost_by_others: false,
+    rights_months: 12,
+    rights_territory: "nigeria",
+  } as const;
+  assert.deepEqual(rightsSummary({ ...base, post_on: [] }), [
+    "Organic social posts",
+    "For 12 months",
+    "Nigeria",
+  ]);
+  assert.deepEqual(rightsSummary(base), [
+    "Organic social posts",
+    "For 12 months",
+    "Nigeria",
+  ]);
+  assert.equal(
+    rightsSummary({ ...base, post_on: ["tiktok"] }).at(-1),
+    "You also post it on TikTok",
+  );
+  assert.equal(
+    rightsSummary({ ...base, post_on: ["tiktok", "instagram"] }).at(-1),
+    "You also post it on TikTok or Instagram",
+  );
+  assert.equal(
+    rightsSummary({ ...base, post_on: ["tiktok", "instagram", "x"] }).at(-1),
+    "You also post it on TikTok, Instagram or X",
+  );
+});
+
+test("the posting platforms and their hosts", () => {
+  assert.deepEqual([...POST_PLATFORMS], ["tiktok", "instagram", "youtube", "x"]);
+  assert.deepEqual([...postPlatformHosts("tiktok")], ["tiktok.com", "vm.tiktok.com"]);
+  assert.deepEqual([...postPlatformHosts("instagram")], ["instagram.com"]);
+  assert.deepEqual(
+    [...postPlatformHosts("youtube")],
+    ["youtube.com", "youtu.be", "m.youtube.com"],
+  );
+  assert.deepEqual([...postPlatformHosts("x")], ["x.com", "twitter.com"]);
+});
+
+test("checkLivePostLinks accepts a link on a chosen platform and its subdomains", () => {
+  const tiktok = checkLivePostLinks(["https://www.tiktok.com/@a/video/1"], ["tiktok"]);
+  assert.deepEqual(tiktok, { ok: true, links: ["https://www.tiktok.com/@a/video/1"] });
+  for (const [link, platform] of [
+    ["https://vm.tiktok.com/ZMabc/", "tiktok"],
+    ["https://www.instagram.com/reel/abc/", "instagram"],
+    ["https://youtu.be/abc", "youtube"],
+    ["https://m.youtube.com/watch?v=abc", "youtube"],
+    ["https://twitter.com/a/status/1", "x"],
+    ["https://x.com/a/status/1", "x"],
+  ] as const) {
+    assert.equal(checkLivePostLinks([link], [platform]).ok, true, link);
+  }
+});
+
+test("checkLivePostLinks: any one chosen platform will do, and blanks are ignored", () => {
+  const read = checkLivePostLinks(
+    ["", " https://www.instagram.com/reel/abc/ "],
+    ["tiktok", "instagram"],
+  );
+  assert.deepEqual(read, { ok: true, links: ["https://www.instagram.com/reel/abc/"] });
+});
+
+test("checkLivePostLinks refuses a platform that was not chosen", () => {
+  const read = checkLivePostLinks(["https://www.tiktok.com/@a/video/1"], ["instagram"]);
+  assert.equal(read.ok, false);
+  assert.match(!read.ok ? read.message : "", /Instagram/);
+});
+
+test("checkLivePostLinks refuses look-alikes, http, credentials, ports and other hosts", () => {
+  const bad = [
+    "https://tiktok.com.evil.example/x",
+    "https://nottiktok.com/@a/video/1",
+    "https://evil.example/tiktok.com",
+    "http://www.tiktok.com/@a/video/1",
+    "https://user:pw@www.tiktok.com/@a/video/1",
+    "https://www.tiktok.com:8443/@a/video/1",
+    "https://www.tiktok.com./@a/video/1",
+    "https://drive.google.com/file/d/abc/view",
+    "not a link",
+  ];
+  for (const link of bad) {
+    assert.equal(checkLivePostLinks([link], ["tiktok"]).ok, false, link);
+  }
+});
+
+test("checkLivePostLinks needs at least one link and no chosen platform means none are accepted", () => {
+  assert.equal(checkLivePostLinks([], ["tiktok"]).ok, false);
+  assert.equal(checkLivePostLinks(["", "  "], ["tiktok"]).ok, false);
+  assert.equal(checkLivePostLinks(["https://www.tiktok.com/@a/video/1"], []).ok, false);
+});
+
+test("checkLivePostLinks refuses the same link twice", () => {
+  const read = checkLivePostLinks(
+    ["https://www.tiktok.com/@a/video/1", "https://www.tiktok.com/@a/video/1"],
+    ["tiktok"],
+  );
+  assert.equal(read.ok, false);
 });

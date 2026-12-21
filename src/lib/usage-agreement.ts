@@ -11,6 +11,7 @@ import type { Json } from "@/types/database";
 import { isObject, list, num, str } from "./db/json.ts";
 import {
   UGC_CONTENT_FORMATS,
+  isPostPlatform,
   UGC_SCRIPT_MODES,
   UGC_TERRITORIES,
   type UgcTerms,
@@ -77,6 +78,8 @@ export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
     rights_portfolio: flag("rights_portfolio"),
     rights_months: num(terms.rights_months),
     rights_territory: rightsTerritory,
+    // An agreement frozen before the posting duty existed has no post_on: none.
+    post_on: strings(terms.post_on).filter(isPostPlatform),
   };
 }
 

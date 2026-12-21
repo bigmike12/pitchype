@@ -3951,6 +3951,7 @@ export type Database = {
           languages: string[]
           max_video_seconds: number | null
           objective: string
+          post_on: string[]
           product: string
           rights_email: boolean
           rights_months: number | null
@@ -3977,6 +3978,7 @@ export type Database = {
           languages?: string[]
           max_video_seconds?: number | null
           objective: string
+          post_on?: string[]
           product: string
           rights_email?: boolean
           rights_months?: number | null
@@ -4003,6 +4005,7 @@ export type Database = {
           languages?: string[]
           max_video_seconds?: number | null
           objective?: string
+          post_on?: string[]
           product?: string
           rights_email?: boolean
           rights_months?: number | null
