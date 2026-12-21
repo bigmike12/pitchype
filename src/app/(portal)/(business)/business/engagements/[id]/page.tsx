@@ -25,6 +25,7 @@ import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
 import { AgreementCard } from "@/components/ugc/agreement-card";
+import { DeliverableLinks } from "@/components/ugc/deliverable-links";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -55,6 +56,7 @@ import { hireRatingState } from "@/lib/db/ratings";
 import { getRehirePrefill } from "@/lib/db/rehire";
 import { listSubmissions } from "@/lib/db/submissions";
 import { getUsageAgreement } from "@/lib/db/ugc";
+import { ugcSubmissionPlan } from "@/lib/ugc";
 import { canSendDraftBack, waitingDraft } from "@/lib/drafts";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
@@ -153,6 +155,32 @@ async function Engagement({ params }: { params: Params }) {
         ...new Set(hireDrafts.drafts.flatMap((draft) => draft.links)),
       ])
     : {};
+  // Which of a UGC round's links are pieces and which are live posts, by what
+  // the campaign asked for (needs the drafts read when it asks for live posts;
+  // if that failed, every link shows as a piece, as before live posts existed).
+  const ugcPlan = agreement
+    ? agreement.terms.post_on.length > 0 && !hireDrafts
+      ? null
+      : ugcSubmissionPlan(agreement.terms, hireDrafts?.required ?? false)
+    : null;
+  const pieceCount =
+    ugcPlan && ugcPlan.liveLinks === "required"
+      ? ugcPlan.fileLinks === "required"
+        ? agreement?.terms.deliverables_per_creator
+        : 0
+      : undefined;
+  // When the pieces are the approved draft's, the review panel shows that
+  // draft's files (the latest approved one; none if the hire has none).
+  const approvedDraft =
+    ugcPlan?.fileLinks === "from_draft" && hireDrafts
+      ? [...hireDrafts.drafts]
+          .sort((a, b) => b.round - a.round)
+          .find(
+            (draft) =>
+              draft.effectiveStatus === "approved" ||
+              draft.effectiveStatus === "auto_approved",
+          )
+      : undefined;
   // Kept after the dispute ends, so either person can read how it went.
   const disputeId = await getLatestDisputeId(engagement.id);
   // Null unless this is a per-click hire.
@@ -433,7 +461,21 @@ async function Engagement({ params }: { params: Params }) {
           )}
           {showReview && (
             <SectionCard id="review-title" title="Work to review">
-              <Rounds rounds={[toReview]} ugcScans={ugcScans} />
+              {approvedDraft && (
+                <div className="space-y-2 border-b border-hairline px-4 py-4 text-sm sm:px-5">
+                  <p className="font-semibold text-ink">Approved draft</p>
+                  <DeliverableLinks
+                    links={approvedDraft.links}
+                    scans={draftScans}
+                    reminder={false}
+                  />
+                </div>
+              )}
+              <Rounds
+                rounds={[toReview]}
+                ugcScans={ugcScans}
+                pieceCount={pieceCount}
+              />
               <div className="space-y-4 border-t border-hairline p-4 sm:p-5">
                 <p className="text-sm font-semibold text-ink">
                   Review by{" "}
@@ -467,7 +509,11 @@ async function Engagement({ params }: { params: Params }) {
                     : "The work sent in"
               }
             >
-              <Rounds rounds={history} ugcScans={ugcScans} />
+              <Rounds
+                rounds={history}
+                ugcScans={ugcScans}
+                pieceCount={pieceCount}
+              />
             </SectionCard>
           )}
           {disputeId && (

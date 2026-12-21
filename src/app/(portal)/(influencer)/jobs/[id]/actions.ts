@@ -45,7 +45,11 @@ import {
 } from "@/lib/rate-hire";
 import { refusalText } from "@/lib/refusals";
 import { readHirePostsQuietly } from "@/lib/social-posts";
-import { checkDeliverableLinks } from "@/lib/ugc";
+import {
+  checkUgcFinalLinks,
+  ugcSubmissionPlan,
+  type UgcTerms,
+} from "@/lib/ugc";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -54,6 +58,9 @@ export type SubmitState = EvidenceFormState;
 
 const AGREEMENT_UNREADABLE =
   "We couldn’t read this job’s usage agreement, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
+
+const PLAN_UNREADABLE =
+  "We couldn’t check this job’s drafts just now, so we can’t tell which links to ask for. Try again in a moment, and contact us if it keeps happening.";
 
 const SAVE_FAILED =
   "We couldn’t save your pictures just now. Try again in a moment.";
@@ -196,7 +203,7 @@ export async function submitWorkAction(
       user.id,
       engagementId,
       form,
-      agreement.agreement.terms.deliverables_per_creator,
+      agreement.agreement.terms,
     );
   }
 
@@ -276,29 +283,56 @@ export async function submitWorkAction(
 
 /**
  * A UGC creator delivers one link per piece of content and a note, no files.
- * Order: validate the links (count, hosts, no repeats), the note, rate limit,
- * scan the links, then submit. A flagged link is refused without repeating it;
- * a link the scanners couldn't answer for goes through and the business sees
- * "not scanned". The count rule lives here, not in submit_work() (spec §7).
- * Typed links are sent back with any error so they needn't be typed again.
+ * When the campaign also asks them to post, the final submission carries the
+ * link to each live post too (`ugcSubmissionPlan()` says which links this job
+ * asks for; the live links are stored after the pieces). Order: work out the
+ * plan, validate the links (count, hosts, no repeats), the note, rate limit,
+ * scan every link, then submit. A flagged link is refused without repeating
+ * it; a link the scanners couldn't answer for goes through and the business
+ * sees "not scanned". The count rule lives here, not in submit_work() (spec
+ * §7). Typed links are sent back with any error so they needn't be typed again.
  */
 async function submitUgcWork(
   userId: string,
   engagementId: string,
   form: FormData,
-  deliverables: number,
+  terms: Pick<UgcTerms, "deliverables_per_creator" | "post_on">,
 ): Promise<SubmitState> {
   const values = typedValues(form);
-  const typed = form
-    .getAll("deliverableLink")
-    .filter((v): v is string => typeof v === "string");
-  const links = checkDeliverableLinks(typed, deliverables);
+  const typedList = (name: string) =>
+    form.getAll(name).filter((v): v is string => typeof v === "string");
+
+  // Whether drafts are on decides the plan, but only when the campaign asks
+  // for live posts. If that can't be read there, refuse: guessing "off" would
+  // drop the live-post duty. With no live posting nothing here depends on it
+  // (and the existing rule for an unreadable draft read stands).
+  let draftsRequired = false;
+  if (terms.post_on.length > 0) {
+    const read = await getHireDrafts(engagementId).catch((error: unknown) => {
+      console.error("draft plan read failed", errorClass(error));
+      return null;
+    });
+    if (!read || !read.ok) {
+      return { status: "error", message: PLAN_UNREADABLE, values };
+    }
+    draftsRequired = read.required;
+  }
+  const plan = ugcSubmissionPlan(terms, draftsRequired);
+
+  const links = checkUgcFinalLinks({
+    plan,
+    fileRaw: typedList("deliverableLink"),
+    liveRaw: typedList("liveLink"),
+    deliverables: terms.deliverables_per_creator,
+    postOn: terms.post_on,
+  });
   const note = parseProofNote(text(form, "note"));
   if (!links.ok || !note.ok) {
     return {
       status: "error",
       errors: {
-        links: links.ok ? undefined : links.message,
+        links: links.ok ? undefined : links.errors.links,
+        liveLinks: links.ok ? undefined : links.errors.liveLinks,
         note: note.ok ? undefined : note.message,
       },
       values,
@@ -310,21 +344,31 @@ async function submitUgcWork(
   const draftProblem = await applyDraftRuleFirst(engagementId);
   if (draftProblem) return { status: "error", message: draftProblem, values };
 
-  const scanned = await scanSubmittedLinks(links.links);
+  // Pieces first, then live posts: the order they are stored and read in.
+  const all = [...links.files, ...links.live];
+  const scanned = await scanSubmittedLinks(all);
   if (scanned.unsafe.length > 0) {
-    const which = scanned.unsafe.map((url) => links.links.indexOf(url) + 1);
+    const flagged = (list: string[]) =>
+      list
+        .map((url, index) => (scanned.unsafe.includes(url) ? index + 1 : 0))
+        .filter((n) => n > 0);
+    const message = (which: number[]) =>
+      `Our link check flagged ${
+        which.length === 1 ? `link ${which[0]}` : `links ${which.join(", ")}`
+      }, so we can’t take ${which.length === 1 ? "it" : "them"}. Check the file and send a clean copy.`;
+    const pieces = flagged(links.files);
+    const posts = flagged(links.live);
     return {
       status: "error",
       errors: {
-        links: `Our link check flagged ${
-          which.length === 1 ? `link ${which[0]}` : `links ${which.join(", ")}`
-        }, so we can’t take ${which.length === 1 ? "it" : "them"}. Check the file and send a clean copy.`,
+        links: pieces.length > 0 ? message(pieces) : undefined,
+        liveLinks: posts.length > 0 ? message(posts) : undefined,
       },
       values,
     };
   }
 
-  const result = await submitWork(engagementId, note.note, links.links, []);
+  const result = await submitWork(engagementId, note.note, all, []);
   // Refresh on a refusal too: the job may have changed under the creator.
   refresh();
   if (!result.ok) {

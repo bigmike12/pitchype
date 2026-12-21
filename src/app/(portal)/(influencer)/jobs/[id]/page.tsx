@@ -56,6 +56,7 @@ import { hirePostFigures } from "@/lib/db/social-posts";
 import { listSubmissions } from "@/lib/db/submissions";
 import { readHireAgreement } from "@/lib/db/ugc";
 import { creatorDraftStage } from "@/lib/drafts";
+import { ugcSubmissionPlan } from "@/lib/ugc";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
@@ -260,6 +261,14 @@ async function Job({ params }: { params: Params }) {
     draftStage !== "approved";
   const canSendFinal =
     (status.canSubmit || status.canResubmit) && !waitingOnDraft;
+  // Which links a UGC job's final submission asks for. With live posts the
+  // answer depends on whether drafts are on, so an unreadable read shows no
+  // form (the action refuses too) rather than a guess.
+  const ugcPlan = !agreement
+    ? null
+    : agreement.terms.post_on.length > 0 && !hireDrafts
+      ? null
+      : ugcSubmissionPlan(agreement.terms, hireDrafts?.required ?? false);
 
   const callout = CALLOUTS[engagement.status] ?? {
     tone: "success",
@@ -483,13 +492,25 @@ async function Job({ params }: { params: Params }) {
                 resend={hireDrafts.drafts.length > 0}
               />
             )}
-          {!clicks && agreement && canSendFinal && (
+          {!clicks && agreement && canSendFinal && ugcPlan && (
             <UgcSubmitForm
               engagementId={engagement.id}
               terms={agreement.terms}
+              plan={ugcPlan}
               resubmit={status.canResubmit}
               roundsLeft={engagement.roundsLeft}
             />
+          )}
+          {!clicks && agreement && canSendFinal && !ugcPlan && (
+            <Callout
+              tone="attention"
+              icon={CircleAlert}
+              title="We can’t show the form just now"
+            >
+              This job asks for a live post, and we couldn’t read its drafts
+              to tell which links to ask for. Reload the page, and contact{" "}
+              {CONTACT_EMAIL} if it keeps happening.
+            </Callout>
           )}
           {!clicks && !agreement && canSendFinal && (
             <SubmitForm

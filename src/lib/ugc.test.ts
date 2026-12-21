@@ -10,6 +10,9 @@ import {
   POST_PLATFORMS,
   checkDeliverableLinks,
   checkLivePostLinks,
+  checkUgcFinalLinks,
+  splitSubmissionLinks,
+  ugcSubmissionPlan,
   deliverableLinkView,
   deliverablePreview,
   licenceWindow,
@@ -980,4 +983,220 @@ test("checkLivePostLinks refuses the same link twice", () => {
     ["tiktok"],
   );
   assert.equal(read.ok, false);
+});
+
+// The final submission's plan ------------------------------------------------------
+
+test("ugcSubmissionPlan: no live posting and drafts off changes nothing", () => {
+  assert.deepEqual(ugcSubmissionPlan({ post_on: [] }, false), {
+    fileLinks: "required",
+    liveLinks: "none",
+  });
+});
+
+test("ugcSubmissionPlan: no live posting and drafts on still asks for the file links", () => {
+  assert.deepEqual(ugcSubmissionPlan({ post_on: [] }, true), {
+    fileLinks: "required",
+    liveLinks: "none",
+  });
+});
+
+test("ugcSubmissionPlan: live posting and drafts on is live links only, the files are the draft's", () => {
+  assert.deepEqual(ugcSubmissionPlan({ post_on: ["tiktok"] }, true), {
+    fileLinks: "from_draft",
+    liveLinks: "required",
+  });
+});
+
+test("ugcSubmissionPlan: live posting and drafts off carries both in one submission", () => {
+  assert.deepEqual(ugcSubmissionPlan({ post_on: ["tiktok", "x"] }, false), {
+    fileLinks: "required",
+    liveLinks: "required",
+  });
+});
+
+const DRIVE = "https://drive.google.com/file/d/abcdefghij123/view";
+const DRIVE2 = "https://www.dropbox.com/s/abc/two.mp4";
+const TIKTOK = "https://www.tiktok.com/@a/video/1";
+const INSTA = "https://www.instagram.com/reel/abc/";
+
+test("checkUgcFinalLinks: a file link that came from an approved draft is refused as a live post", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["tiktok"] }, true);
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [],
+    liveRaw: [DRIVE],
+    deliverables: 1,
+    postOn: ["tiktok"],
+  });
+  assert.equal(read.ok, false);
+  assert.match(!read.ok ? (read.errors.liveLinks ?? "") : "", /TikTok/);
+});
+
+test("checkUgcFinalLinks: live links only with zero live links is refused", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["tiktok"] }, true);
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [],
+    liveRaw: ["", " "],
+    deliverables: 1,
+    postOn: ["tiktok"],
+  });
+  assert.equal(read.ok, false);
+  assert.ok(!read.ok && read.errors.liveLinks);
+});
+
+test("checkUgcFinalLinks: a TikTok link is accepted when tiktok is chosen, and no file link is asked for", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["tiktok"] }, true);
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [DRIVE], // typed anyway: the draft's files stand, so it is ignored
+    liveRaw: [TIKTOK],
+    deliverables: 1,
+    postOn: ["tiktok"],
+  });
+  assert.deepEqual(read, { ok: true, files: [], live: [TIKTOK] });
+});
+
+test("checkUgcFinalLinks: a TikTok link is refused on an Instagram-only campaign", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["instagram"] }, true);
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [],
+    liveRaw: [TIKTOK],
+    deliverables: 1,
+    postOn: ["instagram"],
+  });
+  assert.equal(read.ok, false);
+});
+
+test("checkUgcFinalLinks: with drafts off both the pieces and a live link are needed", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["tiktok"] }, false);
+  const input = { plan, deliverables: 2, postOn: ["tiktok" as const] };
+  const both = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE, DRIVE2],
+    liveRaw: [TIKTOK],
+  });
+  assert.deepEqual(both, {
+    ok: true,
+    files: [new URL(DRIVE).href, new URL(DRIVE2).href],
+    live: [TIKTOK],
+  });
+
+  const noLive = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE, DRIVE2],
+    liveRaw: [],
+  });
+  assert.ok(!noLive.ok && noLive.errors.liveLinks && !noLive.errors.links);
+
+  const oneFile = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE],
+    liveRaw: [TIKTOK],
+  });
+  assert.ok(!oneFile.ok && oneFile.errors.links && !oneFile.errors.liveLinks);
+
+  const both_bad = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE],
+    liveRaw: [],
+  });
+  assert.ok(!both_bad.ok && both_bad.errors.links && both_bad.errors.liveLinks);
+});
+
+test("checkUgcFinalLinks: with no live posting a typed live link is ignored and the pieces rule is today's", () => {
+  const plan = ugcSubmissionPlan({ post_on: [] }, false);
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [DRIVE],
+    liveRaw: [TIKTOK],
+    deliverables: 1,
+    postOn: [],
+  });
+  assert.deepEqual(read, { ok: true, files: [DRIVE], live: [] });
+  assert.equal(
+    checkUgcFinalLinks({
+      plan,
+      fileRaw: [],
+      liveRaw: [],
+      deliverables: 1,
+      postOn: [],
+    }).ok,
+    false,
+  );
+});
+
+test("checkUgcFinalLinks: more than 10 links in all is refused, naming the limit", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["instagram"] }, false);
+  const pieces = Array.from(
+    { length: 9 },
+    (_, i) => `https://www.dropbox.com/s/p${i}/x.mp4`,
+  );
+  const ok = checkUgcFinalLinks({
+    plan,
+    fileRaw: pieces,
+    liveRaw: [INSTA],
+    deliverables: 9,
+    postOn: ["instagram"],
+  });
+  assert.equal(ok.ok, true);
+  const tooMany = checkUgcFinalLinks({
+    plan,
+    fileRaw: pieces,
+    liveRaw: [INSTA, "https://www.instagram.com/reel/two/"],
+    deliverables: 9,
+    postOn: ["instagram"],
+  });
+  assert.ok(!tooMany.ok && /10/.test(tooMany.errors.liveLinks ?? ""));
+  const ten = Array.from(
+    { length: 10 },
+    (_, i) => `https://www.dropbox.com/s/p${i}/x.mp4`,
+  );
+  const noRoom = checkUgcFinalLinks({
+    plan,
+    fileRaw: ten,
+    liveRaw: [INSTA],
+    deliverables: 10,
+    postOn: ["instagram"],
+  });
+  assert.ok(!noRoom.ok && /10/.test(noRoom.errors.liveLinks ?? ""));
+});
+
+test("checkUgcFinalLinks: the same link as a piece and as a live post is refused", () => {
+  const plan = ugcSubmissionPlan({ post_on: ["youtube"] }, false);
+  const yt = "https://www.youtube.com/watch?v=abcdefghijk";
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [yt],
+    liveRaw: [yt],
+    deliverables: 1,
+    postOn: ["youtube"],
+  });
+  assert.equal(read.ok, false);
+});
+
+test("splitSubmissionLinks: pieces first, live posts after, by the plan", () => {
+  const links = [DRIVE, DRIVE2, TIKTOK];
+  assert.deepEqual(
+    splitSubmissionLinks(
+      links,
+      ugcSubmissionPlan({ post_on: ["tiktok"] }, false),
+      2,
+    ),
+    { files: [DRIVE, DRIVE2], live: [TIKTOK] },
+  );
+  assert.deepEqual(
+    splitSubmissionLinks(
+      [TIKTOK],
+      ugcSubmissionPlan({ post_on: ["tiktok"] }, true),
+      2,
+    ),
+    { files: [], live: [TIKTOK] },
+  );
+  assert.deepEqual(
+    splitSubmissionLinks(links, ugcSubmissionPlan({ post_on: [] }, true), 2),
+    { files: links, live: [] },
+  );
 });

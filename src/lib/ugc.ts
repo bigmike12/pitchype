@@ -149,7 +149,7 @@ export function isPostPlatform(value: unknown): value is PostPlatform {
 }
 
 /** "TikTok", "TikTok or Instagram", "TikTok, Instagram or X". */
-function platformWords(platforms: readonly PostPlatform[]): string {
+export function platformWords(platforms: readonly PostPlatform[]): string {
   const names = platforms.map((platform) => POST_PLATFORM_LABELS[platform]);
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
@@ -693,6 +693,106 @@ export function checkLivePostLinks(
     return { ok: false, message: "Each post needs its own link." };
   }
   return { ok: true, links };
+}
+
+// The final submission ---------------------------------------------------------------
+
+/** A submission's links, files and live posts together, as submit_work() allows. */
+const MAX_SUBMISSION_LINKS = 10;
+
+/**
+ * What the final submission of a UGC hire asks for. `fileLinks`: "required" is
+ * one link per piece (today's rule); "from_draft" means the files are the
+ * approved draft's, so none are sent again. `liveLinks`: "required" is at
+ * least one link to a live post on a chosen platform. With no live posting
+ * nothing changes from before, whether or not drafts are on: a draft is only
+ * an approval gate and the database holds it.
+ */
+export type UgcSubmissionPlan = {
+  fileLinks: "required" | "from_draft" | "none";
+  liveLinks: "required" | "none";
+};
+
+export function ugcSubmissionPlan(
+  terms: { post_on: readonly PostPlatform[] },
+  draftsRequired: boolean,
+): UgcSubmissionPlan {
+  if (terms.post_on.length === 0) {
+    return { fileLinks: "required", liveLinks: "none" };
+  }
+  return {
+    fileLinks: draftsRequired ? "from_draft" : "required",
+    liveLinks: "required",
+  };
+}
+
+/**
+ * The links of a final submission under its plan: the piece links (checked as
+ * today) and the live post links (checked against the platforms chosen), at
+ * most 10 in all and none twice. Links the plan doesn't ask for are ignored,
+ * never trusted from the form. A problem is said on the field it belongs to
+ * (`links` for pieces, `liveLinks` for posts); both can be said at once.
+ */
+export function checkUgcFinalLinks(input: {
+  plan: UgcSubmissionPlan;
+  fileRaw: string[];
+  liveRaw: string[];
+  deliverables: number;
+  postOn: readonly PostPlatform[];
+}):
+  | { ok: true; files: string[]; live: string[] }
+  | { ok: false; errors: { links?: string; liveLinks?: string } } {
+  const { plan } = input;
+  const errors: { links?: string; liveLinks?: string } = {};
+  let files: string[] = [];
+  let live: string[] = [];
+
+  if (plan.fileLinks === "required") {
+    const checked = checkDeliverableLinks(input.fileRaw, input.deliverables);
+    if (checked.ok) files = checked.links;
+    else errors.links = checked.message;
+  }
+  if (plan.liveLinks === "required") {
+    const checked = checkLivePostLinks(input.liveRaw, input.postOn);
+    if (checked.ok) live = checked.links;
+    else errors.liveLinks = checked.message;
+  }
+  if (errors.links || errors.liveLinks) return { ok: false, errors };
+
+  if (files.length + live.length > MAX_SUBMISSION_LINKS) {
+    const room = MAX_SUBMISSION_LINKS - files.length;
+    return {
+      ok: false,
+      errors: {
+        liveLinks:
+          room > 0
+            ? `A submission can carry at most ${MAX_SUBMISSION_LINKS} links in all. This job needs ${files.length} for the pieces, so add at most ${room} for your live posts.`
+            : `A submission can carry at most ${MAX_SUBMISSION_LINKS} links in all, and this job’s ${files.length} pieces use them all, so there is no room for a live post link. Contact us so we can look at this job.`,
+      },
+    };
+  }
+  if (new Set([...files, ...live]).size !== files.length + live.length) {
+    return {
+      ok: false,
+      errors: { liveLinks: "Each link can be used once in a submission." },
+    };
+  }
+  return { ok: true, files, live };
+}
+
+/**
+ * A stored submission's links split the way they were written: pieces first,
+ * live posts after (no column of their own). `deliverables` is the pieces a
+ * "required" plan carries.
+ */
+export function splitSubmissionLinks(
+  links: string[],
+  plan: UgcSubmissionPlan,
+  deliverables: number,
+): { files: string[]; live: string[] } {
+  if (plan.liveLinks === "none") return { files: links, live: [] };
+  const fileCount = plan.fileLinks === "required" ? deliverables : 0;
+  return { files: links.slice(0, fileCount), live: links.slice(fileCount) };
 }
 
 // Previews -------------------------------------------------------------------------

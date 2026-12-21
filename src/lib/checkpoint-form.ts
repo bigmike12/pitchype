@@ -12,6 +12,8 @@ import { PLATFORMS } from "./creator-profile.ts";
 export type EvidenceField =
   | "links"
   | "deliverableLink" // a UGC delivery's link fields, typed values only
+  | "liveLink" // a UGC delivery's live post link fields, typed values only
+  | "liveLinks" // the error on them
   | "note"
   | "screenshots"
   | "metrics"
