@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { SectionCard } from "@/components/ui/section-card";
 import { contentStyleLabel, formatDay } from "@/lib/campaign";
+import { DRAFT_CREATOR_TERM } from "@/lib/drafts";
 import { formatNaira } from "@/lib/money";
 import { stateLabel } from "@/lib/profile";
 import {
@@ -98,7 +99,8 @@ const WORDS: Record<
  * `nicheNames` are the names for `shared.niches`. `forOffer` is for a rehire
  * offer to one creator: it leaves out the lines about finding creators (places,
  * the application deadline, where, niches, sample links) and calls the budget
- * the price.
+ * the price. `draftsRequired` adds a creator's line "You send a draft for
+ * approval before you post" (creator viewer only).
  */
 export function UgcTermsCard({
   shared,
@@ -107,6 +109,7 @@ export function UgcTermsCard({
   id = "ugc-terms-title",
   viewer = "business",
   forOffer = false,
+  draftsRequired = false,
 }: {
   shared: Pick<
     UgcShared,
@@ -122,6 +125,8 @@ export function UgcTermsCard({
   id?: string;
   viewer?: UgcTermsViewer;
   forOffer?: boolean;
+  /** Said to a creator before they apply: they send a draft for approval before they post. */
+  draftsRequired?: boolean;
 }) {
   const words = WORDS[viewer];
   const hasVideo =
@@ -157,6 +162,12 @@ export function UgcTermsCard({
                   : null,
               ],
               ["Pieces per creator", String(terms.deliverables_per_creator)],
+              [
+                "Before you post",
+                viewer === "creator" && draftsRequired
+                  ? DRAFT_CREATOR_TERM
+                  : null,
+              ],
               [
                 "Will run on",
                 terms.usage_platforms.length > 0

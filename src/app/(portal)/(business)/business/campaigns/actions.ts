@@ -22,9 +22,11 @@ import {
   updateLiveCampaign,
 } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { setDraftsRequired } from "@/lib/db/drafts";
 import { recheckDomainForLink } from "@/lib/db/domains";
 import { scanCampaignLinks } from "@/lib/db/link-scans";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
+import { parseDraftsRequired } from "@/lib/drafts";
 import { text, type FormState } from "@/lib/form-data";
 import { refusalText } from "@/lib/refusals";
 
@@ -101,6 +103,18 @@ export async function saveCampaignAction(
     logFailure("save", error);
     return { status: "error", message: SAVE_FAILED, values: typed(form) };
   }
+  // The approval-before-posting switch is its own call, made only once the
+  // draft is saved. If only it fails, open the draft with the reason beside the
+  // field rather than showing the form again, which would make a second draft
+  // of a new campaign.
+  let draftsRefusal: string | null = null;
+  try {
+    const set = await setDraftsRequired(id, parseDraftsRequired(form));
+    if (!set.ok) draftsRefusal = set.reason;
+  } catch (error) {
+    logFailure("drafts switch", error);
+    draftsRefusal = "failed";
+  }
   // The draft is saved; if only its attachments weren’t, open it with a
   // notice rather than showing the form again, which would make a second
   // draft of a new campaign.
@@ -115,8 +129,11 @@ export async function saveCampaignAction(
   } catch (error) {
     logFailure("attachments", error);
   }
-  if (attachments !== "ok") {
-    redirect(`/business/campaigns/${id}/edit?attachments=failed`);
+  if (attachments !== "ok" || draftsRefusal) {
+    const problems = new URLSearchParams();
+    if (attachments !== "ok") problems.set("attachments", "failed");
+    if (draftsRefusal) problems.set("drafts", draftsRefusal);
+    redirect(`/business/campaigns/${id}/edit?${problems}`);
   }
   redirect(`/business/campaigns/${id}`);
 }

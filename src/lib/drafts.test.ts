@@ -13,6 +13,7 @@ import {
   isFinalDraftRound,
   parseChangeReasons,
   parseDraftForm,
+  parseDraftsRequired,
   parseHireDrafts,
 } from "./drafts.ts";
 
@@ -368,4 +369,44 @@ test("final submission stops only when applying the draft rule was refused", () 
     draftDeadlineVerdict({ ok: false, reason: "engagement_locked" }),
     { proceed: false, reason: "engagement_locked" },
   );
+});
+
+// The switch on the campaign forms -----------------------------------------------------------------
+
+function formWith(fields: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+}
+
+test("a ticked switch on a fixed-price campaign is on", () => {
+  assert.equal(
+    parseDraftsRequired(
+      formWith({ draftsRequired: "on", payment_model: "fixed" }),
+    ),
+    true,
+  );
+});
+
+test("an unticked switch is off, and so is one that isn't in the form", () => {
+  assert.equal(parseDraftsRequired(formWith({ payment_model: "fixed" })), false);
+  assert.equal(parseDraftsRequired(formWith({})), false);
+});
+
+test("a pay-per-click campaign clears the switch even if it was left ticked", () => {
+  assert.equal(
+    parseDraftsRequired(
+      formWith({ draftsRequired: "on", payment_model: "per_click" }),
+    ),
+    false,
+  );
+});
+
+test("only a tick counts: any other value is off", () => {
+  assert.equal(parseDraftsRequired(formWith({ draftsRequired: "true" })), false);
+  assert.equal(parseDraftsRequired(formWith({ draftsRequired: "" })), false);
+});
+
+test("a form with no payment model (the UGC form) takes the tick as it is", () => {
+  assert.equal(parseDraftsRequired(formWith({ draftsRequired: "on" })), true);
 });

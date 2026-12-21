@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   CalendarClock,
   CircleAlert,
+  ClipboardCheck,
   MapPin,
   Users,
 } from "lucide-react";
@@ -38,6 +39,7 @@ import {
   problemText,
 } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
+import { DRAFT_CREATOR_TERM } from "@/lib/drafts";
 import {
   listApplicationSampleLinks,
   listMyApplications,
@@ -171,6 +173,7 @@ async function Campaign({
         terms={campaign.ugc}
         nicheNames={nicheNames}
         viewer="creator"
+        draftsRequired={campaign.draftsRequired}
       />
     ) : null;
 
@@ -442,6 +445,17 @@ async function Campaign({
                     postFrom={campaign.postFrom}
                     deliverBy={campaign.deliverBy}
                   />
+                  {campaign.draftsRequired && (
+                    <p className="mt-4 flex items-start gap-2 rounded-card bg-surface-soft p-3 text-sm text-ink">
+                      <ClipboardCheck
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      {isCreator
+                        ? DRAFT_CREATOR_TERM
+                        : "Creators send a draft for approval before they post"}
+                    </p>
+                  )}
                 </div>
               </SectionCard>
 

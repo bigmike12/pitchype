@@ -115,6 +115,8 @@ export type OwnCampaign = CampaignInput & {
   removedReason: string | null;
   publishedAt: string | null;
   revisions: { createdAt: string }[];
+  /** Hired creators send a draft for approval before they post. Fixed price only. */
+  draftsRequired: boolean;
 };
 
 export async function getOwnCampaign(
@@ -126,7 +128,7 @@ export async function getOwnCampaign(
   const { data, error } = await supabase
     .from("campaigns")
     .select(
-      "id, status, campaign_type, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
+      "id, status, campaign_type, title, brief, guidelines, niches, states, verified_only, views_fit_only, price_kobo, places, applications_close_on, post_from, deliver_by, ends_on, checkpoints_enabled, checkpoint_interval_days, checkpoint_evidence, final_requirements, payment_model, cpc_kobo, destination_url, content_style, utm_tags, blocked_channels, drafts_required, review_note, removed_reason, published_at, campaign_platforms (platform, min_followers, campaign_deliverables (position, platform, kind, quantity)), campaign_revisions (created_at)",
     )
     .eq("id", campaignId)
     .eq("business_id", businessId)
@@ -165,6 +167,7 @@ export async function getOwnCampaign(
     checkpointIntervalDays: data.checkpoint_interval_days,
     checkpointEvidence: (data.checkpoint_evidence ?? []).filter(isEvidenceType),
     finalRequirements: data.final_requirements.filter(isFinalRequirement),
+    draftsRequired: data.drafts_required,
     reviewNote: data.review_note,
     removedReason: data.removed_reason,
     publishedAt: data.published_at,
@@ -378,6 +381,8 @@ export type CampaignListing = {
   title: string;
   status: CampaignStatus;
   campaignType: CampaignType;
+  /** The hired creator sends a draft for approval before they post. False on older cards. */
+  draftsRequired: boolean;
   /** A UGC campaign's terms (the card carries them); null for an influencer campaign. */
   ugc: UgcTerms | null;
   /** What kind of content the business wants, or null for older campaigns. */
@@ -649,6 +654,7 @@ function toListing(value: Json): CampaignListing | null {
     title,
     status: (str(value.status) ?? "open") as CampaignStatus,
     campaignType: value.campaign_type === "ugc" ? "ugc" : "influencer",
+    draftsRequired: value.drafts_required === true,
     ugc: value.campaign_type === "ugc" ? parseUgcTerms(value.ugc) : null,
     contentStyle:
       contentStyle && isContentStyle(contentStyle) ? contentStyle : null,

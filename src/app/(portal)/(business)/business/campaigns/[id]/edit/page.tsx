@@ -12,6 +12,7 @@ import { getCampaignAttachments } from "@/lib/db/campaign-files";
 import { getOwnCampaign, isTrustedBusiness } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
 import { getOwnUgcCampaign } from "@/lib/db/ugc";
+import { isRefusal, refusalText } from "@/lib/refusals";
 
 import { CampaignForm } from "../../campaign-form";
 import { UgcCampaignForm } from "../../ugc-campaign-form";
@@ -25,7 +26,15 @@ import {
 export const metadata: Metadata = { title: "Edit campaign" };
 
 type Params = Promise<{ id: string }>;
-type SearchParams = Promise<{ attachments?: string }>;
+type SearchParams = Promise<{ attachments?: string; drafts?: string }>;
+
+/** Why the approval-before-posting switch wasn’t saved, from the reason the save redirected with. */
+function draftsProblem(reason: string | undefined): string | undefined {
+  if (!reason) return undefined;
+  return isRefusal(reason)
+    ? refusalText(reason)
+    : "We couldn’t save the approval setting just now. Check it below and save again.";
+}
 
 export default function EditCampaignPage({
   params,
@@ -62,11 +71,21 @@ async function EditCampaign({
   const user = await requireRole("business");
   const { id } = await params;
   // The draft was saved but its attachments weren't (saveCampaignAction).
-  const attachmentsFailed = (await searchParams).attachments === "failed";
+  const query = await searchParams;
+  const attachmentsFailed = query.attachments === "failed";
+  // The draft was saved but its approval-before-posting switch wasn't.
+  const draftsError = draftsProblem(query.drafts);
   const campaign = await getOwnCampaign(user.id, id);
   if (!campaign) notFound();
   if (campaign.campaignType === "ugc") {
-    return <EditUgcDraft campaignId={campaign.id} userId={user.id} />;
+    return (
+      <EditUgcDraft
+        campaignId={campaign.id}
+        userId={user.id}
+        draftsRequired={campaign.draftsRequired}
+        draftsError={draftsError}
+      />
+    );
   }
   if (!["draft", "open", "paused"].includes(campaign.status)) {
     redirect(`/business/campaigns/${campaign.id}`);
@@ -82,6 +101,8 @@ async function EditCampaign({
   // had on screen before the redirect.
   const formKey = [
     attachmentsFailed ? "failed" : "ok",
+    draftsError ? "drafts-failed" : "drafts-ok",
+    campaign.draftsRequired ? "drafts-on" : "drafts-off",
     ...(attachments?.links.map((link) => link.id) ?? []),
     attachments?.pdf?.id ?? "",
     ...(attachments?.images.map((image) => image.id) ?? []),
@@ -112,11 +133,21 @@ async function EditCampaign({
               title="Your campaign was saved, but its attachments weren’t. Please add them again."
             />
           )}
+          {draftsError && (
+            <Callout
+              tone="danger"
+              icon={TriangleAlert}
+              title="Your campaign was saved, but its approval setting wasn’t."
+            >
+              {draftsError}
+            </Callout>
+          )}
           <CampaignForm
             key={formKey}
             niches={await listNiches()}
             today={lagosToday()}
             campaign={campaign}
+            draftsError={draftsError}
             attachments={attachments}
             trusted={await isTrustedBusiness(user.id)}
           />
@@ -144,9 +175,13 @@ async function EditCampaign({
 async function EditUgcDraft({
   campaignId,
   userId,
+  draftsRequired,
+  draftsError,
 }: {
   campaignId: string;
   userId: string;
+  draftsRequired: boolean;
+  draftsError?: string;
 }) {
   const campaign = await getOwnUgcCampaign(campaignId);
   if (!campaign) notFound();
@@ -164,7 +199,19 @@ async function EditUgcDraft({
           },
         ]}
       />
+      {draftsError && (
+        <Callout
+          tone="danger"
+          icon={TriangleAlert}
+          title="Your campaign was saved, but its approval setting wasn’t."
+          className="mb-6"
+        >
+          {draftsError}
+        </Callout>
+      )}
       <UgcCampaignForm
+        draftsRequired={draftsRequired}
+        draftsError={draftsError}
         niches={await listNiches()}
         today={lagosToday()}
         trusted={await isTrustedBusiness(userId)}

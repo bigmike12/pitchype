@@ -1,5 +1,6 @@
 import {
   CircleAlert,
+  ClipboardCheck,
   Clock,
   Globe,
   Pause,
@@ -46,6 +47,7 @@ import {
 } from "@/lib/campaign";
 import { campaignResults } from "@/lib/campaign-results";
 import { formatDateTime } from "@/lib/creator-profile";
+import { DRAFT_SILENCE_NOTICE } from "@/lib/drafts";
 import { getApplicationCounts } from "@/lib/db/applications";
 import { countCampaignAttachments } from "@/lib/db/campaign-files";
 import { listPaidHires } from "@/lib/db/campaign-results";
@@ -542,20 +544,32 @@ function StatusNotice({
   }
   if (campaign.status === "draft") {
     return (
-      <Callout
-        tone="info"
-        icon={PencilLine}
-        title="Draft: only you can see it"
-        className={className}
-      >
-        {campaign.paymentModel === "per_click"
-          ? "We check every pay-per-click campaign before it goes live, to confirm the link is yours. Usually within a working day."
-          : hasAttachments
-            ? "Campaigns with attachments are checked by our team before they go live, usually within a working day."
-            : trusted
-              ? "Publishing makes it visible to creators straight away."
-              : "We check a business’s first campaign before it goes live, usually within a working day."}
-      </Callout>
+      <>
+        <Callout
+          tone="info"
+          icon={PencilLine}
+          title="Draft: only you can see it"
+          className={className}
+        >
+          {campaign.paymentModel === "per_click"
+            ? "We check every pay-per-click campaign before it goes live, to confirm the link is yours. Usually within a working day."
+            : hasAttachments
+              ? "Campaigns with attachments are checked by our team before they go live, usually within a working day."
+              : trusted
+                ? "Publishing makes it visible to creators straight away."
+                : "We check a business’s first campaign before it goes live, usually within a working day."}
+        </Callout>
+        {campaign.draftsRequired && (
+          <Callout
+            tone="info"
+            icon={ClipboardCheck}
+            title="Creators send a draft for your approval before they post"
+            className={className}
+          >
+            {DRAFT_SILENCE_NOTICE}
+          </Callout>
+        )}
+      </>
     );
   }
   if (campaign.status === "pending_review") {

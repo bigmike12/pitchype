@@ -21,6 +21,20 @@ export const MAX_CHANGE_REASONS = 5;
 export const DRAFT_SILENCE_NOTICE =
   "Creators send you a draft first. You have 3 days to answer each draft. If you don't answer, it's approved automatically and the creator can post.";
 
+/** Said to a creator in a campaign's terms, before they apply. */
+export const DRAFT_CREATOR_TERM =
+  "You send a draft for approval before you post";
+
+/**
+ * Whether a campaign form asks for drafts. Only a tick counts, and a
+ * pay-per-click campaign never has them (no final submission to hold), so the
+ * switch is cleared there even if it was ticked before the payment model changed.
+ */
+export function parseDraftsRequired(form: FormData): boolean {
+  if (form.get("payment_model") === "per_click") return false;
+  return form.get("draftsRequired") === "on";
+}
+
 export type DraftStatus =
   "pending_review" | "approved" | "changes_requested" | "auto_approved";
 

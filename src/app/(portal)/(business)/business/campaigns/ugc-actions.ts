@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { lagosToday } from "@/lib/campaign";
 import { listNiches } from "@/lib/db/creators";
+import { setDraftsRequired } from "@/lib/db/drafts";
 import { saveUgcDraft } from "@/lib/db/ugc";
+import { parseDraftsRequired } from "@/lib/drafts";
 import { text, typedValues, type FormState } from "@/lib/form-data";
 import { refusalText } from "@/lib/refusals";
 import { parseUgcForm } from "@/lib/ugc";
@@ -60,6 +62,26 @@ export async function saveUgcCampaignAction(
       message: refusalText(saved.reason),
       values: typedValues(form),
     };
+  }
+  // The approval-before-posting switch is its own call, made once the draft is
+  // saved. If only it fails, open the draft with the reason beside the field
+  // rather than showing the form again, which would make a second draft of a
+  // new campaign.
+  let draftsRefusal: string | null = null;
+  try {
+    const set = await setDraftsRequired(saved.value, parseDraftsRequired(form));
+    if (!set.ok) draftsRefusal = set.reason;
+  } catch (error) {
+    console.error(
+      "ugc campaigns: drafts switch failed",
+      error instanceof Error ? error.message : error,
+    );
+    draftsRefusal = "failed";
+  }
+  if (draftsRefusal) {
+    redirect(
+      `/business/campaigns/${saved.value}/edit?${new URLSearchParams({ drafts: draftsRefusal })}`,
+    );
   }
   redirect(`/business/campaigns/${saved.value}`);
 }
