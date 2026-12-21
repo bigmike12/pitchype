@@ -87,6 +87,19 @@ export async function saveCampaignAction(
     .getAll("attachmentFile")
     .filter((v): v is string => typeof v === "string" && v !== "");
 
+  // A per-click campaign cannot require drafts (campaigns_drafts_fixed_check),
+  // and the form hides the switch for it, so a draft saved earlier with the
+  // switch on would fail that check when saved as per click. Clear it first,
+  // while the stored model is still fixed. This step never blocks the save: a
+  // campaign that has left draft is reported by the save itself.
+  if (existing && parsed.value.paymentModel === "per_click") {
+    try {
+      await setDraftsRequired(existing, false);
+    } catch (error) {
+      logFailure("drafts switch clear", error);
+    }
+  }
+
   let id: string;
   try {
     const saved = await saveCampaignDraft(existing || null, parsed.value);
