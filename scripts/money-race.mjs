@@ -45,6 +45,8 @@ import {
   creatorWithBalance,
   denyCall,
   deniedHire,
+  draftFacts,
+  draftHire,
   disputeFacts,
   disputedHire,
   eventKey,
@@ -71,6 +73,10 @@ import {
   rehireFacts,
   rehireOffer,
   recordCall,
+  sendDraft,
+  setReviewBy,
+  sortKeys,
+  submitDraftCall,
   requestPayout,
   resetOverlap,
   run,
@@ -2549,6 +2555,376 @@ ${as.user(r.business)}`;
   return `12 rounds, ${deadlocks} deadlocks`;
 }
 
+// 53-56 -------------------------------------------------------------------------------------------
+//
+// Approval before posting (20261222100010-100200). A draft is a record beside the
+// hire: nothing here may change an engagement's status, escrow or wallets, so the
+// checks are about the draft's one outcome, the notices (one per person per
+// outcome) and, where a hire ends, that no money moves twice. Every call is held
+// open for 200 ms first (as scenario 47 does), because these functions finish in a
+// few milliseconds, which is shorter than the spread of the starts.
+
+const held = (expr) => `case when pg_sleep(0.2)::text = '' then (${expr})::text end`;
+const approveCall = (draft) => held(`public.approve_post_draft(${lit(draft)})`);
+const changesCall = (draft) =>
+  held(
+    `public.request_draft_changes(${lit(draft)}, array['The caption must name the brand'])`,
+  );
+const jobCall = held("public.run_draft_deadlines()");
+const jobCounts = (o) => (isOk(o) ? JSON.parse(o) : { failed: -1, auto_approved: -1, reminded: -1 });
+
+// The call's transaction is restarted once the draft's review date has passed:
+// it sleeps to that moment first, so its now() is later than review_by while a
+// call that was not restarted still has a now() before it.
+const afterReviewBy = (draft, who) => `select pg_sleep(greatest(0, extract(epoch from
+  (select review_by - clock_timestamp() from public.post_drafts where id = ${lit(draft)})) + 0.05));
+commit; begin;
+${who}`;
+
+// What each person is told, by kind and person, for the outcomes below.
+const noticeFor = (kind) => ({
+  submitted: { "draft_submitted/business": 1 },
+  approved: { "draft_approved/creator": 1 },
+  changes: { "draft_changes_requested/creator": 1 },
+  auto: { "draft_auto_approved/business": 1, "draft_auto_approved/creator": 1 },
+}[kind]);
+const notices = (...kinds) => sortKeys(Object.assign({}, ...kinds.map(noticeFor)));
+
+// [answer's delay, other call's delay] in ms, by round. The answer is the slower
+// path to the lock (it reads before it locks), so the other call is the one held
+// back, by more each round, to reach both orders.
+const lateByPairs = [
+  [0, 0],
+  [0, 4],
+  [0, 8],
+  [0, 12],
+  [0, 16],
+  [0, 20],
+  [0, 26],
+  [0, 32],
+];
+
+// 53. The business answers a draft at the instant its review date passes while
+// the daily job approves it. Rounds alternate approving and sending back, and
+// whether the answer's transaction began before the date (the answer sees the
+// draft as still open) or after (the answer finds it lapsed). Exactly one
+// decision, one notice per person for it, and never an answer and an approval
+// by silence together.
+async function answerVsDeadlineJob(c) {
+  const orders = [];
+  let deadlocks = 0;
+  for (let round = 1; round <= 8; round++) {
+    const sendsBack = round % 4 >= 3 || round % 4 === 0;
+    const restartAnswer = round % 2 === 0;
+    const hire = await draftHire(PRICE);
+    const draft = await sendDraft(hire);
+    await setReviewBy(draft, "now() + interval '2500 milliseconds'");
+    const [lateAnswer, lateJob] = lateByPairs[round - 1];
+    const answerWho = restartAnswer
+      ? afterReviewBy(draft, as.user(hire.business))
+      : as.user(hire.business);
+    const [answer, job] = await racePair(
+      {
+        who: answerWho,
+        call: sendsBack ? changesCall(draft) : approveCall(draft),
+        delayMs: lateAnswer,
+      },
+      {
+        who: afterReviewBy(draft, as.service),
+        call: jobCall,
+        delayMs: lateJob,
+      },
+      round % 4 >= 2,
+    );
+    for (const o of [answer, job]) if (/deadlock/i.test(o)) deadlocks++;
+    const f = await draftFacts(hire);
+    const j = jobCounts(job);
+    const label = `round ${round} (${sendsBack ? "send back" : "approve"}, ${restartAnswer ? "answer after the date" : "answer before the date"})`;
+    c.facts.push(`${label}: answer ${answer}, job ${job}`);
+    const decided = sendsBack ? "changes_requested" : "approved";
+    c.eq(`${label}: the job reports no failure`, j.failed, 0);
+    c.eq(`${label}: one draft, none left waiting`, [f.drafts.length, f.pending], [1, 0]);
+    if (answer === decided) {
+      orders.push("business answer");
+      c.eq(
+        `${label}: the business's answer stands`,
+        [f.drafts[0].status, f.drafts[0].by_business, f.drafts[0].has_reasons],
+        [decided, true, sendsBack],
+      );
+      c.eq(`${label}: the job approved nothing`, j.auto_approved, 0);
+      c.eq(
+        `${label}: notices`,
+        f.notices,
+        notices("submitted", sendsBack ? "changes" : "approved"),
+      );
+    } else {
+      // Silence won: the job did it, or the answer found the draft lapsed and
+      // did it for them, or the answer found the job had.
+      orders.push("silence");
+      c.ok(
+        `${label}: the answer was the lapse or a refusal`,
+        answer === "auto_approved" || answer === "error:draft_decided",
+        answer,
+      );
+      c.eq(
+        `${label}: approved by silence, nobody recorded`,
+        [f.drafts[0].status, f.drafts[0].by_business, f.drafts[0].has_reasons],
+        ["auto_approved", false, false],
+      );
+      c.eq(
+        `${label}: the lapse was written once, by the answer or by the job`,
+        j.auto_approved + (answer === "auto_approved" ? 1 : 0),
+        1,
+      );
+      c.eq(`${label}: notices`, f.notices, notices("submitted", "auto"));
+    }
+    const h = await hireFacts(hire);
+    c.eq(
+      `${label}: the hire and its money are untouched`,
+      [h.status, h.escrow, h.settlements],
+      ["in_progress", -PRICE, 0],
+    );
+  }
+  c.eq("no call was aborted by a deadlock", deadlocks, 0);
+  c.winners("business answer vs silence", orders);
+  return `${fmt(tally(orders))}, ${deadlocks} deadlocks`;
+}
+
+// 54. The business answers the waiting draft while the creator sends another.
+// A draft waiting (or approved) blocks a second one, so after an approval the
+// second is always refused; after a send-back it is accepted, and the order
+// decides it. Never two drafts waiting, never a draft after an approval.
+async function answerVsSecondDraft(c) {
+  const orders = [];
+  let deadlocks = 0;
+  for (let round = 1; round <= 8; round++) {
+    const sendsBack = round % 2 === 0;
+    const hire = await draftHire(PRICE);
+    const draft = await sendDraft(hire);
+    const [lateAnswer, lateSend] = lateByPairs[round - 1];
+    const [answer, second] = await racePair(
+      {
+        who: as.user(hire.business),
+        call: sendsBack ? changesCall(draft) : approveCall(draft),
+        delayMs: lateAnswer,
+      },
+      {
+        who: as.user(hire.creator),
+        call: held(submitDraftCall(hire)),
+        delayMs: lateSend,
+      },
+      round % 4 >= 2,
+    );
+    for (const o of [answer, second]) if (/deadlock/i.test(o)) deadlocks++;
+    const f = await draftFacts(hire);
+    const label = `round ${round} (${sendsBack ? "send back" : "approve"})`;
+    c.eq(
+      `${label}: the answer went through`,
+      answer,
+      sendsBack ? "changes_requested" : "approved",
+    );
+    c.ok(`${label}: never two drafts waiting`, f.pending <= 1, `${f.pending}`);
+    if (!sendsBack) {
+      // Approved first: the second is refused as already approved. Sent first:
+      // the first was still waiting, so the second is refused as pending, then approved.
+      orders.push(second === "error:draft_already_approved" ? "approve first" : "send first");
+      c.ok(
+        `${label}: the second draft is refused`,
+        second === "error:draft_already_approved" || second === "error:draft_pending",
+        second,
+      );
+      c.eq(
+        `${label}: one approved draft and nothing after it`,
+        f.drafts.map((d) => d.status),
+        ["approved"],
+      );
+      c.eq(`${label}: notices`, f.notices, notices("submitted", "approved"));
+    } else if (isOk(second)) {
+      orders.push("send back first");
+      c.eq(
+        `${label}: the first sent back, the second waiting`,
+        f.drafts.map((d) => [d.round, d.status]),
+        [[1, "changes_requested"], [2, "pending_review"]],
+      );
+      c.eq(`${label}: one waiting`, f.pending, 1);
+    } else {
+      orders.push("send first");
+      c.eq(`${label}: refused while the first waited`, second, "error:draft_pending");
+      c.eq(
+        `${label}: only the sent-back draft`,
+        f.drafts.map((d) => [d.round, d.status]),
+        [[1, "changes_requested"]],
+      );
+    }
+    c.eq(`${label}: nothing approved twice`, f.approved <= 1, true);
+  }
+  c.eq("no call was aborted by a deadlock", deadlocks, 0);
+  c.winners("answer vs second draft", orders);
+  return `${fmt(tally(orders))}, ${deadlocks} deadlocks`;
+}
+
+// 55. The business answers a draft while the creator withdraws from the hire.
+// The withdrawal settles the hire as creator at fault once, whichever is first.
+// An answer that came first stands; one that came second is refused and its
+// draft reads closed, is never approved by silence afterwards, and tells nobody.
+// The withdrawal is the slower path to the lock, so the answer is held back in
+// some rounds and the withdrawal in others.
+const withdrawPairs = [[0, 0], [0, 3], [4, 0], [0, 6], [8, 0], [0, 9], [14, 0], [0, 12]];
+
+async function answerVsWithdraw(c) {
+  // What a withdrawal settles to with no draft anywhere near it.
+  const control = await startedHire(PRICE);
+  await must(as.user(control.creator), `public.withdraw_from_engagement(${lit(control.id)})`);
+  const expected = await hireFacts(control);
+  c.eq(
+    "control: a withdrawal refunds the business once",
+    [expected.status, expected.escrow, expected.settlements],
+    ["refunded", 0, 1],
+  );
+
+  const orders = [];
+  let deadlocks = 0;
+  for (let round = 1; round <= 8; round++) {
+    const sendsBack = round % 2 === 0;
+    const hire = await draftHire(PRICE);
+    const draft = await sendDraft(hire);
+    const [lateAnswer, lateWithdraw] = withdrawPairs[round - 1];
+    const [answer, withdraw] = await racePair(
+      {
+        who: as.user(hire.business),
+        call: sendsBack ? changesCall(draft) : approveCall(draft),
+        delayMs: lateAnswer,
+      },
+      {
+        who: as.user(hire.creator),
+        call: held(`public.withdraw_from_engagement(${lit(hire.id)})`),
+        delayMs: lateWithdraw,
+      },
+      round % 4 >= 2,
+    );
+    for (const o of [answer, withdraw]) if (/deadlock/i.test(o)) deadlocks++;
+    const label = `round ${round} (${sendsBack ? "send back" : "approve"})`;
+    const decided = sendsBack ? "changes_requested" : "approved";
+    c.eq(`${label}: the withdrawal went through`, withdraw, "ok");
+    const h = await hireFacts(hire);
+    c.eq(
+      `${label}: the hire ended once, the business refunded`,
+      [h.status, h.settle_outcome, h.escrow, h.settlements, h.creator_fee_lines],
+      ["refunded", "refund_creator_fault", 0, 1, 0],
+    );
+    c.eq(
+      `${label}: wallets as a withdrawal with no draft`,
+      [h.business_wallet, h.creator_wallet],
+      [expected.business_wallet, expected.creator_wallet],
+    );
+    const f = await draftFacts(hire);
+    const read = JSON.parse(
+      await must(as.user(hire.business), `public.hire_post_drafts(${lit(hire.id)})`),
+    );
+    if (answer === decided) {
+      orders.push("answer first");
+      c.eq(
+        `${label}: the answer stands`,
+        [f.drafts[0].status, f.drafts[0].by_business],
+        [decided, true],
+      );
+      c.eq(
+        `${label}: reads as answered`,
+        read.drafts.map((d) => d.effective_status),
+        [decided],
+      );
+      c.eq(`${label}: notices`, f.notices, notices("submitted", sendsBack ? "changes" : "approved"));
+    } else {
+      orders.push("withdraw first");
+      c.eq(`${label}: the answer was refused`, answer, "error:engagement_locked");
+      c.eq(
+        `${label}: the draft is still waiting in the table, and reads closed`,
+        [f.drafts.map((d) => d.status), read.drafts.map((d) => d.effective_status)],
+        [["pending_review"], ["closed"]],
+      );
+      c.eq(`${label}: only the sending notice exists`, f.notices, notices("submitted"));
+    }
+    // Past its date, a draft on an ended hire is still not approved, by the job
+    // or by the creator's apply call, and nobody is told.
+    await setReviewBy(draft, "now() - interval '1 minute'");
+    const [job, apply] = await Promise.all([
+      attempt(as.service, jobCall),
+      attempt(as.user(hire.creator), `public.apply_draft_deadline(${lit(hire.id)})::text`),
+    ]);
+    c.eq(`${label}: the job reports no failure`, jobCounts(job).failed, 0);
+    c.eq(`${label}: applying the date on an ended hire answers false`, apply, "false");
+    const after = await draftFacts(hire);
+    c.eq(`${label}: nothing changed after the date`, [after.drafts, after.notices], [f.drafts, f.notices]);
+  }
+  c.eq("no call was aborted by a deadlock", deadlocks, 0);
+  c.winners("answer vs withdraw", orders);
+  return `${fmt(tally(orders))}, ${deadlocks} deadlocks`;
+}
+
+// 56. The daily job twice at once. Two drafts past their date are approved once
+// each (one notice per person), one draft with a day left is reminded once, and a
+// third run finds nothing to do. The counts are checked against what was due in
+// the whole database just before, so other people's drafts cannot skew them.
+async function deadlineJobTwice(c) {
+  const dueNow = `select json_build_object(
+    'overdue', (select count(*) from public.post_drafts p join public.engagements g on g.id = p.engagement_id
+                 where p.status = 'pending_review' and g.status = 'in_progress' and g.settled_at is null
+                   and p.review_by <= now()),
+    'remind', (select count(*) from public.post_drafts p join public.engagements g on g.id = p.engagement_id
+                where p.status = 'pending_review' and g.status = 'in_progress' and g.settled_at is null
+                  and p.reminded_at is null and p.review_by > now() and p.review_by <= now() + interval '2 days'))`;
+  let deadlocks = 0;
+  for (let round = 1; round <= 4; round++) {
+    const lapsed = [await draftHire(PRICE), await draftHire(PRICE)];
+    const reminded = await draftHire(PRICE);
+    for (const hire of [...lapsed, reminded]) {
+      const draft = await sendDraft(hire);
+      await setReviewBy(
+        draft,
+        hire === reminded ? "now() + interval '1 day'" : "now() - interval '1 minute'",
+      );
+    }
+    const before = await json(dueNow);
+    const [a, b] = await race([
+      { who: as.service, call: jobCall },
+      { who: as.service, call: jobCall },
+    ]);
+    for (const o of [a, b]) if (/deadlock/i.test(o)) deadlocks++;
+    const [ja, jb] = [jobCounts(a), jobCounts(b)];
+    const label = `round ${round}`;
+    c.eq(`${label}: neither run failed a draft`, [ja.failed, jb.failed], [0, 0]);
+    c.eq(
+      `${label}: each lapsed draft approved once between the two runs`,
+      ja.auto_approved + jb.auto_approved,
+      Number(before.overdue),
+    );
+    c.eq(
+      `${label}: each reminder sent once between the two runs`,
+      ja.reminded + jb.reminded,
+      Number(before.remind),
+    );
+    for (const hire of lapsed) {
+      const f = await draftFacts(hire);
+      c.eq(
+        `${label}: a lapsed draft, one decision, one notice per person`,
+        [f.drafts.map((d) => [d.status, d.by_business]), f.notices],
+        [[["auto_approved", false]], notices("submitted", "auto")],
+      );
+    }
+    const f = await draftFacts(reminded);
+    c.eq(
+      `${label}: the draft with a day left was reminded once and is still waiting`,
+      [f.drafts.map((d) => [d.status, d.reminded]), f.notices],
+      [[["pending_review", true]], sortKeys({ ...notices("submitted"), "draft_reminder/business": 1 })],
+    );
+    // Safe to run again: nothing left to do.
+    const again = jobCounts(await must(as.service, jobCall));
+    c.eq(`${label}: a third run does nothing`, [again.auto_approved, again.reminded, again.failed], [0, 0, 0]);
+  }
+  c.eq("no call was aborted by a deadlock", deadlocks, 0);
+  return `4 rounds, ${deadlocks} deadlocks`;
+}
+
 const scenarios = [
   ["1 same event key ×5", sameEventKey],
   ["2 same reference, 5 event keys", differentEventKeys],
@@ -2602,6 +2978,10 @@ const scenarios = [
   ["50 accept a rehire offer vs the daily lapse", acceptOfferVsLapse],
   ["51 send a rehire offer twice at once", sendOfferTwiceAtOnce],
   ["52 answer an offer vs send at its expiry", answerVsSendAtExpiry],
+  ["53 answer a draft vs the deadline job", answerVsDeadlineJob],
+  ["54 answer a draft vs a second draft", answerVsSecondDraft],
+  ["55 answer a draft vs withdraw", answerVsWithdraw],
+  ["56 the deadline job twice at once", deadlineJobTwice],
 ];
 
 async function runOnce(scenario) {

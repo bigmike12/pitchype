@@ -499,6 +499,72 @@ select json_build_object(
                      where user_id = ${lit(r.business.id)} and kind = 'rehire_offer_lapsed'))`);
 }
 
+// Approval before posting (20261222100010-100200) -------------------------------------------------
+//
+// A started fixed-price hire on a campaign that requires drafts. The campaign
+// is already live and the switch locks on submit, so it is set with triggers
+// off for this one session, as checkpointHire() does for its terms.
+export async function draftHire(price) {
+  const hire = await startedHire(price);
+  await run(`set session_replication_role = replica;
+update public.campaigns set drafts_required = true where id = ${lit(hire.campaign)};`);
+  return hire;
+}
+
+// The creator sends a draft; returns its id.
+export async function sendDraft(hire) {
+  return must(
+    as.user(hire.creator),
+    `public.submit_post_draft(${lit(hire.id)}, array['https://drive.google.com/file/d/race-${RUN}']::text[], null)`,
+  );
+}
+
+export function submitDraftCall(hire) {
+  return `public.submit_post_draft(${lit(hire.id)}, array['https://drive.google.com/file/d/race-${RUN}-2']::text[], null)::text`;
+}
+
+// A draft that is past its review date (the job and the answers read the
+// stored date), or whose date is `ahead` away. Set by hand as the database
+// owner; the sending function always writes now() + 3 days.
+export async function setReviewBy(draft, sql) {
+  await run(
+    `update public.post_drafts set review_by = ${sql} where id = ${lit(draft)};`,
+  );
+}
+
+// What the race left behind for a hire's drafts: each draft's state, who
+// answered it, and how many draft notices each person got, by kind.
+export async function draftFacts(hire) {
+  const facts = await json(`
+select json_build_object(
+  'drafts', coalesce((select json_agg(json_build_object(
+                'round', d.round, 'status', d.status,
+                'by_business', coalesce(d.decided_by = e.business_id, false),
+                'has_reasons', d.change_reasons is not null,
+                'reminded', d.reminded_at is not null) order by d.round)
+              from public.post_drafts d where d.engagement_id = e.id), '[]'::json),
+  'pending', (select count(*) from public.post_drafts d
+               where d.engagement_id = e.id and d.status = 'pending_review'),
+  'approved', (select count(*) from public.post_drafts d
+                where d.engagement_id = e.id and d.status in ('approved', 'auto_approved')),
+  'notices', coalesce((select json_object_agg(k, c) from (
+                select n.kind::text || '/' || case when n.user_id = e.business_id then 'business' else 'creator' end as k,
+                       count(*) as c
+                  from public.notifications n
+                 where n.data ->> 'engagement_id' = e.id::text and left(n.kind::text, 6) = 'draft_'
+                 group by 1) x), '{}'::json))
+  from public.engagements e where e.id = ${lit(hire.id)}`);
+  facts.notices = sortKeys(facts.notices);
+  return facts;
+}
+
+// An object with its keys in code-point order, so two can be compared as JSON.
+export function sortKeys(object) {
+  return Object.fromEntries(
+    Object.entries(object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+}
+
 // A started per-click hire whose click window ended 4 days ago, so its 72-hour
 // hold is over and the daily job settles it.
 export async function heldClickHire(billable = 0) {
