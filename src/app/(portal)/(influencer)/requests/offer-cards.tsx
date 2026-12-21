@@ -5,6 +5,7 @@ import { UgcTermsCard } from "@/components/ugc/ugc-terms-card";
 import { SectionCard } from "@/components/ui/section-card";
 import { creatorReceivesKobo, formatDay, lagosToday } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
+import { DRAFT_CREATOR_TERM } from "@/lib/drafts";
 import type { RehireOffer } from "@/lib/db/rehire";
 import { formatNaira } from "@/lib/money";
 import { expiresInWords } from "@/lib/rate-card";
@@ -88,6 +89,12 @@ export function WaitingOffer({
             <dd className="text-ink">{formatDay(offer.deliverBy)}</dd>
             <dt className="text-sm text-muted">Answer by</dt>
             <dd className="text-ink">{formatDate(offer.expiresAt)}</dd>
+            {offer.draftsRequired && (
+              <>
+                <dt className="text-sm text-muted">Before you post</dt>
+                <dd className="text-ink">{DRAFT_CREATOR_TERM}.</dd>
+              </>
+            )}
           </dl>
           <p className="text-sm text-muted">
             Nothing is paid until you accept and the business pays into escrow.

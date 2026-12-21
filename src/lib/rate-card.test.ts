@@ -148,8 +148,18 @@ test("a good request comes back with the line, quantity and brief", () => {
       lineId: "11111111-1111-1111-1111-111111111111",
       quantity: 2,
       brief: "Show our new sandwich range in a short, fun video.",
+      draftsRequired: false,
     },
   });
+});
+
+test("a request asks for approval before posting only when the box is ticked", () => {
+  const on = request({ draftsRequired: "on" });
+  assert.ok(on.ok && on.value.draftsRequired === true);
+  const other = request({ draftsRequired: "true" });
+  assert.ok(other.ok && other.value.draftsRequired === false);
+  const off = request({});
+  assert.ok(off.ok && off.value.draftsRequired === false);
 });
 
 test("the total is the price times the quantity plus the business fee on top", () => {
@@ -272,4 +282,12 @@ test("a rate-card order's links lead to the requests, not to a campaign it hides
     href: "/business/requests",
     label: "Back to requests",
   });
+});
+
+test("a refused request comes back with the tick it was sent with", () => {
+  const refused = request({ draftsRequired: "on", brief: "too short" });
+  assert.equal(refused.ok, false);
+  assert.equal(!refused.ok && refused.values.draftsRequired, "on");
+  const unticked = request({ brief: "too short" });
+  assert.equal(!unticked.ok && unticked.values.draftsRequired, undefined);
 });

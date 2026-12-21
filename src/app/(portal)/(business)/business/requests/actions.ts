@@ -37,6 +37,7 @@ export async function sendRateRequestAction(
         line: parsed.value.lineId,
         quantity: String(parsed.value.quantity),
         brief: parsed.value.brief,
+        ...(parsed.value.draftsRequired ? { draftsRequired: "on" } : {}),
       },
     };
   }

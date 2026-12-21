@@ -62,6 +62,7 @@ const influencer = (
   note: "",
   deliverables: [{ platform: "instagram", kind: "reel", quantity: "2" }],
   terms: null,
+  draftsRequired: false,
   ...fields,
 });
 
@@ -331,6 +332,100 @@ test("a UGC offer with no end date and an empty note round-trips", () => {
   assert.equal(result.offer.terms?.rights_portfolio, false);
 });
 
+test("the approval-before-posting switch goes with the offer, off unless ticked", () => {
+  const off = checkRehireOffer(influencer(), TODAY);
+  assert.equal(off.ok && off.offer.draftsRequired, false);
+  const on = checkRehireOffer(influencer({ draftsRequired: true }), TODAY);
+  assert.equal(on.ok && on.offer.draftsRequired, true);
+  const ugcOn = checkRehireOffer(ugc({ draftsRequired: true }), TODAY);
+  assert.equal(ugcOn.ok && ugcOn.offer.draftsRequired, true);
+
+  const form = new FormData();
+  form.set("campaignType", "influencer");
+  form.set("title", "More sandwich reels");
+  form.set("brief", "Show the new sandwich range again in a short, fun video.");
+  form.set("price", "40,000");
+  form.set("deliverBy", "2026-12-28");
+  form.set("deliverablePlatform", "instagram");
+  form.set("deliverableKind", "reel");
+  form.set("deliverableQuantity", "2");
+  assert.equal(parseRehireOfferForm(form)?.draftsRequired, false);
+  form.set("draftsRequired", "on");
+  assert.equal(parseRehireOfferForm(form)?.draftsRequired, true);
+  form.set("draftsRequired", "yes");
+  assert.equal(parseRehireOfferForm(form)?.draftsRequired, false);
+});
+
+test("a content offer keeps the platforms the source campaign asked creators to post on", () => {
+  const result = checkRehireOffer(
+    ugc({ terms: { ...ugcTerms, post_on: ["instagram", "tiktok"] } }),
+    TODAY,
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.offer.terms?.post_on, ["instagram", "tiktok"]);
+
+  // The form carries them as the UGC form's own repeated `postOn` field.
+  const form = new FormData();
+  form.set("campaignType", "ugc");
+  form.set("title", "More sandwich content");
+  form.set("brief", "Show the new sandwich range again in a short, fun video.");
+  form.set("price", "40,000");
+  form.set("deliverBy", "2026-12-28");
+  for (const [key, value] of [
+    ["product", "Our new sandwich range"],
+    ["objective", "Make people hungry"],
+    ["content_format", "video"],
+    ["deliverables_per_creator", "2"],
+    ["script_mode", "creator_writes"],
+    ["rights_organic_social", "on"],
+    ["rights_months", "6"],
+    ["rights_territory", "nigeria"],
+    ["postOn", "youtube"],
+    ["postOn", "x"],
+  ]) {
+    form.append(key, value);
+  }
+  const parsed = parseRehireOfferForm(form);
+  assert.ok(parsed);
+  const checked = checkRehireOffer(parsed, TODAY);
+  assert.equal(checked.ok, true);
+  if (checked.ok)
+    assert.deepEqual(checked.offer.terms?.post_on, ["youtube", "x"]);
+});
+
+test("raising a content offer to 10 pieces while creators also post says why, on the pieces field", () => {
+  const tooMany = refused(
+    ugc({
+      terms: {
+        ...ugcTerms,
+        deliverables_per_creator: 10,
+        post_on: ["instagram"],
+      },
+    }),
+  );
+  assert.equal(tooMany.field, "deliverables_per_creator");
+  assert.match(tooMany.message, /also post/);
+  assert.match(tooMany.message, /at most 9 pieces/);
+  // Nine pieces fit, and ten are fine when nobody posts.
+  const nine = checkRehireOffer(
+    ugc({
+      terms: {
+        ...ugcTerms,
+        deliverables_per_creator: 9,
+        post_on: ["instagram"],
+      },
+    }),
+    TODAY,
+  );
+  assert.equal(nine.ok, true);
+  const noPosting = checkRehireOffer(
+    ugc({ terms: { ...ugcTerms, deliverables_per_creator: 10 } }),
+    TODAY,
+  );
+  assert.equal(noPosting.ok, true);
+});
+
 test("the fee preview adds 5% on top, with a ₦500 minimum", () => {
   assert.deepEqual(rehireFeePreview(4_000_000), {
     priceKobo: 4_000_000,
@@ -485,6 +580,7 @@ test("an influencer offer form becomes an input, one deliverable per row", () =>
       { platform: "tiktok", kind: "video", quantity: "1" },
     ],
     terms: null,
+    draftsRequired: false,
   });
 });
 

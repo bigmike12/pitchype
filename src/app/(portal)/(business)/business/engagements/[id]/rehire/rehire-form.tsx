@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useActionState, useState } from "react";
 
+import { DraftsField } from "@/components/drafts/drafts-field";
 import { RightsFields } from "@/components/ugc/rights-fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -365,6 +366,17 @@ export function RehireForm({
               name="max_video_seconds"
               value={terms.max_video_seconds ?? ""}
             />
+            {/* The platforms creators also post on go with the offer as they
+                were (editing them here is not built), under the UGC form's own
+                field name. */}
+            {terms.post_on.map((platform) => (
+              <input
+                key={`postOn-${platform}`}
+                type="hidden"
+                name="postOn"
+                value={platform}
+              />
+            ))}
             <input type="hidden" name="script_mode" value={terms.script_mode} />
             <input type="hidden" name="script" value={terms.script ?? ""} />
             <input
@@ -401,6 +413,13 @@ export function RehireForm({
             </p>
           </div>
         )}
+
+        {/* Keyed by the tick that came back with a refusal: a form action resets the
+            form, and a checkbox that keeps its old state would show unticked. */}
+        <DraftsField
+          key={values.draftsRequired ?? "off"}
+          defaultChecked={values.draftsRequired === "on"}
+        />
       </section>
 
       {ugc && terms && (
@@ -416,6 +435,7 @@ export function RehireForm({
           </h2>
           <RightsFields
             initial={terms}
+            showPostOn={false}
             errors={{
               rights: errors.rights,
               rights_months: errors.rights_months,

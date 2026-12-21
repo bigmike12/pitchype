@@ -164,13 +164,13 @@ grant select on offer_ids to authenticated;
 select ok(
   has_function_privilege('authenticated', 'public.rehire_prefill(uuid)', 'execute')
   and has_function_privilege('authenticated',
-    'public.send_rehire_offer(uuid, text, text, bigint, date, text, jsonb, jsonb)', 'execute')
+    'public.send_rehire_offer(uuid, text, text, bigint, date, text, jsonb, jsonb, boolean)', 'execute')
   and has_function_privilege('authenticated', 'public.decline_rehire_offer(uuid, text)', 'execute')
   and has_function_privilege('authenticated', 'public.withdraw_rehire_offer(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.my_rehire_offers()', 'execute')
   and not has_function_privilege('anon', 'public.rehire_prefill(uuid)', 'execute')
   and not has_function_privilege('anon',
-    'public.send_rehire_offer(uuid, text, text, bigint, date, text, jsonb, jsonb)', 'execute')
+    'public.send_rehire_offer(uuid, text, text, bigint, date, text, jsonb, jsonb, boolean)', 'execute')
   and not has_function_privilege('anon', 'public.decline_rehire_offer(uuid, text)', 'execute')
   and not has_function_privilege('anon', 'public.withdraw_rehire_offer(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.my_rehire_offers()', 'execute'),

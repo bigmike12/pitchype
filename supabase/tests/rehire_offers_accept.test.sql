@@ -387,8 +387,8 @@ select is(
   'it makes a hidden content campaign with the shape every content campaign has');
 select is(
   (select to_jsonb(t) - 'campaign_id' from public.ugc_campaign_terms t where t.campaign_id = (select camp from u4)),
-  (select o.terms from public.rehire_offers o where o.id = (select id from offer_ids where label = 'u4')),
-  'carrying the rights terms the offer froze');
+  (select o.terms || '{"post_on": []}'::jsonb from public.rehire_offers o where o.id = (select id from offer_ids where label = 'u4')),
+  'carrying the rights terms the offer froze (and no posting duty, which an offer frozen before post_on existed reads as)');
 select is((select count(*)::int from public.campaign_platforms where campaign_id = (select camp from u4))
         + (select count(*)::int from public.campaign_deliverables where campaign_id = (select camp from u4)), 0,
   'and no platform or deliverable rows');

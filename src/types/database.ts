@@ -3334,6 +3334,7 @@ export type Database = {
           creator_id: string
           decided_at: string | null
           decline_reason: string | null
+          drafts_required: boolean
           engagement_id: string | null
           expires_at: string
           id: string
@@ -3354,6 +3355,7 @@ export type Database = {
           creator_id: string
           decided_at?: string | null
           decline_reason?: string | null
+          drafts_required?: boolean
           engagement_id?: string | null
           expires_at: string
           id?: string
@@ -3374,6 +3376,7 @@ export type Database = {
           creator_id?: string
           decided_at?: string | null
           decline_reason?: string | null
+          drafts_required?: boolean
           engagement_id?: string | null
           expires_at?: string
           id?: string
@@ -3558,6 +3561,7 @@ export type Database = {
           decline_reason: string | null
           deliver_by: string
           deliverables: Json
+          drafts_required: boolean
           engagement_id: string | null
           expires_at: string
           id: string
@@ -3580,6 +3584,7 @@ export type Database = {
           decline_reason?: string | null
           deliver_by: string
           deliverables?: Json
+          drafts_required?: boolean
           engagement_id?: string | null
           expires_at: string
           id?: string
@@ -3602,6 +3607,7 @@ export type Database = {
           decline_reason?: string | null
           deliver_by?: string
           deliverables?: Json
+          drafts_required?: boolean
           engagement_id?: string | null
           expires_at?: string
           id?: string
@@ -5818,7 +5824,12 @@ export type Database = {
         Returns: Json
       }
       send_rate_request: {
-        Args: { brief: string; line: string; qty: number }
+        Args: {
+          brief: string
+          line: string
+          qty: number
+          require_draft?: boolean
+        }
         Returns: string
       }
       send_rehire_offer: {
@@ -5828,6 +5839,7 @@ export type Database = {
           offer_deliverables: Json
           offer_note: string
           offer_price_kobo: number
+          offer_require_draft?: boolean
           offer_terms: Json
           offer_title: string
           source_engagement: string

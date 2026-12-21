@@ -24,6 +24,7 @@ import {
   type Deliverable,
 } from "./campaign.ts";
 import { isPlatform } from "./creator-profile.ts";
+import { parseDraftsRequired } from "./drafts.ts";
 import { feeExample } from "./fees.ts";
 import { text } from "./form-data.ts";
 import { KOBO_PER_NAIRA } from "./money.ts";
@@ -61,6 +62,8 @@ export type RehireOfferInput = {
   note: string;
   deliverables: { platform: string; kind: string; quantity: string }[];
   terms: Record<string, unknown> | null;
+  /** Creators send a draft for approval before they post (frozen on the offer). */
+  draftsRequired: boolean;
 };
 
 /** What the database stores for an offer once every check has passed. */
@@ -73,6 +76,7 @@ export type CheckedRehireOffer = {
   note: string | null;
   deliverables: Deliverable[];
   terms: UgcTerms | null;
+  draftsRequired: boolean;
 };
 
 type Refused = { ok: false; field: string; message: string };
@@ -110,7 +114,9 @@ function ugcFormFor(
 
   for (const [key, value] of Object.entries(terms)) {
     if (Array.isArray(value)) {
-      for (const item of value) form.append(key, String(item));
+      // The UGC form's own name for the platforms creators also post on.
+      const field = key === "post_on" ? "postOn" : key;
+      for (const item of value) form.append(field, String(item));
     } else if (key === "rights_months") {
       form.set(key, value === null ? "none" : String(value));
     } else if (key === "samples_required" || key === "rights_portfolio") {
@@ -173,6 +179,7 @@ export function parseRehireOfferForm(form: FormData): RehireOfferInput | null {
     note: text(form, "note"),
     deliverables: [],
     terms: null,
+    draftsRequired: parseDraftsRequired(form),
   };
 
   if (campaignType === "influencer") {
@@ -195,6 +202,11 @@ export function parseRehireOfferForm(form: FormData): RehireOfferInput | null {
   }
   for (const name of TERM_TEXTS) terms[name] = text(form, name);
   for (const name of TERM_TICKS) terms[name] = text(form, name) === "on";
+  // Carried over from the source campaign and not editable here: the form posts
+  // it as hidden `postOn` fields, the UGC form's own name.
+  terms.post_on = form
+    .getAll("postOn")
+    .filter((value): value is string => typeof value === "string");
   terms.samples_required = text(form, "samples_required") !== "no";
   terms.rights_portfolio = text(form, "rights_portfolio") !== "no";
   input.terms = terms;
@@ -315,6 +327,7 @@ export function checkRehireOffer(
     priceKobo: price.kobo,
     deliverBy,
     note: note === "" ? null : note,
+    draftsRequired: input.draftsRequired,
   };
 
   if (input.campaignType === "influencer") {

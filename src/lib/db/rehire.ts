@@ -95,6 +95,8 @@ export type RehireOffer = {
   note: string | null;
   deliverables: Deliverable[];
   terms: UgcTerms | null;
+  /** The business asked for a draft to approve before the creator posts (frozen when it was sent). */
+  draftsRequired: boolean;
   declineReason: string | null;
   expiresAt: string;
   createdAt: string;
@@ -107,7 +109,10 @@ export type RehireOffer = {
   hire: { status: string; payBy: string } | null;
 };
 
-type OfferRow = Omit<RehireOffer, "counterpart" | "hire" | "priceKobo"> & {
+type OfferRow = Omit<
+  RehireOffer,
+  "counterpart" | "hire" | "priceKobo" | "draftsRequired"
+> & {
   priceKobo: number;
   counterpart: {
     name: string;
@@ -122,6 +127,25 @@ export async function myRehireOffers(): Promise<RehireOffer[]> {
   const { data, error } = await supabase.rpc("my_rehire_offers");
   if (error) throw new Error(`rehire offers lookup failed (${error.code})`);
   const rows = (Array.isArray(data) ? data : []) as unknown as OfferRow[];
+
+  // The switch is read from the table (the people on an offer can read it), not
+  // added to the list function, so that function stays as it was.
+  const switches = new Map<string, boolean>();
+  if (rows.length > 0) {
+    const asked = await supabase
+      .from("rehire_offers")
+      .select("id, drafts_required")
+      .in(
+        "id",
+        rows.map((r) => r.id),
+      );
+    if (asked.error) {
+      throw new Error(
+        `rehire offer switch lookup failed (${asked.error.code})`,
+      );
+    }
+    for (const row of asked.data) switches.set(row.id, row.drafts_required);
+  }
 
   const hireIds = rows.flatMap((r) => (r.engagementId ? [r.engagementId] : []));
   const hires = new Map<string, { status: string; payBy: string }>();
@@ -141,6 +165,7 @@ export async function myRehireOffers(): Promise<RehireOffer[]> {
   return rows.map(({ counterpart, ...r }) => ({
     ...r,
     priceKobo: Number(r.priceKobo),
+    draftsRequired: switches.get(r.id) ?? false,
     counterpart: {
       name: counterpart.name,
       handle: counterpart.handle,
@@ -178,6 +203,7 @@ export async function sendRehireOffer(
       quantity: d.quantity,
     })),
     offer_terms: input.terms,
+    offer_require_draft: input.draftsRequired,
   });
   if (error) return refused(error, "rehire offer send");
   return { ok: true, value: { id: data } };

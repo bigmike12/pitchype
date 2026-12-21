@@ -53,11 +53,19 @@ const CHECK_CARD =
 export function RightsFields({
   initial,
   errors,
+  showPostOn = true,
 }: {
   initial: RightsValues;
   errors: Partial<
     Record<"rights" | "rights_months" | "rights_territory", string>
   >;
+  /**
+   * Whether the "Should creators also post it?" choice is offered. A rehire
+   * offer carries the source campaign's choice (as hidden fields) without
+   * letting it be edited, so it hides the choice; the summary below still says
+   * what is carried.
+   */
+  showPostOn?: boolean;
 }) {
   const [terms, setTerms] = useState(initial);
 
@@ -140,41 +148,44 @@ export function RightsFields({
         />
       </div>
 
-      <fieldset>
-        <legend className="font-semibold text-ink">
-          Should creators also post it?
-        </legend>
-        <p className="mt-1 text-sm text-muted">
-          Optional. Tick where each creator must also post the content on their
-          own account. Leave it empty if you only want it delivered to you.
-        </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {POST_PLATFORMS.map((platform) => (
-            <label key={platform} className={CHECK_CARD}>
-              <input
-                type="checkbox"
-                name="postOn"
-                value={platform}
-                checked={terms.post_on.includes(platform)}
-                onChange={(e) =>
-                  set(
-                    "post_on",
-                    POST_PLATFORMS.filter((p) =>
-                      p === platform
-                        ? e.target.checked
-                        : terms.post_on.includes(p),
-                    ),
-                  )
-                }
-                className="mt-0.5 size-5 shrink-0 accent-ink"
-              />
-              <span className="font-medium text-ink">
-                {POST_PLATFORM_LABELS[platform]}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {showPostOn && (
+        <fieldset>
+          <legend className="font-semibold text-ink">
+            Should creators also post it?
+          </legend>
+          <p className="mt-1 text-sm text-muted">
+            Optional. Tick where each creator must also post the content on
+            their own account. Leave it empty if you only want it delivered to
+            you.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {POST_PLATFORMS.map((platform) => (
+              <label key={platform} className={CHECK_CARD}>
+                <input
+                  type="checkbox"
+                  name="postOn"
+                  value={platform}
+                  checked={terms.post_on.includes(platform)}
+                  onChange={(e) =>
+                    set(
+                      "post_on",
+                      POST_PLATFORMS.filter((p) =>
+                        p === platform
+                          ? e.target.checked
+                          : terms.post_on.includes(p),
+                      ),
+                    )
+                  }
+                  className="mt-0.5 size-5 shrink-0 accent-ink"
+                />
+                <span className="font-medium text-ink">
+                  {POST_PLATFORM_LABELS[platform]}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <ChoiceGroup
         legend="Creators may show this work in their own portfolio"

@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/creator-profile";
 import { listMyRateRequests, type RateRequest } from "@/lib/db/rate-card";
 import { myRehireOffers } from "@/lib/db/rehire";
 import { INFLUENCER_FEE_BPS } from "@/lib/fees";
+import { DRAFT_CREATOR_TERM } from "@/lib/drafts";
 import { formatNaira } from "@/lib/money";
 import { expiresInWords } from "@/lib/rate-card";
 
@@ -160,6 +161,11 @@ async function RequestsContent() {
                     <p className="break-words whitespace-pre-line">
                       {request.brief}
                     </p>
+                    {request.draftsRequired && (
+                      <p className="text-sm font-medium text-ink">
+                        {DRAFT_CREATOR_TERM}.
+                      </p>
+                    )}
                     <p className="text-sm">
                       <span className="font-semibold text-ink tabular-nums">
                         {formatNaira(request.quantity * request.unitPriceKobo)}
