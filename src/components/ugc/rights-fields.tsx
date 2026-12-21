@@ -22,7 +22,6 @@ import { RightsSummary } from "./rights-summary";
 export type RightsValues = RightsTerms &
   Pick<UgcTerms, "rights_portfolio" | "post_on">;
 
-
 const MONTH_OPTIONS = [
   ...UGC_RIGHTS_MONTHS.map((months) => ({
     value: String(months),
