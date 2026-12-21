@@ -4794,6 +4794,7 @@ export type Database = {
         Returns: undefined
       }
       display_name_of: { Args: { person: string }; Returns: string }
+      drafts_waiting_for_me: { Args: never; Returns: Json }
       early_release_preview: { Args: never; Returns: Json }
       edit_application: {
         Args: { application: string; note: string; proposed_price_kobo: number }

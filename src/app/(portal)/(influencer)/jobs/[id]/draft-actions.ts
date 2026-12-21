@@ -11,7 +11,8 @@ import { isUuid, text, typedValues, type FormState } from "@/lib/form-data";
 import { isSubmitLimited, SUBMIT_LIMITED_MESSAGE } from "@/lib/money-limits";
 import { refusalText } from "@/lib/refusals";
 
-export type DraftFormState = FormState<"links" | "caption">;
+// `draftLink` is only in `values`: the typed links, joined, for the form to show again.
+export type DraftFormState = FormState<"links" | "caption" | "draftLink">;
 
 /**
  * The creator sends the business a draft to approve before posting. The links

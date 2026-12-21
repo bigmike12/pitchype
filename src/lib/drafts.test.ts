@@ -4,7 +4,13 @@ import { test } from "node:test";
 import {
   DRAFT_CAPTION_MAX,
   DRAFT_SILENCE_NOTICE,
+  DRAFT_STATUS_WORDS,
+  canSendDraftBack,
+  creatorDraftStage,
   draftDeadlineWords,
+  draftWaitingTask,
+  parseDraftsWaiting,
+  waitingDraft,
   draftRoundsLeft,
   effectiveDraftStatus,
   draftAnsweredFirstWords,
@@ -389,7 +395,10 @@ test("a ticked switch on a fixed-price campaign is on", () => {
 });
 
 test("an unticked switch is off, and so is one that isn't in the form", () => {
-  assert.equal(parseDraftsRequired(formWith({ payment_model: "fixed" })), false);
+  assert.equal(
+    parseDraftsRequired(formWith({ payment_model: "fixed" })),
+    false,
+  );
   assert.equal(parseDraftsRequired(formWith({})), false);
 });
 
@@ -403,10 +412,179 @@ test("a pay-per-click campaign clears the switch even if it was left ticked", ()
 });
 
 test("only a tick counts: any other value is off", () => {
-  assert.equal(parseDraftsRequired(formWith({ draftsRequired: "true" })), false);
+  assert.equal(
+    parseDraftsRequired(formWith({ draftsRequired: "true" })),
+    false,
+  );
   assert.equal(parseDraftsRequired(formWith({ draftsRequired: "" })), false);
 });
 
 test("a form with no payment model (the UGC form) takes the tick as it is", () => {
   assert.equal(parseDraftsRequired(formWith({ draftsRequired: "on" })), true);
+});
+
+// The draft screens -------------------------------------------------------------------------------------------
+
+type DraftView = import("./drafts.ts").DraftView;
+
+/** A hire's drafts as the screens read them; one entry per draft, in order. */
+function hireWith(
+  views: DraftView[],
+  { required = true }: { required?: boolean } = {},
+) {
+  return parseHireDrafts({
+    required,
+    rounds_used: views.length,
+    rounds_left: Math.max(0, 4 - views.length),
+    drafts: views.map((view, index) => ({
+      id: `d${index + 1}`,
+      round: index + 1,
+      links: [DRIVE],
+      caption: null,
+      status: view === "closed" ? "pending_review" : view,
+      effective_status: view,
+      created_at: "2026-12-20T10:00:00Z",
+      review_by: "2026-12-23T10:00:00Z",
+      decided_at: null,
+      decided_by: null,
+      change_reasons: view === "changes_requested" ? ["Show the label"] : null,
+    })),
+  });
+}
+
+test("the creator's stage: no rule, a read that failed or can't be read, all leave the final form as it is", () => {
+  assert.equal(
+    creatorDraftStage(hireWith([], { required: false })),
+    "not_required",
+  );
+  assert.equal(creatorDraftStage("failed"), "not_required");
+  assert.equal(
+    creatorDraftStage({ ok: false, reason: "unreadable" }),
+    "not_required",
+  );
+  assert.equal(
+    creatorDraftStage({ ok: false, reason: "no_such_engagement" }),
+    "not_required",
+  );
+});
+
+test("the creator's stage: a required hire with no draft sends one, then waits, then (changes asked) sends another", () => {
+  assert.equal(creatorDraftStage(hireWith([])), "send");
+  assert.equal(creatorDraftStage(hireWith(["pending_review"])), "waiting");
+  assert.equal(creatorDraftStage(hireWith(["changes_requested"])), "send");
+  assert.equal(
+    creatorDraftStage(hireWith(["changes_requested", "pending_review"])),
+    "waiting",
+  );
+});
+
+test("the creator's stage: one approved draft, by the business or by silence, opens the final form for good", () => {
+  assert.equal(creatorDraftStage(hireWith(["approved"])), "approved");
+  assert.equal(creatorDraftStage(hireWith(["auto_approved"])), "approved");
+  assert.equal(
+    creatorDraftStage(hireWith(["changes_requested", "approved"])),
+    "approved",
+  );
+});
+
+test("the creator's stage: four drafts and none approved is a dead end said out loud, not a form", () => {
+  assert.equal(
+    creatorDraftStage(
+      hireWith([
+        "changes_requested",
+        "changes_requested",
+        "changes_requested",
+        "closed",
+      ]),
+    ),
+    "none_left",
+  );
+});
+
+test("the draft waiting for an answer is the pending one, and a lapsed or closed draft is not waiting", () => {
+  const read = hireWith(["changes_requested", "pending_review"]);
+  assert.ok(read.ok);
+  assert.equal(waitingDraft(read.drafts)?.id, "d2");
+  const lapsed = hireWith(["auto_approved"]);
+  assert.ok(lapsed.ok);
+  assert.equal(waitingDraft(lapsed.drafts), undefined);
+  const closed = hireWith(["closed"]);
+  assert.ok(closed.ok);
+  assert.equal(waitingDraft(closed.drafts), undefined);
+});
+
+test("only the first three drafts can be sent back", () => {
+  assert.deepEqual([1, 2, 3, 4].map(canSendDraftBack), [
+    true,
+    true,
+    true,
+    false,
+  ]);
+});
+
+test("each way a draft can read has its own words", () => {
+  assert.deepEqual(DRAFT_STATUS_WORDS, {
+    pending_review: "Waiting for approval",
+    approved: "Approved",
+    auto_approved: "Approved automatically",
+    changes_requested: "Changes asked for",
+    closed: "Closed",
+  });
+});
+
+const WAITING_ROW = {
+  engagement_id: "e1",
+  draft_id: "d1",
+  creator_name: "Ada Okafor",
+  campaign_title: "Bag launch",
+  review_by: "2026-12-23T10:00:00Z",
+};
+
+test("drafts_waiting_for_me() rows are read, in the order given", () => {
+  const second = { ...WAITING_ROW, engagement_id: "e2", draft_id: "d2" };
+  assert.deepEqual(parseDraftsWaiting([WAITING_ROW, second]), [
+    {
+      engagementId: "e1",
+      draftId: "d1",
+      creatorName: "Ada Okafor",
+      campaignTitle: "Bag launch",
+      reviewBy: "2026-12-23T10:00:00Z",
+    },
+    {
+      engagementId: "e2",
+      draftId: "d2",
+      creatorName: "Ada Okafor",
+      campaignTitle: "Bag launch",
+      reviewBy: "2026-12-23T10:00:00Z",
+    },
+  ]);
+  assert.deepEqual(parseDraftsWaiting([]), []);
+});
+
+test("an answer that isn't a list of rows is unreadable, never an empty list", () => {
+  assert.equal(parseDraftsWaiting(null), null);
+  assert.equal(parseDraftsWaiting({}), null);
+  assert.equal(parseDraftsWaiting("[]"), null);
+  assert.equal(
+    parseDraftsWaiting([WAITING_ROW, { ...WAITING_ROW, review_by: 5 }]),
+    null,
+  );
+  assert.equal(
+    parseDraftsWaiting([{ ...WAITING_ROW, creator_name: null }]),
+    null,
+  );
+  assert.equal(parseDraftsWaiting([null]), null);
+});
+
+test("the Needs you row names the creator and the answer-by date, and says what silence does", () => {
+  const [row] = parseDraftsWaiting([WAITING_ROW]) ?? [];
+  const task = draftWaitingTask(row, (iso) => `date of ${iso}`);
+  assert.equal(
+    task.title,
+    "Draft waiting: Ada Okafor, answer by date of 2026-12-23T10:00:00Z",
+  );
+  assert.equal(
+    task.detail,
+    "For “Bag launch”. If you don’t answer, it’s approved automatically.",
+  );
 });

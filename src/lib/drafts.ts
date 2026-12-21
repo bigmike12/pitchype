@@ -360,3 +360,106 @@ export function draftDeadlineVerdict<Reason extends string>(
   if (applied === "failed" || applied.ok) return { proceed: true };
   return { proceed: false, reason: applied.reason };
 }
+
+// The draft screens ---------------------------------------------------------------------------------------
+
+/** How a draft reads on a hire's pages. */
+export const DRAFT_STATUS_WORDS: Record<DraftView, string> = {
+  pending_review: "Waiting for approval",
+  approved: "Approved",
+  auto_approved: "Approved automatically",
+  changes_requested: "Changes asked for",
+  closed: "Closed",
+};
+
+/** The draft the business still has to answer: the pending one, not one that lapsed or whose hire ended. */
+export function waitingDraft(drafts: HireDraft[]): HireDraft | undefined {
+  return drafts.find((draft) => draft.effectiveStatus === "pending_review");
+}
+
+/** The first three drafts can be sent back; the fourth can only be approved. */
+export function canSendDraftBack(round: number): boolean {
+  return round < MAX_DRAFTS;
+}
+
+/**
+ * Where the creator stands before final work, which decides what their page
+ * shows. `not_required` is also what a read that failed or can't be understood
+ * gives: the final form stays as it is and the gate in the database
+ * (`draft_not_approved`) is the authority, so a failing read never blocks a
+ * campaign that has no drafts.
+ *   send       a draft can be sent (none yet, or the last was sent back)
+ *   waiting    a draft is with the business
+ *   approved   one draft is approved, by the business or by silence: final work opens
+ *   none_left  four drafts and none approved: not a state the database allows
+ *              (the fourth can only be approved), so it is said, not given a form
+ */
+export function creatorDraftStage(
+  read: "failed" | HireDrafts,
+): "not_required" | "send" | "waiting" | "approved" | "none_left" {
+  if (read === "failed" || !read.ok || !read.required) return "not_required";
+  const { drafts } = read;
+  if (
+    drafts.some(
+      (draft) =>
+        draft.effectiveStatus === "approved" ||
+        draft.effectiveStatus === "auto_approved",
+    )
+  ) {
+    return "approved";
+  }
+  if (waitingDraft(drafts)) return "waiting";
+  return read.roundsLeft > 0 ? "send" : "none_left";
+}
+
+/** A draft waiting for the business, for its "Needs you" list. */
+export type DraftWaiting = {
+  engagementId: string;
+  draftId: string;
+  creatorName: string;
+  campaignTitle: string;
+  reviewBy: string;
+};
+
+/**
+ * Reads what drafts_waiting_for_me() returns. Anything that isn't a list of
+ * rows in the documented shape is `null` (unreadable): the home page logs it
+ * and shows no row, rather than showing a row made of guesses.
+ */
+export function parseDraftsWaiting(value: unknown): DraftWaiting[] | null {
+  if (!Array.isArray(value)) return null;
+  const rows: DraftWaiting[] = [];
+  for (const row of value) {
+    if (!isObj(row)) return null;
+    const { engagement_id, draft_id, creator_name, campaign_title, review_by } =
+      row;
+    if (
+      typeof engagement_id !== "string" ||
+      typeof draft_id !== "string" ||
+      typeof creator_name !== "string" ||
+      typeof campaign_title !== "string" ||
+      typeof review_by !== "string"
+    ) {
+      return null;
+    }
+    rows.push({
+      engagementId: engagement_id,
+      draftId: draft_id,
+      creatorName: creator_name,
+      campaignTitle: campaign_title,
+      reviewBy: review_by,
+    });
+  }
+  return rows;
+}
+
+/** The words of one "Needs you" row; `formatDate` is the page's date format, so this stays pure. */
+export function draftWaitingTask(
+  row: DraftWaiting,
+  formatDate: (iso: string) => string,
+): { title: string; detail: string } {
+  return {
+    title: `Draft waiting: ${row.creatorName}, answer by ${formatDate(row.reviewBy)}`,
+    detail: `For “${row.campaignTitle}”. If you don’t answer, it’s approved automatically.`,
+  };
+}

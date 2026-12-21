@@ -20,6 +20,7 @@ import { CheckpointList } from "@/components/checkpoints/checkpoint-list";
 import { CheckpointTrail } from "@/components/checkpoints/checkpoint-trail";
 import { ClickProofList } from "@/components/clicks/click-proof-list";
 import { ClickSummary } from "@/components/clicks/click-summary";
+import { DraftList } from "@/components/drafts/draft-card";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
@@ -47,12 +48,14 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { readHireDrafts } from "@/lib/db/drafts";
 import { linkScanStates } from "@/lib/db/link-scans";
 import { isRateCardOrder } from "@/lib/db/rate-card";
 import { hireRatingState } from "@/lib/db/ratings";
 import { getRehirePrefill } from "@/lib/db/rehire";
 import { listSubmissions } from "@/lib/db/submissions";
 import { getUsageAgreement } from "@/lib/db/ugc";
+import { canSendDraftBack, waitingDraft } from "@/lib/drafts";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
 import { formatNaira } from "@/lib/money";
@@ -65,6 +68,7 @@ import {
   rateHireAction,
 } from "./actions";
 import { CancelFundedForm } from "./cancel-form";
+import { DraftReview } from "./draft-review";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Your hire" };
@@ -136,6 +140,19 @@ async function Engagement({ params }: { params: Params }) {
   const ugcScans = agreement
     ? await linkScanStates([...new Set(rounds.flatMap((r) => r.links))])
     : undefined;
+  // Drafts the creator sent for approval before posting (campaigns that ask
+  // for them). A read that fails shows nothing here: the hire page must still
+  // draw, and an unanswered draft is approved by the daily job anyway. Their
+  // links are previewed with what the scanners said, like delivered work.
+  const draftsRead = await readHireDrafts(engagement.id);
+  const hireDrafts =
+    draftsRead !== "failed" && draftsRead.ok ? draftsRead : null;
+  const waiting = hireDrafts ? waitingDraft(hireDrafts.drafts) : undefined;
+  const draftScans = hireDrafts
+    ? await linkScanStates([
+        ...new Set(hireDrafts.drafts.flatMap((draft) => draft.links)),
+      ])
+    : {};
   // Kept after the dispute ends, so either person can read how it went.
   const disputeId = await getLatestDisputeId(engagement.id);
   // Null unless this is a per-click hire.
@@ -323,6 +340,37 @@ async function Engagement({ params }: { params: Params }) {
           )}
           {agreement && (
             <AgreementCard agreement={agreement} viewer="business" />
+          )}
+          {hireDrafts && hireDrafts.required && (
+            <SectionCard
+              id="drafts-title"
+              title={waiting ? "Draft waiting for your answer" : "Drafts"}
+              anchor="drafts"
+            >
+              {hireDrafts.drafts.length > 0 ? (
+                <DraftList
+                  drafts={hireDrafts.drafts}
+                  viewer="business"
+                  otherParty={engagement.creator.name}
+                  scans={draftScans}
+                  waitingActions={
+                    waiting && (
+                      <DraftReview
+                        engagementId={engagement.id}
+                        draftId={waiting.id}
+                        creatorName={engagement.creator.name}
+                        canSendBack={canSendDraftBack(waiting.round)}
+                      />
+                    )
+                  }
+                />
+              ) : (
+                <p className="px-4 py-4 text-sm sm:px-5">
+                  {engagement.creator.name} sends you a draft before they post.
+                  No draft has come in yet; you’ll be told when one does.
+                </p>
+              )}
+            </SectionCard>
           )}
           {clicks && (
             <SectionCard id="clicks-title" title="Clicks" padded>

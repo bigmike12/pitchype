@@ -4,14 +4,19 @@
 
 import "server-only";
 
-import { parseHireDrafts, type HireDrafts } from "@/lib/drafts";
+import {
+  parseDraftsWaiting,
+  parseHireDrafts,
+  type DraftWaiting,
+  type HireDrafts,
+} from "@/lib/drafts";
 import type { DraftDeadlineCounts } from "@/lib/review-deadlines";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSessionClient } from "@/lib/supabase/server";
 
 import { refused, type Result } from "./refusal";
 
-export type { HireDrafts };
+export type { DraftWaiting, HireDrafts };
 
 // The generated types don't model SQL nulls for function arguments.
 const nullable = <T>(value: T | null) => value as T;
@@ -149,6 +154,49 @@ export async function getHireDrafts(engagementId: string): Promise<HireDrafts> {
   if (!read.ok)
     console.error("hire drafts unreadable for engagement", engagementId);
   return read;
+}
+
+/**
+ * getHireDrafts() for a page that must still draw when the read fails: a
+ * failure is logged (its class only) and comes back as "failed", which the
+ * screens treat like a campaign with no drafts. The gate in the database is
+ * the authority, so a failing read never lets work through and never blocks
+ * a campaign that has none.
+ */
+export async function readHireDrafts(
+  engagementId: string,
+): Promise<HireDrafts | "failed"> {
+  try {
+    return await getHireDrafts(engagementId);
+  } catch (error) {
+    console.error(
+      "hire drafts read failed",
+      error instanceof Error ? error.name : typeof error,
+    );
+    return "failed";
+  }
+}
+
+/**
+ * The business's drafts waiting for an answer, soonest answer-by first, for
+ * its "Needs you" list (drafts_waiting_for_me(): a business gets its own,
+ * everyone else an empty list). A failed or unreadable answer is logged and
+ * shows no row: the home page must still draw, and a draft nobody answers is
+ * approved by the daily job anyway.
+ */
+export async function getDraftsWaiting(): Promise<DraftWaiting[]> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("drafts_waiting_for_me");
+  if (error) {
+    console.error(`drafts waiting lookup failed (${error.code})`);
+    return [];
+  }
+  const rows = parseDraftsWaiting(data);
+  if (rows === null) {
+    console.error("drafts waiting unreadable");
+    return [];
+  }
+  return rows;
 }
 
 // The daily job ---------------------------------------------------------------------------------------
