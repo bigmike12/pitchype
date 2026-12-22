@@ -9,6 +9,7 @@ import {
   DRAFT_CAPTION_MAX,
   DRAFT_CREATOR_TERM,
   MAX_DRAFT_LINKS,
+  draftWordsForPieces,
 } from "@/lib/drafts";
 import { splitRepeated } from "@/lib/form-data";
 
@@ -26,12 +27,15 @@ export function DraftForm({
   businessName,
   roundsLeft,
   resend,
+  pieces,
 }: {
   engagementId: string;
   businessName: string;
   roundsLeft: number;
   /** The business sent the last draft back: this one carries the changes. */
   resend: boolean;
+  /** Set for a UGC job that also asks for live posts: how many pieces it asks for. */
+  pieces?: number;
 }) {
   const [state, formAction, pending] = useActionState<DraftFormState, FormData>(
     submitDraftAction,
@@ -60,6 +64,11 @@ export function DraftForm({
             ? "This is your last draft, and the business can only approve it."
             : `You can send up to ${roundsLeft} more drafts.`}
         </p>
+        {pieces !== undefined && (
+          <p className="mt-1 text-sm text-muted">
+            {draftWordsForPieces(pieces)}
+          </p>
+        )}
       </div>
 
       <fieldset

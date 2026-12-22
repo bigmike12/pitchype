@@ -57,7 +57,12 @@ import { getRehirePrefill } from "@/lib/db/rehire";
 import { listSubmissions } from "@/lib/db/submissions";
 import { getUsageAgreement } from "@/lib/db/ugc";
 import { ugcSubmissionPlan } from "@/lib/ugc";
-import { canSendDraftBack, waitingDraft } from "@/lib/drafts";
+import {
+  approvedDraft,
+  approvedDraftLinkCount,
+  canSendDraftBack,
+  waitingDraft,
+} from "@/lib/drafts";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
 import { formatNaira } from "@/lib/money";
@@ -161,7 +166,11 @@ async function Engagement({ params }: { params: Params }) {
   const ugcPlan = agreement
     ? agreement.terms.post_on.length > 0 && !hireDrafts
       ? null
-      : ugcSubmissionPlan(agreement.terms, hireDrafts?.required ?? false)
+      : ugcSubmissionPlan(
+          agreement.terms,
+          hireDrafts?.required ?? false,
+          hireDrafts ? approvedDraftLinkCount(hireDrafts.drafts) : null,
+        )
     : null;
   const pieceCount =
     ugcPlan && ugcPlan.liveLinks === "required"
@@ -171,15 +180,9 @@ async function Engagement({ params }: { params: Params }) {
       : undefined;
   // When the pieces are the approved draft's, the review panel shows that
   // draft's files (the latest approved one; none if the hire has none).
-  const approvedDraft =
+  const draftAsPieces =
     ugcPlan?.fileLinks === "from_draft" && hireDrafts
-      ? [...hireDrafts.drafts]
-          .sort((a, b) => b.round - a.round)
-          .find(
-            (draft) =>
-              draft.effectiveStatus === "approved" ||
-              draft.effectiveStatus === "auto_approved",
-          )
+      ? approvedDraft(hireDrafts.drafts)
       : undefined;
   // Kept after the dispute ends, so either person can read how it went.
   const disputeId = await getLatestDisputeId(engagement.id);
@@ -461,11 +464,11 @@ async function Engagement({ params }: { params: Params }) {
           )}
           {showReview && (
             <SectionCard id="review-title" title="Work to review">
-              {approvedDraft && (
+              {draftAsPieces && (
                 <div className="space-y-2 border-b border-hairline px-4 py-4 text-sm sm:px-5">
                   <p className="font-semibold text-ink">Approved draft</p>
                   <DeliverableLinks
-                    links={approvedDraft.links}
+                    links={draftAsPieces.links}
                     scans={draftScans}
                     reminder={false}
                   />

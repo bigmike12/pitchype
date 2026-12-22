@@ -55,7 +55,7 @@ import { ownSocialConnections } from "@/lib/db/social";
 import { hirePostFigures } from "@/lib/db/social-posts";
 import { listSubmissions } from "@/lib/db/submissions";
 import { readHireAgreement } from "@/lib/db/ugc";
-import { creatorDraftStage } from "@/lib/drafts";
+import { approvedDraftLinkCount, creatorDraftStage } from "@/lib/drafts";
 import { ugcSubmissionPlan } from "@/lib/ugc";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
@@ -268,7 +268,11 @@ async function Job({ params }: { params: Params }) {
     ? null
     : agreement.terms.post_on.length > 0 && !hireDrafts
       ? null
-      : ugcSubmissionPlan(agreement.terms, hireDrafts?.required ?? false);
+      : ugcSubmissionPlan(
+          agreement.terms,
+          hireDrafts?.required ?? false,
+          hireDrafts ? approvedDraftLinkCount(hireDrafts.drafts) : null,
+        );
 
   const callout = CALLOUTS[engagement.status] ?? {
     tone: "success",
@@ -490,6 +494,11 @@ async function Job({ params }: { params: Params }) {
                 businessName={business}
                 roundsLeft={hireDrafts.roundsLeft}
                 resend={hireDrafts.drafts.length > 0}
+                pieces={
+                  agreement && agreement.terms.post_on.length > 0
+                    ? agreement.terms.deliverables_per_creator
+                    : undefined
+                }
               />
             )}
           {!clicks && agreement && canSendFinal && ugcPlan && (
@@ -507,8 +516,8 @@ async function Job({ params }: { params: Params }) {
               icon={CircleAlert}
               title="We can’t show the form just now"
             >
-              This job asks for a live post, and we couldn’t read its drafts
-              to tell which links to ask for. Reload the page, and contact{" "}
+              This job asks for a live post, and we couldn’t read its drafts to
+              tell which links to ask for. Reload the page, and contact{" "}
               {CONTACT_EMAIL} if it keeps happening.
             </Callout>
           )}

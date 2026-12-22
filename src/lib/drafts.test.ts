@@ -3,6 +3,10 @@ import { test } from "node:test";
 
 import {
   DRAFT_CAPTION_MAX,
+  MAX_DRAFT_LINKS,
+  approvedDraft,
+  approvedDraftLinkCount,
+  draftWordsForPieces,
   DRAFT_SILENCE_NOTICE,
   DRAFT_STATUS_WORDS,
   canSendDraftBack,
@@ -511,6 +515,40 @@ test("the draft waiting for an answer is the pending one, and a lapsed or closed
   const closed = hireWith(["closed"]);
   assert.ok(closed.ok);
   assert.equal(waitingDraft(closed.drafts), undefined);
+});
+
+test("the approved draft is the latest approved or auto-approved one, and its link count is what the plan reads", () => {
+  const none = hireWith(["pending_review"]);
+  assert.ok(none.ok);
+  assert.equal(approvedDraft(none.drafts), undefined);
+  assert.equal(approvedDraftLinkCount(none.drafts), null);
+
+  const approved = hireWith(["changes_requested", "approved"]);
+  assert.ok(approved.ok);
+  assert.equal(approvedDraft(approved.drafts)?.id, "d2");
+  // hireWith gives each draft one link
+  assert.equal(approvedDraftLinkCount(approved.drafts), 1);
+
+  const lapsed = hireWith(["auto_approved"]);
+  assert.ok(lapsed.ok);
+  assert.equal(approvedDraftLinkCount(lapsed.drafts), 1);
+
+  const closed = hireWith(["closed"]);
+  assert.ok(closed.ok);
+  assert.equal(approvedDraftLinkCount(closed.drafts), null);
+});
+
+test("draftWordsForPieces says the plan's rule with the real number, and that a job over the draft's link limit sends the files again", () => {
+  assert.equal(
+    draftWordsForPieces(3),
+    "Send one link per piece (3 pieces) and your draft can stand as your delivery; otherwise you’ll send the files again with your live post.",
+  );
+  assert.match(draftWordsForPieces(1), /one link per piece \(1 piece\)/);
+  assert.match(draftWordsForPieces(MAX_DRAFT_LINKS), /\(5 pieces\)/);
+  assert.equal(
+    draftWordsForPieces(7),
+    "A draft holds up to 5 links and this job has 7 pieces, so you’ll send the files again with your live post.",
+  );
 });
 
 test("only the first three drafts can be sent back", () => {

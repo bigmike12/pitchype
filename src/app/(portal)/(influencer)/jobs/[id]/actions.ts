@@ -6,7 +6,11 @@ import { after } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { getEngagementDetails } from "@/lib/db/applications";
 import { applyDraftDeadline, getHireDrafts } from "@/lib/db/drafts";
-import { draftDeadlineVerdict, shouldApplyDraftDeadline } from "@/lib/drafts";
+import {
+  approvedDraftLinkCount,
+  draftDeadlineVerdict,
+  shouldApplyDraftDeadline,
+} from "@/lib/drafts";
 import { cancelFundedEngagement, startEngagement } from "@/lib/db/money";
 import {
   parseMetricsForm,
@@ -307,6 +311,7 @@ async function submitUgcWork(
   // drop the live-post duty. With no live posting nothing here depends on it
   // (and the existing rule for an unreadable draft read stands).
   let draftsRequired = false;
+  let approvedCount: number | null = null;
   if (terms.post_on.length > 0) {
     const read = await getHireDrafts(engagementId).catch((error: unknown) => {
       console.error("draft plan read failed", errorClass(error));
@@ -316,8 +321,9 @@ async function submitUgcWork(
       return { status: "error", message: PLAN_UNREADABLE, values };
     }
     draftsRequired = read.required;
+    approvedCount = approvedDraftLinkCount(read.drafts);
   }
-  const plan = ugcSubmissionPlan(terms, draftsRequired);
+  const plan = ugcSubmissionPlan(terms, draftsRequired, approvedCount);
 
   const links = checkUgcFinalLinks({
     plan,

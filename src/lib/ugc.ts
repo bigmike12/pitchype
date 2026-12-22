@@ -723,15 +723,35 @@ export type UgcSubmissionPlan = {
   liveLinks: "required" | "none";
 };
 
+/**
+ * With live posting and drafts on, the approved draft stands as the delivery
+ * only if it carries exactly one link per piece: a draft holds 1 to 5 links
+ * with no piece count, so otherwise (a short draft, or a job of 6 to 9 pieces)
+ * the files are sent again with the live post, exactly as with drafts off, and
+ * a denied round can always be resubmitted with the pieces.
+ * `approvedDraftLinkCount` is the link count of the hire's approved draft
+ * (approvedDraftLinkCount() in drafts.ts), null while none is approved. Then
+ * the plan is the from_draft one: the creator's form says "send your draft
+ * first" and the database refuses the final submission (`draft_not_approved`),
+ * so the value only decides how a hire with no submission yet is drawn.
+ */
 export function ugcSubmissionPlan(
-  terms: { post_on: readonly PostPlatform[] },
+  terms: {
+    post_on: readonly PostPlatform[];
+    deliverables_per_creator: number;
+  },
   draftsRequired: boolean,
+  approvedDraftLinkCount: number | null,
 ): UgcSubmissionPlan {
   if (terms.post_on.length === 0) {
     return { fileLinks: "required", liveLinks: "none" };
   }
+  const draftStands =
+    draftsRequired &&
+    (approvedDraftLinkCount === null ||
+      approvedDraftLinkCount === terms.deliverables_per_creator);
   return {
-    fileLinks: draftsRequired ? "from_draft" : "required",
+    fileLinks: draftStands ? "from_draft" : "required",
     liveLinks: "required",
   };
 }

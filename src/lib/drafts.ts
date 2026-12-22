@@ -377,6 +377,38 @@ export function waitingDraft(drafts: HireDraft[]): HireDraft | undefined {
   return drafts.find((draft) => draft.effectiveStatus === "pending_review");
 }
 
+/**
+ * The hire's approved draft, by the business or by silence: the latest one
+ * (there is only ever one, and it stays approved), or undefined while none is.
+ */
+export function approvedDraft(drafts: HireDraft[]): HireDraft | undefined {
+  return [...drafts]
+    .sort((a, b) => b.round - a.round)
+    .find(
+      (draft) =>
+        draft.effectiveStatus === "approved" ||
+        draft.effectiveStatus === "auto_approved",
+    );
+}
+
+/** How many links the approved draft carries, null while none is approved (ugcSubmissionPlan()'s third input). */
+export function approvedDraftLinkCount(drafts: HireDraft[]): number | null {
+  return approvedDraft(drafts)?.links.length ?? null;
+}
+
+/**
+ * The sentence on a draft form for a UGC job that also asks for live posts:
+ * how a draft can stand as the delivery (the rule is ugcSubmissionPlan() in
+ * ugc.ts, which this must follow). A draft holds MAX_DRAFT_LINKS links at most,
+ * so a job with more pieces than that says the files go again instead.
+ */
+export function draftWordsForPieces(pieces: number): string {
+  if (pieces > MAX_DRAFT_LINKS) {
+    return `A draft holds up to ${MAX_DRAFT_LINKS} links and this job has ${pieces} pieces, so you’ll send the files again with your live post.`;
+  }
+  return `Send one link per piece (${pieces} ${pieces === 1 ? "piece" : "pieces"}) and your draft can stand as your delivery; otherwise you’ll send the files again with your live post.`;
+}
+
 /** The first three drafts can be sent back; the fourth can only be approved. */
 export function canSendDraftBack(round: number): boolean {
   return round < MAX_DRAFTS;
