@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireUser } from "@/lib/auth";
+import { businessLogoUrls } from "@/lib/business-logos";
 import { listMyDomains } from "@/lib/db/domains";
 import { identityChecksRequired } from "@/lib/db/identity";
 import { listMyBlocks } from "@/lib/db/moderation";
@@ -24,6 +25,7 @@ import { updateProfileAction } from "./actions";
 import { BlockControl } from "./block-control";
 import { EmailPreferencesForm } from "./email-preferences-form";
 import { DomainsPanel } from "./domains-panel";
+import { LogoForm } from "./logo-form";
 import { ProfileForm } from "./profile-form";
 import {
   FormSkeleton,
@@ -62,15 +64,19 @@ export default function AccountPage() {
 // /profile), and signing out.
 async function Account() {
   const user = await requireUser();
-  const [profile, blocks, emailPreferences, identity] = await Promise.all([
-    getProfile(user),
-    user.role === "admin" ? Promise.resolve([]) : listMyBlocks(),
-    user.role === "admin" ? Promise.resolve(null) : getMyEmailPreferences(),
-    // Shown only while identity checks are switched on.
-    user.role === "admin" || !(await identityChecksRequired())
-      ? Promise.resolve(null)
-      : loadIdentityPanel(user.id, user.role),
-  ]);
+  const [profile, blocks, emailPreferences, identity, logos] =
+    await Promise.all([
+      getProfile(user),
+      user.role === "admin" ? Promise.resolve([]) : listMyBlocks(),
+      user.role === "admin" ? Promise.resolve(null) : getMyEmailPreferences(),
+      // Shown only while identity checks are switched on.
+      user.role === "admin" || !(await identityChecksRequired())
+        ? Promise.resolve(null)
+        : loadIdentityPanel(user.id, user.role),
+      user.role === "business"
+        ? businessLogoUrls([user.id])
+        : Promise.resolve(new Map<string, string>()),
+    ]);
   if (!profile && user.role !== "admin") redirect("/onboarding");
 
   return (
@@ -119,6 +125,19 @@ async function Account() {
                 pendingLabel="Saving…"
               />
             </div>
+          </Section>
+        )}
+
+        {profile?.role === "business" && (
+          <Section id="logo" title="Logo">
+            <p className="mb-6 max-w-xl">
+              Creators see your logo beside your business name on your campaigns
+              and hires.
+            </p>
+            <LogoForm
+              name={profile.businessName}
+              logoUrl={logos.get(user.id) ?? null}
+            />
           </Section>
         )}
 

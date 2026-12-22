@@ -1,16 +1,23 @@
 import "server-only";
 
-// File storage boundary (CLAUDE.md §2a): the only code that knows photos live
-// in Supabase Storage. Moving to S3, R2 or a disk means rewriting this file;
-// callers pass a creator's media key and a version and get a URL back. See
-// docs/PROVIDERS.md.
+// File storage boundary (CLAUDE.md §2a): the only code that stores, reads or
+// deletes files. Where they live (Supabase Storage or Cloudflare R2) is chosen
+// by STORAGE_PROVIDER in lib/object-store-select.ts; callers pass a creator's
+// media key and a version, or a path, and get a URL or bytes back. See
+// docs/PROVIDERS.md and docs/cloudflare-migration.md.
 
 import { registerProofFile } from "@/lib/db/proof-files";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { supabaseEnv } from "@/lib/supabase/env";
+import {
+  moveObject,
+  videoHead,
+  videoObjectSize,
+  videoUploadUrl,
+  videoUrls,
+} from "@/lib/media-storage";
+import { getStore, publicObjectUrl } from "@/lib/object-store-select";
 
-// Created by supabase/migrations/20261109133550_create_profile_photos_bucket.sql.
-const BUCKET = "profile-photos";
+// Public pictures are cached for ever: a new version is a new name.
+const IMMUTABLE = "public, max-age=31536000, immutable";
 
 // Each creator's pictures sit in a folder named by their media key
 // (influencer_profiles.media_key), a random id that is not their user id, so
@@ -24,27 +31,19 @@ const coverPath = (mediaKey: string, version: number) =>
 const samplePath = (mediaKey: string, sampleId: string, version: number) =>
   `${mediaKey}/sample-${sampleId}-${version}.webp`;
 
-function publicUrl(path: string): string {
-  const { url } = supabaseEnv();
-  return `${url}/storage/v1/object/public/${BUCKET}/${path}`;
-}
+const publicUrl = (path: string) => publicObjectUrl(path);
 
 async function uploadImage(path: string, webp: Buffer): Promise<void> {
-  const { error } = await createAdminClient()
-    .storage.from(BUCKET)
-    .upload(path, webp, {
-      contentType: "image/webp",
-      cacheControl: "31536000",
-      upsert: false,
-    });
-  if (error) throw new Error(`image upload failed: ${error.message}`);
+  await (
+    await getStore()
+  ).put("public", path, webp, {
+    contentType: "image/webp",
+    cacheControl: IMMUTABLE,
+  });
 }
 
 async function deleteImage(path: string): Promise<void> {
-  const { error } = await createAdminClient()
-    .storage.from(BUCKET)
-    .remove([path]);
-  if (error) throw new Error(`image delete failed: ${error.message}`);
+  await (await getStore()).remove("public", [path]);
 }
 
 export function profilePhotoUrl(
@@ -183,33 +182,22 @@ export async function deleteOtherLinkThumbnails(
   mediaKey: string,
   keep: { linkId: string; version: number }[],
 ): Promise<number> {
-  const storage = createAdminClient().storage.from(BUCKET);
-  const { data, error } = await storage.list(mediaKey, {
-    search: "link-",
-    limit: 1000,
-  });
-  if (error) throw new Error(`image list failed: ${error.message}`);
+  const store = await getStore();
   const wanted = new Set(
     keep.map((k) => linkThumbnailPath(mediaKey, k.linkId, k.version)),
   );
-  const extra = data
-    .map((file) => `${mediaKey}/${file.name}`)
-    .filter(
-      (path) => path.startsWith(`${mediaKey}/link-`) && !wanted.has(path),
-    );
+  const extra = (await store.list("public", `${mediaKey}/link-`)).filter(
+    (path) => !wanted.has(path),
+  );
   if (extra.length === 0) return 0;
-  const removed = await storage.remove(extra);
-  if (removed.error) {
-    throw new Error(`image delete failed: ${removed.error.message}`);
-  }
+  await store.remove("public", extra);
   return extra.length;
 }
 
 // Proof of work (screenshots) -------------------------------------------------------------------------------------
 
-// Private bucket, created by supabase/migrations/20261117100000_create_submissions.sql.
-// Nothing here is public: pages get short-lived signed URLs.
-const PROOF_BUCKET = "work-proof";
+// Private area ("work-proof" bucket on Supabase). Nothing here is public:
+// pages get short-lived signed URLs.
 
 // Long enough to read a page and open a picture, short enough that a copied
 // link soon stops working.
@@ -227,18 +215,14 @@ export async function saveProofFile(
   webp: Buffer,
 ): Promise<string> {
   const path = `${ownerId}/${crypto.randomUUID()}.webp`;
-  const bucket = createAdminClient().storage.from(PROOF_BUCKET);
-  const { error } = await bucket.upload(path, webp, {
-    contentType: "image/webp",
-    upsert: false,
-  });
-  if (error) throw new Error(`proof upload failed: ${error.message}`);
+  const store = await getStore();
+  await store.put("proof", path, webp, { contentType: "image/webp" });
   try {
     return await registerProofFile(ownerId, path, webp.byteLength);
   } catch (registerError) {
     // Don't leave a file nothing points to; the daily clean-up only knows
     // files that have a row.
-    await bucket.remove([path]);
+    await store.remove("proof", [path]);
     throw registerError;
   }
 }
@@ -254,32 +238,28 @@ export async function proofFileUrls(
 ): Promise<Map<string, string>> {
   const urls = new Map<string, string>();
   if (paths.length === 0) return urls;
-  const { data, error } = await createAdminClient()
-    .storage.from(PROOF_BUCKET)
-    .createSignedUrls(paths, PROOF_URL_SECONDS);
-  if (error) throw new Error(`proof urls failed: ${error.message}`);
-  for (const entry of data) {
-    if (entry.path && entry.signedUrl) urls.set(entry.path, entry.signedUrl);
-  }
+  const store = await getStore();
+  await Promise.all(
+    paths.map(async (path) => {
+      urls.set(path, await store.signedGetUrl("proof", path, PROOF_URL_SECONDS));
+    }),
+  );
   return urls;
 }
 
 /** Deletes screenshots from the bucket (their rows are removed elsewhere). */
 export async function deleteProofObjects(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
-  const { error } = await createAdminClient()
-    .storage.from(PROOF_BUCKET)
-    .remove(paths);
-  if (error) throw new Error(`proof delete failed: ${error.message}`);
+  await (await getStore()).remove("proof", paths);
 }
 
 // Campaign attachments (PDF brief, reference images) --------------------------------------------------------------
 
-// Private bucket, created by supabase/migrations/20261206100000_campaign_attachments.sql
-// (5 MB limit, PDF and JPEG only). Paths are opaque: a file id and an
-// extension, never a user id. Read access is only through signed URLs for
-// paths that campaign_attachments() returned.
-const CAMPAIGN_BUCKET = "campaign-files";
+// Private area ("campaign-files" bucket on Supabase). Paths are opaque: a file
+// id and an extension, never a user id. Read access is only through signed
+// URLs for paths that campaign_attachments() returned. R2 has no per-bucket
+// type or size limits, so the checks in lib/campaign-pdf.ts, campaign-image.ts
+// and lib/media.ts are the only ones.
 
 // Same reasoning as proof screenshots.
 const CAMPAIGN_URL_SECONDS = 10 * 60;
@@ -294,11 +274,14 @@ export async function campaignPdfUploadUrl(
   fileId: string,
 ): Promise<{ path: string; url: string }> {
   const path = `incoming/${fileId}.pdf`;
-  const { data, error } = await createAdminClient()
-    .storage.from(CAMPAIGN_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error) throw new Error(`campaign upload url failed: ${error.message}`);
-  return { path, url: data.signedUrl };
+  // The PDF's size isn't known when the link is made, so only its type is
+  // signed in; finishCampaignPdfAction checks the stored size.
+  const url = await (
+    await getStore()
+  ).signedPutUrl("campaign", path, CAMPAIGN_URL_SECONDS, {
+    contentType: "application/pdf",
+  });
+  return { path, url };
 }
 
 /**
@@ -309,17 +292,7 @@ export async function campaignPdfUploadUrl(
 export async function readCampaignUpload(
   path: string,
 ): Promise<Uint8Array | null> {
-  const { data, error } = await createAdminClient()
-    .storage.from(CAMPAIGN_BUCKET)
-    .download(path);
-  if (error) {
-    // Supabase answers a missing object with statusCode "404"; a missing
-    // bucket is the same code but a setup fault, not a missing upload.
-    const status = "statusCode" in error ? error.statusCode : undefined;
-    if (status === "404" && !/bucket/i.test(error.message)) return null;
-    throw new Error(`campaign upload read failed: ${error.message}`);
-  }
-  return new Uint8Array(await data.arrayBuffer());
+  return (await getStore()).get("campaign", path);
 }
 
 /** Stores an already-processed PDF or image at `path`. */
@@ -328,19 +301,13 @@ export async function saveCampaignFile(
   bytes: Uint8Array,
   contentType: "application/pdf" | "image/jpeg",
 ): Promise<void> {
-  const { error } = await createAdminClient()
-    .storage.from(CAMPAIGN_BUCKET)
-    .upload(path, bytes, { contentType, upsert: false });
-  if (error) throw new Error(`campaign upload failed: ${error.message}`);
+  await (await getStore()).put("campaign", path, bytes, { contentType });
 }
 
 /** Deletes objects from the bucket (their rows are removed elsewhere). */
 export async function deleteCampaignObjects(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
-  const { error } = await createAdminClient()
-    .storage.from(CAMPAIGN_BUCKET)
-    .remove(paths);
-  if (error) throw new Error(`campaign delete failed: ${error.message}`);
+  await (await getStore()).remove("campaign", paths);
 }
 
 /**
@@ -354,25 +321,86 @@ export async function deleteCampaignObjects(paths: string[]): Promise<void> {
 export async function campaignFileUrls(
   files: { path: string; downloadName: string }[],
 ): Promise<Map<string, { view: string; download: string }>> {
-  const urls = new Map<string, { view: string; download: string }>();
-  const bucket = createAdminClient().storage.from(CAMPAIGN_BUCKET);
-  let unsigned = 0;
-  for (const file of files) {
-    const [view, download] = await Promise.all([
-      bucket.createSignedUrl(file.path, CAMPAIGN_URL_SECONDS),
-      bucket.createSignedUrl(file.path, CAMPAIGN_URL_SECONDS, {
-        download: file.downloadName,
-      }),
-    ]);
-    if (view.error || download.error) {
-      unsigned += 1;
-      continue;
-    }
-    urls.set(file.path, {
-      view: view.data.signedUrl,
-      download: download.data.signedUrl,
-    });
-  }
-  if (unsigned > 0) console.error(`campaign file urls failed for ${unsigned}`);
+  // Same signing as a video's (lib/media-storage.ts). R2 signs without
+  // checking the object exists, so a missing file shows as a dead link, not
+  // as "missing".
+  return videoUrls(await getStore(), "campaign", files);
+}
+
+// Videos (docs/superpowers/specs/2026-12-22-media-uploads-design.md) ----------------------------------------------
+//
+// A video goes browser to storage on a signed link (a Server Action body is
+// capped far below 20 MB), is checked by a finish action (size, then the file's
+// own first bytes, lib/media.ts), then moved to its final path. Both areas are
+// private; pages get 10-minute signed links for paths an authorised read
+// returned, never one from a request.
+
+type VideoArea = "campaign" | "proof";
+
+/** The one-time link for the browser's PUT. `bytes` is signed in on R2. */
+export async function mediaVideoUploadUrl(
+  area: VideoArea,
+  path: string,
+  bytes: number,
+): Promise<string> {
+  return videoUploadUrl(await getStore(), area, path, bytes);
+}
+
+/** The stored size, or null when nothing arrived. */
+export async function mediaObjectSize(
+  area: VideoArea,
+  path: string,
+): Promise<number | null> {
+  return videoObjectSize(await getStore(), area, path);
+}
+
+/** The first 12 bytes of the stored video, or null when it isn't there. */
+export async function mediaObjectHead(
+  area: VideoArea,
+  path: string,
+): Promise<Uint8Array | null> {
+  return videoHead(await getStore(), area, path);
+}
+
+/** Moves an upload from its incoming path to its final one (safe to repeat). */
+export async function moveMediaObject(
+  area: VideoArea,
+  from: string,
+  to: string,
+): Promise<void> {
+  return moveObject(await getStore(), area, from, to);
+}
+
+/** View and download links for videos, valid 10 minutes. */
+export async function mediaVideoUrls(
+  area: VideoArea,
+  files: { path: string; downloadName: string }[],
+): Promise<Map<string, { view: string; download: string }>> {
+  return videoUrls(await getStore(), area, files);
+}
+
+// Business logos (private; the same area as campaign attachments, under logos/) -------------------------------------
+
+/** Stores an already-processed logo (lib/logo-image.ts) at `path`. */
+export async function saveLogoObject(path: string, webp: Buffer): Promise<void> {
+  await (
+    await getStore()
+  ).put("campaign", path, webp, { contentType: "image/webp" });
+}
+
+/** Deletes a logo object (its row is changed elsewhere). */
+export async function deleteLogoObject(path: string): Promise<void> {
+  await (await getStore()).remove("campaign", [path]);
+}
+
+/** A 10-minute link for each logo path. Pass only paths an authorised read returned. */
+export async function logoUrls(paths: string[]): Promise<Map<string, string>> {
+  const store = await getStore();
+  const urls = new Map<string, string>();
+  await Promise.all(
+    paths.map(async (path) => {
+      urls.set(path, await store.signedGetUrl("campaign", path, CAMPAIGN_URL_SECONDS));
+    }),
+  );
   return urls;
 }

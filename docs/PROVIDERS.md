@@ -118,6 +118,29 @@ using `@cantoo/pdf-lib`, a plain JavaScript library, not a provider) and images 
 
 **Export:** as above, for the `campaign-files` bucket.
 
+## Storage driver: Supabase Storage or Cloudflare R2 (since 2026-12-22)
+
+`src/lib/storage.ts` no longer calls a storage SDK itself. It calls a small
+`ObjectStore` (`src/lib/object-store.ts`: `put`, `get`, `getRange`, `head`,
+`remove`, `list`, `copy`, `signedGetUrl`, `signedPutUrl`, `publicUrl`) over three
+areas, `public` (profile photos, covers, samples, Hub images), `proof` (work
+proof) and `campaign` (campaign attachments, videos, business logos). The
+driver is chosen by `STORAGE_PROVIDER` (`supabase`, the default, or `r2`) in
+`src/lib/object-store-select.ts`.
+
+| What | Where | Provider-specific? | To replace |
+|---|---|---|---|
+| The Supabase driver | `src/lib/object-store-supabase.ts` (`supabase.storage`) | Yes | Delete it when the move to R2 is finished and every object is copied and checked (a separate, written decision) |
+| The R2 driver | `src/lib/object-store-r2.ts`: the S3 API signed with `aws4fetch` (a small signing library, not an SDK), presigned links, `If-None-Match` on writes | Yes (any S3-compatible store works) | Point `R2_*` at another S3 endpoint, or write another driver |
+| Choosing one, and a public image's address | `src/lib/object-store-select.ts` (`getStore`, `publicObjectUrl`); R2's public images are served from `R2_PUBLIC_BASE_URL` (a custom domain on the public bucket, never `r2.dev`) | Partly | Environment variables |
+| Videos | Browser to storage on a presigned `PUT` (`mediaVideoUploadUrl`), then checked by size and by the file's own first bytes (`src/lib/media.ts`), then moved to its final name. R2 can't limit a presigned upload's size or type, so those two checks run after it | Partly | `src/lib/media-storage.ts` and the `media*` functions in `storage.ts` |
+| Keeping videos 90 days | `src/lib/media-retention.ts` (the daily `review-deadlines` step), `src/lib/db/media.ts`, migration `20261222100300`. Plain Postgres and a delete call | No | Nothing storage-specific except the delete |
+| Environment | `STORAGE_PROVIDER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `R2_PUBLIC_BASE_URL` (server only, never `NEXT_PUBLIC_`) | Yes | |
+
+The plan for the move, the DNS audit and the dashboard steps are in
+`docs/cloudflare-migration.md`. Both drivers exist side by side only while
+files are being copied; the Supabase one is then removed (CLAUDE.md §2).
+
 ## Vercel (hosting)
 
 | What | Where | Provider-specific? | To replace |

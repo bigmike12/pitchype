@@ -22,6 +22,7 @@ export function RemoveAttachmentForm({
   id,
   name,
   showName = false,
+  reasonLabel = "Reason the business sees",
 }: {
   action: RemoveAttachment;
   what: "file" | "link";
@@ -30,6 +31,7 @@ export function RemoveAttachmentForm({
   name: string;
   /** Say it on screen too, where the control isn't next to the item. */
   showName?: boolean;
+  reasonLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {
     status: "idle",
@@ -49,7 +51,7 @@ export function RemoveAttachmentForm({
         <input type="hidden" name="id" value={id} />
         <TextField
           id={`remove-reason-${id}`}
-          label="Reason the business sees"
+          label={reasonLabel}
           name="reason"
           required
           minLength={2}

@@ -60,3 +60,55 @@ export async function processCampaignImage(
     };
   }
 }
+
+// A banner is the campaign's wide picture: cropped to 16:9 from the middle,
+// shrunk to 2,000 px wide (never enlarged), saved as an sRGB JPEG with no
+// metadata. Same checks and limits as the other campaign images.
+export const BANNER_WIDTH = 2000;
+
+export async function processBanner(file: File): Promise<CampaignImageResult> {
+  if (file.size > MAX_PHOTO_BYTES) {
+    return { ok: false, message: "The banner must be 5 MB or smaller." };
+  }
+  const input = new Uint8Array(await file.arrayBuffer());
+  if (!(await hasAcceptedFormat(input))) {
+    return {
+      ok: false,
+      message: "Images must be JPEG, PNG or WebP pictures.",
+    };
+  }
+
+  try {
+    const upright = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS })
+      .autoOrient()
+      .toBuffer({ resolveWithObject: true });
+    const { width, height } = upright.info;
+    // The largest 16:9 rectangle that fits, from the middle.
+    const cropWidth = Math.min(width, Math.floor((height * 16) / 9));
+    const cropHeight = Math.floor((cropWidth * 9) / 16);
+    const jpeg = await sharp(upright.data)
+      .extract({
+        left: Math.floor((width - cropWidth) / 2),
+        top: Math.floor((height - cropHeight) / 2),
+        width: cropWidth,
+        height: cropHeight,
+      })
+      .resize(BANNER_WIDTH, undefined, { withoutEnlargement: true })
+      .toColourspace("srgb")
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 85, mozjpeg: true })
+      .toBuffer();
+    if (jpeg.byteLength > MAX_PHOTO_BYTES) {
+      return {
+        ok: false,
+        message: "That image is too detailed to store. Try a smaller one.",
+      };
+    }
+    return { ok: true, jpeg };
+  } catch {
+    return {
+      ok: false,
+      message: "We couldn’t read that picture. Try another.",
+    };
+  }
+}

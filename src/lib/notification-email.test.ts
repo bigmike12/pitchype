@@ -102,6 +102,8 @@ test("money and deadline kinds always send", () => {
     "audience_cleared",
     "audience_recheck_done",
     "rating_hidden",
+    "media_expiring",
+    "media_removed",
     "social_needs_reconnect",
   ];
   for (const kind of always) {

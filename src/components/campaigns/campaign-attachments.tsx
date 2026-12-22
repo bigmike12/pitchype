@@ -1,5 +1,7 @@
-import { Download, ExternalLink, FileText, Link2 } from "lucide-react";
+import { Download, ExternalLink, FileText, Film, Link2 } from "lucide-react";
 
+import { RemovedNote } from "@/components/media/removed-note";
+import { VideoPlayer } from "@/components/media/video-player";
 import { SectionCard } from "@/components/ui/section-card";
 import { formatFileSize } from "@/lib/campaign";
 import { getCampaignAttachments } from "@/lib/db/campaign-files";
@@ -37,15 +39,79 @@ export async function CampaignAttachmentsCard({
     !attachments ||
     (attachments.links.length === 0 &&
       !attachments.pdf &&
+      !attachments.banner &&
+      !attachments.video &&
       attachments.images.length === 0)
   ) {
     return null;
   }
-  const { links, pdf, images } = attachments;
+  const { links, pdf, images, banner, video } = attachments;
 
   return (
     <SectionCard id="attachments-title" title="Attachments">
       <ul className="divide-y divide-hairline">
+        {banner && (
+          <li className="px-4 py-4 sm:px-5">
+            <a
+              href={banner.view}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block max-w-xl overflow-hidden rounded-card bg-canvas ring-1 ring-hairline"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={banner.view}
+                alt="Campaign banner"
+                loading="lazy"
+                className="aspect-video w-full object-cover"
+              />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            {removeAction && (
+              <RemoveAttachmentForm
+                action={removeAction}
+                what="file"
+                id={banner.id}
+                name="banner"
+                showName
+              />
+            )}
+          </li>
+        )}
+
+        {video && (
+          <li className="flex gap-3 px-4 py-3.5 sm:px-5">
+            <Film
+              className="mt-0.5 size-5 shrink-0 text-muted"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              {"removed" in video ? (
+                <RemovedNote />
+              ) : (
+                <>
+                  <VideoPlayer
+                    view={video.view}
+                    download={video.download}
+                    name="campaign video"
+                  />
+                  <p className="text-sm text-muted">
+                    {formatFileSize(video.bytes)}
+                  </p>
+                  {removeAction && (
+                    <RemoveAttachmentForm
+                      action={removeAction}
+                      what="file"
+                      id={video.id}
+                      name="video"
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </li>
+        )}
+
         {pdf && (
           <li className="flex gap-3 px-4 py-3.5 sm:px-5">
             <FileText

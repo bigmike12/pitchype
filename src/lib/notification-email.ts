@@ -82,6 +82,9 @@ export const EMAIL_POLICY: Record<string, EmailPolicy> = {
   cover_removed: "always",
   hub_background_removed: "always",
   campaign_attachment_removed: "always",
+  // A file is about to go: the one chance to keep a copy.
+  media_expiring: "always",
+  media_removed: "always",
   profile_restored: "always",
   appeal_answered: "always",
   identity_verified: "always",

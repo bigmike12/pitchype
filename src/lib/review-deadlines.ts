@@ -20,6 +20,10 @@
 //   - Rating reveals come after the checkpoint notices: they tell each rated
 //     person once that a rating revealed by time (14 days after settling) is
 //     visible, and mark it told. Notices only, nothing else changes.
+//   - Stored videos are warned about and then deleted by runMediaRetention()
+//     (lib/media-retention.ts) after the notification prune and before the
+//     orphan clean-up. It touches only video files and notifies people; no
+//     money, status or review clock.
 //   - The steps run in order and one failing never stops the others: the
 //     release (money) comes first, and orphan clean-up is last because
 //     nothing depends on it (proof files, then campaign files). (A reminder
@@ -39,6 +43,8 @@
 // The database comes in through `deps`, so node tests pass fakes.
 
 /** What the daily checkpoint step sent; `failed` counts hires it couldn't finish (retried next run). */
+import type { MediaRetentionResult } from "./media-retention.ts";
+
 export type CheckpointNoticeCounts = {
   reminded: number;
   overdue: number;
@@ -58,6 +64,7 @@ export type ReviewDeadlineDeps = {
   runRatingReveals: () => Promise<number>;
   completeFinishedCampaigns: () => Promise<number>;
   pruneNotifications: () => Promise<number>;
+  runMediaRetention: () => Promise<MediaRetentionResult>;
   deleteOrphanProofFiles: () => Promise<string[]>;
   deleteProofObjects: (paths: string[]) => Promise<void>;
   deleteOrphanCampaignFiles: () => Promise<string[]>;
@@ -80,6 +87,8 @@ export type ReviewDeadlinesResult = {
   campaignsCompleted: number | null;
   /** Old notifications deleted this run; null when the step failed. */
   notificationsPruned: number | null;
+  /** Videos warned about and removed this run; null when the step failed. `failed` are retried next run. */
+  mediaRetention: MediaRetentionResult | null;
   orphans: number | null;
   /** Orphan files that couldn't be deleted from storage this run. */
   proofObjectsFailed: number;
@@ -97,6 +106,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
   const ratings = await import("./db/ratings.ts");
   const campaigns = await import("./db/campaigns.ts");
   const notifications = await import("./db/notifications.ts");
+  const media = await import("./db/media.ts");
   const campaignFiles = await import("./db/campaign-files.ts");
   const storage = await import("./storage.ts");
   return {
@@ -107,6 +117,7 @@ async function realDeps(): Promise<ReviewDeadlineDeps> {
     runRatingReveals: ratings.runRatingReveals,
     completeFinishedCampaigns: campaigns.completeFinishedCampaigns,
     pruneNotifications: notifications.pruneNotifications,
+    runMediaRetention: media.runMediaRetentionNow,
     deleteOrphanProofFiles: submissions.deleteOrphanProofFiles,
     deleteProofObjects: storage.deleteProofObjects,
     deleteOrphanCampaignFiles: campaignFiles.deleteOrphanCampaignFiles,
@@ -140,6 +151,8 @@ export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
     result.ratingReveals === null ||
     result.campaignsCompleted === null ||
     result.notificationsPruned === null ||
+    result.mediaRetention === null ||
+    result.mediaRetention.failed > 0 ||
     result.orphans === null ||
     result.proofObjectsFailed > 0 ||
     result.campaignOrphans === null ||
@@ -191,6 +204,10 @@ export async function runReviewDeadlines(
     "prune notifications failed",
     d.pruneNotifications,
   );
+  const mediaRetention = await attempt(
+    "media retention failed",
+    d.runMediaRetention,
+  );
   const orphanPaths = await attempt(
     "orphan proof files failed",
     d.deleteOrphanProofFiles,
@@ -228,6 +245,7 @@ export async function runReviewDeadlines(
     ratingReveals,
     campaignsCompleted,
     notificationsPruned,
+    mediaRetention,
     orphans: orphanPaths ? orphanPaths.length : null,
     proofObjectsFailed,
     campaignOrphans: campaignPaths ? campaignPaths.length : null,

@@ -159,6 +159,8 @@ test("missing facts never show 'undefined'", () => {
     "rating_revealed",
     "rating_reply",
     "rating_hidden",
+    "media_expiring",
+    "media_removed",
     "social_needs_reconnect",
   ]) {
     const d = describeNotification(row(kind));
@@ -1203,4 +1205,82 @@ test("a TikTok connection that needs reconnecting leads to the platforms tab", (
     "Reconnect TikTok to keep your figures up to date. Your campaigns and applications are not affected.",
   );
   assert.equal(d?.href, "/profile#platforms");
+});
+
+test("a creator is told which video goes, when, and that it is theirs to keep", () => {
+  const d = describeNotification(
+    row("media_expiring", {
+      audience: "creator",
+      count: 1,
+      date: "2027-03-20",
+      engagement_id: "e1",
+      campaign_id: "c1",
+      campaign_title: "Zobo week",
+    }),
+    "influencer",
+  );
+  assert.equal(d?.title, "Your video for “Zobo week” will be removed on 20 Mar 2027");
+  assert.match(d?.body ?? "", /download/i);
+  assert.equal(d?.href, "/jobs/e1");
+});
+
+test("a business is told about a creator's video on a hire, and about its own brief video", () => {
+  const hire = describeNotification(
+    row("media_expiring", {
+      audience: "business",
+      count: 2,
+      date: "2027-03-20",
+      engagement_id: "e1",
+      campaign_id: "c1",
+      campaign_title: "Zobo week",
+    }),
+    "business",
+  );
+  assert.equal(
+    hire?.title,
+    "2 videos on a hire for “Zobo week” will be removed on 20 Mar 2027",
+  );
+  assert.equal(hire?.href, "/business/engagements/e1");
+  const brief = describeNotification(
+    row("media_expiring", {
+      audience: "business",
+      count: 1,
+      date: "2027-03-20",
+      campaign_id: "c1",
+      campaign_title: "Zobo week",
+    }),
+    "business",
+  );
+  assert.equal(
+    brief?.title,
+    "The video on “Zobo week” will be removed on 20 Mar 2027",
+  );
+  assert.equal(brief?.href, "/business/campaigns/c1");
+});
+
+test("a removal after the retention period says so; an admin's removal says why", () => {
+  const aged = describeNotification(
+    row("media_removed", {
+      audience: "creator",
+      count: 1,
+      engagement_id: "e1",
+      campaign_title: "Zobo week",
+    }),
+    "influencer",
+  );
+  assert.equal(aged?.title, "Your video for “Zobo week” was removed");
+  assert.equal(aged?.body, "Video removed after 90 days");
+  const admin = describeNotification(
+    row("media_removed", {
+      audience: "business",
+      count: 1,
+      engagement_id: "e1",
+      campaign_title: "Zobo week",
+      note: "Shows a phone number",
+    }),
+    "business",
+  );
+  assert.equal(admin?.title, "We removed a video on a hire for “Zobo week”");
+  assert.equal(admin?.body, "Shows a phone number");
+  assert.equal(admin?.href, "/business/engagements/e1");
 });

@@ -1336,6 +1336,20 @@ From the application security audit. Click fraud and framing are fixed on branch
 - [ ] Drop the unused `waitlist` INSERT policy (`with check (true)`).
 - [ ] Run `npm audit` (sends package names to the registry; get the owner's OK).
 
+## 26. Media uploads and Cloudflare R2 (2026-12-22)
+
+Built on branch `media-uploads` (design `docs/superpowers/specs/2026-12-22-media-uploads-design.md`, plan `docs/superpowers/plans/2026-12-22-media-uploads.md`, infrastructure plan `docs/cloudflare-migration.md`). Not committed or merged. **Nothing has run against R2, and the new screens have not been seen in a browser**: the local database has other branches' migrations, so the new ones were tested only on a throwaway copy.
+
+- [ ] Run the new migrations in order on a database that matches `main`: `20261222100000`, `…100100`, `…100200`, `…100300`, `…100400`. Regenerate `src/types/database.ts` afterwards; it was edited by hand for these.
+- [ ] Create the R2 buckets, the API token, the custom domain `media.pitchype.com` and the browser upload rules (CORS: `PUT` from the site's origins, header `content-type`) by hand (`docs/cloudflare-migration.md` §5), set the `R2_*` variables, then look at one upload and one download with `STORAGE_PROVIDER=r2` on a preview deploy before production.
+- [ ] Copy the existing Supabase objects to R2 and check every one: `scripts/copy-storage-to-r2.mjs` is written (dry run by default, `--apply`, `--verify`; never overwrites or deletes) but **has not been run against real Supabase or R2**. Deleting anything from Supabase Storage needs its own written approval.
+- [ ] Remove the Supabase driver and `STORAGE_PROVIDER` once everything is on R2 (`src/lib/object-store-supabase.ts`, the switch in `object-store-select.ts`), and update `docs/PROVIDERS.md`.
+- [ ] Browser walk-through at 390 px and desktop: banner and video on the campaign form, a 5 MB, an 18 MB and a 21 MB video, a renamed text file; the submit form on both kinds of hire; the business, creator and admin views; the logo on the account page; an iPhone `.mov` in desktop Chrome (the download fallback).
+- [ ] Retention words check with the owner: the notices say videos are removed 90 days after the work ends, with a warning 14 days before; the creator and the business both get it.
+- [ ] Per-deliverable approval, hosted video above 20 MB, transcoding and thumbnails are not built. A paid tier that keeps media longer changes `MEDIA_RETENTION_DAYS` (`src/lib/media.ts`) and the retention functions' `retention_days` argument.
+- [ ] The creator-facing campaign list cards do not show the business logo or banner (the card files have unreviewed changes of the owner's on this branch's base).
+- [ ] DNS to Cloudflare, and the proxy decisions in `docs/cloudflare-migration.md` §3 and §6, need the owner's explicit approval. Do not change nameservers before the email records are copied across.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

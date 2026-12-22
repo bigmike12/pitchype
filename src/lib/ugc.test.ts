@@ -848,3 +848,13 @@ test("deliverableLinkView: a link that isn't https has no host, no embed and no 
     }
   }
 });
+
+test("checkDeliverableLinks: a video that covers every piece leaves no link to add", () => {
+  assert.deepEqual(checkDeliverableLinks([], 0), { ok: true, links: [] });
+  const extra = checkDeliverableLinks(["https://youtu.be/dQw4w9WgXcQ"], 0);
+  assert.equal(extra.ok, false);
+  assert.match(
+    extra.ok ? "" : extra.message,
+    /video.*(covers|counts).*remove/i,
+  );
+});

@@ -3,6 +3,7 @@
 import { FileText, ImagePlus, Info, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { VideoUpload } from "@/components/media/video-upload";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { controlClasses, FieldMessages } from "@/components/ui/field";
 import {
@@ -17,7 +18,10 @@ import { cn } from "@/lib/utils";
 
 import {
   finishCampaignPdfAction,
+  finishCampaignVideoAction,
   startCampaignPdfAction,
+  startCampaignVideoAction,
+  uploadCampaignBannerAction,
   uploadCampaignImageAction,
 } from "./attachment-actions";
 
@@ -50,7 +54,11 @@ type Image =
   | { key: number; state: "uploading"; preview: string | null }
   | { key: number; state: "ready"; id: string; view: string };
 
-/** The builder's optional links, PDF brief and images. */
+type Banner =
+  | { state: "uploading"; preview: string | null }
+  | { state: "ready"; id: string; view: string };
+
+/** The builder's optional links, PDF brief, banner, video and images. */
 export function AttachmentsField({
   initial,
   error,
@@ -96,6 +104,16 @@ export function AttachmentsField({
           view: image.view,
         })) ?? [],
   );
+  const [banner, setBanner] = useState<Banner | null>(() =>
+    initial?.banner
+      ? { state: "ready", id: initial.banner.id, view: initial.banner.view }
+      : null,
+  );
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [video, setVideo] = useState({
+    busy: false,
+    ready: initial?.video != null && !("removed" in initial.video),
+  });
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   // Read by screen readers when an upload starts, finishes or fails.
@@ -117,14 +135,21 @@ export function AttachmentsField({
   const imagePicker = useRef<HTMLInputElement>(null);
   const focusAfterRemove = useRef<"link" | "pdf" | "image" | null>(null);
 
+  const bannerUpload = useRef(0);
+  const bannerPicker = useRef<HTMLInputElement>(null);
+
   const busy =
     (pdf !== null && pdf.state !== "ready") ||
+    (banner !== null && banner.state === "uploading") ||
+    video.busy ||
     images.some((image) => image.state === "uploading");
   const linkCount = links.filter((row) => row.url.trim() !== "").length;
   const summary = attachmentSummary({
     pdf: pdf ? 1 : 0,
     images: images.length,
     links: linkCount,
+    banners: banner?.state === "ready" ? 1 : 0,
+    videos: video.ready ? 1 : 0,
   });
 
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
@@ -257,6 +282,45 @@ export function AttachmentsField({
     setAnnouncement("PDF removed.");
   }
 
+  async function chooseBanner(file: File) {
+    setBannerError(null);
+    const upload = ++bannerUpload.current;
+    const current = () => bannerUpload.current === upload;
+    setBanner({ state: "uploading", preview: null });
+    setAnnouncement("Uploading the banner.");
+    // The server processes it again either way; a picture the browser can't
+    // shrink goes as it is and the server decides.
+    const shrunk = await shrinkForUpload(file, IMAGE_EDGE).catch(() => file);
+    if (!current()) return;
+    const preview = URL.createObjectURL(shrunk);
+    setBanner({ state: "uploading", preview });
+    const form = new FormData();
+    form.set("banner", shrunk, "banner.jpg");
+    const result = await uploadCampaignBannerAction(form).catch(() => null);
+    URL.revokeObjectURL(preview);
+    if (!current()) return;
+    if (result?.ok) {
+      setBanner({ state: "ready", id: result.id, view: result.view });
+      setAnnouncement("Banner ready.");
+      return;
+    }
+    setBanner(null);
+    const message =
+      result?.message ??
+      "We couldn’t save that banner just now. Please try again in a minute.";
+    setBannerError(message);
+    setAnnouncement(message);
+  }
+
+  function removeBanner() {
+    // A late answer is ignored; a stored banner never attached is swept daily.
+    bannerUpload.current++;
+    setBanner(null);
+    setBannerError(null);
+    setAnnouncement("Banner removed.");
+    bannerPicker.current?.focus();
+  }
+
   async function chooseImages(files: File[]) {
     setImageError(null);
     const room = MAX_CAMPAIGN_IMAGES - images.length;
@@ -346,13 +410,16 @@ export function AttachmentsField({
         Attachments <span className="font-normal text-muted">(optional)</span>
       </h3>
       <p className="mt-1 text-sm text-muted">
-        Links, a PDF brief, or pictures for creators to post.
+        A banner, a short video, links, a PDF brief, or pictures for creators.
       </p>
 
       {/* Only finished files go with the draft: the PDF first, then the
           images in order. */}
       {pdf?.state === "ready" && (
         <input type="hidden" name="attachmentFile" value={pdf.id} />
+      )}
+      {banner?.state === "ready" && (
+        <input type="hidden" name="attachmentFile" value={banner.id} />
       )}
       {images.map((image) =>
         image.state === "ready" ? (
@@ -366,6 +433,90 @@ export function AttachmentsField({
       )}
 
       <fieldset className="mt-5">
+        <legend className="text-sm font-medium text-ink">Banner</legend>
+        <p id="banner-hint" className="mt-1 text-sm text-muted">
+          A wide picture shown on your campaign. It is cropped to 16:9.
+        </p>
+        {banner === null ? (
+          <label
+            className={cn(
+              buttonVariants({ variant: "secondary" }),
+              "mt-2 cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink",
+            )}
+          >
+            <ImagePlus aria-hidden="true" />
+            Choose banner
+            <input
+              type="file"
+              ref={bannerPicker}
+              accept="image/jpeg,image/png,image/webp"
+              aria-describedby={
+                bannerError ? "banner-hint banner-error" : "banner-hint"
+              }
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void chooseBanner(file);
+              }}
+              className="sr-only"
+            />
+          </label>
+        ) : (
+          <div className="mt-2 max-w-md">
+            <div className="relative aspect-video overflow-hidden rounded-card bg-canvas ring-1 ring-hairline">
+              {(banner.state === "ready" ? banner.view : banner.preview) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={
+                    (banner.state === "ready" ? banner.view : banner.preview) ??
+                    undefined
+                  }
+                  alt="Banner"
+                  className={cn(
+                    "size-full object-cover",
+                    banner.state === "uploading" && "opacity-50",
+                  )}
+                />
+              )}
+              {banner.state === "uploading" && (
+                <span className="absolute inset-x-0 bottom-0 bg-surface/90 px-2 py-1 text-center text-xs font-medium text-ink">
+                  Uploading…
+                </span>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={removeBanner}
+              className="mt-1 px-2 text-danger"
+            >
+              <Trash2 aria-hidden="true" />
+              Remove<span className="sr-only"> banner</span>
+            </Button>
+          </div>
+        )}
+        <FieldMessages id="banner" error={bannerError ?? undefined} />
+      </fieldset>
+
+      <div className="mt-6">
+        <VideoUpload
+          id="campaign-video"
+          name="attachmentFile"
+          label="Video"
+          hint="One MP4 or MOV, up to 20 MB. Kept for 90 days after your campaign ends."
+          start={startCampaignVideoAction}
+          finish={finishCampaignVideoAction}
+          initial={
+            initial?.video && !("removed" in initial.video)
+              ? { id: initial.video.id, bytes: initial.video.bytes }
+              : null
+          }
+          onStateChange={setVideo}
+        />
+      </div>
+
+      <fieldset className="mt-6">
         <legend className="text-sm font-medium text-ink">Links</legend>
         {links.length > 0 && (
           <ul className="mt-2 space-y-5 sm:space-y-3">
@@ -585,8 +736,8 @@ export function AttachmentsField({
       </fieldset>
 
       <p className="mt-6 text-sm text-muted">
-        More images or a video? Share a Google Drive (or similar) link above,
-        set so anyone with the link can view.
+        Need a longer video or more images? Share a Google Drive (or similar)
+        link above, set so anyone with the link can view.
       </p>
       <p className="mt-3 flex items-start gap-2 rounded-card bg-surface-soft p-3 text-sm text-ink">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

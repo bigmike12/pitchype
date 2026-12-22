@@ -23,11 +23,13 @@ import {
   hypeShareLine,
   identityFailureLine,
   kobo,
+  mediaDate,
   payoutAmount,
   payoutSentBody,
   platformLabel,
   recheckResult,
   reviewBody,
+  videoCount,
   settlementBody,
   type NotificationRow,
 } from "./notifications.ts";
@@ -1026,6 +1028,91 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
           ),
         ],
         button: "See your samples",
+      };
+    }
+    case "media_expiring": {
+      const when = mediaDate(d.date);
+      const count = videoCount(d.count);
+      const videos = count === 1 ? "video" : `${count} videos`;
+      if (!business) {
+        return {
+          subject: `Your video for ${theirs} will be removed${when ? ` on ${when}` : " soon"}`,
+          blocks: [
+            p(
+              `To free up space, we remove videos 90 days after the work they belong to has ended. Your ${videos} for ${theirs} will be removed${when ? ` on ${when}` : " soon"}.`,
+            ),
+            p(
+              "If you’d like a copy, download it before then. Your payment, your rating and everything else about the job stay exactly as they are.",
+            ),
+          ],
+          button: "Download your video",
+        };
+      }
+      if (text(d.engagement_id)) {
+        return {
+          subject: `${count === 1 ? "A creator’s video" : "Creator videos"} for ${quoted} will be removed${when ? ` on ${when}` : " soon"}`,
+          blocks: [
+            p(
+              `To free up space, we remove videos 90 days after the work has ended. ${count === 1 ? "The video" : `The ${videos}`} on this hire will be removed${when ? ` on ${when}` : " soon"}.`,
+            ),
+            p(
+              "If you want to keep a copy, download it before then. Your agreement with the creator doesn’t change; we just won’t hold the file any longer.",
+            ),
+          ],
+          button: "Download the videos",
+        };
+      }
+      return {
+        subject: `The video on ${quoted} will be removed${when ? ` on ${when}` : " soon"}`,
+        blocks: [
+          p(
+            `To free up space, we remove a campaign’s video 90 days after the campaign has ended. The video on ${quoted} will be removed${when ? ` on ${when}` : " soon"}.`,
+          ),
+          p(
+            "If you want to keep a copy, download it before then. The rest of your campaign stays as it is.",
+          ),
+        ],
+        button: "Download the video",
+      };
+    }
+    case "media_removed": {
+      const aged = note === null;
+      if (!business) {
+        return {
+          subject: aged
+            ? `Your video for ${theirs} was removed`
+            : `We removed your video for ${theirs}`,
+          blocks: [
+            p(
+              aged
+                ? `Your video for ${theirs} has been removed, 90 days after the work ended, as we told you.`
+                : `We’ve removed your video for ${theirs}.`,
+            ),
+            ...quote("Why", note),
+            p(
+              "Your payment, your rating and the rest of the job are unchanged.",
+            ),
+          ],
+          button: "See the job",
+        };
+      }
+      const what = text(d.engagement_id)
+        ? "A creator’s video on a hire for"
+        : "The video on";
+      return {
+        subject: aged
+          ? `${what} ${quoted} was removed`
+          : `We removed a video on ${quoted}`,
+        blocks: [
+          p(
+            aged
+              ? `${what} ${quoted} has been removed, 90 days after the work ended, as we told you.`
+              : `We’ve removed a video on ${quoted}.`,
+          ),
+          ...quote("Why", note),
+          p("Everything else about your campaign is unchanged."),
+        ],
+        button: text(d.engagement_id) ? "See the hire" : "See your campaign",
       };
     }
     case "campaign_attachment_removed": {
