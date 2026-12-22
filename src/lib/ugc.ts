@@ -562,7 +562,7 @@ export function rightsSummary(terms: RightsTerms): string[] {
   // The duty to post is not part of the licence, but it is part of what the
   // creator agrees to, so it is worded here with the rest.
   if (terms.post_on && terms.post_on.length > 0) {
-    words.push(`You also post it on ${platformWords(terms.post_on)}`);
+    words.push(`Creator also posts on ${platformWords(terms.post_on)}`);
   }
   return words;
 }

@@ -3,24 +3,22 @@ import { test } from "node:test";
 
 import {
   DRAFT_CAPTION_MAX,
-  MAX_DRAFT_LINKS,
+  DRAFT_CREATOR_TERM,
+  DRAFT_CREATOR_TERM_THIRD_PERSON,
   approvedDraft,
   approvedDraftLinkCount,
-  draftWordsForPieces,
   DRAFT_SILENCE_NOTICE,
   DRAFT_STATUS_WORDS,
+  MAX_DRAFT_LINKS,
   canSendDraftBack,
+  draftWordsForPieces,
   creatorDraftStage,
-  draftDeadlineWords,
   draftWaitingTask,
   parseDraftsWaiting,
   waitingDraft,
-  draftRoundsLeft,
-  effectiveDraftStatus,
   draftAnsweredFirstWords,
   draftDeadlineVerdict,
   shouldApplyDraftDeadline,
-  isFinalDraftRound,
   parseChangeReasons,
   parseDraftForm,
   parseDraftsRequired,
@@ -144,63 +142,6 @@ test("no reasons, six reasons and a two-character reason are refused", () => {
   assert.equal(parseChangeReasons("ok").ok, false);
   assert.equal(parseChangeReasons("a".repeat(501)).ok, false);
   assert.equal(parseChangeReasons("a".repeat(500)).ok, true);
-});
-
-test("a pending draft reads auto_approved exactly at review_by", () => {
-  const reviewBy = "2026-12-23T10:00:00.000Z";
-  const draft = { status: "pending_review", review_by: reviewBy } as const;
-  assert.equal(
-    effectiveDraftStatus(draft, new Date("2026-12-23T09:59:59.999Z")),
-    "pending_review",
-  );
-  assert.equal(
-    effectiveDraftStatus(draft, new Date(reviewBy)),
-    "auto_approved",
-  );
-});
-
-test("a decided draft never changes with the clock", () => {
-  const late = new Date("2027-01-01T00:00:00Z");
-  for (const status of [
-    "approved",
-    "changes_requested",
-    "auto_approved",
-  ] as const) {
-    assert.equal(
-      effectiveDraftStatus({ status, review_by: "2026-12-23T10:00:00Z" }, late),
-      status,
-    );
-  }
-});
-
-test("rounds: the fourth is the last, and only the first three can be sent back", () => {
-  assert.equal(draftRoundsLeft(0), 4);
-  assert.equal(draftRoundsLeft(3), 1);
-  assert.equal(draftRoundsLeft(4), 0);
-  assert.equal(draftRoundsLeft(9), 0);
-  assert.equal(isFinalDraftRound(2), false);
-  assert.equal(isFinalDraftRound(3), true);
-  assert.equal(isFinalDraftRound(4), true);
-});
-
-test("deadline words count hours, then days, then say time is up", () => {
-  const now = new Date("2026-12-20T10:00:00Z");
-  assert.equal(
-    draftDeadlineWords(new Date("2026-12-23T10:00:00Z"), now),
-    "Answer within 3 days",
-  );
-  assert.equal(
-    draftDeadlineWords(new Date("2026-12-21T09:00:00Z"), now),
-    "Answer within 23 hours",
-  );
-  assert.equal(
-    draftDeadlineWords(new Date("2026-12-20T10:30:00Z"), now),
-    "Answer within 1 hour",
-  );
-  assert.equal(
-    draftDeadlineWords(new Date("2026-12-20T10:00:00Z"), now),
-    "Time to answer is up",
-  );
 });
 
 const DRAFT_JSON = {
@@ -548,6 +489,17 @@ test("draftWordsForPieces says the plan's rule with the real number, and that a 
   assert.equal(
     draftWordsForPieces(7),
     "A draft holds up to 5 links and this job has 7 pieces, so you’ll send the files again with your live post.",
+  );
+});
+
+test("the terms line for people who aren't the creator is the creator's line in the third person", () => {
+  assert.equal(
+    DRAFT_CREATOR_TERM_THIRD_PERSON,
+    "Creators send a draft for approval before they post",
+  );
+  assert.equal(
+    DRAFT_CREATOR_TERM,
+    "You send a draft for approval before you post",
   );
 });
 

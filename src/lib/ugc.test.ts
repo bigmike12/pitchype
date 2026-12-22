@@ -909,15 +909,15 @@ test("rightsSummary adds a line naming the platforms the creator also posts on",
   ]);
   assert.equal(
     rightsSummary({ ...base, post_on: ["tiktok"] }).at(-1),
-    "You also post it on TikTok",
+    "Creator also posts on TikTok",
   );
   assert.equal(
     rightsSummary({ ...base, post_on: ["tiktok", "instagram"] }).at(-1),
-    "You also post it on TikTok or Instagram",
+    "Creator also posts on TikTok or Instagram",
   );
   assert.equal(
     rightsSummary({ ...base, post_on: ["tiktok", "instagram", "x"] }).at(-1),
-    "You also post it on TikTok, Instagram or X",
+    "Creator also posts on TikTok, Instagram or X",
   );
 });
 

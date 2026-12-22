@@ -42,7 +42,11 @@ export function DraftsField({
           checked={checked}
           disabled={disabled}
           onChange={(event) => setChecked(event.target.checked)}
-          aria-describedby={checked ? "drafts-notice" : undefined}
+          aria-describedby={
+            [checked ? "drafts-notice" : "", error ? "drafts-error" : ""]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           className="mt-1 size-5 shrink-0 accent-ink"
         />
         <span>

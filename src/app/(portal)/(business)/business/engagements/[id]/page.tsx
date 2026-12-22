@@ -155,6 +155,14 @@ async function Engagement({ params }: { params: Params }) {
   const hireDrafts =
     draftsRead !== "failed" && draftsRead.ok ? draftsRead : null;
   const waiting = hireDrafts ? waitingDraft(hireDrafts.drafts) : undefined;
+  // "A draft is coming" is only true while the hire can still produce one, so
+  // an ended hire with no draft has no drafts card at all.
+  const showDraftsCard =
+    hireDrafts?.required &&
+    (hireDrafts.drafts.length > 0 ||
+      ["awaiting_payment", "funded", "in_progress"].includes(
+        engagement.status,
+      ));
   const draftScans = hireDrafts
     ? await linkScanStates([
         ...new Set(hireDrafts.drafts.flatMap((draft) => draft.links)),
@@ -372,7 +380,7 @@ async function Engagement({ params }: { params: Params }) {
           {agreement && (
             <AgreementCard agreement={agreement} viewer="business" />
           )}
-          {hireDrafts && hireDrafts.required && (
+          {hireDrafts && showDraftsCard && (
             <SectionCard
               id="drafts-title"
               title={waiting ? "Draft waiting for your answer" : "Drafts"}

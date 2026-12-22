@@ -9,8 +9,6 @@ import { findContactDetails } from "./contact-details.ts";
 import type { ParseResult } from "./proof.ts";
 import { UGC_DELIVERABLE_HOSTS, checkLink } from "./ugc.ts";
 
-/** How long the business has to answer a draft; then it is approved for them. */
-export const DRAFT_REVIEW_DAYS = 3;
 /** Drafts per hire. The fourth can only be approved. */
 export const MAX_DRAFTS = 4;
 export const MAX_DRAFT_LINKS = 5;
@@ -24,6 +22,10 @@ export const DRAFT_SILENCE_NOTICE =
 /** Said to a creator in a campaign's terms, before they apply. */
 export const DRAFT_CREATOR_TERM =
   "You send a draft for approval before you post";
+
+/** Said to everyone else who reads the same terms (a business, an admin). */
+export const DRAFT_CREATOR_TERM_THIRD_PERSON =
+  "Creators send a draft for approval before they post";
 
 /**
  * Whether a campaign form asks for drafts. Only a tick counts, and a
@@ -113,46 +115,6 @@ export function parseChangeReasons(
     };
   }
   return { ok: true, reasons };
-}
-
-/** "Answer within 3 days" (rounded up), then hours in the last day, then "Time to answer is up". */
-export function draftDeadlineWords(reviewBy: Date, now: Date): string {
-  const ms = reviewBy.getTime() - now.getTime();
-  if (ms <= 0) return "Time to answer is up";
-  const hours = Math.ceil(ms / (60 * 60 * 1000));
-  if (hours <= 24) {
-    return `Answer within ${hours} ${hours === 1 ? "hour" : "hours"}`;
-  }
-  return `Answer within ${Math.ceil(hours / 24)} days`;
-}
-
-/**
- * A pending draft past `review_by` reads auto_approved: the stored status can
- * lag the deadline (the daily job writes it), so screens read it through here.
- * Whether the hire is still running is the caller's question: a draft on an
- * ended hire reads as closed, which needs the hire's status.
- */
-export function effectiveDraftStatus(
-  draft: { status: DraftStatus; review_by: string },
-  now: Date,
-): DraftStatus {
-  if (
-    draft.status === "pending_review" &&
-    now.getTime() >= new Date(draft.review_by).getTime()
-  ) {
-    return "auto_approved";
-  }
-  return draft.status;
-}
-
-/** Drafts the creator can still send, given how many they have sent. */
-export function draftRoundsLeft(count: number): number {
-  return Math.max(0, MAX_DRAFTS - count);
-}
-
-/** `count` drafts already sent: the next one is the fourth, which the business can only approve (the first three can be sent back). */
-export function isFinalDraftRound(count: number): boolean {
-  return count >= MAX_DRAFTS - 1;
 }
 
 // Reading a hire's drafts -----------------------------------------------------------------------

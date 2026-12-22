@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(57);
+select plan(59);
 
 -- People ------------------------------------------------------------------------------
 -- Business Ada. Creators: r1 (request with the switch), r2 (request without it),
@@ -324,6 +324,13 @@ select is((select u.terms -> 'post_on' from public.usage_agreements u
             join public.engagements e on e.application_id = u.application_id
             where e.creator_id = '00000000-0000-0000-0000-0000000d2007' and e.campaign_id <> 'ca100000-0000-0000-0000-000000000007'),
   '["instagram"]'::jsonb, 'the creator''s recorded agreement names the platform');
+
+select is((select k.drafts_required from public.campaigns k join public.engagements e on e.campaign_id = k.id
+            where e.creator_id = '00000000-0000-0000-0000-0000000d2007' and k.source = 'rehire'),
+  true, 'the content offer''s hidden campaign carries the offer''s switch too');
+select throws_ok($$ select pg_temp.submit((select e.id from public.engagements e join public.campaigns k on k.id = e.campaign_id
+                                            where e.creator_id = '00000000-0000-0000-0000-0000000d2007' and k.source = 'rehire')) $$,
+  'P0001', 'draft_not_approved', 'the hire from the content offer with the switch refuses final work without an approved draft');
 
 -- Nothing here touched money ----------------------------------------------------------------------------------------------
 select is((select count(*)::int from public.ledger_entries l

@@ -39,7 +39,10 @@ import {
   problemText,
 } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
-import { DRAFT_CREATOR_TERM } from "@/lib/drafts";
+import {
+  DRAFT_CREATOR_TERM,
+  DRAFT_CREATOR_TERM_THIRD_PERSON,
+} from "@/lib/drafts";
 import {
   listApplicationSampleLinks,
   listMyApplications,
@@ -453,7 +456,7 @@ async function Campaign({
                       />
                       {isCreator
                         ? DRAFT_CREATOR_TERM
-                        : "Creators send a draft for approval before they post"}
+                        : DRAFT_CREATOR_TERM_THIRD_PERSON}
                     </p>
                   )}
                 </div>
