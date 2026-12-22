@@ -1,9 +1,16 @@
-import { BadgeCheck, CalendarClock, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  CalendarClock,
+  Gift,
+  MapPin,
+} from "lucide-react";
 import Link from "next/link";
 
-import type { Tone } from "@/components/brand/stickers";
+import { CoverImage } from "@/components/creators/cover-image";
+import { toneFor } from "@/components/creators/creator-photo";
 import { RatingSummary } from "@/components/ratings/rating-summary";
-import { TILE_TONES } from "@/components/ui/stat-card";
+import { buttonVariants } from "@/components/ui/button";
 import {
   creatorReceivesKobo,
   formatDay,
@@ -16,21 +23,13 @@ import { stateLabel } from "@/lib/profile";
 import { rightsSummary, ugcContentLine } from "@/lib/ugc";
 import { cn } from "@/lib/utils";
 
-const TONES: Tone[] = ["lilac", "mint", "sun", "sky", "peach", "rose"];
-
-/** The same business always gets the same tile colour. */
-function toneFor(name: string): Tone {
-  let sum = 0;
-  for (const char of name) sum += char.codePointAt(0) ?? 0;
-  return TONES[sum % TONES.length];
-}
-
 /**
- * One open UGC job in a creator's list: who is hiring, the title, what each
- * creator makes, then a footer strip with the pay, the closing date and the
- * places. A UGC job has no platforms to post on, so there are no platform
- * chips; the line under the title says what is made and what the business
- * may do with it.
+ * One open UGC job in a creator's list, laid out like a campaign card: a
+ * pastel cover with the business's name, the title, what each creator makes,
+ * the rights the business asks for, then the pay (with what the creator
+ * receives after our fee), where and by when, and a View button. A UGC job
+ * has no platforms to post on, so there are no platform chips. The whole
+ * card is one link.
  */
 export function UgcCard({
   campaign,
@@ -42,16 +41,39 @@ export function UgcCard({
   const qualifies = campaign.problems.length === 0;
   const firstProblem = campaign.problems[0];
   const terms = campaign.ugc;
+  const where =
+    campaign.states.length === 0
+      ? "Anywhere in Nigeria"
+      : campaign.states.map((state) => stateLabel(state)).join(", ");
 
   return (
     <article className="relative flex flex-col overflow-hidden rounded-card panel hover:shadow-[0_0_0_1px_var(--color-hairline-strong),var(--shadow-lift)] motion-safe:transition-[box-shadow,transform] motion-safe:duration-300 motion-safe:hover:-translate-y-px has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-3 has-[a:focus-visible]:outline-ink has-[a:hover]:ring-field [&_a]:outline-none">
-      <div className="flex flex-1 flex-col p-4">
+      <div className="relative">
+        <CoverImage
+          name={campaign.businessName}
+          url={null}
+          className="aspect-[16/7] rounded-none"
+        />
+        <div className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-card">
+            UGC job
+          </span>
+          {qualifies && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink shadow-card">
+              <BadgeCheck className="size-3.5" aria-hidden="true" />
+              You qualify
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3.5 p-5">
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-control text-sm font-semibold text-ink",
-              TILE_TONES[toneFor(campaign.businessName)],
+              "grid size-8 shrink-0 place-items-center rounded-control text-sm font-semibold text-ink",
+              toneFor(campaign.businessName),
             )}
           >
             {campaign.businessName.trim().charAt(0).toUpperCase()}
@@ -70,15 +92,9 @@ export function UgcCard({
               />
             )}
           </p>
-          {qualifies && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-mint px-2 py-1 text-xs font-semibold text-ink">
-              <BadgeCheck className="size-3.5" aria-hidden="true" />
-              You qualify
-            </span>
-          )}
         </div>
 
-        <h2 className="mt-3 line-clamp-2 text-base leading-snug font-semibold">
+        <h2 className="line-clamp-2 text-lg leading-snug font-semibold">
           <Link
             href={`/campaigns/${campaign.id}`}
             className="after:absolute after:inset-0 after:rounded-card"
@@ -87,21 +103,34 @@ export function UgcCard({
           </Link>
         </h2>
 
+        {nicheNames.length > 0 && (
+          <ul aria-label="Niches" className="flex flex-wrap gap-1.5">
+            {nicheNames.slice(0, 2).map((name) => (
+              <li
+                key={name}
+                className="rounded-full bg-surface-soft px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-hairline"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+        )}
+
         {terms && (
-          <>
-            <p className="mt-3 text-sm text-ink">
-              <span className="sr-only">Each creator makes: </span>
+          <div className="space-y-1.5 text-sm">
+            <p className="text-ink">
+              <span className="font-medium">Each creator makes: </span>
               {ugcContentLine(terms)}
             </p>
-            <p className="mt-1.5 line-clamp-2 text-xs text-muted">
+            <p className="line-clamp-2 text-xs text-muted">
               <span className="font-medium text-ink">Rights: </span>
               {rightsSummary(terms).join(", ")}
             </p>
-          </>
+          </div>
         )}
 
         {!qualifies && firstProblem && (
-          <p className="mt-3 rounded-lg bg-surface-card px-3 py-2 text-[0.8125rem] text-ink">
+          <p className="rounded-lg bg-surface-card px-3 py-2 text-[0.8125rem] text-ink">
             Not for you yet:{" "}
             {problemText(firstProblem, { nicheNames, states: campaign.states })}
             {campaign.problems.length > 1 &&
@@ -110,27 +139,47 @@ export function UgcCard({
         )}
       </div>
 
-      <div className="mt-auto flex items-end justify-between gap-3 border-t border-hairline bg-surface-soft/60 px-4 py-3">
-        {campaign.priceKobo !== null && (
-          <p>
-            <span className="block font-display text-xl leading-none font-semibold tracking-[-0.02em] text-ink tabular-nums">
-              {formatNaira(campaign.priceKobo)}
-            </span>
-            <span className="mt-1.5 block text-xs text-muted">
-              You receive {formatNaira(creatorReceivesKobo(campaign.priceKobo))}
-            </span>
-          </p>
-        )}
-        <p className="ml-auto space-y-1 text-right text-xs text-muted">
-          <span className="flex items-center justify-end gap-1">
+      {campaign.priceKobo !== null && (
+        <div className="border-t border-hairline px-5 pt-4 pb-5">
+          <div className="flex items-end justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+              <Gift className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Per creator ·{" "}
+                {placesLeftText(campaign.places, campaign.placesTaken)}
+              </span>
+            </p>
+            <p className="shrink-0 text-right">
+              <span className="block font-display text-2xl leading-none font-semibold tracking-[-0.02em] text-ink tabular-nums">
+                {formatNaira(campaign.priceKobo)}
+              </span>
+              <span className="mt-1.5 block text-xs text-muted">
+                You receive{" "}
+                {formatNaira(creatorReceivesKobo(campaign.priceKobo))}
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-hairline bg-surface-soft/60 px-5 py-3">
+        <ul className="min-w-0 space-y-1 text-xs text-muted">
+          <li className="flex items-center gap-1.5">
+            <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{where}</span>
+          </li>
+          <li className="flex items-center gap-1.5">
             <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
             Apply by {formatDay(campaign.applicationsCloseOn)}
-          </span>
-          <span className="flex items-center justify-end gap-1">
-            <Users className="size-3.5 shrink-0" aria-hidden="true" />
-            {placesLeftText(campaign.places, campaign.placesTaken)}
-          </span>
-        </p>
+          </li>
+        </ul>
+        <span
+          aria-hidden="true"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
+        >
+          View
+          <ArrowUpRight className="size-4" />
+        </span>
       </div>
     </article>
   );
