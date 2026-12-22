@@ -10,6 +10,7 @@ import {
   type Platform,
 } from "./creator-profile.ts";
 import { transferFee } from "./fees.ts";
+import { removedAfterWords } from "./media.ts";
 import { formatNaira } from "./money.ts";
 
 /**
@@ -69,6 +70,16 @@ export function identityFailureLine(
 
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null;
+
+/** "2027-03-20" → "20 Mar 2027"; null for anything else, so no "Invalid Date" reaches a person. */
+export const mediaDate = (value: unknown): string | null =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? formatDay(value)
+    : null;
+
+/** How many videos a media notice is about (at least one). */
+export const videoCount = (value: unknown): number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 1;
 
 /**
  * What a notification says and where it leads, or null for a kind this
@@ -549,6 +560,50 @@ export function describeNotification(
           : "We took down one of your work samples",
         body: note,
         href: "/profile#samples",
+      };
+    }
+    case "media_expiring": {
+      const when = mediaDate(d.date);
+      const n = videoCount(d.count);
+      if (role === "influencer") {
+        return {
+          title: `Your video for ${theirs} will be removed${when ? ` on ${when}` : " soon"}`,
+          body: "Download a copy if you want to keep it. Your payment and ratings aren’t affected.",
+          href: creatorJob,
+        };
+      }
+      if (engagementId) {
+        return {
+          title: `${n === 1 ? "A creator’s video" : `${n} videos`} on a hire for ${quoted} will be removed${when ? ` on ${when}` : " soon"}`,
+          body: "Download a copy if you want to keep it. Your agreement with the creator doesn’t change.",
+          href: businessHire,
+        };
+      }
+      return {
+        title: `The video on ${quoted} will be removed${when ? ` on ${when}` : " soon"}`,
+        body: "Download a copy if you want to keep it.",
+        href: businessCampaign,
+      };
+    }
+    case "media_removed": {
+      const reason = note ?? removedAfterWords();
+      if (role === "influencer") {
+        return {
+          title: note
+            ? `We removed your video for ${theirs}`
+            : `Your video for ${theirs} was removed`,
+          body: reason,
+          href: creatorJob,
+        };
+      }
+      return {
+        title: engagementId
+          ? note
+            ? `We removed a video on a hire for ${quoted}`
+            : `A creator’s video on a hire for ${quoted} was removed`
+          : `The video on ${quoted} was removed`,
+        body: reason,
+        href: engagementId ? businessHire : businessCampaign,
       };
     }
     case "campaign_attachment_removed":

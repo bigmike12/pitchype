@@ -8,7 +8,11 @@
 // person sees; only then are the screenshots that came back signed.
 
 import { reportedWork, type Metrics } from "@/lib/checkpoints";
-import { proofFileUrls } from "@/lib/storage";
+import {
+  deleteProofObjects,
+  mediaVideoUrls,
+  proofFileUrls,
+} from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSessionClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
@@ -120,8 +124,13 @@ export type SubmissionView = {
   status: SubmissionStatus;
   note: string | null;
   links: string[];
-  /** Signed, valid for 10 minutes, in the order they were uploaded. */
+  /** Screenshots: signed, valid for 10 minutes, in the order they were uploaded. */
   files: { url: string }[];
+  /** The creator's video: playable links, `removed` once the 90 days have passed, or none. */
+  video:
+    | { id: string; view: string; download: string; bytes: number }
+    | { removed: true }
+    | null;
   createdAt: string;
   reviewDeadlineAt: string;
   decidedAt: string | null;
@@ -132,6 +141,20 @@ export type SubmissionView = {
   report: string | null;
 };
 
+/** One submission's video as the page shows it: playable, removed, or none. */
+function videoOf(
+  file:
+    | { id: string; path: string; bytes: number; removed_at: string | null }
+    | undefined,
+  links: Map<string, { view: string; download: string }>,
+): SubmissionView["video"] {
+  if (!file) return null;
+  if (file.removed_at !== null) return { removed: true };
+  const signed = links.get(file.path);
+  // A video that can't be signed just now shows as nothing rather than as removed.
+  return signed ? { id: file.id, ...signed, bytes: file.bytes } : null;
+}
+
 /** A hire's submissions, oldest round first, for either side or an admin. */
 export async function listSubmissions(
   engagementId: string,
@@ -140,15 +163,30 @@ export async function listSubmissions(
   const { data, error } = await supabase
     .from("submissions")
     .select(
-      "id, round, status, note, links, created_at, review_deadline_at, decided_at, denial_reasons, metrics, captured_on, report, proof_files (path, created_at)",
+      "id, round, status, note, links, created_at, review_deadline_at, decided_at, denial_reasons, metrics, captured_on, report, proof_files (id, path, created_at, content_type, bytes, removed_at)",
     )
     .eq("engagement_id", engagementId)
     .order("round", { ascending: true })
     .order("created_at", { ascending: true, referencedTable: "proof_files" });
   if (error) throw new Error(`submissions lookup failed (${error.code})`);
 
+  const isVideo = (file: { content_type: string }) =>
+    file.content_type.startsWith("video/");
   const urls = await proofFileUrls(
-    data.flatMap((row) => row.proof_files.map((file) => file.path)),
+    data.flatMap((row) =>
+      row.proof_files.filter((file) => !isVideo(file)).map((file) => file.path),
+    ),
+  );
+  const videos = await mediaVideoUrls(
+    "proof",
+    data.flatMap((row) =>
+      row.proof_files
+        .filter((file) => isVideo(file) && file.removed_at === null)
+        .map((file) => ({
+          path: file.path,
+          downloadName: `round-${row.round}-video${file.content_type === "video/quicktime" ? ".mov" : ".mp4"}`,
+        })),
+    ),
   );
   return data.map((row) => ({
     id: row.id,
@@ -157,9 +195,10 @@ export async function listSubmissions(
     note: row.note,
     links: row.links,
     files: row.proof_files.flatMap((file) => {
-      const url = urls.get(file.path);
+      const url = isVideo(file) ? undefined : urls.get(file.path);
       return url ? [{ url }] : [];
     }),
+    video: videoOf(row.proof_files.find(isVideo), videos),
     createdAt: row.created_at,
     reviewDeadlineAt: row.review_deadline_at,
     decidedAt: row.decided_at,
@@ -207,4 +246,31 @@ export async function deleteOrphanProofFiles(): Promise<string[]> {
   );
   if (error) throw new Error(`orphan proof files failed (${error.code})`);
   return data ?? [];
+}
+
+/**
+ * An admin removes a creator's submission video, with a reason both people on
+ * the hire see. The row stays, marked removed (remove_proof_video_as_admin(),
+ * which also records the moderation event and sends the notices); the stored
+ * object is deleted afterwards. If that fails the leftover is logged (a count
+ * only): the video is already unreachable. "gone" when it was already removed.
+ */
+export async function removeSubmissionVideo(
+  fileId: string,
+  reason: string,
+): Promise<"ok" | "gone"> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("remove_proof_video_as_admin", {
+    file: fileId,
+    reason,
+  });
+  if (error?.code === "P0002") return "gone";
+  if (error) throw new Error(`video removal failed (${error.code})`);
+  if (!data) return "gone";
+  try {
+    await deleteProofObjects([data]);
+  } catch {
+    console.error("proof video delete failed for 1");
+  }
+  return "ok";
 }

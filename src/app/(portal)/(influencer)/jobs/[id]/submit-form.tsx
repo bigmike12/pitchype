@@ -7,6 +7,7 @@ import {
   formDataWithShrunkScreenshots,
   ProofFields,
 } from "@/components/engagement/proof-fields";
+import { VideoUpload } from "@/components/media/video-upload";
 import { Button } from "@/components/ui/button";
 import { TextAreaField, TextField } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
@@ -25,6 +26,12 @@ import { ugcContentLine, type UgcTerms } from "@/lib/ugc";
 import { CalendarClock } from "lucide-react";
 
 import { submitWorkAction, type SubmitState } from "./actions";
+import {
+  finishSubmissionVideoAction,
+  startSubmissionVideoAction,
+} from "./video-actions";
+
+const NO_VIDEO = { busy: false, ready: false };
 
 /**
  * Sends in proof of work: links and screenshots that show the deliverables,
@@ -58,6 +65,7 @@ export function SubmitForm({
     { status: "idle" },
   );
   const [preparing, setPreparing] = useState(false);
+  const [video, setVideo] = useState(NO_VIDEO);
   // Pictures too big to send in one request: caught here, before any upload.
   const [pictureError, setPictureError] = useState<string>();
 
@@ -136,6 +144,15 @@ export function SubmitForm({
           screenshots: pictureError ?? state.errors?.screenshots,
         }}
       />
+      <VideoUpload
+        id="submit-video"
+        name="videoFileId"
+        label="Video (optional)"
+        hint="One MP4 or MOV, up to 20 MB. For a longer video, add a link above. We keep it for 90 days after the job ends."
+        start={startSubmissionVideoAction}
+        finish={finishSubmissionVideoAction}
+        onStateChange={setVideo}
+      />
       {finalRequirements.includes("analytics") && (
         <MetricsFields
           idPrefix="submit"
@@ -170,15 +187,17 @@ export function SubmitForm({
       <Button
         type="submit"
         size="lg"
-        disabled={pending || preparing || outstanding.length > 0}
+        disabled={pending || preparing || video.busy || outstanding.length > 0}
       >
         {preparing
           ? "Preparing…"
-          : pending
-            ? "Sending…"
-            : resubmit
-              ? "Send it again"
-              : "Send in your work"}
+          : video.busy
+            ? "Uploading video…"
+            : pending
+              ? "Sending…"
+              : resubmit
+                ? "Send it again"
+                : "Send in your work"}
       </Button>
     </form>
   );
@@ -212,8 +231,11 @@ export function UgcSubmitForm({
     submitWorkAction,
     { status: "idle" },
   );
+  const [video, setVideo] = useState(NO_VIDEO);
   const count = terms.deliverables_per_creator;
-  const rows = Array.from({ length: count }, (_, i) => i);
+  // An uploaded video counts as one of the pieces, so one link fewer.
+  const linkCount = video.ready ? Math.max(count - 1, 0) : count;
+  const rows = Array.from({ length: linkCount }, (_, i) => i);
   const values = state.values ?? {};
 
   return (
@@ -245,20 +267,21 @@ export function UgcSubmitForm({
         className="space-y-4"
       >
         <legend className="font-semibold text-ink">
-          {count === 1 ? "Your link" : `Your ${count} links`}
+          {linkCount === 1 ? "Your link" : `Your ${linkCount} links`}
         </legend>
         <p id="deliver-hint" className="-mt-2 text-sm text-muted">
           Upload each piece to Google Drive, Dropbox, OneDrive, iCloud,
           WeTransfer, YouTube or Vimeo and paste its link. Set it so anyone with
-          the link can view it. Pitchype doesn’t store the video, so keep each
-          file at its link until the business has reviewed it.
+          the link can view it, and keep each file there until the business has
+          reviewed it. A piece that is a video up to 20 MB can be uploaded below
+          instead.
         </p>
         {rows.map((row) => (
           <TextField
             key={row}
             id={`deliverableLink-${row}`}
             name="deliverableLink"
-            label={count === 1 ? "Link" : `Piece ${row + 1}`}
+            label={linkCount === 1 ? "Link" : `Piece ${row + 1}`}
             inputMode="url"
             autoComplete="off"
             placeholder="https://"
@@ -276,6 +299,16 @@ export function UgcSubmitForm({
         )}
       </fieldset>
 
+      <VideoUpload
+        id="deliver-video"
+        name="videoFileId"
+        label="Upload a video (optional)"
+        hint="One MP4 or MOV, up to 20 MB, counts as one piece. We keep it for 90 days after the job ends."
+        start={startSubmissionVideoAction}
+        finish={finishSubmissionVideoAction}
+        onStateChange={setVideo}
+      />
+
       <TextAreaField
         id="submit-note"
         name="note"
@@ -289,12 +322,14 @@ export function UgcSubmitForm({
       />
 
       <FormMessage status={state.status} message={state.message} />
-      <Button type="submit" size="lg" disabled={pending}>
-        {pending
-          ? "Sending…"
-          : resubmit
-            ? "Send it again"
-            : "Send in your work"}
+      <Button type="submit" size="lg" disabled={pending || video.busy}>
+        {video.busy
+          ? "Uploading video…"
+          : pending
+            ? "Sending…"
+            : resubmit
+              ? "Send it again"
+              : "Send in your work"}
       </Button>
     </form>
   );
