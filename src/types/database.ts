@@ -4590,6 +4590,7 @@ export type Database = {
         Returns: undefined
       }
       delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
+      delete_draft_campaign: { Args: { campaign: string }; Returns: string[] }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       delete_social_connection: {
@@ -5691,7 +5692,7 @@ export type Database = {
       }
       set_campaign_attachments: {
         Args: { campaign: string; files: string[]; links: Json }
-        Returns: undefined
+        Returns: string[]
       }
       set_creator_hidden: {
         Args: { creator: string; reason: string }
