@@ -1,4 +1,4 @@
--- Proves the cap added by migration 20261222100450: a UGC campaign that asks
+-- Proves the cap added by migration 20261223100500: a UGC campaign that asks
 -- creators to also post (post_on set) can ask for at most 9 pieces per creator,
 -- so a final submission's piece links plus a live post link fit in the 10 links a
 -- submission allows. With no live posting, 10 pieces is still fine, and a draft

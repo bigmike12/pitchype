@@ -1,5 +1,5 @@
 -- Proves campaign_card() carries `drafts_required` and nothing else changed
--- (migration 20261222100600): the key set is exactly the previous definition's
+-- (migration 20261223100700): the key set is exactly the previous definition's
 -- (20261220100200_ugc_browse) plus the new key, the old values are the same, a
 -- campaign from before drafts reads false, and the grants are as they were.
 -- Run with: supabase test db

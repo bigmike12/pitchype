@@ -1,8 +1,8 @@
 -- Approval before posting, part 2: the functions that send, answer and
 -- auto-approve a draft, and the read for the hire pages (design:
 -- docs/superpowers/specs/2026-12-20-post-approval-design.md §4.2). The table,
--- the switch and the gate are 20261222100010_post_drafts; the notice kinds are
--- 20261222100000. The daily job that auto-approves and reminds comes next.
+-- the switch and the gate are 20261223100100_post_drafts; the notice kinds are
+-- 20261223100000. The daily job that auto-approves and reminds comes next.
 --
 -- Invariants:
 --   * No ledger write, no status change. A draft is a record beside the hire:
@@ -28,7 +28,7 @@
 --   * A draft that isn't the person's to answer, or doesn't exist, gets the
 --     same answer (no_such_draft), so nothing reveals that it exists.
 --   * Notices (emailed always) go to the other person, never the one who acted.
---     Facts, fixed by 20261222100000: engagement_id, campaign_id,
+--     Facts, fixed by 20261223100000: engagement_id, campaign_id,
 --     campaign_title, name (the other person); review_by on draft_submitted
 --     and draft_auto_approved; reasons (a list of texts) on
 --     draft_changes_requested.

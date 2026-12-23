@@ -1,6 +1,6 @@
 # Approval before posting, and UGC that is also posted (design)
 
-Status: **built 2026-12-21 on branch `post-approval`, not merged** (cut from `rehire-offers`, merges after it; migrations `20261222100000`–`20261222100700`). Approved in conversation 2026-12-20 (the silence rule and the notice while building); the calls in "Builder's calls" are the author's and open to correction. What the build decided beyond this document is in "Decisions made while building" at the end.
+Status: **built 2026-12-21 on branch `post-approval`, not merged** (cut from `rehire-offers`, merges after it; migrations `20261223100000`–`20261223100800`). Approved in conversation 2026-12-20 (the silence rule and the notice while building); the calls in "Builder's calls" are the author's and open to correction. What the build decided beyond this document is in "Decisions made while building" at the end.
 Builds on: UGC campaigns (`2026-12-19-ugc-campaigns-design.md`), rehire offers (`2026-12-20-rehire-offers-design.md`, not yet merged: this branch is cut from it), checkpoints (`2026-11-22-campaign-checkpoints-design.md`).
 
 ## 1. Intent
@@ -81,7 +81,7 @@ A before-insert trigger on `submissions` refuses (`draft_not_approved`) when the
 Names, screen layout and copy beyond the sentences fixed above, the exact column list of the frozen copies, how the review page lays out draft and live links, and the order of tasks.
 
 ## 8. Decisions made while building (2026-12-21)
-- **Order of work: notices and typegen first.** The notice kinds are a Postgres enum whose new values can't be used in the migration that adds them, and regenerating types would break exhaustive switches, so the enum migration (`20261222100000`) and the notice words came before the schema.
+- **Order of work: notices and typegen first.** The notice kinds are a Postgres enum whose new values can't be used in the migration that adds them, and regenerating types would break exhaustive switches, so the enum migration (`20261223100000`) and the notice words came before the schema.
 - **No host allow-list in SQL for draft links.** UGC delivery hosts are enforced only in the action, so `parseDraftForm()` is the check; the database holds the shape (1 to 5 https links). Cost: a direct caller could store another host, which the business sees as "Open link" with its real host.
 - **No contact-detail backstop on draft links in SQL.** Its phone pattern would refuse Vimeo and Drive links with long digit runs; the allow-list and the scan are the check.
 - **A second draft is refused once one is approved** (`draft_already_approved`). One approved draft is enough because the final work is gated on it; a later one would only ask the business to answer something that no longer matters.
@@ -92,7 +92,7 @@ Names, screen layout and copy beyond the sentences fixed above, the exact column
 - **A draft waiting on an ended hire reads `closed`; decided drafts keep their status,** so the approved draft stays visible after the final submission.
 - **`campaign_card()` is re-created** so creators see the switch before applying, and **`drafts_waiting_for_me()` is added** for the "Needs you" list; the design named neither.
 - **A saved campaign switched to pay per click clears the switch first** (in the action, no migration), because the check constraint would refuse the save.
-- **A UGC job that also posts takes at most 9 pieces per creator,** in the form and by a check constraint (`20261222100450`): 10 pieces plus a live link would exceed the submission's 10 links and could never be sent.
+- **A UGC job that also posts takes at most 9 pieces per creator,** in the form and by a check constraint (`20261223100500`): 10 pieces plus a live link would exceed the submission's 10 links and could never be sent.
 - **The submit action reads drafts first and fails open.** If that read fails, final submission proceeds and the database gate (`draft_not_approved`) decides, rather than blocking every campaign on a read error.
 - **Rehire offers copy `post_on` and don't edit it;** the offer's functions coalesce a missing `post_on` to none. Editing it is in `docs/TODO.md` §24. The switch itself is editable on the offer and request forms and frozen when sent.
 - **A frozen agreement with an unreadable `post_on` is `malformed`** (fails closed), never shortened; one from before the column existed reads as valid with no platforms.

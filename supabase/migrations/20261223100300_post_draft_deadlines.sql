@@ -3,8 +3,8 @@
 -- less are left, and a creator whose draft has lapsed can apply that rule
 -- themselves before sending final work (design:
 -- docs/superpowers/specs/2026-12-20-post-approval-design.md §4.2 and §4.4).
--- The table and gate are 20261222100010; the functions that send and answer a
--- draft, and the helper this migration reuses, are 20261222100100.
+-- The table and gate are 20261223100100; the functions that send and answer a
+-- draft, and the helper this migration reuses, are 20261223100200.
 --
 -- Invariants:
 --   * No ledger write, no status change. Nothing here touches an engagement's

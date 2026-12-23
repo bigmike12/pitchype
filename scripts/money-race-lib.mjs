@@ -499,7 +499,7 @@ select json_build_object(
                      where user_id = ${lit(r.business.id)} and kind = 'rehire_offer_lapsed'))`);
 }
 
-// Approval before posting (20261222100010-100200) -------------------------------------------------
+// Approval before posting (20261223100100-100300) -------------------------------------------------
 //
 // A started fixed-price hire on a campaign that requires drafts. The campaign
 // is already live and the switch locks on submit, so it is set with triggers

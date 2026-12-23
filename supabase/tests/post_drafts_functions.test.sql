@@ -1,4 +1,4 @@
--- Proves the post draft functions (migration 20261222100100): the creator sends
+-- Proves the post draft functions (migration 20261223100200): the creator sends
 -- a draft (1 to 5 https links, optional caption) only on a hire that is in
 -- progress, with no final work yet, on a campaign that requires drafts, one at
 -- a time and four at most; the business approves or sends it back (the fourth

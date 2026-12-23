@@ -1,4 +1,4 @@
--- Proves the post drafts schema (migration 20261222100010): the campaign switch
+-- Proves the post drafts schema (migration 20261223100100): the campaign switch
 -- (default off, only the owner of a draft campaign sets it, never on a
 -- per-click campaign), the post_drafts table's shape and its closed doors (RLS
 -- on, no policy, no grant to any role), and the gate on submissions: a hire on

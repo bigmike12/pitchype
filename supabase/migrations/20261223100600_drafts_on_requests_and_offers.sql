@@ -3,10 +3,10 @@
 -- request and a rehire offer can carry the business's "creators send a draft
 -- for approval before they post" switch. It is frozen on the request or offer
 -- when it is sent and copied to the hidden campaign the creator's acceptance
--- makes, where the gate on submissions (20261222100010) already reads it.
+-- makes, where the gate on submissions (20261223100100) already reads it.
 --
 -- Also fixes the rehire carry-over of ugc_campaign_terms.post_on (added
--- 20261222100400, not null): a UGC offer whose terms leave post_on out used to
+-- 20261223100400, not null): a UGC offer whose terms leave post_on out used to
 -- come out of jsonb_populate_record as null and be refused as offer_terms_invalid.
 -- Now a missing post_on reads as none, and a post_on the source campaign had
 -- is copied into the frozen terms and, on acceptance, onto the hidden campaign's

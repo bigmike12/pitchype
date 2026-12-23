@@ -1,5 +1,5 @@
 -- Proves a UGC campaign can ask the creator to also post the content
--- (migration 20261222100400): ugc_campaign_terms.post_on defaults to none, is
+-- (migration 20261223100400): ugc_campaign_terms.post_on defaults to none, is
 -- limited to four platforms, round-trips through save_ugc_campaign_draft() and
 -- get_own_ugc_campaign(), is read as none from an old-style save, is locked with
 -- the rest of the terms once the campaign is submitted, rides along in the

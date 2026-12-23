@@ -1,5 +1,5 @@
 -- Proves the approval-before-posting switch on rate-card requests and rehire
--- offers (migration 20261222100500): it defaults to off, is stored when a
+-- offers (migration 20261223100600): it defaults to off, is stored when a
 -- request or offer is sent, is copied onto the hidden campaign when the creator
 -- accepts, and from there the existing gate on submissions refuses final work
 -- until a draft is approved. A request or offer without the switch behaves

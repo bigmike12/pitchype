@@ -1,6 +1,6 @@
 // Post drafts ("approval before posting"): the only code that calls the draft
 // functions in the database (CLAUDE.md §2a). The state changes and every check
-// that matters are in the database functions (20261222100100, 20261222100200).
+// that matters are in the database functions (20261223100200, 20261223100300).
 
 import "server-only";
 

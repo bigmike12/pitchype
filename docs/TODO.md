@@ -1361,10 +1361,10 @@ Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`)
 
 ## 27. Approval before posting (2026-12-21)
 
-Built on branch `post-approval` (migrations `20261222100000`–`20261222100700`), cut from `rehire-offers`; nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
+Built on branch `post-approval` (migrations `20261223100000`–`20261223100800`), cut from `rehire-offers`; nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
 
 ### Before it ships to the live project (owner)
-- [ ] Merge `rehire-offers` first. Then push **in this order, before the code deploys**: `20261221100000`–`20261221100300` (rehire offers), then `20261222100000`–`20261222100700` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
+- [ ] Merge `rehire-offers` first. Then push **in this order, before the code deploys**: `20261221100000`–`20261221100300` (rehire offers), then `20261223100000`–`20261223100800` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
 - [ ] Owner question: the switch is offered on **any** UGC campaign (builder and rehire offers), but the spec (§2) says "UGC campaigns that require posting". Keep it on every UGC campaign, or show it only when "creators also post it" is ticked?
 - [ ] Not seen in a browser by the reviewers: only the implementers' own checks at 1280px and 390px for the draft screens (creator form, business review, admin list, "Needs you" row), the switch on the campaign, UGC, request and rehire forms, and the four UGC submit combinations.
 

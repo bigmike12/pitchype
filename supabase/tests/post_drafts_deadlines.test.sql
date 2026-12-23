@@ -1,4 +1,4 @@
--- Proves the draft deadlines (migration 20261222100200): the daily job
+-- Proves the draft deadlines (migration 20261223100300): the daily job
 -- auto-approves a draft nobody answered in 3 days and reminds the business
 -- once when 2 days or less remain, each exactly once however often it runs,
 -- never on a hire that has ended; apply_draft_deadline() lets the creator's

@@ -24,7 +24,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 - Notice sentence (exact, one constant in `src/lib/drafts.ts`, used everywhere): "Creators send you a draft first. You have 3 days to answer each draft. If you don't answer, it's approved automatically and the creator can post."
 - New notice kinds (all emailed `always`, never to the person who acted): `draft_submitted`, `draft_reminder`, `draft_approved`, `draft_changes_requested`, `draft_auto_approved`. A new emailed kind needs a case in both `describeNotification` and `describeEmail`.
 - Lock order in every draft function: the business's `users` row, the engagement, then the draft.
-- Migrations are timestamped `20261222100000` and up, each with a header stating its invariants. Never edit an applied migration. Regenerate `src/types/database.ts` after schema changes.
+- Migrations are timestamped `20261223100000` and up, each with a header stating its invariants. Never edit an applied migration. Regenerate `src/types/database.ts` after schema changes.
 - New pages get a skeleton fallback; check screens at 390px; no new dependencies.
 
 ## Review Focus
@@ -41,7 +41,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 1: Schema, switch and gate
 
 **Files:**
-- Create: `supabase/migrations/20261222100010_post_drafts.sql`
+- Create: `supabase/migrations/20261223100100_post_drafts.sql`
 - Create: `supabase/tests/post_drafts_schema.test.sql`
 - Modify: `src/types/database.ts` (regenerated)
 
@@ -77,11 +77,11 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 3: Draft functions
 
 **Files:**
-- Create: `supabase/migrations/20261222100100_post_draft_functions.sql`, `supabase/tests/post_drafts_functions.test.sql`
+- Create: `supabase/migrations/20261223100200_post_draft_functions.sql`, `supabase/tests/post_drafts_functions.test.sql`
 
 **Interfaces:**
 - Produces (all `security definer`, `set search_path = ''`, granted to `authenticated` except the internal helper which has no grants):
-  - `submit_post_draft(engagement uuid, links text[], caption text) returns uuid`: the hire's creator only. Refusals (P0001 unless noted): `no_such_engagement` (not their hire), `drafts_not_required`, `engagement_locked` (hire not `in_progress`, or a submission already exists), `draft_pending`, `draft_already_approved` (once an `approved` or `auto_approved` draft exists; a lapsed pending draft auto-approved inside the same call is refused with this and that call's write is rolled back, so the approval is written by the job, the business's answer or `apply_draft_deadline`), `no_drafts_left` (a backstop: unreachable through the functions because a fourth draft always ends approved), `draft_invalid` (links or caption shape), `contact_details`. Sets `review_by = now() + interval '3 days'`. Before checking, applies `auto_approve_post_draft_if_overdue` to any pending draft of the hire. Notifies the business `draft_submitted`. **Notice facts (fixed by Task 8, follow them exactly):** every draft notice carries `engagement_id`, `campaign_id`, `campaign_title` and `name` (the other person's name); `draft_submitted`, `draft_reminder` and `draft_auto_approved` also carry `review_by`; `draft_changes_requested` also carries `reasons` (a JSON array of texts); `draft_approved` carries nothing extra. See the header of `20261222100000_post_draft_notice_kinds.sql`.
+  - `submit_post_draft(engagement uuid, links text[], caption text) returns uuid`: the hire's creator only. Refusals (P0001 unless noted): `no_such_engagement` (not their hire), `drafts_not_required`, `engagement_locked` (hire not `in_progress`, or a submission already exists), `draft_pending`, `draft_already_approved` (once an `approved` or `auto_approved` draft exists; a lapsed pending draft auto-approved inside the same call is refused with this and that call's write is rolled back, so the approval is written by the job, the business's answer or `apply_draft_deadline`), `no_drafts_left` (a backstop: unreachable through the functions because a fourth draft always ends approved), `draft_invalid` (links or caption shape), `contact_details`. Sets `review_by = now() + interval '3 days'`. Before checking, applies `auto_approve_post_draft_if_overdue` to any pending draft of the hire. Notifies the business `draft_submitted`. **Notice facts (fixed by Task 8, follow them exactly):** every draft notice carries `engagement_id`, `campaign_id`, `campaign_title` and `name` (the other person's name); `draft_submitted`, `draft_reminder` and `draft_auto_approved` also carry `review_by`; `draft_changes_requested` also carries `reasons` (a JSON array of texts); `draft_approved` carries nothing extra. See the header of `20261223100000_post_draft_notice_kinds.sql`.
   - `approve_post_draft(draft uuid) returns text` and `request_draft_changes(draft uuid, reasons text[]) returns text`: the hire's business only. Both first apply the overdue rule and, if the draft turned `auto_approved`, **return** `'auto_approved'` without raising (so the change is kept). Otherwise return `'approved'` / `'changes_requested'`. `request_draft_changes` raises `approval_only` when the draft is round 4, `reasons_required` for bad reasons. Refuse `no_such_draft` (P0002 shape, same answer for strangers), `engagement_locked` if the hire isn't `in_progress`, `draft_decided` if already decided. Notify the creator (`draft_approved` / `draft_changes_requested` with reasons); never the actor.
   - `auto_approve_post_draft_if_overdue(draft uuid) returns boolean` (internal, no grants): under the locks, marks a pending draft past `review_by` on an `in_progress` hire `auto_approved` (`decided_at = now()`, `decided_by` null) and notifies both people `draft_auto_approved`.
   - `hire_post_drafts(engagement uuid) returns jsonb`: the hire's two people and admins (else `no_such_engagement`); returns `{ required, rounds_used, rounds_left, drafts: [...] }` with each draft's fields and an `effective_status` computed on read (pending past `review_by` reads `auto_approved`; a draft that is still `pending_review` on a hire not `in_progress` reads `closed`; decided drafts keep their status so a business can still see the approved draft after the final submission); does not write.
@@ -96,7 +96,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 4: Silence, the daily job and the dispute date
 
 **Files:**
-- Create: `supabase/migrations/20261222100200_post_draft_deadlines.sql`, `supabase/tests/post_drafts_deadlines.test.sql`
+- Create: `supabase/migrations/20261223100300_post_draft_deadlines.sql`, `supabase/tests/post_drafts_deadlines.test.sql`
 - Modify: `src/lib/review-deadlines.ts`, `src/lib/review-deadlines.test.ts`, `src/app/api/cron/review-deadlines/route.ts` (wire the new dependency like `lapseRehireOffers`), `src/lib/db/drafts.ts` (CREATE it here with only `runDraftDeadlines()`; Task 5 adds the rest)
 
 **Interfaces:**
@@ -127,7 +127,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 6: The switch on campaign forms, with the notice while building
 
 **Files:**
-- Create: `src/components/drafts/drafts-field.tsx`, `supabase/migrations/20261222100600_campaign_card_drafts.sql`, `supabase/tests/campaign_card_drafts.test.sql`
+- Create: `src/components/drafts/drafts-field.tsx`, `supabase/migrations/20261223100700_campaign_card_drafts.sql`, `supabase/tests/campaign_card_drafts.test.sql`
 - Modify: `src/app/(portal)/(business)/business/campaigns/campaign-form.tsx`, `.../ugc-campaign-form.tsx`, `.../actions.ts`, `.../ugc-actions.ts`, the campaign review/submit summary where the business confirms before sending, the creator-facing terms (`src/components/campaign/*` card that lists a campaign's rules, and `src/components/ugc/ugc-terms-card.tsx`), `docs/DESIGN_SYSTEM.md` (the new component)
 
 **Interfaces:**
@@ -140,7 +140,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 7: The draft screens (creator, business, admin)
 
 **Files:**
-- Create: `supabase/migrations/20261222100700_drafts_waiting.sql`, `supabase/tests/drafts_waiting.test.sql`, `src/app/(portal)/(influencer)/jobs/[id]/draft-form.tsx`, `src/components/drafts/draft-card.tsx`, `src/app/(portal)/(business)/business/engagements/[id]/draft-review.tsx`
+- Create: `supabase/migrations/20261223100800_drafts_waiting.sql`, `supabase/tests/drafts_waiting.test.sql`, `src/app/(portal)/(influencer)/jobs/[id]/draft-form.tsx`, `src/components/drafts/draft-card.tsx`, `src/app/(portal)/(business)/business/engagements/[id]/draft-review.tsx`
 - Modify: `src/app/(portal)/(influencer)/jobs/[id]/page.tsx`, `src/app/(portal)/(business)/business/engagements/[id]/page.tsx`, the business home "Needs you" list, the admin hire and dispute trail pages (read-only list of drafts), `src/lib/db/drafts.ts` (a count of drafts waiting for the business, for "Needs you")
 
 **Interfaces:**
@@ -153,7 +153,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 8: Notices and emails
 
 **Files:**
-- Modify: `src/lib/notifications.ts`, `src/lib/notification-email.ts`, `src/lib/notification-email-copy.ts` and their three test files, `src/types/database.ts` (regenerated). Create `supabase/migrations/20261222100000_post_draft_notice_kinds.sql`: `alter type public.notification_kind add value` for the five kinds and nothing else (enum values can't be used in the migration that adds them; follow `20261125100250_checkpoint_notice_kinds.sql`). Run this task before Task 1
+- Modify: `src/lib/notifications.ts`, `src/lib/notification-email.ts`, `src/lib/notification-email-copy.ts` and their three test files, `src/types/database.ts` (regenerated). Create `supabase/migrations/20261223100000_post_draft_notice_kinds.sql`: `alter type public.notification_kind add value` for the five kinds and nothing else (enum values can't be used in the migration that adds them; follow `20261125100250_checkpoint_notice_kinds.sql`). Run this task before Task 1
 
 **Interfaces:**
 - The five kinds listed in Global Constraints, each with a bell line and link (the hire page of the reader), an `always` entry in `EMAIL_POLICY`, and an email subject, paragraphs and button. `draft_submitted` and `draft_reminder` carry the answer-by date and `DRAFT_SILENCE_NOTICE`; `draft_changes_requested` quotes the reasons; `draft_auto_approved` says who may post now, in words that differ for the business and the creator.
@@ -163,7 +163,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 9: UGC `post_on` in the terms
 
 **Files:**
-- Create: `supabase/migrations/20261222100400_ugc_post_on.sql`, `supabase/tests/ugc_post_on.test.sql`
+- Create: `supabase/migrations/20261223100400_ugc_post_on.sql`, `supabase/tests/ugc_post_on.test.sql`
 - Modify: `src/lib/ugc.ts`, `src/lib/ugc.test.ts`, `src/lib/usage-agreement.ts`, `src/lib/usage-agreement.test.ts`, `src/components/ugc/rights-fields.tsx`, `src/components/ugc/ugc-terms-card.tsx`, `src/components/ugc/rights-summary.tsx`, `src/app/(portal)/(business)/business/campaigns/ugc-campaign-form.tsx`, `ugc-actions.ts`
 
 **Interfaces:**
@@ -189,7 +189,7 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 ### Task 11: Rate-card requests and rehire offers
 
 **Files:**
-- Create: `supabase/migrations/20261222100500_drafts_on_requests_and_offers.sql`, `supabase/tests/post_drafts_requests_offers.test.sql`
+- Create: `supabase/migrations/20261223100600_drafts_on_requests_and_offers.sql`, `supabase/tests/post_drafts_requests_offers.test.sql`
 - Modify: `src/lib/db/rate-card.ts`, `src/lib/db/rehire.ts`, the rate-card request form (`src/components/rate-card/`), the rehire offer form (`src/app/(portal)/(business)/business/engagements/[id]/rehire/`), their actions and the creator's request and offer cards (`src/app/(portal)/(influencer)/requests/`)
 
 **Interfaces:**
@@ -208,5 +208,5 @@ Run the tasks in this order: **2, 8, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12**. Task 8 a
 
 - [ ] **Step 1: Add the scenarios**, run them twice. Expected: all PASS, 0 deadlocks.
 - [ ] **Step 2: Run everything:** `npm test`, lint, type-check, the full pgTAP suite on a freshly rebuilt throwaway stack, and `money-race` in full. Expected: all pass; record the counts.
-- [ ] **Step 3: Update the docs** (CLAUDE.md states "no money function changed" with the list from Global Constraints and the migration list `20261222100000`–`100500`).
-- [ ] **Step 4: Commit.** Do not push: the finish step must tell the user that production needs the rehire migrations (`20261221100000`–`100300`) and these (`20261222100000`–`100500`), in that order, before the code deploys, and offer a dry run first.
+- [ ] **Step 3: Update the docs** (CLAUDE.md states "no money function changed" with the list from Global Constraints and the migration list `20261223100000`–`100600`).
+- [ ] **Step 4: Commit.** Do not push: the finish step must tell the user that production needs the rehire migrations (`20261221100000`–`100300`) and these (`20261223100000`–`100600`), in that order, before the code deploys, and offer a dry run first.

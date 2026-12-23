@@ -514,7 +514,7 @@ export function describeNotification(
         body: "It lapsed after 5 days. You can send another.",
         href: "/business/requests",
       };
-    // Post drafts (migration 20261222100000). Facts: engagement_id,
+    // Post drafts (migration 20261223100000). Facts: engagement_id,
     // campaign_id, campaign_title and `name` (the other person), plus
     // `review_by` (the answer-by time) on submitted, reminder and
     // auto_approved, and `reasons` (a list of texts) on changes_requested.
