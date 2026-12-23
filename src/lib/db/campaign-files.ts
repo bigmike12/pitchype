@@ -181,19 +181,31 @@ const SET_REFUSALS: readonly SetAttachmentsResult[] = [
 ];
 
 /** Replaces everything attached to a draft: the links, and the files to keep
- *  (images are numbered by their place in the list). */
+ *  (images are numbered by their place in the list). A file left out is
+ *  deleted: its row by the database, then its stored object here. If the
+ *  object delete fails the row is already gone, so the leftover is logged (a
+ *  count only) and found later by scripts/find-orphan-media.mjs. */
 export async function setCampaignAttachments(
   campaignId: string,
   links: AttachmentLink[],
   fileIds: string[],
 ): Promise<SetAttachmentsResult> {
   const supabase = await createSessionClient();
-  const { error } = await supabase.rpc("set_campaign_attachments", {
+  const { data, error } = await supabase.rpc("set_campaign_attachments", {
     campaign: campaignId,
     links,
     files: fileIds,
   });
-  if (!error) return "ok";
+  if (!error) {
+    if (data.length > 0) {
+      try {
+        await deleteCampaignObjects(data);
+      } catch {
+        console.error("campaign file delete failed for", data.length);
+      }
+    }
+    return "ok";
+  }
   const refusal = SET_REFUSALS.find((r) => r === error.message);
   if (error.code === "P0001" && refusal) return refusal;
   throw new Error(`campaign attachments save failed (${error.code})`);

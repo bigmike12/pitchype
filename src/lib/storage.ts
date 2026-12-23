@@ -15,6 +15,13 @@ import {
   videoUrls,
 } from "@/lib/media-storage";
 import { getStore, publicObjectUrl } from "@/lib/object-store-select";
+import {
+  coverPath,
+  hubBackgroundPath,
+  linkThumbnailPath,
+  photoPath,
+  samplePath,
+} from "@/lib/storage-paths";
 
 // Public pictures are cached for ever: a new version is a new name.
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -24,12 +31,6 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 // public image addresses don't carry user ids (migration 20261127100200).
 // A new version gets a new name, so an image's URL never changes content and
 // can be cached for good.
-const photoPath = (mediaKey: string, version: number) =>
-  `${mediaKey}/${version}.webp`;
-const coverPath = (mediaKey: string, version: number) =>
-  `${mediaKey}/cover-${version}.webp`;
-const samplePath = (mediaKey: string, sampleId: string, version: number) =>
-  `${mediaKey}/sample-${sampleId}-${version}.webp`;
 
 const publicUrl = (path: string) => publicObjectUrl(path);
 
@@ -117,8 +118,6 @@ export function deleteSampleImage(
 
 // A Hub background (the hero's tall picture) sits beside the cover.
 
-const hubBackgroundPath = (mediaKey: string, version: number) =>
-  `${mediaKey}/hub-bg-${version}.webp`;
 
 export function hubBackgroundUrl(
   mediaKey: string,
@@ -146,8 +145,6 @@ export function deleteHubBackground(
 
 // Hub link thumbnails (lib/link-thumbnails.ts) sit in the same folder too.
 
-const linkThumbnailPath = (mediaKey: string, linkId: string, version: number) =>
-  `${mediaKey}/link-${linkId}-${version}.webp`;
 
 export function linkThumbnailUrl(
   mediaKey: string,
