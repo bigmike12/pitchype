@@ -2,7 +2,8 @@ import type { LinkScanState } from "@/lib/db/link-scans";
 import { deliverableLinkView } from "@/lib/ugc";
 
 /**
- * The links a creator delivered on a UGC hire, one per piece of content.
+ * The links a creator delivered on a UGC hire, one per piece of content (or,
+ * with `kind="post"`, the links to their live posts).
  * A YouTube, Vimeo or Google Drive file link plays in the page; any other link
  * is "Open link" with the real site named. The player's address is built by
  * deliverablePreview() from an id, never from the link itself. Every link also
@@ -22,24 +23,28 @@ export function DeliverableLinks({
   links,
   scans,
   reminder = true,
+  kind = "piece",
 }: {
   links: string[];
   /** What the scanners said, by link; a link missing from it counts as not scanned. */
   scans: Record<string, LinkScanState>;
   /** The line about downloading a copy; a list of older rounds shows it once. */
   reminder?: boolean;
+  /** A piece of content, or the public link to a live post the creator made. */
+  kind?: "piece" | "post";
 }) {
   if (links.length === 0) return null;
+  const noun = kind === "post" ? "Live post" : "Piece";
   return (
     <div className="space-y-3">
-      <ol aria-label="Delivered links" className="space-y-4">
+      <ol aria-label={kind === "post" ? "Live post links" : "Delivered links"} className="space-y-4">
         {links.map((link, index) => {
           const view = deliverableLinkView(link, scans[link] ?? "not scanned");
           const { host } = view;
           return (
             <li key={link} className="min-w-0 space-y-2">
               <p className="font-semibold text-ink">
-                Piece {index + 1}
+                {noun} {index + 1}
                 {host && (
                   <span className="font-normal text-muted"> · {host}</span>
                 )}
@@ -48,7 +53,7 @@ export function DeliverableLinks({
                 <div className="aspect-video w-full max-w-xl overflow-hidden rounded-lg border border-hairline bg-surface-soft">
                   <iframe
                     src={view.embed}
-                    title={`Preview of piece ${index + 1}, from ${host}`}
+                    title={`Preview of ${noun.toLowerCase()} ${index + 1}, from ${host}`}
                     loading="lazy"
                     sandbox="allow-scripts allow-same-origin"
                     referrerPolicy="strict-origin-when-cross-origin"
@@ -67,7 +72,7 @@ export function DeliverableLinks({
                   Open link
                   <span className="sr-only">
                     {" "}
-                    to piece {index + 1} on {host} (opens in a new tab)
+                    to {noun.toLowerCase()} {index + 1} on {host} (opens in a new tab)
                   </span>
                 </a>
               ) : host === null ? (

@@ -11,6 +11,8 @@ import type { Json } from "@/types/database";
 import { isObject, list, num, str } from "./db/json.ts";
 import {
   UGC_CONTENT_FORMATS,
+  isPostPlatform,
+  type PostPlatform,
   UGC_SCRIPT_MODES,
   UGC_TERRITORIES,
   type UgcTerms,
@@ -27,6 +29,23 @@ export function oneOf<T extends string>(
 }
 
 /**
+ * The platforms the creator also posts on. Absent or null is none (terms
+ * frozen before the duty existed). Anything else that isn't a list of known
+ * platforms is unreadable, never shortened: a dropped platform would drop a
+ * duty the creator accepted. Null here means unreadable.
+ */
+function readPostOn(value: Json | undefined): PostPlatform[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) return null;
+  const platforms: PostPlatform[] = [];
+  for (const item of value) {
+    if (!isPostPlatform(item)) return null;
+    platforms.push(item);
+  }
+  return platforms;
+}
+
+/**
  * A campaign's UGC terms from the database's JSON (the own-campaign read and
  * the campaign card carry the same columns); null if the shape is wrong.
  */
@@ -40,6 +59,7 @@ export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
   const product = str(terms.product);
   const objective = str(terms.objective);
   const deliverables = num(terms.deliverables_per_creator);
+  const postOn = readPostOn(terms.post_on);
 
   if (
     !contentFormat ||
@@ -47,7 +67,8 @@ export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
     !rightsTerritory ||
     product === null ||
     objective === null ||
-    deliverables === null
+    deliverables === null ||
+    postOn === null
   ) {
     return null;
   }
@@ -77,6 +98,7 @@ export function parseUgcTerms(value: Json | undefined): UgcTerms | null {
     rights_portfolio: flag("rights_portfolio"),
     rights_months: num(terms.rights_months),
     rights_territory: rightsTerritory,
+    post_on: postOn,
   };
 }
 

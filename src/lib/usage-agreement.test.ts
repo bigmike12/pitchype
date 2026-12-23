@@ -89,3 +89,53 @@ test("every licence state is accepted", () => {
     assert.equal(read.kind, "ok", state);
   }
 });
+
+test("an agreement frozen before post_on existed reads as ok with no posting platforms", () => {
+  const read = readUsageAgreement(GOOD);
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") assert.deepEqual(read.agreement.terms.post_on, []);
+});
+
+test("a frozen agreement keeps the platforms the creator agreed to post on", () => {
+  const read = readUsageAgreement({
+    ...GOOD,
+    terms: { ...TERMS, post_on: ["tiktok", "instagram"] },
+  });
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") {
+    assert.deepEqual(read.agreement.terms.post_on, ["tiktok", "instagram"]);
+  }
+});
+
+test("a null post_on is none, like an absent one", () => {
+  const read = readUsageAgreement({ ...GOOD, terms: { ...TERMS, post_on: null } });
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") assert.deepEqual(read.agreement.terms.post_on, []);
+});
+
+test("an empty post_on is read as given", () => {
+  const read = readUsageAgreement({ ...GOOD, terms: { ...TERMS, post_on: [] } });
+  assert.equal(read.kind, "ok");
+  if (read.kind === "ok") assert.deepEqual(read.agreement.terms.post_on, []);
+});
+
+test("a post_on that is present but unreadable is malformed, never shortened", () => {
+  const broken = [
+    "tiktok",
+    { tiktok: true },
+    5,
+    true,
+    ["tiktok", "facebook"],
+    ["facebook"],
+    ["tiktok", 7],
+    ["tiktok", null],
+    [["tiktok"]],
+  ];
+  for (const post_on of broken) {
+    assert.deepEqual(
+      readUsageAgreement({ ...GOOD, terms: { ...TERMS, post_on } } as never),
+      { kind: "malformed" },
+      JSON.stringify(post_on),
+    );
+  }
+});

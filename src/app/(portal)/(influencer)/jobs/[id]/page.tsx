@@ -20,6 +20,7 @@ import { CheckpointList } from "@/components/checkpoints/checkpoint-list";
 import { CheckpointTrail } from "@/components/checkpoints/checkpoint-trail";
 import { ClickProofList } from "@/components/clicks/click-proof-list";
 import { ClickSummary } from "@/components/clicks/click-summary";
+import { DraftList } from "@/components/drafts/draft-card";
 import { FixedPriceOwnLink } from "@/components/clicks/fixed-price-clicks";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
@@ -50,11 +51,14 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks, getFixedPriceOwnLink } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { readHireDrafts } from "@/lib/db/drafts";
 import { hireRatingState } from "@/lib/db/ratings";
 import { ownSocialConnections } from "@/lib/db/social";
 import { hirePostFigures } from "@/lib/db/social-posts";
 import { listSubmissions } from "@/lib/db/submissions";
 import { readHireAgreement } from "@/lib/db/ugc";
+import { approvedDraftLinkCount, creatorDraftStage } from "@/lib/drafts";
+import { ugcSubmissionPlan } from "@/lib/ugc";
 import { formatRate, INFLUENCER_FEE_BPS, MIN_FEE_KOBO } from "@/lib/fees";
 import { describeJobStatus } from "@/lib/job-status-words";
 import { formatNaira } from "@/lib/money";
@@ -70,6 +74,7 @@ import {
   submitKickoffAction,
 } from "./actions";
 import { ClickProofForm } from "./click-proof-form";
+import { DraftForm } from "./draft-form";
 import { StartWorkForm } from "./start-form";
 import { SubmitForm, UgcSubmitForm } from "./submit-form";
 import { WithdrawForm } from "./withdraw-form";
@@ -167,6 +172,13 @@ async function Job({ params }: { params: Params }) {
   const proofs = clicks ? await listClickProofs(engagement.id) : [];
   // A fixed-price hire with a destination gets a link that counts visits.
   const fixedLink = clicks ? null : await getFixedPriceOwnLink(engagement.id);
+  // Drafts exist only for campaigns that asked for them; a read that fails
+  // reads as "no draft rule" and the database gate decides (see
+  // creatorDraftStage).
+  const draftsRead = await readHireDrafts(engagement.id);
+  const draftStage = creatorDraftStage(draftsRead);
+  const hireDrafts =
+    draftsRead !== "failed" && draftsRead.ok ? draftsRead : null;
   // Kickoff and checkpoints exist only for campaigns that asked for them.
   const campaign = engagement.campaign;
   const checkpointRows = campaign.checkpointsEnabled
@@ -243,6 +255,27 @@ async function Job({ params }: { params: Params }) {
     (ratingState.rateable || ratingState.mine || ratingState.theirs)
       ? ratingState
       : null;
+
+  // Until a draft is approved the first final submission waits (the database
+  // refuses it too); after a denial the approved draft already stands.
+  const waitingOnDraft =
+    status.canSubmit &&
+    draftStage !== "not_required" &&
+    draftStage !== "approved";
+  const canSendFinal =
+    (status.canSubmit || status.canResubmit) && !waitingOnDraft;
+  // Which links a UGC job's final submission asks for. With live posts the
+  // answer depends on whether drafts are on, so an unreadable read shows no
+  // form (the action refuses too) rather than a guess.
+  const ugcPlan = !agreement
+    ? null
+    : agreement.terms.post_on.length > 0 && !hireDrafts
+      ? null
+      : ugcSubmissionPlan(
+          agreement.terms,
+          hireDrafts?.required ?? false,
+          hireDrafts ? approvedDraftLinkCount(hireDrafts.drafts) : null,
+        );
 
   const callout = CALLOUTS[engagement.status] ?? {
     tone: "success",
@@ -424,28 +457,90 @@ async function Job({ params }: { params: Params }) {
               <Rounds rounds={rounds} linkNotes={linkNotes} />
             </SectionCard>
           )}
-          {!clicks && agreement && (status.canSubmit || status.canResubmit) && (
+          {!clicks && hireDrafts && hireDrafts.drafts.length > 0 && (
+            <SectionCard id="drafts-title" title="Your drafts" anchor="drafts">
+              <DraftList
+                drafts={hireDrafts.drafts}
+                viewer="creator"
+                otherParty={business}
+              />
+            </SectionCard>
+          )}
+          {!clicks && draftsRead === "failed" && status.canSubmit && (
+            <Callout
+              tone="attention"
+              icon={CircleAlert}
+              title="We couldn’t check this job’s drafts"
+            >
+              If this job needs a draft approved first, reload the page before
+              you send in your work.
+            </Callout>
+          )}
+          {!clicks && waitingOnDraft && (
+            <Callout
+              tone="attention"
+              icon={Hourglass}
+              title={
+                draftStage === "waiting"
+                  ? "Waiting for your draft to be approved"
+                  : "Send your draft for approval first"
+              }
+            >
+              {draftStage === "waiting"
+                ? `Your draft is with ${business}. Once it’s approved you can post and send in your final work here.`
+                : draftStage === "none_left"
+                  ? `You’ve used all your drafts and none is approved. Contact ${CONTACT_EMAIL} so we can look at this job.`
+                  : `${business} approves a draft before you post. Once it’s approved, or if they don’t answer in 3 days, you can post and send in your final work here.`}
+            </Callout>
+          )}
+          {!clicks &&
+            hireDrafts &&
+            status.canSubmit &&
+            draftStage === "send" && (
+              <DraftForm
+                engagementId={engagement.id}
+                businessName={business}
+                roundsLeft={hireDrafts.roundsLeft}
+                resend={hireDrafts.drafts.length > 0}
+                pieces={
+                  agreement && agreement.terms.post_on.length > 0
+                    ? agreement.terms.deliverables_per_creator
+                    : undefined
+                }
+              />
+            )}
+          {!clicks && agreement && canSendFinal && ugcPlan && (
             <UgcSubmitForm
               engagementId={engagement.id}
               terms={agreement.terms}
+              plan={ugcPlan}
               resubmit={status.canResubmit}
               roundsLeft={engagement.roundsLeft}
             />
           )}
-          {!clicks &&
-            !agreement &&
-            (status.canSubmit || status.canResubmit) && (
-              <SubmitForm
-                engagementId={engagement.id}
-                deliverables={engagement.campaign.deliverables}
-                deliverBy={engagement.campaign.deliverBy}
-                resubmit={status.canResubmit}
-                roundsLeft={engagement.roundsLeft}
-                finalRequirements={campaign.finalRequirements}
-                platforms={platforms}
-                outstanding={outstandingTitles}
-              />
-            )}
+          {!clicks && agreement && canSendFinal && !ugcPlan && (
+            <Callout
+              tone="attention"
+              icon={CircleAlert}
+              title="We can’t show the form just now"
+            >
+              This job asks for a live post, and we couldn’t read its drafts to
+              tell which links to ask for. Reload the page, and contact{" "}
+              {CONTACT_EMAIL} if it keeps happening.
+            </Callout>
+          )}
+          {!clicks && !agreement && canSendFinal && (
+            <SubmitForm
+              engagementId={engagement.id}
+              deliverables={engagement.campaign.deliverables}
+              deliverBy={engagement.campaign.deliverBy}
+              resubmit={status.canResubmit}
+              roundsLeft={engagement.roundsLeft}
+              finalRequirements={campaign.finalRequirements}
+              platforms={platforms}
+              outstanding={outstandingTitles}
+            />
+          )}
           {disputeId && (
             <Link
               href={`/jobs/${engagement.id}/dispute`}

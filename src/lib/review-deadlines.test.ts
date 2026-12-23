@@ -31,11 +31,15 @@ const NO_NOTICES = {
   failed: 0,
 };
 
+const NO_DRAFTS = { reminded: 0, autoApproved: 0, failed: 0 };
+
 type Script = {
   released?: { released: number; failed: number } | Error;
   reminded?: number | Error;
   notices?: typeof NO_NOTICES | Error;
   rateRequests?: number | Error;
+  rehireOffers?: number | Error;
+  drafts?: typeof NO_DRAFTS | Error;
   reveals?: number | Error;
   completed?: number | Error;
   pruned?: number | Error;
@@ -64,6 +68,8 @@ function fakes(script: Script = {}) {
     sendReviewReminders: step("remind", script.reminded ?? 0),
     runCheckpointNotices: step("checkpoints", script.notices ?? NO_NOTICES),
     lapseRateRequests: step("rate-requests", script.rateRequests ?? 0),
+    lapseRehireOffers: step("rehire-offers", script.rehireOffers ?? 0),
+    runDraftDeadlines: step("draft-deadlines", script.drafts ?? NO_DRAFTS),
     runRatingReveals: step("reveals", script.reveals ?? 0),
     completeFinishedCampaigns: step("campaigns", script.completed ?? 0),
     pruneNotifications: step("prune", script.pruned ?? 0),
@@ -99,6 +105,8 @@ test("runs release, then reminders, then orphans, and reports each count", async
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -113,6 +121,8 @@ test("runs release, then reminders, then orphans, and reports each count", async
     reminded: 3,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -135,6 +145,8 @@ test("nothing due is a 200 with zeros", async () => {
     reminded: 0,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -159,6 +171,8 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -173,6 +187,8 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     reminded: 1,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -198,6 +214,8 @@ test("a failing reminder step does not stop the orphan step", async () => {
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -211,6 +229,8 @@ test("a failing reminder step does not stop the orphan step", async () => {
     reminded: null,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -236,6 +256,8 @@ test("a failing orphan step answers 500 after the money steps ran", async () => 
     reminded: 1,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -260,6 +282,8 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -273,6 +297,8 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     reminded: 1,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -293,6 +319,8 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
     reminded: 0,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -308,6 +336,23 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
   assert.equal(cronStatus({ ...ok, reminded: null }), 500);
   assert.equal(cronStatus({ ...ok, orphans: null }), 500);
   assert.equal(cronStatus({ ...ok, checkpointNotices: null }), 500);
+  assert.equal(cronStatus({ ...ok, rehireOffersLapsed: null }), 500);
+  assert.equal(cronStatus({ ...ok, rehireOffersLapsed: 3 }), 200);
+  assert.equal(cronStatus({ ...ok, draftDeadlines: null }), 500);
+  assert.equal(
+    cronStatus({
+      ...ok,
+      draftDeadlines: { reminded: 2, autoApproved: 1, failed: 0 },
+    }),
+    200,
+  );
+  assert.equal(
+    cronStatus({
+      ...ok,
+      draftDeadlines: { reminded: 0, autoApproved: 0, failed: 1 },
+    }),
+    500,
+  );
   assert.equal(cronStatus({ ...ok, ratingReveals: null }), 500);
   assert.equal(cronStatus({ ...ok, campaignsCompleted: null }), 500);
   assert.equal(cronStatus({ ...ok, campaignsCompleted: 4 }), 200);
@@ -360,6 +405,8 @@ test("files are deleted from storage only after their rows were removed, and onl
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -382,6 +429,8 @@ test("a storage delete failure answers 500 with the count only, and the other st
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -396,6 +445,8 @@ test("a storage delete failure answers 500 with the count only, and the other st
     reminded: 1,
     checkpointNotices: NO_NOTICES,
     rateRequestsLapsed: 0,
+    rehireOffersLapsed: 0,
+    draftDeadlines: NO_DRAFTS,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
@@ -418,6 +469,8 @@ test("the checkpoint step runs after the reminders, and its counts are reported"
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -440,6 +493,8 @@ test("a failing checkpoint step does not stop the others, and answers 500", asyn
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -468,6 +523,8 @@ test("the rating reveal step runs after the checkpoints, and its count is report
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -491,6 +548,8 @@ test("a failing rating reveal step does not stop the others, and answers 500", a
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -568,6 +627,8 @@ test("the rate request step runs after the checkpoints, and its count is reporte
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -590,6 +651,8 @@ test("a failing rate request step does not stop the others, and answers 500", as
     "remind",
     "checkpoints",
     "rate-requests",
+    "rehire-offers",
+    "draft-deadlines",
     "reveals",
     "campaigns",
     "prune",
@@ -641,6 +704,65 @@ test("a failing prune step is logged, fails the run and stops nothing else", asy
   assert.equal(cronStatus(result), 500);
   assert.ok(calls.includes("delete:u1/a.webp"));
   assert.deepEqual(logged, ["prune notifications failed Error"]);
+});
+
+test("the rehire offer step runs after the rate request step, and its count is reported", async () => {
+  const { deps, calls } = fakes({ rehireOffers: 2 });
+  const result = await runReviewDeadlines(deps);
+  assert.equal(
+    calls.indexOf("rehire-offers"),
+    calls.indexOf("rate-requests") + 1,
+  );
+  assert.equal(result.rehireOffersLapsed, 2);
+  assert.equal(cronStatus(result), 200);
+});
+
+test("a failing rehire offer step does not stop the others, and answers 500", async () => {
+  const { deps, calls } = fakes({
+    rehireOffers: new Error("rehire offer lapse failed (XX000)"),
+    orphans: ["u1/a.webp"],
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.ok(calls.includes("reveals"));
+  assert.ok(calls.includes("delete:u1/a.webp"));
+  assert.equal(result.rehireOffersLapsed, null);
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["rehire offer lapse failed Error"]);
+});
+
+test("the draft deadline step runs right after the rehire offer step, and its counts are reported", async () => {
+  const counts = { reminded: 2, autoApproved: 1, failed: 0 };
+  const { deps, calls } = fakes({ drafts: counts });
+  const result = await runReviewDeadlines(deps);
+  assert.equal(
+    calls.indexOf("draft-deadlines"),
+    calls.indexOf("rehire-offers") + 1,
+  );
+  assert.deepEqual(result.draftDeadlines, counts);
+  assert.equal(cronStatus(result), 200);
+});
+
+test("a failing draft deadline step does not stop the others, and answers 500", async () => {
+  const { deps, calls } = fakes({
+    drafts: new Error("draft deadlines failed (XX000)"),
+    orphans: ["u1/a.webp"],
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.ok(calls.includes("reveals"));
+  assert.ok(calls.includes("delete:u1/a.webp"));
+  assert.equal(result.draftDeadlines, null);
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["draft deadlines failed Error"]);
+});
+
+test("drafts that failed in the database answer 500 and are logged, and the others still run", async () => {
+  const { deps, calls } = fakes({
+    drafts: { reminded: 0, autoApproved: 1, failed: 2 },
+  });
+  const result = await runReviewDeadlines(deps);
+  assert.ok(calls.includes("campaigns"));
+  assert.equal(cronStatus(result), 500);
+  assert.deepEqual(logged, ["draft deadlines failed for drafts 2"]);
 });
 
 test("a failing media step answers 500 and the orphan steps still run", async () => {

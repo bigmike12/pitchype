@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AdminCheckpoints } from "@/components/checkpoints/admin-checkpoints";
+import { AdminDrafts } from "@/components/drafts/admin-drafts";
 import { DisputeThread } from "@/components/engagement/dispute-thread";
 import { AgreementCard } from "@/components/ugc/agreement-card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -73,6 +74,7 @@ export default async function AdminDisputePage({
           <AgreementCard agreement={agreement} viewer="admin" />
         </div>
       )}
+      <AdminDrafts engagementId={hire.id} className="mt-4" />
       <AdminCheckpoints
         engagementId={hire.id}
         campaign={hire.campaign}

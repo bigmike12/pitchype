@@ -7,13 +7,18 @@ import {
   UGC_LANGUAGES,
   UGC_RIGHTS,
   UGC_RIGHTS_MONTHS,
+  POST_PLATFORMS,
   checkDeliverableLinks,
+  checkLivePostLinks,
+  checkUgcFinalLinks,
+  ugcSubmissionPlan,
   deliverableLinkView,
   deliverablePreview,
   licenceWindow,
   parseSampleLinks,
   parseUgcForm,
   perDeliverableKobo,
+  postPlatformHosts,
   rightsSummary,
   ugcContentLine,
 } from "./ugc.ts";
@@ -109,6 +114,7 @@ test("a complete UGC form maps onto the database keys", () => {
         rights_portfolio: true,
         rights_months: 12,
         rights_territory: "nigeria",
+        post_on: [],
       },
     },
   });
@@ -847,6 +853,479 @@ test("deliverableLinkView: a link that isn't https has no host, no embed and no 
       assert.equal(view.openable, false, href);
     }
   }
+});
+
+test("post_on: platforms read from repeated postOn values, in order, once each", () => {
+  const parsed = parseUgcForm(
+    form([
+      ...COMPLETE,
+      ["postOn", "instagram"],
+      ["postOn", "tiktok"],
+      ["postOn", "instagram"],
+    ]),
+    TODAY,
+  );
+  assert.equal(
+    parsed.ok && parsed.value.terms.post_on.join(),
+    "instagram,tiktok",
+  );
+});
+
+test("post_on: unknown values are ignored and none means delivery only", () => {
+  const parsed = parseUgcForm(
+    form([
+      ...COMPLETE,
+      ["postOn", "facebook"],
+      ["postOn", ""],
+      ["postOn", "x"],
+    ]),
+    TODAY,
+  );
+  assert.equal(parsed.ok && parsed.value.terms.post_on.join(), "x");
+  const none = parseUgcForm(form(COMPLETE), TODAY);
+  assert.deepEqual(none.ok && none.value.terms.post_on, []);
+});
+
+test("rightsSummary adds a line naming the platforms the creator also posts on", () => {
+  const base = {
+    rights_organic_social: true,
+    rights_paid_ads: false,
+    rights_website: false,
+    rights_product_pages: false,
+    rights_email: false,
+    rights_repost_by_others: false,
+    rights_months: 12,
+    rights_territory: "nigeria",
+  } as const;
+  assert.deepEqual(rightsSummary({ ...base, post_on: [] }), [
+    "Organic social posts",
+    "For 12 months",
+    "Nigeria",
+  ]);
+  assert.deepEqual(rightsSummary(base), [
+    "Organic social posts",
+    "For 12 months",
+    "Nigeria",
+  ]);
+  assert.equal(
+    rightsSummary({ ...base, post_on: ["tiktok"] }).at(-1),
+    "Creator also posts on TikTok",
+  );
+  assert.equal(
+    rightsSummary({ ...base, post_on: ["tiktok", "instagram"] }).at(-1),
+    "Creator also posts on TikTok or Instagram",
+  );
+  assert.equal(
+    rightsSummary({ ...base, post_on: ["tiktok", "instagram", "x"] }).at(-1),
+    "Creator also posts on TikTok, Instagram or X",
+  );
+});
+
+test("the posting platforms and their hosts", () => {
+  assert.deepEqual(
+    [...POST_PLATFORMS],
+    ["tiktok", "instagram", "youtube", "x"],
+  );
+  assert.deepEqual(
+    [...postPlatformHosts("tiktok")],
+    ["tiktok.com", "vm.tiktok.com"],
+  );
+  assert.deepEqual([...postPlatformHosts("instagram")], ["instagram.com"]);
+  assert.deepEqual(
+    [...postPlatformHosts("youtube")],
+    ["youtube.com", "youtu.be", "m.youtube.com"],
+  );
+  assert.deepEqual([...postPlatformHosts("x")], ["x.com", "twitter.com"]);
+});
+
+test("checkLivePostLinks accepts a link on a chosen platform and its subdomains", () => {
+  const tiktok = checkLivePostLinks(
+    ["https://www.tiktok.com/@a/video/1"],
+    ["tiktok"],
+  );
+  assert.deepEqual(tiktok, {
+    ok: true,
+    links: ["https://www.tiktok.com/@a/video/1"],
+  });
+  for (const [link, platform] of [
+    ["https://vm.tiktok.com/ZMabc/", "tiktok"],
+    ["https://www.instagram.com/reel/abc/", "instagram"],
+    ["https://youtu.be/abc", "youtube"],
+    ["https://m.youtube.com/watch?v=abc", "youtube"],
+    ["https://twitter.com/a/status/1", "x"],
+    ["https://x.com/a/status/1", "x"],
+  ] as const) {
+    assert.equal(checkLivePostLinks([link], [platform]).ok, true, link);
+  }
+});
+
+test("checkLivePostLinks: any one chosen platform will do, and blanks are ignored", () => {
+  const read = checkLivePostLinks(
+    ["", " https://www.instagram.com/reel/abc/ "],
+    ["tiktok", "instagram"],
+  );
+  assert.deepEqual(read, {
+    ok: true,
+    links: ["https://www.instagram.com/reel/abc/"],
+  });
+});
+
+test("checkLivePostLinks refuses a platform that was not chosen", () => {
+  const read = checkLivePostLinks(
+    ["https://www.tiktok.com/@a/video/1"],
+    ["instagram"],
+  );
+  assert.equal(read.ok, false);
+  assert.match(!read.ok ? read.message : "", /Instagram/);
+});
+
+test("checkLivePostLinks refuses look-alikes, http, credentials, ports and other hosts", () => {
+  const bad = [
+    "https://tiktok.com.evil.example/x",
+    "https://nottiktok.com/@a/video/1",
+    "https://evil.example/tiktok.com",
+    "http://www.tiktok.com/@a/video/1",
+    "https://user:pw@www.tiktok.com/@a/video/1",
+    "https://www.tiktok.com:8443/@a/video/1",
+    "https://www.tiktok.com./@a/video/1",
+    "https://drive.google.com/file/d/abc/view",
+    "not a link",
+  ];
+  for (const link of bad) {
+    assert.equal(checkLivePostLinks([link], ["tiktok"]).ok, false, link);
+  }
+});
+
+test("checkLivePostLinks needs at least one link and no chosen platform means none are accepted", () => {
+  assert.equal(checkLivePostLinks([], ["tiktok"]).ok, false);
+  assert.equal(checkLivePostLinks(["", "  "], ["tiktok"]).ok, false);
+  assert.equal(
+    checkLivePostLinks(["https://www.tiktok.com/@a/video/1"], []).ok,
+    false,
+  );
+});
+
+test("checkLivePostLinks refuses the same link twice", () => {
+  const read = checkLivePostLinks(
+    ["https://www.tiktok.com/@a/video/1", "https://www.tiktok.com/@a/video/1"],
+    ["tiktok"],
+  );
+  assert.equal(read.ok, false);
+});
+
+// The final submission's plan ------------------------------------------------------
+
+test("ugcSubmissionPlan: no live posting changes nothing, whatever the drafts hold", () => {
+  const terms = { post_on: [], deliverables_per_creator: 3 } as const;
+  const same = { fileLinks: "required", liveLinks: "none" };
+  for (const drafts of [false, true]) {
+    for (const count of [null, 1, 3, 5]) {
+      assert.deepEqual(ugcSubmissionPlan(terms, drafts, count), same);
+    }
+  }
+});
+
+test("ugcSubmissionPlan: live posting and drafts off carries both in one submission", () => {
+  const terms = {
+    post_on: ["tiktok", "x"],
+    deliverables_per_creator: 3,
+  } as const;
+  for (const count of [null, 1, 3]) {
+    assert.deepEqual(ugcSubmissionPlan(terms, false, count), {
+      fileLinks: "required",
+      liveLinks: "required",
+    });
+  }
+});
+
+test("ugcSubmissionPlan: a draft with one link per piece stands as the delivery", () => {
+  assert.deepEqual(
+    ugcSubmissionPlan(
+      { post_on: ["tiktok"], deliverables_per_creator: 3 },
+      true,
+      3,
+    ),
+    { fileLinks: "from_draft", liveLinks: "required" },
+  );
+});
+
+test("ugcSubmissionPlan: a 1-link draft on a 3-piece job does not stand, so the files are sent again", () => {
+  assert.deepEqual(
+    ugcSubmissionPlan(
+      { post_on: ["tiktok"], deliverables_per_creator: 3 },
+      true,
+      1,
+    ),
+    { fileLinks: "required", liveLinks: "required" },
+  );
+});
+
+test("ugcSubmissionPlan: a 5-link draft on a 7-piece job does not stand (a draft holds 5 at most)", () => {
+  assert.deepEqual(
+    ugcSubmissionPlan(
+      { post_on: ["instagram"], deliverables_per_creator: 7 },
+      true,
+      5,
+    ),
+    { fileLinks: "required", liveLinks: "required" },
+  );
+});
+
+test("ugcSubmissionPlan: a draft with more links than pieces does not stand", () => {
+  assert.deepEqual(
+    ugcSubmissionPlan(
+      { post_on: ["tiktok"], deliverables_per_creator: 2 },
+      true,
+      4,
+    ),
+    { fileLinks: "required", liveLinks: "required" },
+  );
+});
+
+test("ugcSubmissionPlan: before any draft is approved the plan is the from_draft one (the form is 'send your draft first' and the database refuses)", () => {
+  assert.deepEqual(
+    ugcSubmissionPlan(
+      { post_on: ["tiktok"], deliverables_per_creator: 3 },
+      true,
+      null,
+    ),
+    { fileLinks: "from_draft", liveLinks: "required" },
+  );
+});
+
+const DRIVE = "https://drive.google.com/file/d/abcdefghij123/view";
+const DRIVE2 = "https://www.dropbox.com/s/abc/two.mp4";
+const TIKTOK = "https://www.tiktok.com/@a/video/1";
+const INSTA = "https://www.instagram.com/reel/abc/";
+
+test("checkUgcFinalLinks: a file link that came from an approved draft is refused as a live post", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["tiktok"], deliverables_per_creator: 1 },
+    true,
+    1,
+  );
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [],
+    liveRaw: [DRIVE],
+    deliverables: 1,
+    postOn: ["tiktok"],
+  });
+  assert.equal(read.ok, false);
+  assert.match(!read.ok ? (read.errors.liveLinks ?? "") : "", /TikTok/);
+});
+
+test("checkUgcFinalLinks: live links only with zero live links is refused", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["tiktok"], deliverables_per_creator: 1 },
+    true,
+    1,
+  );
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [],
+    liveRaw: ["", " "],
+    deliverables: 1,
+    postOn: ["tiktok"],
+  });
+  assert.equal(read.ok, false);
+  assert.ok(!read.ok && read.errors.liveLinks);
+});
+
+test("checkUgcFinalLinks: a TikTok link is accepted when tiktok is chosen, and no file link is asked for", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["tiktok"], deliverables_per_creator: 1 },
+    true,
+    1,
+  );
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [DRIVE], // typed anyway: the draft's files stand, so it is ignored
+    liveRaw: [TIKTOK],
+    deliverables: 1,
+    postOn: ["tiktok"],
+  });
+  assert.deepEqual(read, { ok: true, files: [], live: [TIKTOK] });
+});
+
+test("checkUgcFinalLinks: a TikTok link is refused on an Instagram-only campaign", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["instagram"], deliverables_per_creator: 1 },
+    true,
+    1,
+  );
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [],
+    liveRaw: [TIKTOK],
+    deliverables: 1,
+    postOn: ["instagram"],
+  });
+  assert.equal(read.ok, false);
+});
+
+test("checkUgcFinalLinks: with drafts off both the pieces and a live link are needed", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["tiktok"], deliverables_per_creator: 2 },
+    false,
+    null,
+  );
+  const input = { plan, deliverables: 2, postOn: ["tiktok" as const] };
+  const both = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE, DRIVE2],
+    liveRaw: [TIKTOK],
+  });
+  assert.deepEqual(both, {
+    ok: true,
+    files: [new URL(DRIVE).href, new URL(DRIVE2).href],
+    live: [TIKTOK],
+  });
+
+  const noLive = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE, DRIVE2],
+    liveRaw: [],
+  });
+  assert.ok(!noLive.ok && noLive.errors.liveLinks && !noLive.errors.links);
+
+  const oneFile = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE],
+    liveRaw: [TIKTOK],
+  });
+  assert.ok(!oneFile.ok && oneFile.errors.links && !oneFile.errors.liveLinks);
+
+  const both_bad = checkUgcFinalLinks({
+    ...input,
+    fileRaw: [DRIVE],
+    liveRaw: [],
+  });
+  assert.ok(!both_bad.ok && both_bad.errors.links && both_bad.errors.liveLinks);
+});
+
+test("checkUgcFinalLinks: with no live posting a typed live link is ignored and the pieces rule is today's", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: [], deliverables_per_creator: 1 },
+    false,
+    null,
+  );
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [DRIVE],
+    liveRaw: [TIKTOK],
+    deliverables: 1,
+    postOn: [],
+  });
+  assert.deepEqual(read, { ok: true, files: [DRIVE], live: [] });
+  assert.equal(
+    checkUgcFinalLinks({
+      plan,
+      fileRaw: [],
+      liveRaw: [],
+      deliverables: 1,
+      postOn: [],
+    }).ok,
+    false,
+  );
+});
+
+test("checkUgcFinalLinks: more than 10 links in all is refused, naming the limit", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["instagram"], deliverables_per_creator: 9 },
+    false,
+    null,
+  );
+  const pieces = Array.from(
+    { length: 9 },
+    (_, i) => `https://www.dropbox.com/s/p${i}/x.mp4`,
+  );
+  const ok = checkUgcFinalLinks({
+    plan,
+    fileRaw: pieces,
+    liveRaw: [INSTA],
+    deliverables: 9,
+    postOn: ["instagram"],
+  });
+  assert.equal(ok.ok, true);
+  const tooMany = checkUgcFinalLinks({
+    plan,
+    fileRaw: pieces,
+    liveRaw: [INSTA, "https://www.instagram.com/reel/two/"],
+    deliverables: 9,
+    postOn: ["instagram"],
+  });
+  assert.ok(!tooMany.ok && /10/.test(tooMany.errors.liveLinks ?? ""));
+  const ten = Array.from(
+    { length: 10 },
+    (_, i) => `https://www.dropbox.com/s/p${i}/x.mp4`,
+  );
+  const noRoom = checkUgcFinalLinks({
+    plan,
+    fileRaw: ten,
+    liveRaw: [INSTA],
+    deliverables: 10,
+    postOn: ["instagram"],
+  });
+  assert.ok(!noRoom.ok && /10/.test(noRoom.errors.liveLinks ?? ""));
+});
+
+test("checkUgcFinalLinks: the same link as a piece and as a live post is refused", () => {
+  const plan = ugcSubmissionPlan(
+    { post_on: ["youtube"], deliverables_per_creator: 9 },
+    false,
+    null,
+  );
+  const yt = "https://www.youtube.com/watch?v=abcdefghijk";
+  const read = checkUgcFinalLinks({
+    plan,
+    fileRaw: [yt],
+    liveRaw: [yt],
+    deliverables: 1,
+    postOn: ["youtube"],
+  });
+  assert.equal(read.ok, false);
+});
+
+// The piece cap when creators also post ----------------------------------------------
+
+test("deliverables: 10 pieces is refused when creators also post, with the reason", () => {
+  const read = parseUgcForm(
+    form([
+      ...COMPLETE.filter(([n]) => n !== "deliverables_per_creator"),
+      ["deliverables_per_creator", "10"],
+      ["postOn", "tiktok"],
+    ]),
+    TODAY,
+  );
+  assert.equal(read.ok, false);
+  assert.match(
+    !read.ok ? (read.errors.deliverables_per_creator ?? "") : "",
+    /at most 9 pieces.*10 links/,
+  );
+});
+
+test("deliverables: 9 pieces is accepted when creators also post", () => {
+  const read = parseUgcForm(
+    form([
+      ...COMPLETE.filter(([n]) => n !== "deliverables_per_creator"),
+      ["deliverables_per_creator", "9"],
+      ["postOn", "tiktok"],
+    ]),
+    TODAY,
+  );
+  assert.equal(read.ok && read.value.terms.deliverables_per_creator, 9);
+});
+
+test("deliverables: 10 pieces is still accepted when creators do not post", () => {
+  const read = parseUgcForm(
+    form([
+      ...COMPLETE.filter(([n]) => n !== "deliverables_per_creator"),
+      ["deliverables_per_creator", "10"],
+    ]),
+    TODAY,
+  );
+  assert.equal(read.ok && read.value.terms.deliverables_per_creator, 10);
 });
 
 test("checkDeliverableLinks: a video that covers every piece leaves no link to add", () => {

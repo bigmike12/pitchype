@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AdminCheckpoints } from "@/components/checkpoints/admin-checkpoints";
+import { AdminDrafts } from "@/components/drafts/admin-drafts";
 import { ClickSummary } from "@/components/clicks/click-summary";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -112,6 +113,7 @@ async function Trail({ params }: { params: Promise<{ id: string }> }) {
           />
         </SectionCard>
       )}
+      <AdminDrafts engagementId={id} className="mt-4" />
       {details && (
         <AdminCheckpoints
           engagementId={id}

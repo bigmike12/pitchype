@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/field";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { FormMessage } from "@/components/ui/form-message";
+import { DraftsField } from "@/components/drafts/drafts-field";
 import { RightsFields } from "@/components/ugc/rights-fields";
 import {
   BRIEF_MAX,
@@ -60,6 +61,7 @@ import {
   UGC_SCRIPT_MAX,
   UGC_SCRIPT_MODES,
   UGC_USAGE_PLATFORMS,
+  isPostPlatform,
   perDeliverableKobo,
   type UgcCampaignInput,
 } from "@/lib/ugc";
@@ -156,6 +158,7 @@ function initialValues(initial?: UgcCampaignInput): Record<string, string> {
     rights_months: terms.rights_months?.toString() ?? "none",
     rights_territory: terms.rights_territory,
     rights_portfolio: terms.rights_portfolio ? "yes" : "no",
+    postOn: terms.post_on.join("\n"),
   };
   for (const right of UGC_RIGHTS) {
     if (terms[`rights_${right.key}`]) values[`rights_${right.key}`] = "on";
@@ -170,11 +173,17 @@ export function UgcCampaignForm({
   today,
   trusted = false,
   initial,
+  draftsRequired = false,
+  draftsError,
 }: {
   niches: Niche[];
   today: string;
   /** An admin approved one of this business's campaigns, so it can skip review. */
   trusted?: boolean;
+  /** The saved draft's approval-before-posting switch. */
+  draftsRequired?: boolean;
+  /** Why that switch wasn't saved, in words, after the rest of the draft was. */
+  draftsError?: string;
   /** The draft being edited, with its id; omitted for a new campaign. */
   initial?: UgcCampaignInput & { id: string };
 }) {
@@ -693,9 +702,16 @@ export function UgcCampaignForm({
                     ? (value("rights_territory") as "africa" | "worldwide")
                     : "nigeria",
                 rights_portfolio: value("rights_portfolio") !== "no",
+                post_on: splitRepeated(values.postOn).filter(isPostPlatform),
               }}
               errors={errors}
             />
+            <div className="mt-6">
+              <DraftsField
+                defaultChecked={draftsRequired}
+                error={draftsError}
+              />
+            </div>
             <p className="mt-6 flex items-start gap-2 rounded-card bg-surface-soft p-4 text-sm text-ink">
               <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               The usage rights and the brief can’t change once you submit the

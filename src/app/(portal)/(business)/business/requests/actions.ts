@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireRole } from "@/lib/auth";
 import { sendRateRequest, withdrawRateRequest } from "@/lib/db/rate-card";
+import { withdrawRehireOffer } from "@/lib/db/rehire";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
 import { isUuid, text, type FormState } from "@/lib/form-data";
 import { parseRateRequest, type RateRequestField } from "@/lib/rate-card";
@@ -36,6 +37,7 @@ export async function sendRateRequestAction(
         line: parsed.value.lineId,
         quantity: String(parsed.value.quantity),
         brief: parsed.value.brief,
+        ...(parsed.value.draftsRequired ? { draftsRequired: "on" } : {}),
       },
     };
   }
@@ -51,5 +53,15 @@ export async function withdrawRateRequestAction(form: FormData): Promise<void> {
   // A request that was answered or ran out meanwhile is refused; the page
   // below shows what happened to it either way.
   await withdrawRateRequest(id);
+  refresh();
+}
+
+export async function withdrawRehireOfferAction(form: FormData): Promise<void> {
+  await requireRole("business");
+  const id = text(form, "offerId");
+  if (!isUuid(id)) return;
+  // An offer that was answered or ran out meanwhile is refused; the page
+  // below shows what happened to it either way.
+  await withdrawRehireOffer(id);
   refresh();
 }

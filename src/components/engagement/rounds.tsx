@@ -31,6 +31,7 @@ export function Rounds({
   linkNotes,
   ugcScans,
   removeVideo,
+  pieceCount,
 }: {
   rounds: SubmissionView[];
   /** Admins only: takes a creator's video off with a reason both people read. */
@@ -42,6 +43,12 @@ export function Rounds({
    * previews, with what the scanners said about each (by link).
    */
   ugcScans?: Record<string, LinkScanState>;
+  /**
+   * UGC hires whose campaign also asks for live posts: how many leading links
+   * are pieces; the rest are the creator's live posts and are drawn apart
+   * under "Live posts". Left out, every link is a piece.
+   */
+  pieceCount?: number;
 }) {
   return (
     <ol className="divide-y divide-hairline">
@@ -61,11 +68,24 @@ export function Rounds({
           </div>
 
           {ugcScans ? (
-            <DeliverableLinks
-              links={round.links}
-              scans={ugcScans}
-              reminder={index === 0}
-            />
+            <>
+              <DeliverableLinks
+                links={round.links.slice(0, pieceCount)}
+                scans={ugcScans}
+                reminder={index === 0}
+              />
+              {pieceCount !== undefined && round.links.length > pieceCount && (
+                <div className="space-y-2">
+                  <p className="font-semibold text-ink">Live posts</p>
+                  <DeliverableLinks
+                    links={round.links.slice(pieceCount)}
+                    scans={ugcScans}
+                    reminder={false}
+                    kind="post"
+                  />
+                </div>
+              )}
+            </>
           ) : (
             <ProofLinks links={round.links} notes={linkNotes} />
           )}

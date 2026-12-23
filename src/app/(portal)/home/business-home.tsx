@@ -2,6 +2,7 @@ import {
   CircleAlert,
   Clock,
   CreditCard,
+  FileCheck,
   Megaphone,
   Plus,
   Search,
@@ -21,7 +22,9 @@ import { StatCard } from "@/components/ui/stat-card";
 import { formatDateTime } from "@/lib/creator-profile";
 import { getApplicationCounts, listMyHires } from "@/lib/db/applications";
 import { listOwnCampaigns } from "@/lib/db/campaigns";
+import { getDraftsWaiting } from "@/lib/db/drafts";
 import { getWalletBalance } from "@/lib/db/money";
+import { draftWaitingTask } from "@/lib/drafts";
 import { campaignAlerts, hirePipeline, type CampaignAlert } from "@/lib/home";
 import { formatNaira } from "@/lib/money";
 import { greeting } from "@/lib/portal";
@@ -31,6 +34,7 @@ import { HomeGreeting, TaskList, type Task } from "./task-list";
 
 const RECENT = 5;
 const SHOWN_TO_PAY = 3;
+const SHOWN_DRAFTS = 5;
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -47,12 +51,14 @@ export async function BusinessHome({
   userId: string;
   contactName: string;
 }) {
-  const [campaigns, counts, walletKobo, hires] = await Promise.all([
-    listOwnCampaigns(userId),
-    getApplicationCounts(),
-    getWalletBalance(userId, "business_wallet"),
-    listMyHires(userId),
-  ]);
+  const [campaigns, counts, walletKobo, hires, draftsWaiting] =
+    await Promise.all([
+      listOwnCampaigns(userId),
+      getApplicationCounts(),
+      getWalletBalance(userId, "business_wallet"),
+      listMyHires(userId),
+      getDraftsWaiting(),
+    ]);
   const alerts = campaignAlerts(campaigns);
   const pipeline = hirePipeline(hires, new Date());
 
@@ -89,6 +95,20 @@ export async function BusinessHome({
       primary: true,
     });
   }
+  // Soonest answer-by first. Each has 3 days, then it is approved for them.
+  for (const draft of draftsWaiting.slice(0, SHOWN_DRAFTS)) {
+    const words = draftWaitingTask(draft, formatDateTime);
+    tasks.push({
+      key: `draft-${draft.draftId}`,
+      icon: FileCheck,
+      tone: "sky",
+      title: words.title,
+      detail: words.detail,
+      href: `/business/engagements/${draft.engagementId}#drafts`,
+      action: "Review",
+      primary: pipeline.toPay.length === 0,
+    });
+  }
   if (waitingTotal > 0) {
     tasks.push({
       key: "review",
@@ -107,6 +127,8 @@ export async function BusinessHome({
       `${plural(waitingTotal, "application is", "applications are")} waiting`,
     pipeline.toPay.length > 0 &&
       `${plural(pipeline.toPay.length, "hire needs", "hires need")} paying`,
+    draftsWaiting.length > 0 &&
+      `${plural(draftsWaiting.length, "draft is", "drafts are")} waiting for your answer`,
   ].filter(Boolean);
   const lead =
     leadParts.length > 0

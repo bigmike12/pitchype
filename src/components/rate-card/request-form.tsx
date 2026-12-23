@@ -6,6 +6,7 @@ import {
   sendRateRequestAction,
   type SendRequestState,
 } from "@/app/(portal)/(business)/business/requests/actions";
+import { DraftsField } from "@/components/drafts/drafts-field";
 import type { RateLineData } from "@/components/hub/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -148,6 +149,13 @@ export function RequestForm({
           error={errors.brief}
         />
       </div>
+
+      {/* Keyed by the tick that came back with a refusal: a form action resets the
+          form, and a checkbox that keeps its old state would show unticked. */}
+      <DraftsField
+        key={state.values?.draftsRequired ?? "off"}
+        defaultChecked={state.values?.draftsRequired === "on"}
+      />
 
       {totals && (
         <dl className="space-y-1.5 rounded-card bg-canvas p-4 text-sm ring-1 ring-hairline">

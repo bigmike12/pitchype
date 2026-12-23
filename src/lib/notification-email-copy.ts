@@ -9,8 +9,9 @@
 // money or enforcement, no emoji, no amounts the notification doesn't carry,
 // a missed checkpoint never costs money, and an identity review never says why.
 
-import { formatDay } from "./campaign.ts";
+import { creatorReceivesKobo, formatDay } from "./campaign.ts";
 import { formatDateTime } from "./creator-profile.ts";
+import { DRAFT_SILENCE_NOTICE } from "./drafts.ts";
 import { feeExample } from "./fees.ts";
 import { formatNaira } from "./money.ts";
 import {
@@ -132,6 +133,9 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
   const kickoff = d.kickoff === true;
   const what = kickoff ? "kickoff" : "checkpoint";
   const requestLine = text(d.line) ?? "a service";
+  // A rehire offer's own title (the facts' `title`).
+  const offerTitle = text(d.title);
+  const offerQuoted = offerTitle ? `“${offerTitle}”` : "a job";
 
   switch (n.kind) {
     // Applications and hiring ---------------------------------------------
@@ -238,17 +242,18 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See the campaign",
       };
     case "hire_lapsed":
-      // An order from a rate card has no open place to go back to: the brand
-      // asks again, and the creator has no campaign page to open.
+      // An order from a rate card or a rehire offer has no open place to go
+      // back to: the brand asks again, and the creator has no campaign page
+      // to open. (`rate_card` is true for either.)
       if (d.rate_card === true) {
         return business
           ? {
               subject: `Your hire of ${name} for ${quoted} lapsed`,
               blocks: [
                 p(
-                  `You accepted ${name}’s request for ${quoted}, but it wasn’t paid within 48 hours, so the order has lapsed.`,
+                  `${name} said yes to ${quoted}, but it wasn’t paid within 48 hours, so the order has lapsed.`,
                 ),
-                p(`Still keen? Send a new request from ${name}’s profile.`),
+                p(`Still keen? Send ${name} a new request or offer.`),
               ],
               button: "Open the hire",
             }
@@ -259,7 +264,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
                   `${name} didn’t pay for ${theirs} within 48 hours, so the order has lapsed. No work is due.`,
                 ),
                 p(
-                  "They can send you a new request if they still want it, and it will wait on your requests page.",
+                  "They can send you a new request or offer if they still want it, and it will wait on your requests page.",
                 ),
               ],
               button: "See your requests",
@@ -330,7 +335,7 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
               ),
               p(
                 d.rate_card === true
-                  ? "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Want to try again? Send a new request from their profile, or ask another creator."
+                  ? "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Want to try again? Send a new request or offer, or ask another creator."
                   : "The money has gone back to your Pitchype wallet, and it’s used first the next time you pay for a hire. Your applicants are still there if you’d like to hire someone else.",
               ),
             ],
@@ -905,6 +910,162 @@ function emailCopy(n: NotificationRow, role: Role): Draft | null {
         button: "See your requests",
       };
 
+    // Rehire offers -----------------------------------------------------------
+    case "rehire_offer_received": {
+      const price = kobo(d.price_kobo);
+      const by = text(d.deliver_by);
+      return {
+        subject: `${name} would like to work with you again: ${offerQuoted}`,
+        blocks: [
+          p(
+            `${name} has sent you an offer for ${offerQuoted}${by ? `, to be delivered by ${formatDay(by)}` : ""}.`,
+          ),
+          ...(price === null
+            ? []
+            : [
+                p(
+                  `The price is ${formatNaira(price)}. After our fee you’d receive ${formatNaira(creatorReceivesKobo(price))}, and it’s paid into escrow before you start.`,
+                ),
+              ]),
+          p(
+            "Read the brief and accept or decline on your requests page. You’ve worked together before, but there’s no pressure to say yes. The offer lapses after 5 days.",
+          ),
+        ],
+        button: "See the offer",
+      };
+    }
+    case "rehire_offer_accepted": {
+      // total_kobo is the price before our fee.
+      const price = kobo(d.total_kobo);
+      return {
+        subject: `${name} accepted your offer for ${offerQuoted}`,
+        blocks: [
+          p(`Good news: ${name} accepted your offer for ${offerQuoted}.`),
+          p(
+            price === null
+              ? "Pay within 48 hours and the work can start. Your payment is held in escrow until you accept the finished work."
+              : `Pay within 48 hours and the work can start. You’ll pay ${formatNaira(feeExample(price).businessPaysKobo)}: ${formatNaira(price)} for the work plus our fee. Your payment is held in escrow until you accept the finished work.`,
+          ),
+        ],
+        button: "Pay now",
+      };
+    }
+    case "rehire_offer_declined":
+      return {
+        subject: `${name} declined your offer for ${offerQuoted}`,
+        blocks: [
+          p(
+            `${name} can’t take your offer for ${offerQuoted} this time. You haven’t been charged anything.`,
+          ),
+          ...quote(`From ${name}`, text(d.reason)),
+          p(
+            "You can send another offer from a finished job, or look at other creators.",
+          ),
+        ],
+        button: "See your requests",
+      };
+    case "rehire_offer_lapsed":
+      return {
+        subject: `${name} didn’t answer your offer for ${offerQuoted}`,
+        blocks: [
+          p(
+            `${name} didn’t answer your offer for ${offerQuoted} within 5 days, so it has lapsed. You haven’t been charged anything.`,
+          ),
+          p(
+            "You’re free to send them another offer, or look at other creators.",
+          ),
+        ],
+        button: "See your requests",
+      };
+
+    // Post drafts -----------------------------------------------------------
+    case "draft_submitted": {
+      const by = text(d.review_by);
+      return {
+        subject: `${name} sent a draft for ${quoted}`,
+        blocks: [
+          p(
+            `${name} has sent you a draft for ${quoted} and is waiting for your answer before posting.`,
+          ),
+          p(
+            by
+              ? `Please answer by ${formatDateTime(by)} (Lagos time). Approve it, or send it back with what you’d like changed.`
+              : "Approve it, or send it back with what you’d like changed.",
+          ),
+          p(DRAFT_SILENCE_NOTICE),
+        ],
+        button: "Review the draft",
+      };
+    }
+    case "draft_reminder": {
+      const by = text(d.review_by);
+      return {
+        subject: `1 day left to answer the draft for ${quoted}`,
+        blocks: [
+          p(
+            `${text(d.name) ?? "A creator"}’s draft for ${quoted} is still waiting for you${by ? `, and the time to answer ends ${formatDateTime(by)} (Lagos time)` : ""}.`,
+          ),
+          p(DRAFT_SILENCE_NOTICE),
+        ],
+        button: "Review the draft",
+      };
+    }
+    case "draft_approved":
+      return {
+        subject: `Your draft for ${theirs} was approved`,
+        blocks: [
+          p(`Good news: your draft for ${theirs} was approved.`),
+          p(
+            "You can post it now. Once it’s up, send your work for review as usual.",
+          ),
+        ],
+        button: "See the job",
+      };
+    case "draft_changes_requested": {
+      const reasons = Array.isArray(d.reasons)
+        ? d.reasons.filter(
+            (r): r is string => typeof r === "string" && r.trim() !== "",
+          )
+        : [];
+      return {
+        subject: `Changes asked for on your draft for ${theirs}`,
+        blocks: [
+          p(
+            `${text(d.name) ?? "The business"} has looked at your draft for ${theirs} and would like some changes before you post.`,
+          ),
+          ...(reasons.length > 0 ? [list("What they said", reasons)] : []),
+          p(
+            "Please don’t post yet. Send a new draft when you’ve made the changes.",
+          ),
+        ],
+        button: "Send a new draft",
+      };
+    }
+    case "draft_auto_approved":
+      return business
+        ? {
+            subject: `The draft for ${quoted} was approved automatically`,
+            blocks: [
+              p(
+                `You didn’t answer ${them}’s draft for ${quoted} in time, so it was approved automatically.`,
+              ),
+              p(`${cap(them)} can post now.`),
+            ],
+            button: "See the hire",
+          }
+        : {
+            subject: `Your draft for ${theirs} was approved automatically`,
+            blocks: [
+              p(
+                `The business didn’t answer your draft for ${theirs} in time, so it was approved automatically.`,
+              ),
+              p(
+                "You can post it now. Once it’s up, send your work for review as usual.",
+              ),
+            ],
+            button: "See the job",
+          };
+
     // Chat ------------------------------------------------------------------
     case "new_message": {
       const count = typeof d.count === "number" && d.count > 1 ? d.count : 1;
@@ -1372,7 +1533,7 @@ function settledCopy(
           ...moneyBlock,
           p(
             d.rate_card === true
-              ? "Want to try again? Send a new request from their profile, or ask another creator."
+              ? "Want to try again? Send a new request or offer, or ask another creator."
               : "Your applicants are still there if you’d like to hire someone else.",
           ),
         ],

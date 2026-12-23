@@ -119,6 +119,21 @@ test("the rate card request refusals have words", () => {
   assert.match(refusalText("request_open"), /already have a request waiting/);
 });
 
+test("the rehire offer refusals have words", () => {
+  for (const code of [
+    "offer_closed",
+    "offer_limit_reached",
+    "offer_dates_passed",
+    "offer_not_allowed",
+    "hire_not_rehireable",
+    "open_offer_exists",
+    "no_such_offer",
+    "offer_terms_invalid",
+  ]) {
+    assert.equal(isRefusal(code), true, code);
+  }
+});
+
 test("the UGC campaign refusals have words and make no legal claim", () => {
   for (const code of [
     "wrong_campaign_type",
@@ -166,4 +181,36 @@ test("the connected account refusals have words", () => {
   for (const reason of ["handle_not_verified", "account_connected_elsewhere"]) {
     assert.ok(isRefusal(reason), reason);
   }
+});
+
+test("the post draft refusals have words that say what to do", () => {
+  for (const code of [
+    "draft_not_approved",
+    "drafts_not_required",
+    "draft_pending",
+    "no_drafts_left",
+    "draft_invalid",
+    "approval_only",
+    "draft_decided",
+    "no_such_draft",
+    "drafts_not_available",
+    "draft_already_approved",
+  ] as const) {
+    assert.equal(isRefusal(code), true, code);
+  }
+  assert.match(refusalText("draft_not_approved"), /approved/);
+  assert.match(
+    refusalText("draft_pending"),
+    /still waiting for the business to answer\. If they send it back, you can send another\./,
+  );
+  assert.doesNotMatch(refusalText("draft_pending"), /once they do/);
+  assert.match(
+    refusalText("approval_only"),
+    /can only be approved\. It can’t be sent back/,
+  );
+  assert.match(refusalText("drafts_not_available"), /pay-per-click campaigns/);
+});
+
+test("contact_details words suit a draft caption as well as a dispute", () => {
+  assert.doesNotMatch(refusalText("contact_details"), /disputes/);
 });

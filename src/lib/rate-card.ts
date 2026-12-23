@@ -18,6 +18,7 @@ import {
   PLATFORM_RULES,
   type Platform,
 } from "./creator-profile.ts";
+import { parseDraftsRequired } from "./drafts.ts";
 import { feeExample } from "./fees.ts";
 import { isUuid, text, type FieldErrors, type Parsed } from "./form-data.ts";
 import { formatNaira, KOBO_PER_NAIRA } from "./money.ts";
@@ -156,9 +157,12 @@ export type RateRequestInput = {
   lineId: string;
   quantity: number;
   brief: string;
+  /** Creators send a draft for approval before they post (frozen on the request). */
+  draftsRequired: boolean;
 };
 
-export type RateRequestField = "line" | "quantity" | "brief";
+// `draftsRequired` is a form field that is never in error, only carried back.
+export type RateRequestField = "line" | "quantity" | "brief" | "draftsRequired";
 
 export function parseRateRequest(
   form: FormData,
@@ -186,14 +190,24 @@ export function parseRateRequest(
     }
   }
 
+  const draftsRequired = parseDraftsRequired(form);
   if (Object.keys(errors).length > 0) {
     return {
       ok: false,
       errors,
-      values: { line: lineId, quantity: rawQuantity, brief },
+      // What was typed, so the form comes back as it was (the tick included).
+      values: {
+        line: lineId,
+        quantity: rawQuantity,
+        brief,
+        ...(draftsRequired ? { draftsRequired: "on" } : {}),
+      },
     };
   }
-  return { ok: true, value: { lineId, quantity, brief } };
+  return {
+    ok: true,
+    value: { lineId, quantity, brief, draftsRequired },
+  };
 }
 
 // Sums and dates -------------------------------------------------------------------------

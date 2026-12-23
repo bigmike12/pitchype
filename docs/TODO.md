@@ -1303,6 +1303,7 @@ Built on branch `ugc-campaigns` (migrations `20261220100050`–`20261220100700`)
 - [ ] **`/ugc` filters:** language and content-format filters and a sort need another `list_open_campaigns()` signature change (filtering in TypeScript would break paging). Today it has search, niche and content style.
 - [ ] **Navigation:** the sidebar and top bar still highlight "Campaigns" (and say "Find campaigns") on a UGC job page (`/campaigns/<id>`), and "UGC jobs" shares the Campaigns icon.
 - [ ] UGC campaigns that are open or paused have no live-edit form (drafts only); a business that wants to change wording after listing can't yet.
+- [ ] **Edit "creators also post it" on a rehire offer.** A content offer carries the source campaign's `post_on` as it was (hidden fields, shown in the form's usage summary); `RightsFields` hides the choice for it (`showPostOn={false}`) because the offer action doesn't offer it as an edit. Show the choice on the offer form when a business should be able to add or drop the posting duty for the new job. Until then an offer from a hire whose campaign asked creators to post asks them again; a business that doesn't want that sends a new campaign instead.
 - [ ] A long UGC title truncates beside the type chip and status in the business's campaign list at 390px; the new-campaign picker skeleton has three columns where the page has two.
 - [ ] Results panel wording: a split-dispute release counts as "approved" so cost per deliverable is understated (say "including partial releases from a dispute"); "Released to creators, before our fee" should say it excludes our fees on both sides; hires refunded or cancelled aren't counted (say so); "delivered" can read "3 of 2" if a creator sends extra links; the skeleton appears for a UGC campaign with no paid hire and then disappears; a summary read failure goes to the error boundary rather than hiding the panel.
 - [ ] Small form follow-ups: focus after a refused save doesn't reach checkbox-group errors; the sample caption error doesn't say which of the three rows; error paragraphs lack `role="alert"`; "Reposting by other creators" is hard-coded in the rights fields and in `rightsSummary()` (share one constant); content style is optional for UGC but required for influencer campaigns (confirm intended); the sidebar spend ignores `MAX_PRICE_NAIRA`.
@@ -1316,7 +1317,7 @@ Built on branch `ugc-campaigns` (migrations `20261220100050`–`20261220100700`)
 ### Later projects (design §12)
 - [ ] **Phase 2 of UGC:** a UGC section in the Hub's Work section and a UGC filter in Find creators; invitations; structured rate counter-offers; priced add-ons (ads usage, raw footage, rush, extra revisions) and licence extensions; per-deliverable approval; recurring monthly work; rate-card UGC lines; a UGC-only creator path with no platform; direct upload (see above); a CSV of UGC results.
 - [ ] **Project 2, pay per 1,000 views** (see §22): a third `payment_model` modelled on per-click. Prerequisite: connected-account views proven against the real TikTok service (§18).
-- [ ] **Project 3a, work with them again:** on a settled hire, a draft copied from the old campaign with invited creators who apply in one click, and optional invite-only visibility (touches listing and access checks, so security tests).
+- [x] **Project 3a, work with them again:** built as direct offers to one creator (§27). Still open: invited creators on a draft copied from the old campaign, and optional invite-only visibility (touches listing and access checks, so security tests).
 - [ ] **Project 3b, amplify:** several creators post an existing winning piece, allowed only when the source hire's frozen agreement has `rights_repost_by_others`, an unexpired licence and the right territory. Needs the legal review above and a test of platform duplicate-content behaviour with a few creators first.
 - [ ] Revisit with real data: the "No end date" rights option (do creators avoid those jobs?), "no licence on a split by default", and whether the 12-month default is right.
 
@@ -1350,6 +1351,59 @@ Built on branch `media-uploads` (design `docs/superpowers/specs/2026-12-22-media
 - [ ] Per-deliverable approval, hosted video above 20 MB, transcoding and thumbnails are not built. A paid tier that keeps media longer changes `MEDIA_RETENTION_DAYS` (`src/lib/media.ts`) and the retention functions' `retention_days` argument.
 - [ ] The creator-facing campaign list cards do not show the business logo or banner (the card files have unreviewed changes of the owner's on this branch's base).
 - [ ] DNS to Cloudflare, and the proxy decisions in `docs/cloudflare-migration.md` §3 and §6, need the owner's explicit approval. Do not change nameservers before the email records are copied across.
+
+## 27. Rehire offers (2026-12-20)
+
+Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`); nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-rehire-offers-design.md`.
+
+### Before it ships to the live project (owner)
+- [ ] Push the four migrations to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes; `campaigns.source` is widened to allow `rehire`.
+- [ ] **Check the TEMP privilege on the hosted database before the first content (UGC) offer.** `send_rehire_offer()` validates a content offer's terms by inserting them into a temporary table (`rehire_terms_trial`), which needs the `postgres` role to have TEMP on the database. A local dry run can't show it. Run `select has_database_privilege('postgres', current_database(), 'TEMP')` on the hosted database, or send one content offer there and watch for `offer_terms_invalid`. Influencer offers don't use the table.
+
+### Not covered
+- [ ] **Business standing is not checked when the creator accepts** beyond suspension (a business under a strike pause can still be accepted into a hire). This matches the rate card and `start_payment()`, which don't check it either; the business has 48 hours to pay and can't send new offers while paused.
+- [ ] **Content-brief extras are carried, not editable, in the rehire form:** format, length, usage platforms, talking points, dos and don'ts, script, languages, equipment note and samples are copied from the old campaign and shown read-only. Editing them needs the UGC form's `PointsField` and `PillChecks` exported from `ugc-campaign-form.tsx`. Rights, product, objective, deliverables per creator, price, dates and the brief are editable.
+- [ ] **Invite-only campaigns and offers to several creators stay open** (Project 3a's other half in §24): a draft copied from an old campaign with invited creators, and visibility limited to them.
+- [ ] **Skip locked can refuse a send for a moment.** Since `20261221100300` the lapse skips an expired offer that an answer or the daily lapse has locked, so a send to the same creator can refuse `open_offer_exists` or `offer_limit_reached` until that finishes; retrying works.
+- [ ] **Money-race scenario 50 is weak:** it is a copy of rate-card scenario 39 and doesn't race accepting an offer just before it expires against the daily lapse.
+- [ ] The header comment of `20261221100200` about the database "aborts one of the two" is out of date; `20261221100300`'s header supersedes it (an applied migration isn't edited).
+- [ ] **A joined-terms false positive in the contact-detail check:** several short terms of a content offer are joined with spaces before the check, so words that happen to read as a number or address across two fields can be refused. Rare; the message asks the business to reword.
+- [ ] The rate card has the same instance of the accept-against-send-at-expiry lock order that `20261221100300` fixed for rehire offers (`lapse_rate_requests()` and `send_rate_request()`); race scenario 39 doesn't reach it. Apply the same `skip locked` change in a new migration if it ever shows.
+- [ ] **UGC `usage_platforms` and `languages` are bounded by count only** at send: no length or value limit in the database. A business calling the RPC directly can freeze long strings into an offer the creator reads (contact details are still refused). Consider a length check in a later migration.
+- [ ] **`my_rehire_offers()` has no limit** and returns the creator's handle and photo even after an admin hides the creator.
+- [ ] **Test gaps:** no positive `auto_released` source-hire case, no paused-business case and no identity-gate-on case.
+- [ ] Not seen in a browser: the business's offer form at 390px with a long content brief, the creator's accept with identity checks switched on, the skeleton fallbacks, and card payment of a rehire hire through Paystack (the hire was funded through the real money functions only).
+
+## 28. Approval before posting (2026-12-21)
+
+Built on branch `post-approval` (migrations `20261223100000`–`20261223100800`), cut from `rehire-offers`; nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
+
+### Before it ships to the live project (owner)
+- [ ] Push **in this order, before the code deploys** (rehire offers, §27, are on this branch too): `20261221100000`–`20261221100300`, then `20261223100000`–`20261223100800` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
+- [ ] Owner question: the switch is offered on **any** UGC campaign (builder and rehire offers), but the spec (§2) says "UGC campaigns that require posting". Keep it on every UGC campaign, or show it only when "creators also post it" is ticked?
+- [ ] Not seen in a browser by the reviewers: only the implementers' own checks at 1280px and 390px for the draft screens (creator form, business review, admin list, "Needs you" row), the switch on the campaign, UGC, request and rehire forms, and the four UGC submit combinations.
+
+### Not built
+- [ ] **The ₦500 referral bonus** (design §2).
+- [ ] **Enforcing disclosure labels** (TikTok commercial content, Instagram paid partnership): the brief can ask; nothing verifies it.
+- [ ] **Editing or withdrawing a sent draft**; a new draft after the final submission; hosted video (drafts are links to a hosted file).
+- [ ] **Drafts on pay-per-click campaigns** (the database refuses the switch there).
+- [ ] **Edit "creators also post it" on a rehire offer:** see §24 (an offer copies the source campaign's `post_on`; not repeated here).
+
+### Known gaps and polish (from the task reviews, not fixed)
+- [ ] (Task 2) The host help string is written twice (`drafts.ts` and `ugc.ts` `checkDeliverableLinks`); the change-reason limits 3 and 500 are hard-coded in `drafts.ts`; no tests for an emoji caption or for links that differ only by case or a trailing slash.
+- [ ] (Task 8) The reasons-list filter block is copied three times (`notifications.ts`, and twice in `notification-email-copy.ts`); the bell says "Answer by <date>" without "(Lagos time)"; the reminder's subject is fixed to "1 day left" while the job sends it at 2 days or less (a reminder sent at 2 days, never earlier, is still worded as 1 day).
+- [ ] (Task 1) `post_drafts_reasons_check` accepts a non-`changes_requested` row with an empty or over-long reasons array (false = false); the functions never write one, and a direct caller has no grant. Missing tests: payment model changed to per click while the switch is on, and a direct insert of `drafts_required` (the column grant refuses it, 42501); `service_role` keeps the usual column UPDATE (server only).
+- [ ] (Task 3) `hire_post_drafts()` returns `decided_by` to the creator (harmless); a same-instant answer race maps to `draft_decided`, which the action re-reads; a TikTok draft link is accepted by the database by design (no host allow-list in SQL; the action's allow-list and scan are the check), and a direct caller of `submit_post_draft()` could store any https link: the business sees it as "Open link" with its real host.
+- [ ] (Task 4) No pgTAP test for the per-draft failure path (the TypeScript side has one).
+- [ ] (Task 5) A few loose single-word regexes remain in the refusals and drafts tests (`/approved/`, `/sent back/`, `/ended/`); two exported pure helpers answer one small decision; `scanSubmittedLinks` runs before the database authorises the call (bounded to 10 an hour, as on the UGC path).
+- [ ] (Task 6) The influencer edit page shows a refused switch twice (callout and under the field); `DraftsField`'s `aria-describedby` doesn't point at the error's id; no TypeScript test that old card JSON without `drafts_required` reads false; the string "Creators send a draft for approval before they post" is retyped next to `DRAFT_CREATOR_TERM`; a campaign saved as per click clears the switch before the save, so a failed save leaves it off (harmless).
+- [ ] (Task 7) The business hire page says "creator sends you a draft... no draft yet" even on a cancelled, withdrawn or settled hire (show it only while in progress or earlier); `docs/DESIGN_SYSTEM.md`'s `DraftForm` row documents only one of its callout titles; the business home's draft row uses `formatDateTime` with no "Lagos time" label (confirm it is Lagos-based).
+- [x] (Task 9, done in the final-review fixes: now "Creator also posts on …") "You also post it on …" was creator-voiced but shows to business and admin readers and joins into the /ugc card's "Rights:" list with a capital "You"; consider neutral wording ("Also posted on TikTok") or render it outside "Rights:".
+- [ ] (Task 10) The flagged-live-link refusal says "send a clean copy"; if the drafts read fails on the business page of a live-post job, every link reads "Piece" (display only); the creator's page lists the file and live links together without a "Live posts" label.
+- [ ] (Task 11) `DraftsField` is controlled: after a refused native `<form action>` React 19 resets the form, so it shows unticked while its state stays ticked, and a resend would drop the switch. The campaign builders submit by hand and are unaffected; the request and rehire forms work around it with a `key`. Smallest fix: key the export on `String(defaultChecked)` inside the component and drop both callers' keys. The rehire form's `RightsFields` checkboxes and deliverable selects may reset the same way after a refused send (not checked in a browser).
+- [x] (Task 11) `post_drafts_requests_offers.test.sql` didn't assert that a UGC rehire offer's hidden campaign has `drafts_required = true` or that its hire is gated (done in the final-review fixes).
+- [ ] (Task 12) `scripts/money-race.mjs` scenario 53 reaches both orders only by held-back calls of a few milliseconds, so on a very slow machine one order can go unseen (it prints a warning, not a failure). Scenarios 53–56 run on any local database; `RACE_DB_CONTAINER` points the script at a throwaway stack.
 
 ## Done
 

@@ -22,7 +22,12 @@ import {
 } from "@/lib/checkpoints";
 import type { Platform } from "@/lib/creator-profile";
 import { MAX_PROOF_NOTE_LENGTH } from "@/lib/proof";
-import { ugcContentLine, type UgcTerms } from "@/lib/ugc";
+import {
+  platformWords,
+  ugcContentLine,
+  type UgcSubmissionPlan,
+  type UgcTerms,
+} from "@/lib/ugc";
 import { CalendarClock } from "lucide-react";
 
 import { submitWorkAction, type SubmitState } from "./actions";
@@ -216,14 +221,20 @@ const rowValue = (joined: string | undefined, row: number) =>
 export function UgcSubmitForm({
   engagementId,
   terms,
+  plan,
   resubmit,
   roundsLeft,
 }: {
   engagementId: string;
   terms: Pick<
     UgcTerms,
-    "content_format" | "deliverables_per_creator" | "max_video_seconds"
+    | "content_format"
+    | "deliverables_per_creator"
+    | "max_video_seconds"
+    | "post_on"
   >;
+  /** Which links this job's final submission carries (ugcSubmissionPlan()). */
+  plan: UgcSubmissionPlan;
   resubmit: boolean;
   roundsLeft: number;
 }) {
@@ -236,7 +247,14 @@ export function UgcSubmitForm({
   // An uploaded video counts as one of the pieces, so one link fewer.
   const linkCount = video.ready ? Math.max(count - 1, 0) : count;
   const rows = Array.from({ length: linkCount }, (_, i) => i);
+  const liveRows = Array.from(
+    { length: Math.max(terms.post_on.length, 1) },
+    (_, i) => i,
+  );
+  const platforms = platformWords(terms.post_on);
   const values = state.values ?? {};
+  const asksForPieces = plan.fileLinks === "required";
+  const asksForPosts = plan.liveLinks === "required";
 
   return (
     <form
@@ -250,64 +268,114 @@ export function UgcSubmitForm({
         </h2>
         <p className="mt-1">
           {resubmit
-            ? `Fix what the business asked for, then send your links again. ${roundsLeft} ${roundsLeft === 1 ? "resubmission" : "resubmissions"} left.`
-            : "Add a link for each piece. The business has 7 days to review it; after that the money is released to you."}
+            ? `Fix what the business asked for, then send ${asksForPieces ? "your links" : "your post links"} again. ${roundsLeft} ${roundsLeft === 1 ? "resubmission" : "resubmissions"} left.`
+            : asksForPieces && asksForPosts
+              ? `Add a link for each piece, and the link to your live post on ${platforms}. The business has 7 days to review it; after that the money is released to you.`
+              : asksForPosts
+                ? `Your pieces are the draft the business approved. Add the link to your live post on ${platforms}. The business has 7 days to review it; after that the money is released to you.`
+                : "Add a link for each piece. The business has 7 days to review it; after that the money is released to you."}
         </p>
         <p className="mt-1 text-sm text-muted">
           The job asks for {ugcContentLine(terms)}.
         </p>
       </div>
 
-      <fieldset
-        aria-describedby={
-          state.errors?.links
-            ? "deliver-links-error deliver-hint"
-            : "deliver-hint"
-        }
-        className="space-y-4"
-      >
-        <legend className="font-semibold text-ink">
-          {linkCount === 1 ? "Your link" : `Your ${linkCount} links`}
-        </legend>
-        <p id="deliver-hint" className="-mt-2 text-sm text-muted">
-          Upload each piece to Google Drive, Dropbox, OneDrive, iCloud,
-          WeTransfer, YouTube or Vimeo and paste its link. Set it so anyone with
-          the link can view it, and keep each file there until the business has
-          reviewed it. A piece that is a video up to 20 MB can be uploaded below
-          instead.
-        </p>
-        {rows.map((row) => (
-          <TextField
-            key={row}
-            id={`deliverableLink-${row}`}
-            name="deliverableLink"
-            label={linkCount === 1 ? "Link" : `Piece ${row + 1}`}
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://"
-            maxLength={500}
-            defaultValue={rowValue(values.deliverableLink, row)}
-          />
-        ))}
-        {state.errors?.links && (
-          <p
-            id="deliver-links-error"
-            className="text-sm font-medium text-danger"
-          >
-            {state.errors.links}
+      {asksForPieces && linkCount > 0 && (
+        <fieldset
+          aria-describedby={
+            state.errors?.links
+              ? "deliver-links-error deliver-hint"
+              : "deliver-hint"
+          }
+          className="space-y-4"
+        >
+          <legend className="font-semibold text-ink">
+            {linkCount === 1 ? "Your link" : `Your ${linkCount} links`}
+          </legend>
+          <p id="deliver-hint" className="-mt-2 text-sm text-muted">
+            Upload each piece to Google Drive, Dropbox, OneDrive, iCloud,
+            WeTransfer, YouTube or Vimeo and paste its link. Set it so anyone
+            with the link can view it, and keep each file there until the
+            business has reviewed it. A piece that is a video up to 20 MB can be
+            uploaded below instead.
           </p>
-        )}
-      </fieldset>
-
-      <VideoUpload
-        id="deliver-video"
-        name="videoFileId"
-        label="Upload a video (optional)"
-        hint="One MP4 or MOV, up to 20 MB, counts as one piece. We keep it for 90 days after the job ends."
-        start={startSubmissionVideoAction}
-        finish={finishSubmissionVideoAction}
-        onStateChange={setVideo}
-      />
+          {rows.map((row) => (
+            <TextField
+              key={row}
+              id={`deliverableLink-${row}`}
+              name="deliverableLink"
+              label={linkCount === 1 ? "Link" : `Piece ${row + 1}`}
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://"
+              maxLength={500}
+              defaultValue={rowValue(values.deliverableLink, row)}
+            />
+          ))}
+          {state.errors?.links && (
+            <p
+              id="deliver-links-error"
+              className="text-sm font-medium text-danger"
+            >
+              {state.errors.links}
+            </p>
+          )}
+        </fieldset>
+      )}
+      {plan.fileLinks === "required" && (
+        <VideoUpload
+          id="deliver-video"
+          name="videoFileId"
+          label="Upload a video (optional)"
+          hint="One MP4 or MOV, up to 20 MB, counts as one piece. We keep it for 90 days after the job ends."
+          start={startSubmissionVideoAction}
+          finish={finishSubmissionVideoAction}
+          onStateChange={setVideo}
+        />
+      )}
+      {plan.fileLinks === "from_draft" && (
+        <p className="rounded-xl bg-surface-soft p-3 text-body">
+          Your pieces are the draft the business approved, so you don’t send
+          them again.
+        </p>
+      )}
+      {asksForPosts && (
+        <fieldset
+          aria-describedby={
+            state.errors?.liveLinks ? "live-links-error live-hint" : "live-hint"
+          }
+          className="space-y-4"
+        >
+          <legend className="font-semibold text-ink">Your live post</legend>
+          <p id="live-hint" className="-mt-2 text-sm text-muted">
+            Post the content on {platforms}, then paste the public link to the
+            post. Add at least one; leave any extra box empty.
+          </p>
+          {liveRows.map((row) => (
+            <TextField
+              key={row}
+              id={`liveLink-${row}`}
+              name="liveLink"
+              label={
+                liveRows.length === 1 ? "Post link" : `Post link ${row + 1}`
+              }
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://"
+              maxLength={500}
+              defaultValue={rowValue(values.liveLink, row)}
+            />
+          ))}
+          {state.errors?.liveLinks && (
+            <p
+              id="live-links-error"
+              className="text-sm font-medium text-danger"
+            >
+              {state.errors.liveLinks}
+            </p>
+          )}
+        </fieldset>
+      )}
 
       <TextAreaField
         id="submit-note"

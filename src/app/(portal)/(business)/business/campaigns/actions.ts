@@ -22,9 +22,11 @@ import {
   updateLiveCampaign,
 } from "@/lib/db/campaigns";
 import { listNiches } from "@/lib/db/creators";
+import { setDraftsRequired } from "@/lib/db/drafts";
 import { recheckDomainForLink } from "@/lib/db/domains";
 import { scanCampaignLinks } from "@/lib/db/link-scans";
 import { sendEmailsAfterResponse } from "@/lib/email-after";
+import { parseDraftsRequired } from "@/lib/drafts";
 import { text, type FormState } from "@/lib/form-data";
 import { refusalText } from "@/lib/refusals";
 
@@ -85,6 +87,19 @@ export async function saveCampaignAction(
     .getAll("attachmentFile")
     .filter((v): v is string => typeof v === "string" && v !== "");
 
+  // A per-click campaign cannot require drafts (campaigns_drafts_fixed_check),
+  // and the form hides the switch for it, so a draft saved earlier with the
+  // switch on would fail that check when saved as per click. Clear it first,
+  // while the stored model is still fixed. This step never blocks the save: a
+  // campaign that has left draft is reported by the save itself.
+  if (existing && parsed.value.paymentModel === "per_click") {
+    try {
+      await setDraftsRequired(existing, false);
+    } catch (error) {
+      logFailure("drafts switch clear", error);
+    }
+  }
+
   let id: string;
   try {
     const saved = await saveCampaignDraft(existing || null, parsed.value);
@@ -101,6 +116,18 @@ export async function saveCampaignAction(
     logFailure("save", error);
     return { status: "error", message: SAVE_FAILED, values: typed(form) };
   }
+  // The approval-before-posting switch is its own call, made only once the
+  // draft is saved. If only it fails, open the draft with the reason beside the
+  // field rather than showing the form again, which would make a second draft
+  // of a new campaign.
+  let draftsRefusal: string | null = null;
+  try {
+    const set = await setDraftsRequired(id, parseDraftsRequired(form));
+    if (!set.ok) draftsRefusal = set.reason;
+  } catch (error) {
+    logFailure("drafts switch", error);
+    draftsRefusal = "failed";
+  }
   // The draft is saved; if only its attachments weren’t, open it with a
   // notice rather than showing the form again, which would make a second
   // draft of a new campaign.
@@ -115,8 +142,11 @@ export async function saveCampaignAction(
   } catch (error) {
     logFailure("attachments", error);
   }
-  if (attachments !== "ok") {
-    redirect(`/business/campaigns/${id}/edit?attachments=failed`);
+  if (attachments !== "ok" || draftsRefusal) {
+    const problems = new URLSearchParams();
+    if (attachments !== "ok") problems.set("attachments", "failed");
+    if (draftsRefusal) problems.set("drafts", draftsRefusal);
+    redirect(`/business/campaigns/${id}/edit?${problems}`);
   }
   redirect(`/business/campaigns/${id}`);
 }

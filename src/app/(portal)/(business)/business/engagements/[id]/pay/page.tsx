@@ -180,7 +180,7 @@ async function Pay({ params }: { params: Params }) {
           {view === "cancelled"
             ? `You cancelled this hire before paying. Nothing was charged${fromCard ? "." : ", and the place went back on offer."}`
             : fromCard
-              ? "It wasn’t paid within 48 hours, so it lapsed. Nothing was charged. Send a new request if you still want it."
+              ? "It wasn’t paid within 48 hours, so it lapsed. Nothing was charged. Send a new request or offer if you still want it."
               : "It wasn’t paid within 48 hours, so the place went back on offer. Nothing was charged."}
         </Callout>
       )}

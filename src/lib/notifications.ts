@@ -2,7 +2,7 @@
 // (a kind and the facts, see the create_notifications migration); this file
 // turns that into what a person reads, so copy changes need no migration.
 
-import { formatDay } from "./campaign.ts";
+import { creatorReceivesKobo, formatDay } from "./campaign.ts";
 import { lagosDate } from "./checkpoints.ts";
 import {
   formatDateTime,
@@ -99,6 +99,9 @@ export function describeNotification(
   const note = text(d.note);
   const engagementId = text(d.engagement_id);
   const requestLine = text(d.line) ?? "a service";
+  // A rehire offer's own title (the facts' `title`), quoted like a campaign's.
+  const offerTitle = text(d.title);
+  const offerQuoted = offerTitle ? `“${offerTitle}”` : "a job";
 
   // Where each side sees a hire; the business and creator pages differ.
   const businessHire = engagementId
@@ -169,14 +172,15 @@ export function describeNotification(
         href: creatorCampaign,
       };
     case "hire_lapsed": {
-      // An order from a rate card has no open place to go back to: the brand
-      // asks again, and the creator has no campaign page to open.
+      // An order from a rate card or a rehire offer has no open place to go
+      // back to: the brand asks again, and the creator has no campaign page
+      // to open. (`rate_card` is true for either.)
       const fromCard = d.rate_card === true;
       return role === "business"
         ? {
             title: `Your hire of ${name} for ${quoted} lapsed`,
             body: fromCard
-              ? "It wasn’t paid within 48 hours. Send a new request if you still want it."
+              ? "It wasn’t paid within 48 hours. Send a new request or offer if you still want it."
               : "It wasn’t paid within 48 hours, so the place is open again.",
             href: engagementId
               ? `/business/engagements/${engagementId}/pay`
@@ -490,6 +494,98 @@ export function describeNotification(
         body: "It lapsed after 5 days. You can send another.",
         href: "/business/requests",
       };
+    case "rehire_offer_received": {
+      const price = kobo(d.price_kobo);
+      const by = text(d.deliver_by);
+      return {
+        title: `${name} offered you ${offerQuoted}${price === null ? "" : `: ${formatNaira(price)}`}${by ? ` by ${formatDay(by)}` : ""}`,
+        body: `${price === null ? "You’d receive the price on the offer" : `You’d receive ${formatNaira(creatorReceivesKobo(price))}`} after our fee. Answer within 5 days.`,
+        href: "/requests",
+      };
+    }
+    case "rehire_offer_accepted": {
+      // total_kobo is the price before our fee (the creator's), not what the
+      // brand pays: the words say the fee is added.
+      const price = kobo(d.total_kobo);
+      return {
+        title: `${name} accepted your offer for ${offerQuoted}`,
+        body: `Pay within 48 hours to start the work${price === null ? "" : `: ${formatNaira(price)} plus our fee`}.`,
+        href: engagementId ? businessHire : "/business/requests",
+      };
+    }
+    case "rehire_offer_declined":
+      return {
+        title: `${name} declined your offer for ${offerQuoted}`,
+        body: text(d.reason),
+        href: "/business/requests",
+      };
+    case "rehire_offer_lapsed":
+      return {
+        title: `${name} didn’t answer your offer for ${offerQuoted}`,
+        body: "It lapsed after 5 days. You can send another.",
+        href: "/business/requests",
+      };
+    // Post drafts (migration 20261223100000). Facts: engagement_id,
+    // campaign_id, campaign_title and `name` (the other person), plus
+    // `review_by` (the answer-by time) on submitted, reminder and
+    // auto_approved, and `reasons` (a list of texts) on changes_requested.
+    // The business gets submitted and reminder, the creator approved and
+    // changes_requested, both get auto_approved.
+    case "draft_submitted": {
+      const by = text(d.review_by);
+      return {
+        title: `${name} sent a draft for ${quoted}`,
+        body: by
+          ? `Answer by ${formatDateTime(by)}. If you don’t, it’s approved automatically.`
+          : "Answer within 3 days. If you don’t, it’s approved automatically.",
+        href: businessHire,
+      };
+    }
+    case "draft_reminder": {
+      const by = text(d.review_by);
+      return {
+        title: `About a day left to answer the draft for ${quoted}`,
+        body: by
+          ? `Answer by ${formatDateTime(by)}. If you don’t, it’s approved automatically and ${text(d.name) ?? "the creator"} can post.`
+          : `If you don’t answer, it’s approved automatically and ${text(d.name) ?? "the creator"} can post.`,
+        href: businessHire,
+      };
+    }
+    case "draft_approved":
+      return {
+        title: `Your draft for ${theirs} was approved`,
+        body: "You can post it now, then send your work for review.",
+        href: creatorJob,
+      };
+    case "draft_changes_requested": {
+      const reasons = Array.isArray(d.reasons)
+        ? d.reasons.filter(
+            (r): r is string => typeof r === "string" && r.trim() !== "",
+          )
+        : [];
+      return {
+        title: `${text(d.name) ?? "The business"} asked for changes to your draft for ${theirs}`,
+        body:
+          reasons.length > 0
+            ? reasons.join(" · ")
+            : "You can send a new draft.",
+        href: creatorJob,
+      };
+    }
+    case "draft_auto_approved": {
+      const them = text(d.name) ?? "the creator";
+      return role === "business"
+        ? {
+            title: `The draft for ${quoted} was approved automatically`,
+            body: `You didn’t answer in time, so ${them} can post now.`,
+            href: businessHire,
+          }
+        : {
+            title: `Your draft for ${theirs} was approved automatically`,
+            body: "The business didn’t answer in time, so you can post it now.",
+            href: creatorJob,
+          };
+    }
     case "identity_needs_review":
       return {
         title: "We’re taking a closer look",

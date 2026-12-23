@@ -5,6 +5,7 @@ import {
   Clock,
   Hammer,
   Hourglass,
+  Repeat,
   Scale,
   Undo2,
   type LucideIcon,
@@ -19,10 +20,12 @@ import { CheckpointList } from "@/components/checkpoints/checkpoint-list";
 import { CheckpointTrail } from "@/components/checkpoints/checkpoint-trail";
 import { ClickProofList } from "@/components/clicks/click-proof-list";
 import { ClickSummary } from "@/components/clicks/click-summary";
+import { DraftList } from "@/components/drafts/draft-card";
 import { DisputeForm } from "@/components/engagement/dispute-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
 import { AgreementCard } from "@/components/ugc/agreement-card";
+import { DeliverableLinks } from "@/components/ugc/deliverable-links";
 import { buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
@@ -46,11 +49,20 @@ import { getEngagementDetails } from "@/lib/db/applications";
 import { listClickProofs } from "@/lib/db/click-proofs";
 import { getEngagementClicks } from "@/lib/db/clicks";
 import { getLatestDisputeId } from "@/lib/db/disputes";
+import { readHireDrafts } from "@/lib/db/drafts";
 import { linkScanStates } from "@/lib/db/link-scans";
 import { isRateCardOrder } from "@/lib/db/rate-card";
 import { hireRatingState } from "@/lib/db/ratings";
+import { getRehirePrefill } from "@/lib/db/rehire";
 import { listSubmissions } from "@/lib/db/submissions";
 import { getUsageAgreement } from "@/lib/db/ugc";
+import { ugcSubmissionPlan } from "@/lib/ugc";
+import {
+  approvedDraft,
+  approvedDraftLinkCount,
+  canSendDraftBack,
+  waitingDraft,
+} from "@/lib/drafts";
 import { feeExample } from "@/lib/fees";
 import { describeHireStatus } from "@/lib/hire-status-words";
 import { formatNaira } from "@/lib/money";
@@ -63,6 +75,7 @@ import {
   rateHireAction,
 } from "./actions";
 import { CancelFundedForm } from "./cancel-form";
+import { DraftReview } from "./draft-review";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Your hire" };
@@ -102,11 +115,27 @@ export default function EngagementPage({ params }: { params: Params }) {
   );
 }
 
+// The button is optional, so a real database failure (not a refusal) hides it
+// and is logged by its code alone; it must never take the hire page down.
+async function canOfferAgain(engagementId: string): Promise<boolean> {
+  try {
+    return (await getRehirePrefill(engagementId)).ok;
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : "rehire prefill failed",
+    );
+    return false;
+  }
+}
+
 async function Engagement({ params }: { params: Params }) {
   const user = await requireRole("business");
   const { id } = await params;
   const engagement = await getEngagementDetails(id);
   if (!engagement || engagement.business.id !== user.id) notFound();
+
+  // Started now so it runs beside the page's other reads; awaited below.
+  const canRehireRead = canOfferAgain(engagement.id);
 
   // Newest round first: the one being reviewed leads the history.
   const rounds = (await listSubmissions(engagement.id)).reverse();
@@ -118,6 +147,51 @@ async function Engagement({ params }: { params: Params }) {
   const ugcScans = agreement
     ? await linkScanStates([...new Set(rounds.flatMap((r) => r.links))])
     : undefined;
+  // Drafts the creator sent for approval before posting (campaigns that ask
+  // for them). A read that fails shows nothing here: the hire page must still
+  // draw, and an unanswered draft is approved by the daily job anyway. Their
+  // links are previewed with what the scanners said, like delivered work.
+  const draftsRead = await readHireDrafts(engagement.id);
+  const hireDrafts =
+    draftsRead !== "failed" && draftsRead.ok ? draftsRead : null;
+  const waiting = hireDrafts ? waitingDraft(hireDrafts.drafts) : undefined;
+  // "A draft is coming" is only true while the hire can still produce one, so
+  // an ended hire with no draft has no drafts card at all.
+  const showDraftsCard =
+    hireDrafts?.required &&
+    (hireDrafts.drafts.length > 0 ||
+      ["awaiting_payment", "funded", "in_progress"].includes(
+        engagement.status,
+      ));
+  const draftScans = hireDrafts
+    ? await linkScanStates([
+        ...new Set(hireDrafts.drafts.flatMap((draft) => draft.links)),
+      ])
+    : {};
+  // Which of a UGC round's links are pieces and which are live posts, by what
+  // the campaign asked for (needs the drafts read when it asks for live posts;
+  // if that failed, every link shows as a piece, as before live posts existed).
+  const ugcPlan = agreement
+    ? agreement.terms.post_on.length > 0 && !hireDrafts
+      ? null
+      : ugcSubmissionPlan(
+          agreement.terms,
+          hireDrafts?.required ?? false,
+          hireDrafts ? approvedDraftLinkCount(hireDrafts.drafts) : null,
+        )
+    : null;
+  const pieceCount =
+    ugcPlan && ugcPlan.liveLinks === "required"
+      ? ugcPlan.fileLinks === "required"
+        ? agreement?.terms.deliverables_per_creator
+        : 0
+      : undefined;
+  // When the pieces are the approved draft's, the review panel shows that
+  // draft's files (the latest approved one; none if the hire has none).
+  const draftAsPieces =
+    ugcPlan?.fileLinks === "from_draft" && hireDrafts
+      ? approvedDraft(hireDrafts.drafts)
+      : undefined;
   // Kept after the dispute ends, so either person can read how it went.
   const disputeId = await getLatestDisputeId(engagement.id);
   // Null unless this is a per-click hire.
@@ -175,6 +249,11 @@ async function Engagement({ params }: { params: Params }) {
       ? ratingState
       : null;
   const offerRating = ratings !== null && ratings.rateable && !ratings.mine;
+  // The database says whether the hire can be offered again (the business's
+  // own hire, settled with the whole price released, fixed price). It doesn't
+  // check standing here: `send_rehire_offer` refuses `offer_not_allowed` later.
+  // A refusal is no button.
+  const canRehire = await canRehireRead;
 
   const timeline = [
     { label: "Approved", at: engagement.approvedAt },
@@ -267,6 +346,24 @@ async function Engagement({ params }: { params: Params }) {
           </dl>
         </div>
         <div className="space-y-4 xl:col-start-1">
+          {canRehire && (
+            <Callout
+              tone="info"
+              icon={Repeat}
+              title={`Work with ${engagement.creator.name} again`}
+              action={
+                <Link
+                  href={`/business/engagements/${engagement.id}/rehire`}
+                  className={buttonVariants({ variant: "secondary" })}
+                >
+                  Work with them again
+                </Link>
+              }
+            >
+              Send them a new job, starting from this one. You can change
+              anything, and nothing is charged until they accept.
+            </Callout>
+          )}
           {ratings && (
             <RateHirePanel
               engagementId={engagement.id}
@@ -282,6 +379,37 @@ async function Engagement({ params }: { params: Params }) {
           )}
           {agreement && (
             <AgreementCard agreement={agreement} viewer="business" />
+          )}
+          {hireDrafts && showDraftsCard && (
+            <SectionCard
+              id="drafts-title"
+              title={waiting ? "Draft waiting for your answer" : "Drafts"}
+              anchor="drafts"
+            >
+              {hireDrafts.drafts.length > 0 ? (
+                <DraftList
+                  drafts={hireDrafts.drafts}
+                  viewer="business"
+                  otherParty={engagement.creator.name}
+                  scans={draftScans}
+                  waitingActions={
+                    waiting && (
+                      <DraftReview
+                        engagementId={engagement.id}
+                        draftId={waiting.id}
+                        creatorName={engagement.creator.name}
+                        canSendBack={canSendDraftBack(waiting.round)}
+                      />
+                    )
+                  }
+                />
+              ) : (
+                <p className="px-4 py-4 text-sm sm:px-5">
+                  {engagement.creator.name} sends you a draft before they post.
+                  No draft has come in yet; you’ll be told when one does.
+                </p>
+              )}
+            </SectionCard>
           )}
           {clicks && (
             <SectionCard id="clicks-title" title="Clicks" padded>
@@ -344,7 +472,21 @@ async function Engagement({ params }: { params: Params }) {
           )}
           {showReview && (
             <SectionCard id="review-title" title="Work to review">
-              <Rounds rounds={[toReview]} ugcScans={ugcScans} />
+              {draftAsPieces && (
+                <div className="space-y-2 border-b border-hairline px-4 py-4 text-sm sm:px-5">
+                  <p className="font-semibold text-ink">Approved draft</p>
+                  <DeliverableLinks
+                    links={draftAsPieces.links}
+                    scans={draftScans}
+                    reminder={false}
+                  />
+                </div>
+              )}
+              <Rounds
+                rounds={[toReview]}
+                ugcScans={ugcScans}
+                pieceCount={pieceCount}
+              />
               <div className="space-y-4 border-t border-hairline p-4 sm:p-5">
                 <p className="text-sm font-semibold text-ink">
                   Review by{" "}
@@ -378,7 +520,11 @@ async function Engagement({ params }: { params: Params }) {
                     : "The work sent in"
               }
             >
-              <Rounds rounds={history} ugcScans={ugcScans} />
+              <Rounds
+                rounds={history}
+                ugcScans={ugcScans}
+                pieceCount={pieceCount}
+              />
             </SectionCard>
           )}
           {disputeId && (

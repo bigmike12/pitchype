@@ -78,7 +78,8 @@ const REFUSAL_TEXT = {
   statement_invalid: "Write a statement of up to 2,000 characters.",
   no_such_dispute: "We couldn’t find that dispute.",
   dispute_closed: "This dispute has already been closed.",
-  contact_details: "Keep contact details out of disputes.",
+  contact_details:
+    "Keep contact details, such as phone numbers and emails, out of what you write here.",
   // Checkpoints
   kickoff_confirmations_required:
     "Tick both boxes to confirm the kickoff: you’ve read the brief and started the work.",
@@ -223,6 +224,22 @@ const REFUSAL_TEXT = {
   no_such_request: "We couldn’t find that request.",
   request_closed:
     "This request has already been answered, withdrawn or has run out of time.",
+  // Rehire offers
+  offer_closed:
+    "This offer has already been answered, withdrawn or has run out of time.",
+  offer_limit_reached:
+    "You’ve sent a lot of offers today. Wait until tomorrow before offering this creator again, or someone new.",
+  offer_dates_passed:
+    "The delivery date is too close now. Ask the business to send a new offer with a later date.",
+  offer_not_allowed:
+    "You can’t send this person an offer right now. Check your account standing, or that you haven’t blocked each other.",
+  hire_not_rehireable:
+    "You can offer a creator more work after a job that finished with the full payment released to them. Pick one of those jobs.",
+  offer_terms_invalid:
+    "Check the work and usage terms in the offer: a field is empty, too long or not one of the choices.",
+  open_offer_exists:
+    "You already have an offer waiting for this creator. Withdraw it, or wait for their answer, before sending another.",
+  no_such_offer: "We couldn’t find that offer.",
   // UGC campaigns
   wrong_campaign_type:
     "This isn’t the right kind of campaign for that. Open it from your campaigns list.",
@@ -238,6 +255,26 @@ const REFUSAL_TEXT = {
     "This campaign asks for links to samples of your work. Add at least one.",
   samples_invalid:
     "Check your sample links: they must start with https:// and come from a site this campaign accepts.",
+  // Post drafts (approval before posting)
+  draft_not_approved:
+    "This campaign asks for an approved draft before you send your final work. Send a draft first, and send the final work once the business has approved it, or the 3 days to answer have passed.",
+  drafts_not_required:
+    "This campaign doesn’t ask for drafts. You can send your work in when it’s ready.",
+  draft_pending:
+    "Your last draft is still waiting for the business to answer. If they send it back, you can send another.",
+  no_drafts_left:
+    "You’ve sent the most drafts a job allows. Send your final work, or talk to the business in chat.",
+  draft_invalid:
+    "Check your draft: 1 to 5 different links starting with https://, each up to 500 characters, and a caption of up to 1,000 characters.",
+  approval_only:
+    "This was the last draft a job allows, so it can only be approved. It can’t be sent back.",
+  draft_decided:
+    "This draft has already been answered, or its time to answer has run out.",
+  no_such_draft: "We couldn’t find that draft.",
+  drafts_not_available:
+    "Drafts aren’t available on pay-per-click campaigns, because a creator there only posts their tracked link.",
+  draft_already_approved:
+    "Your draft is already approved. Post it, then send your final work.",
 } as const;
 
 export type Refusal = keyof typeof REFUSAL_TEXT;

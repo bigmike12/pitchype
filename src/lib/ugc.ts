@@ -113,9 +113,49 @@ export const UGC_EQUIPMENT_MAX = 300;
 export const UGC_MAX_LANGUAGES = 5;
 export const UGC_MAX_USAGE_PLATFORMS = 6;
 export const UGC_MAX_DELIVERABLES = 10;
+/** Links in one submission, pieces and live posts together (submit_work() and the column allow 10). */
+const MAX_SUBMISSION_LINKS = 10;
 export const UGC_MIN_VIDEO_SECONDS = 5;
 export const UGC_MAX_VIDEO_SECONDS = 600;
 const MAX_DELIVERABLE_URL_LENGTH = 500;
+
+// Where a creator may also be asked to post the content (the database's check on
+// ugc_campaign_terms.post_on lists the same four). Empty means delivery only.
+export type PostPlatform = "tiktok" | "instagram" | "youtube" | "x";
+export const POST_PLATFORMS: readonly PostPlatform[] = [
+  "tiktok",
+  "instagram",
+  "youtube",
+  "x",
+];
+export const POST_PLATFORM_LABELS: Record<PostPlatform, string> = {
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  x: "X",
+};
+const POST_PLATFORM_HOSTS: Record<PostPlatform, readonly string[]> = {
+  tiktok: ["tiktok.com", "vm.tiktok.com"],
+  instagram: ["instagram.com"],
+  youtube: ["youtube.com", "youtu.be", "m.youtube.com"],
+  x: ["x.com", "twitter.com"],
+};
+
+/** The hosts a live post on this platform may be linked from (and their subdomains). */
+export function postPlatformHosts(platform: PostPlatform): readonly string[] {
+  return POST_PLATFORM_HOSTS[platform];
+}
+
+export function isPostPlatform(value: unknown): value is PostPlatform {
+  return POST_PLATFORMS.some((platform) => platform === value);
+}
+
+/** "TikTok", "TikTok or Instagram", "TikTok, Instagram or X". */
+export function platformWords(platforms: readonly PostPlatform[]): string {
+  const names = platforms.map((platform) => POST_PLATFORM_LABELS[platform]);
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+}
 
 // The shape sent to the database ----------------------------------------------------
 
@@ -145,6 +185,8 @@ export type UgcTerms = {
   /** Null: no end date. */
   rights_months: number | null;
   rights_territory: "nigeria" | "africa" | "worldwide";
+  /** Platforms the creator must also post the content on; empty: delivery only. */
+  post_on: PostPlatform[];
 };
 
 /** The `shared` argument: the fields every campaign has. */
@@ -381,6 +423,21 @@ export function parseUgcForm(
     errors.rights = "Tick at least one way you will use the content.";
   }
 
+  // Platforms the creator also posts on. Repeated checkboxes named postOn; a value
+  // that isn't a platform is ignored (only our own form sends them).
+  const postOn = chosen(form, "postOn").filter(isPostPlatform);
+  // A final submission carries every piece's link plus at least one live post
+  // link, and submit_work() takes at most 10 links, so 10 pieces could never be
+  // sent in. The database holds the same cap (ugc_terms_post_on_deliverables_check).
+  if (
+    postOn.length > 0 &&
+    perCreator !== null &&
+    perCreator > MAX_SUBMISSION_LINKS - 1 &&
+    !errors.deliverables_per_creator
+  ) {
+    errors.deliverables_per_creator = `When creators also post, ask for at most ${MAX_SUBMISSION_LINKS - 1} pieces so the live post link fits in the ${MAX_SUBMISSION_LINKS} links a submission allows.`;
+  }
+
   const monthsRaw = text(form, "rights_months");
   let rightsMonths: number | null = null;
   if (monthsRaw !== "none") {
@@ -447,6 +504,7 @@ export function parseUgcForm(
         rights_portfolio: text(form, "rights_portfolio") !== "no",
         rights_months: rightsMonths,
         rights_territory: territory,
+        post_on: postOn,
       },
     },
   };
@@ -464,7 +522,10 @@ export type RightsTerms = Pick<
   | "rights_repost_by_others"
   | "rights_months"
   | "rights_territory"
->;
+> & {
+  /** Absent reads as none: terms frozen before the posting duty existed. */
+  post_on?: readonly PostPlatform[];
+};
 
 /**
  * The sentence that says what the licence is, for each reader: shown in the
@@ -498,6 +559,11 @@ export function rightsSummary(terms: RightsTerms): string[] {
     UGC_TERRITORIES.find((t) => t.value === terms.rights_territory)?.label ??
       terms.rights_territory,
   );
+  // The duty to post is not part of the licence, but it is part of what the
+  // creator agrees to, so it is worded here with the rest.
+  if (terms.post_on && terms.post_on.length > 0) {
+    words.push(`Creator also posts on ${platformWords(terms.post_on)}`);
+  }
   return words;
 }
 
@@ -534,7 +600,7 @@ export function licenceWindow(
  * and not over 500 characters. Returns the link as the URL parser writes it,
  * so what is stored and compared is the normal form.
  */
-function checkLink(
+export function checkLink(
   entry: string,
   hosts: readonly string[],
   hostMessage: string,
@@ -619,6 +685,139 @@ export function checkDeliverableLinks(
     return { ok: false, message: "Each piece of content needs its own link." };
   }
   return { ok: true, links };
+}
+
+/**
+ * The links to a creator's live posts when the campaign asks them to also post:
+ * one or more, https, each on a host of a platform the business chose (or a
+ * subdomain of it), each different. Blank entries are ignored. A file link from
+ * a draft or delivery is not a live post and is refused with the others.
+ */
+export function checkLivePostLinks(
+  raw: string[],
+  postOn: readonly PostPlatform[],
+): { ok: true; links: string[] } | { ok: false; message: string } {
+  const entries = raw.map((entry) => entry.trim()).filter((e) => e !== "");
+  if (entries.length === 0) {
+    return { ok: false, message: "Add the link to your live post." };
+  }
+  const hosts = postOn.flatMap((platform) => postPlatformHosts(platform));
+  const hostMessage =
+    postOn.length > 0
+      ? `Use the link to your post on ${platformWords(postOn)}.`
+      : "This campaign does not ask for a live post.";
+  const links: string[] = [];
+  for (const entry of entries) {
+    const checked = checkLink(entry, hosts, hostMessage);
+    if (!checked.ok) return checked;
+    links.push(checked.href);
+  }
+  if (new Set(links).size !== links.length) {
+    return { ok: false, message: "Each post needs its own link." };
+  }
+  return { ok: true, links };
+}
+
+// The final submission ---------------------------------------------------------------
+
+/**
+ * What the final submission of a UGC hire asks for. `fileLinks`: "required" is
+ * one link per piece (today's rule); "from_draft" means the files are the
+ * approved draft's, so none are sent again. `liveLinks`: "required" is at
+ * least one link to a live post on a chosen platform. With no live posting
+ * nothing changes from before, whether or not drafts are on: a draft is only
+ * an approval gate and the database holds it.
+ */
+export type UgcSubmissionPlan = {
+  fileLinks: "required" | "from_draft" | "none";
+  liveLinks: "required" | "none";
+};
+
+/**
+ * With live posting and drafts on, the approved draft stands as the delivery
+ * only if it carries exactly one link per piece: a draft holds 1 to 5 links
+ * with no piece count, so otherwise (a short draft, or a job of 6 to 9 pieces)
+ * the files are sent again with the live post, exactly as with drafts off, and
+ * a denied round can always be resubmitted with the pieces.
+ * `approvedDraftLinkCount` is the link count of the hire's approved draft
+ * (approvedDraftLinkCount() in drafts.ts), null while none is approved. Then
+ * the plan is the from_draft one: the creator's form says "send your draft
+ * first" and the database refuses the final submission (`draft_not_approved`),
+ * so the value only decides how a hire with no submission yet is drawn.
+ */
+export function ugcSubmissionPlan(
+  terms: {
+    post_on: readonly PostPlatform[];
+    deliverables_per_creator: number;
+  },
+  draftsRequired: boolean,
+  approvedDraftLinkCount: number | null,
+): UgcSubmissionPlan {
+  if (terms.post_on.length === 0) {
+    return { fileLinks: "required", liveLinks: "none" };
+  }
+  const draftStands =
+    draftsRequired &&
+    (approvedDraftLinkCount === null ||
+      approvedDraftLinkCount === terms.deliverables_per_creator);
+  return {
+    fileLinks: draftStands ? "from_draft" : "required",
+    liveLinks: "required",
+  };
+}
+
+/**
+ * The links of a final submission under its plan: the piece links (checked as
+ * today) and the live post links (checked against the platforms chosen), at
+ * most 10 in all and none twice. Links the plan doesn't ask for are ignored,
+ * never trusted from the form. A problem is said on the field it belongs to
+ * (`links` for pieces, `liveLinks` for posts); both can be said at once.
+ */
+export function checkUgcFinalLinks(input: {
+  plan: UgcSubmissionPlan;
+  fileRaw: string[];
+  liveRaw: string[];
+  deliverables: number;
+  postOn: readonly PostPlatform[];
+}):
+  | { ok: true; files: string[]; live: string[] }
+  | { ok: false; errors: { links?: string; liveLinks?: string } } {
+  const { plan } = input;
+  const errors: { links?: string; liveLinks?: string } = {};
+  let files: string[] = [];
+  let live: string[] = [];
+
+  if (plan.fileLinks === "required") {
+    const checked = checkDeliverableLinks(input.fileRaw, input.deliverables);
+    if (checked.ok) files = checked.links;
+    else errors.links = checked.message;
+  }
+  if (plan.liveLinks === "required") {
+    const checked = checkLivePostLinks(input.liveRaw, input.postOn);
+    if (checked.ok) live = checked.links;
+    else errors.liveLinks = checked.message;
+  }
+  if (errors.links || errors.liveLinks) return { ok: false, errors };
+
+  if (files.length + live.length > MAX_SUBMISSION_LINKS) {
+    const room = MAX_SUBMISSION_LINKS - files.length;
+    return {
+      ok: false,
+      errors: {
+        liveLinks:
+          room > 0
+            ? `A submission can carry at most ${MAX_SUBMISSION_LINKS} links in all. This job needs ${files.length} for the pieces, so add at most ${room} for your live posts.`
+            : `A submission can carry at most ${MAX_SUBMISSION_LINKS} links in all, and this job’s ${files.length} pieces use them all, so there is no room for a live post link. Contact us so we can look at this job.`,
+      },
+    };
+  }
+  if (new Set([...files, ...live]).size !== files.length + live.length) {
+    return {
+      ok: false,
+      errors: { liveLinks: "Each link can be used once in a submission." },
+    };
+  }
+  return { ok: true, files, live };
 }
 
 // Previews -------------------------------------------------------------------------

@@ -29,8 +29,11 @@ export async function lapseRateRequests(): Promise<number> {
 }
 
 /**
- * Whether a campaign is the hidden one behind a rate-card order. Asked by its
- * owner (row level security shows a business only its own campaigns).
+ * Whether a campaign is the hidden one behind a direct hire: a rate-card order
+ * or a rehire offer (any source but a campaign the business listed). Asked by
+ * its owner (row level security shows a business only its own campaigns). The
+ * name is the rate card's; both kinds of hire send the business back to its
+ * Requests page.
  */
 export async function isRateCardOrder(campaignId: string): Promise<boolean> {
   const supabase = await createSessionClient();
@@ -40,7 +43,7 @@ export async function isRateCardOrder(campaignId: string): Promise<boolean> {
     .eq("id", campaignId)
     .maybeSingle();
   if (error) throw new Error(`campaign lookup failed (${error.code})`);
-  return data?.source === "rate_card";
+  return data !== null && data.source !== "campaign";
 }
 
 // A creator's own card ----------------------------------------------------------------
@@ -248,6 +251,8 @@ export type RateRequest = {
   unitPriceKobo: number;
   turnaroundDays: number;
   brief: string;
+  /** The brand asked for a draft to approve before the creator posts (frozen when it was sent). */
+  draftsRequired: boolean;
   declineReason: string | null;
   expiresAt: string;
   createdAt: string;
@@ -288,6 +293,25 @@ export async function listMyRateRequests(): Promise<RateRequest[]> {
   if (error) throw new Error(`rate requests lookup failed (${error.code})`);
   const rows = (Array.isArray(data) ? data : []) as unknown as RequestRow[];
 
+  // The switch is read from the table (the people on a request can read it),
+  // not added to the list function, so that function stays as it was.
+  const switches = new Map<string, boolean>();
+  if (rows.length > 0) {
+    const asked = await supabase
+      .from("rate_card_requests")
+      .select("id, drafts_required")
+      .in(
+        "id",
+        rows.map((r) => r.id),
+      );
+    if (asked.error) {
+      throw new Error(
+        `rate request switch lookup failed (${asked.error.code})`,
+      );
+    }
+    for (const row of asked.data) switches.set(row.id, row.drafts_required);
+  }
+
   const hireIds = rows.flatMap((r) => (r.engagementId ? [r.engagementId] : []));
   const hires = new Map<string, { status: string; payBy: string }>();
   if (hireIds.length > 0) {
@@ -313,6 +337,7 @@ export async function listMyRateRequests(): Promise<RateRequest[]> {
     unitPriceKobo: Number(r.unitPriceKobo),
     turnaroundDays: r.turnaroundDays,
     brief: r.brief,
+    draftsRequired: switches.get(r.id) ?? false,
     declineReason: r.declineReason,
     expiresAt: r.expiresAt,
     createdAt: r.createdAt,
@@ -341,6 +366,7 @@ export async function sendRateRequest(
     line: input.lineId,
     qty: input.quantity,
     brief: input.brief,
+    require_draft: input.draftsRequired,
   });
   if (error) return refused(error, "rate request send");
   return { ok: true, value: { id: data } };

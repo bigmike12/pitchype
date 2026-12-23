@@ -726,6 +726,7 @@ export type Database = {
           created_at: string
           deliver_by: string
           destination_url: string | null
+          drafts_required: boolean
           ends_on: string | null
           final_requirements: string[]
           guidelines: string | null
@@ -765,6 +766,7 @@ export type Database = {
           created_at?: string
           deliver_by: string
           destination_url?: string | null
+          drafts_required?: boolean
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -804,6 +806,7 @@ export type Database = {
           created_at?: string
           deliver_by?: string
           destination_url?: string | null
+          drafts_required?: boolean
           ends_on?: string | null
           final_requirements?: string[]
           guidelines?: string | null
@@ -3024,6 +3027,66 @@ export type Database = {
           },
         ]
       }
+      post_drafts: {
+        Row: {
+          caption: string | null
+          change_reasons: string[] | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          engagement_id: string
+          id: string
+          links: string[]
+          reminded_at: string | null
+          review_by: string
+          round: number
+          status: string
+        }
+        Insert: {
+          caption?: string | null
+          change_reasons?: string[] | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          engagement_id: string
+          id?: string
+          links: string[]
+          reminded_at?: string | null
+          review_by: string
+          round: number
+          status?: string
+        }
+        Update: {
+          caption?: string | null
+          change_reasons?: string[] | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          engagement_id?: string
+          id?: string
+          links?: string[]
+          reminded_at?: string | null
+          review_by?: string
+          round?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_drafts_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_drafts_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_metric_snapshots: {
         Row: {
           comments: number | null
@@ -3289,6 +3352,7 @@ export type Database = {
           creator_id: string
           decided_at: string | null
           decline_reason: string | null
+          drafts_required: boolean
           engagement_id: string | null
           expires_at: string
           id: string
@@ -3309,6 +3373,7 @@ export type Database = {
           creator_id: string
           decided_at?: string | null
           decline_reason?: string | null
+          drafts_required?: boolean
           engagement_id?: string | null
           expires_at: string
           id?: string
@@ -3329,6 +3394,7 @@ export type Database = {
           creator_id?: string
           decided_at?: string | null
           decline_reason?: string | null
+          drafts_required?: boolean
           engagement_id?: string | null
           expires_at?: string
           id?: string
@@ -3500,6 +3566,114 @@ export type Database = {
           ran_at?: string
         }
         Relationships: []
+      }
+      rehire_offers: {
+        Row: {
+          brief: string
+          business_id: string
+          campaign_id: string | null
+          campaign_type: string
+          created_at: string
+          creator_id: string
+          decided_at: string | null
+          decline_reason: string | null
+          deliver_by: string
+          deliverables: Json
+          drafts_required: boolean
+          engagement_id: string | null
+          expires_at: string
+          id: string
+          note: string | null
+          price_kobo: number
+          source_engagement_id: string
+          status: Database["public"]["Enums"]["rehire_offer_status"]
+          terms: Json | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          brief: string
+          business_id: string
+          campaign_id?: string | null
+          campaign_type: string
+          created_at?: string
+          creator_id: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          deliver_by: string
+          deliverables?: Json
+          drafts_required?: boolean
+          engagement_id?: string | null
+          expires_at: string
+          id?: string
+          note?: string | null
+          price_kobo: number
+          source_engagement_id: string
+          status?: Database["public"]["Enums"]["rehire_offer_status"]
+          terms?: Json | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          brief?: string
+          business_id?: string
+          campaign_id?: string | null
+          campaign_type?: string
+          created_at?: string
+          creator_id?: string
+          decided_at?: string | null
+          decline_reason?: string | null
+          deliver_by?: string
+          deliverables?: Json
+          drafts_required?: boolean
+          engagement_id?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          price_kobo?: number
+          source_engagement_id?: string
+          status?: Database["public"]["Enums"]["rehire_offer_status"]
+          terms?: Json | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rehire_offers_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_engagement_id_fkey"
+            columns: ["engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rehire_offers_source_engagement_id_fkey"
+            columns: ["source_engagement_id"]
+            isOneToOne: false
+            referencedRelation: "engagements"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       screenings: {
         Row: {
@@ -3801,6 +3975,7 @@ export type Database = {
           languages: string[]
           max_video_seconds: number | null
           objective: string
+          post_on: string[]
           product: string
           rights_email: boolean
           rights_months: number | null
@@ -3827,6 +4002,7 @@ export type Database = {
           languages?: string[]
           max_video_seconds?: number | null
           objective: string
+          post_on?: string[]
           product: string
           rights_email?: boolean
           rights_months?: number | null
@@ -3853,6 +4029,7 @@ export type Database = {
           languages?: string[]
           max_video_seconds?: number | null
           objective?: string
+          post_on?: string[]
           product?: string
           rights_email?: boolean
           rights_months?: number | null
@@ -4258,6 +4435,10 @@ export type Database = {
       abandon_stale_hypes: { Args: never; Returns: number }
       abandon_stale_identity_checks: { Args: never; Returns: number }
       accept_rate_request: { Args: { request: string }; Returns: string }
+      accept_rehire_offer: {
+        Args: { accept_usage_terms?: boolean; offer: string }
+        Returns: string
+      }
       accept_submission: { Args: { engagement: string }; Returns: string }
       active_strike_count: { Args: { person: string }; Returns: number }
       add_business_domain: { Args: { new_domain: string }; Returns: string }
@@ -4354,6 +4535,7 @@ export type Database = {
         Returns: undefined
       }
       application_sample_links: { Args: { campaign: string }; Returns: Json }
+      apply_draft_deadline: { Args: { engagement: string }; Returns: boolean }
       apply_to_campaign: {
         Args: { campaign: string; note: string; proposed_price_kobo: number }
         Returns: string
@@ -4381,6 +4563,7 @@ export type Database = {
         Returns: string
       }
       approve_payout: { Args: { payout: string }; Returns: Json }
+      approve_post_draft: { Args: { draft: string }; Returns: string }
       audience_recheck_live: {
         Args: {
           creator: string
@@ -4395,6 +4578,10 @@ export type Database = {
         Returns: string
       }
       audit_name: { Args: { person: string }; Returns: string }
+      auto_approve_post_draft_if_overdue: {
+        Args: { draft: string }
+        Returns: boolean
+      }
       batch_payment_summary: {
         Args: { batch_reference: string }
         Returns: Json
@@ -4589,6 +4776,10 @@ export type Database = {
         Args: { reason?: string; request: string }
         Returns: undefined
       }
+      decline_rehire_offer: {
+        Args: { offer: string; reason?: string }
+        Returns: undefined
+      }
       delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
       delete_draft_campaign: { Args: { campaign: string }; Returns: string[] }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
@@ -4631,6 +4822,7 @@ export type Database = {
         Returns: undefined
       }
       display_name_of: { Args: { person: string }; Returns: string }
+      drafts_waiting_for_me: { Args: never; Returns: Json }
       early_release_preview: { Args: never; Returns: Json }
       edit_application: {
         Args: { application: string; note: string; proposed_price_kobo: number }
@@ -4802,6 +4994,7 @@ export type Database = {
         Returns: undefined
       }
       hire_ended_unpaid: { Args: { application: string }; Returns: boolean }
+      hire_post_drafts: { Args: { engagement: string }; Returns: Json }
       hire_post_figures: {
         Args: { hires: string[] }
         Returns: {
@@ -4929,7 +5122,9 @@ export type Database = {
       is_suspended: { Args: { person: string }; Returns: boolean }
       lagos_today: { Args: never; Returns: string }
       lapse_due_rate_requests: { Args: { who?: string }; Returns: number }
+      lapse_due_rehire_offers: { Args: { who?: string }; Returns: number }
       lapse_rate_requests: { Args: never; Returns: number }
+      lapse_rehire_offers: { Args: never; Returns: number }
       ledger_event_rank: { Args: { event_type: string }; Returns: number }
       ledger_totals: { Args: never; Returns: Json }
       lift_suspension: {
@@ -5149,6 +5344,7 @@ export type Database = {
         }[]
       }
       my_rate_requests: { Args: never; Returns: Json }
+      my_rehire_offers: { Args: never; Returns: Json }
       new_link_code: { Args: never; Returns: string }
       new_verification_code: { Args: never; Returns: string }
       non_delivery_dispute_at: {
@@ -5431,6 +5627,44 @@ export type Database = {
         }
         Returns: string
       }
+      rehire_eligible_hire: {
+        Args: { engagement: string; me: string }
+        Returns: {
+          agreed_price_kobo: number
+          application_id: string
+          approved_at: string
+          business_fee_kobo: number | null
+          business_id: string
+          campaign_id: string
+          cancel_fee_notice_seen_at: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          click_hold_notified_at: string | null
+          clicks_stopped_at: string | null
+          cpc_kobo: number | null
+          creator_fee_bps: number | null
+          creator_id: string
+          creator_min_fee_kobo: number | null
+          fee_config_id: string | null
+          funded_at: string | null
+          id: string
+          pay_by: string
+          refunded_kobo: number | null
+          released_kobo: number | null
+          settle_outcome: string | null
+          settled_at: string | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["engagement_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "engagements"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      rehire_prefill: { Args: { engagement: string }; Returns: Json }
       reject_payout: {
         Args: { payout: string; reason: string }
         Returns: undefined
@@ -5451,6 +5685,7 @@ export type Database = {
           released: number
         }[]
       }
+      remind_post_draft_if_due: { Args: { draft: string }; Returns: boolean }
       remove_business_domain: { Args: { dom: string }; Returns: undefined }
       remove_campaign_attachment: {
         Args: { attachment: string; reason: string; what: string }
@@ -5487,6 +5722,10 @@ export type Database = {
       }
       request_audience_recheck: {
         Args: { on_platform: Database["public"]["Enums"]["social_platform"] }
+        Returns: string
+      }
+      request_draft_changes: {
+        Args: { draft: string; reasons: string[] }
         Returns: string
       }
       request_handle_verification: {
@@ -5558,6 +5797,7 @@ export type Database = {
         Args: { engagement: string }
         Returns: Json
       }
+      run_draft_deadlines: { Args: never; Returns: Json }
       run_rating_reveals: { Args: never; Returns: number }
       save_bank_account: {
         Args: {
@@ -5675,7 +5915,26 @@ export type Database = {
         Returns: Json
       }
       send_rate_request: {
-        Args: { brief: string; line: string; qty: number }
+        Args: {
+          brief: string
+          line: string
+          qty: number
+          require_draft?: boolean
+        }
+        Returns: string
+      }
+      send_rehire_offer: {
+        Args: {
+          offer_brief: string
+          offer_deliver_by: string
+          offer_deliverables: Json
+          offer_note: string
+          offer_price_kobo: number
+          offer_require_draft?: boolean
+          offer_terms: Json
+          offer_title: string
+          source_engagement: string
+        }
         Returns: string
       }
       send_review_reminders: { Args: never; Returns: number }
@@ -5693,6 +5952,10 @@ export type Database = {
       set_campaign_attachments: {
         Args: { campaign: string; files: string[]; links: Json }
         Returns: string[]
+      }
+      set_campaign_drafts_required: {
+        Args: { campaign: string; required: boolean }
+        Returns: undefined
       }
       set_creator_hidden: {
         Args: { creator: string; reason: string }
@@ -5824,6 +6087,10 @@ export type Database = {
         }
         Returns: string
       }
+      submit_post_draft: {
+        Args: { caption: string; engagement: string; links: string[] }
+        Returns: string
+      }
       submit_work:
         | {
             Args: {
@@ -5908,6 +6175,7 @@ export type Database = {
         Returns: undefined
       }
       withdraw_rate_request: { Args: { request: string }; Returns: undefined }
+      withdraw_rehire_offer: { Args: { offer: string }; Returns: undefined }
       write_audience_check: {
         Args: {
           actor: string
@@ -6083,6 +6351,15 @@ export type Database = {
         | "social_needs_reconnect"
         | "payout_reversed"
         | "wallet_paid_out"
+        | "rehire_offer_received"
+        | "rehire_offer_accepted"
+        | "rehire_offer_declined"
+        | "rehire_offer_lapsed"
+        | "draft_submitted"
+        | "draft_reminder"
+        | "draft_approved"
+        | "draft_changes_requested"
+        | "draft_auto_approved"
       payment_model: "fixed" | "per_click"
       rate_request_status:
         | "pending"
@@ -6091,6 +6368,12 @@ export type Database = {
         | "lapsed"
         | "withdrawn"
       rating_report_reason: "abusive" | "untrue" | "contact_details" | "other"
+      rehire_offer_status:
+        | "pending"
+        | "accepted"
+        | "declined"
+        | "lapsed"
+        | "withdrawn"
       report_reason:
         | "inappropriate_photo"
         | "impersonation"
@@ -6375,6 +6658,15 @@ export const Constants = {
         "social_needs_reconnect",
         "payout_reversed",
         "wallet_paid_out",
+        "rehire_offer_received",
+        "rehire_offer_accepted",
+        "rehire_offer_declined",
+        "rehire_offer_lapsed",
+        "draft_submitted",
+        "draft_reminder",
+        "draft_approved",
+        "draft_changes_requested",
+        "draft_auto_approved",
       ],
       payment_model: ["fixed", "per_click"],
       rate_request_status: [
@@ -6385,6 +6677,13 @@ export const Constants = {
         "withdrawn",
       ],
       rating_report_reason: ["abusive", "untrue", "contact_details", "other"],
+      rehire_offer_status: [
+        "pending",
+        "accepted",
+        "declined",
+        "lapsed",
+        "withdrawn",
+      ],
       report_reason: [
         "inappropriate_photo",
         "impersonation",

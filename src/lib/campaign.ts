@@ -721,7 +721,8 @@ export type CampaignField =
   | "checkpointInterval"
   | "checkpointEvidence"
   | "finalRequirements"
-  | "attachments";
+  | "attachments"
+  | "draftsRequired";
 
 export const tidy = (raw: string) => raw.trim().replace(/[ \t]+/g, " ");
 

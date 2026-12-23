@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { SectionCard } from "@/components/ui/section-card";
 import { contentStyleLabel, formatDay } from "@/lib/campaign";
+import { DRAFT_CREATOR_TERM } from "@/lib/drafts";
 import { formatNaira } from "@/lib/money";
 import { stateLabel } from "@/lib/profile";
 import {
@@ -95,7 +96,11 @@ const WORDS: Record<
  * A UGC campaign's brief, what each creator makes, who it is for, the pay and
  * dates, and the usage rights asked for. `viewer` decides the few lines that
  * speak to someone ("you"); the business's own wording is the default.
- * `nicheNames` are the names for `shared.niches`.
+ * `nicheNames` are the names for `shared.niches`. `forOffer` is for a rehire
+ * offer to one creator: it leaves out the lines about finding creators (places,
+ * the application deadline, where, niches, sample links) and calls the budget
+ * the price. `draftsRequired` adds a creator's line "You send a draft for
+ * approval before you post" (creator viewer only).
  */
 export function UgcTermsCard({
   shared,
@@ -103,6 +108,8 @@ export function UgcTermsCard({
   nicheNames,
   id = "ugc-terms-title",
   viewer = "business",
+  forOffer = false,
+  draftsRequired = false,
 }: {
   shared: Pick<
     UgcShared,
@@ -117,6 +124,9 @@ export function UgcTermsCard({
   nicheNames: string[];
   id?: string;
   viewer?: UgcTermsViewer;
+  forOffer?: boolean;
+  /** Said to a creator before they apply: they send a draft for approval before they post. */
+  draftsRequired?: boolean;
 }) {
   const words = WORDS[viewer];
   const hasVideo =
@@ -153,6 +163,12 @@ export function UgcTermsCard({
               ],
               ["Pieces per creator", String(terms.deliverables_per_creator)],
               [
+                "Before you post",
+                viewer === "creator" && draftsRequired
+                  ? DRAFT_CREATOR_TERM
+                  : null,
+              ],
+              [
                 "Will run on",
                 terms.usage_platforms.length > 0
                   ? terms.usage_platforms
@@ -186,43 +202,59 @@ export function UgcTermsCard({
           </Group>
         )}
 
-        <Group title="Who the creators should be">
-          <Facts
-            rows={[
-              [
-                "Where",
-                shared.states.length > 0
-                  ? shared.states.map(stateLabel).join(", ")
-                  : "Anywhere in Nigeria",
-              ],
-              [
-                "Languages",
-                terms.languages.length > 0
-                  ? terms.languages
-                      .map((l) => labelOf(UGC_LANGUAGES, l))
-                      .join(", ")
-                  : "Any",
-              ],
-              [
-                "Niches",
-                nicheNames.length > 0 ? nicheNames.join(", ") : "Any niche",
-              ],
-              ["Equipment", terms.equipment_note],
-              [
-                "Sample links",
-                terms.samples_required
-                  ? "Applicants add links to past work"
-                  : "Not asked for",
-              ],
-            ]}
-          />
-        </Group>
+        {(!forOffer || terms.languages.length > 0 || terms.equipment_note) && (
+          <Group
+            title={
+              forOffer ? "Language and equipment" : "Who the creators should be"
+            }
+          >
+            <Facts
+              rows={[
+                forOffer
+                  ? ["Where", null]
+                  : [
+                      "Where",
+                      shared.states.length > 0
+                        ? shared.states.map(stateLabel).join(", ")
+                        : "Anywhere in Nigeria",
+                    ],
+                [
+                  "Languages",
+                  terms.languages.length > 0
+                    ? terms.languages
+                        .map((l) => labelOf(UGC_LANGUAGES, l))
+                        .join(", ")
+                    : forOffer
+                      ? null
+                      : "Any",
+                ],
+                forOffer
+                  ? ["Niches", null]
+                  : [
+                      "Niches",
+                      nicheNames.length > 0
+                        ? nicheNames.join(", ")
+                        : "Any niche",
+                    ],
+                ["Equipment", terms.equipment_note],
+                forOffer
+                  ? ["Sample links", null]
+                  : [
+                      "Sample links",
+                      terms.samples_required
+                        ? "Applicants add links to past work"
+                        : "Not asked for",
+                    ],
+              ]}
+            />
+          </Group>
+        )}
 
         <Group title="Pay and dates">
           <Facts
             rows={[
               [
-                "Budget per creator",
+                forOffer ? "Price" : "Budget per creator",
                 <>
                   {formatNaira(shared.price_kobo)}
                   {terms.deliverables_per_creator > 1 && (
@@ -232,11 +264,15 @@ export function UgcTermsCard({
                   )}
                 </>,
               ],
-              ["Creators wanted", String(shared.places)],
-              [
-                "Applications close",
-                `${formatDay(shared.applications_close_on)} (Lagos time)`,
-              ],
+              forOffer
+                ? ["Creators wanted", null]
+                : ["Creators wanted", String(shared.places)],
+              forOffer
+                ? ["Applications close", null]
+                : [
+                    "Applications close",
+                    `${formatDay(shared.applications_close_on)} (Lagos time)`,
+                  ],
               ["Content due by", formatDay(shared.deliver_by)],
             ]}
           />

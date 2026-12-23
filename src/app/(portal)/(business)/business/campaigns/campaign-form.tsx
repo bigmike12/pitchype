@@ -29,6 +29,7 @@ import {
 import Link from "next/link";
 
 import { ClayTile } from "@/components/brand/stickers";
+import { DraftsField } from "@/components/drafts/drafts-field";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -82,6 +83,7 @@ import {
 } from "@/lib/creator-profile";
 import type { CampaignAttachments } from "@/lib/db/campaign-files";
 import type { Niche } from "@/lib/db/creators";
+import { DRAFT_SILENCE_NOTICE, parseDraftsRequired } from "@/lib/drafts";
 import { formatNaira, KOBO_PER_NAIRA } from "@/lib/money";
 import { NIGERIAN_STATES, stateLabel, type NigerianState } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -112,6 +114,7 @@ const FIELD_STEP: Record<string, number> = {
   postFrom: 3,
   deliverBy: 3,
   endsOn: 3,
+  draftsRequired: 3,
   checkpointInterval: 3,
   checkpointEvidence: 3,
   finalRequirements: 3,
@@ -167,13 +170,16 @@ export function CampaignForm({
   campaign,
   attachments = null,
   trusted = false,
+  draftsError,
 }: {
   niches: Niche[];
   today: string;
   /** An admin approved one of this business's campaigns, so fixed-price ones skip review. */
   trusted?: boolean;
   /** The draft being edited; omitted for a new campaign. */
-  campaign?: CampaignInput & { id: string };
+  campaign?: CampaignInput & { id: string; draftsRequired?: boolean };
+  /** Why the approval-before-posting switch wasn't saved, after the rest of the draft was. */
+  draftsError?: string;
   /** What the draft already has attached; null for a new campaign. */
   attachments?: CampaignAttachments | null;
 }) {
@@ -921,6 +927,12 @@ export function CampaignForm({
                   error={errors.applicationsCloseOn}
                 />
               </div>
+              {!perClick && (
+                <DraftsField
+                  defaultChecked={campaign?.draftsRequired ?? false}
+                  error={draftsError ?? errors.draftsRequired}
+                />
+              )}
               <TimelineFields
                 today={today}
                 perClick={perClick}
@@ -1224,6 +1236,7 @@ type Snapshot = {
   followers: string[];
   verifiedOnly: boolean;
   viewsFitOnly: boolean;
+  draftsRequired: boolean;
   destinationUrl: string;
   applicationsCloseOn: string;
   postFrom: string;
@@ -1240,6 +1253,7 @@ const EMPTY_SNAPSHOT: Snapshot = {
   followers: [],
   verifiedOnly: false,
   viewsFitOnly: false,
+  draftsRequired: false,
   destinationUrl: "",
   applicationsCloseOn: "",
   postFrom: "",
@@ -1268,6 +1282,7 @@ function readSnapshot(data: FormData): Snapshot {
     followers,
     verifiedOnly: data.get("verifiedOnly") === "on",
     viewsFitOnly: data.get("viewsFitOnly") === "on",
+    draftsRequired: parseDraftsRequired(data),
     destinationUrl: text("destination_url"),
     applicationsCloseOn: text("applicationsCloseOn"),
     postFrom: text("postFrom"),
@@ -1374,6 +1389,9 @@ function Review({
     ["Final delivery by", day(snapshot.deliverBy)],
     ["Campaign ends", day(snapshot.endsOn)],
     ["Checkpoints", snapshot.checkpoints || "None"],
+    ...(snapshot.draftsRequired
+      ? ([["Drafts first", DRAFT_SILENCE_NOTICE]] as [string, string][])
+      : []),
     ...(paymentModel === "per_click"
       ? []
       : ([
