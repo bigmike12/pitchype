@@ -2,17 +2,24 @@
 
 import { requireRole } from "@/lib/auth";
 import { cleanPdfName, processCampaignPdf } from "@/lib/campaign-pdf";
-import { processCampaignImage } from "@/lib/campaign-image";
+import { processBanner, processCampaignImage } from "@/lib/campaign-image";
 import {
   discardCampaignUpload,
   findOwnCampaignPdf,
+  findOwnCampaignVideo,
   finishCampaignPdf,
+  finishCampaignVideo,
   registerCampaignFile,
 } from "@/lib/db/campaign-files";
+import { checkVideoUpload, sniffVideo } from "@/lib/media";
 import {
   campaignFileUrls,
   campaignPdfUploadUrl,
   deleteCampaignObjects,
+  mediaObjectHead,
+  mediaObjectSize,
+  mediaVideoUploadUrl,
+  moveMediaObject,
   readCampaignUpload,
   saveCampaignFile,
 } from "@/lib/storage";
@@ -33,6 +40,10 @@ const PDF_NOT_FINISHED =
   "Your PDF didn’t finish uploading. Please choose it again.";
 const UPLOAD_FAILED =
   "We couldn’t save that file just now. Please try again in a minute.";
+
+const VIDEO_NOT_FINISHED =
+  "Your video didn’t finish uploading. Please choose it again.";
+const NOT_A_VIDEO = "That file isn’t an MP4 or MOV video. Try another.";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -77,6 +88,148 @@ export async function uploadCampaignImageAction(
     // sweep only knows files that have one.
     logFailure("image upload", error);
     if (stored) await deleteQuietly([path]);
+    return { ok: false, message: UPLOAD_FAILED };
+  }
+}
+
+export async function uploadCampaignBannerAction(
+  form: FormData,
+): Promise<{ ok: true; id: string; view: string } | Failure> {
+  const user = await requireRole("business");
+  const file = form.get("banner");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "Choose a picture for the banner." };
+  }
+  const id = crypto.randomUUID();
+  const path = `${id}.jpg`;
+  let stored = false;
+  try {
+    const processed = await processBanner(file);
+    if (!processed.ok) return { ok: false, message: processed.message };
+
+    await saveCampaignFile(path, processed.jpeg, "image/jpeg");
+    stored = true;
+    const registered = await registerCampaignFile({
+      fileId: id,
+      ownerId: user.id,
+      kind: "banner",
+      state: "ready",
+      path,
+      bytes: processed.jpeg.byteLength,
+      pages: null,
+      name: null,
+    });
+    if (registered === "too_many_uploads") {
+      await deleteQuietly([path]);
+      return { ok: false, message: TOO_MANY_UPLOADS };
+    }
+    const urls = await campaignFileUrls([{ path, downloadName: "banner.jpg" }]);
+    const view = urls.get(path)?.view;
+    if (!view) throw new Error("no preview url");
+    return { ok: true, id, view };
+  } catch (error) {
+    logFailure("banner upload", error);
+    if (stored) await deleteQuietly([path]);
+    return { ok: false, message: UPLOAD_FAILED };
+  }
+}
+
+/**
+ * Begins a brief video: checks the size the browser says it will send,
+ * registers the upload for this person, and returns the one-time link the
+ * browser PUTs to. The size is signed into the link where storage supports it
+ * and checked again when the upload is finished.
+ */
+export async function startCampaignVideoAction(
+  declaredBytes: number,
+): Promise<{ ok: true; id: string; url: string } | Failure> {
+  const user = await requireRole("business");
+  const size = checkVideoUpload({ bytes: Number(declaredBytes) });
+  if (!size.ok) return size;
+  const bytes = Number(declaredBytes);
+  const id = crypto.randomUUID();
+  const path = `incoming/${id}.mp4`;
+  try {
+    const registered = await registerCampaignFile({
+      fileId: id,
+      ownerId: user.id,
+      kind: "video",
+      state: "uploading",
+      path,
+      // What the browser says it will send; finishing compares the stored size.
+      bytes,
+      pages: null,
+      name: null,
+    });
+    if (registered === "too_many_uploads") {
+      return { ok: false, message: TOO_MANY_UPLOADS };
+    }
+  } catch (error) {
+    logFailure("video start", error);
+    return { ok: false, message: UPLOAD_FAILED };
+  }
+  try {
+    return { ok: true, id, url: await mediaVideoUploadUrl("campaign", path, bytes) };
+  } catch (error) {
+    logFailure("video upload url", error);
+    await dropUpload(id, user.id);
+    return { ok: false, message: UPLOAD_FAILED };
+  }
+}
+
+export async function finishCampaignVideoAction(
+  id: string,
+): Promise<{ ok: true; id: string; bytes: number } | Failure> {
+  const user = await requireRole("business");
+  if (typeof id !== "string" || !UUID.test(id)) {
+    return { ok: false, message: VIDEO_NOT_FINISHED };
+  }
+  const incomingPath = `incoming/${id}.mp4`;
+  const finalPath = `${id}.mp4`;
+  try {
+    // Ownership first: an id that isn't this person's video reads nothing.
+    const own = await findOwnCampaignVideo(id, user.id);
+    if (!own) return { ok: false, message: VIDEO_NOT_FINISHED };
+    if (own.state === "ready" && own.bytes !== null) {
+      return { ok: true, id, bytes: own.bytes };
+    }
+
+    // Null: the object never arrived. Other storage failures throw into the
+    // catch below and leave the upload for another try.
+    const stored = await mediaObjectSize("campaign", incomingPath);
+    if (stored === null) {
+      await dropUpload(id, user.id);
+      return { ok: false, message: VIDEO_NOT_FINISHED };
+    }
+    const size = checkVideoUpload({ bytes: stored });
+    if (!size.ok || stored !== own.bytes) {
+      await dropUpload(id, user.id);
+      return { ok: false, message: size.ok ? VIDEO_NOT_FINISHED : size.message };
+    }
+    const head = await mediaObjectHead("campaign", incomingPath);
+    if (!head || sniffVideo(head) === null) {
+      await dropUpload(id, user.id);
+      return { ok: false, message: NOT_A_VIDEO };
+    }
+
+    await moveMediaObject("campaign", incomingPath, finalPath);
+    let finished: boolean;
+    try {
+      finished = await finishCampaignVideo(id, user.id, finalPath, stored);
+    } catch (error) {
+      // The call may have worked and only its answer been lost: take the
+      // object back only while the row is still waiting.
+      const row = await findOwnCampaignVideo(id, user.id).catch(() => null);
+      if (row?.state === "uploading") await deleteQuietly([finalPath]);
+      throw error;
+    }
+    if (!finished) {
+      await deleteQuietly([finalPath]);
+      return { ok: false, message: UPLOAD_FAILED };
+    }
+    return { ok: true, id, bytes: stored };
+  } catch (error) {
+    logFailure("video finish", error);
     return { ok: false, message: UPLOAD_FAILED };
   }
 }

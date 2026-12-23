@@ -23,6 +23,7 @@ import {
   submitKickoff,
 } from "@/lib/db/checkpoints";
 import { recordClickProof } from "@/lib/db/click-proofs";
+import { findOwnProofVideo } from "@/lib/db/proof-files";
 import { scanSubmittedLinks } from "@/lib/db/link-scans";
 import { submitWork, withdrawFromEngagement } from "@/lib/db/submissions";
 import { readHireAgreement } from "@/lib/db/ugc";
@@ -31,6 +32,7 @@ import { text, typedValues, type FormState } from "@/lib/form-data";
 import { isSubmitLimited, SUBMIT_LIMITED_MESSAGE } from "@/lib/money-limits";
 import { openDisputeFromForm, type DisputeState } from "@/lib/open-dispute";
 import {
+  finalNeedsScreenshot,
   MAX_PROOF_FILES,
   parseOptionalProofLinks,
   parseProofLinks,
@@ -63,11 +65,39 @@ export type SubmitState = EvidenceFormState;
 const AGREEMENT_UNREADABLE =
   "We couldn’t read this job’s usage agreement, so your work can’t be sent in just now. Try again later, and contact us if it keeps happening.";
 
+const VIDEO_WITH_DRAFT =
+  "Your pieces are the draft the business approved, so a video can’t go with them. Send the links instead.";
+
 const PLAN_UNREADABLE =
   "We couldn’t check this job’s drafts just now, so we can’t tell which links to ask for. Try again in a moment, and contact us if it keeps happening.";
 
 const SAVE_FAILED =
   "We couldn’t save your pictures just now. Try again in a moment.";
+
+const VIDEO_UNAVAILABLE =
+  "Your video isn’t ready. Please choose it again, or send your work without it.";
+
+const VIDEO_NEEDS_SCREENSHOT =
+  "This campaign asks for a screenshot, and a video can’t stand in for one. Add a screenshot too.";
+
+/**
+ * The video the form carries, if any: the id the browser got back from
+ * finishSubmissionVideoAction. It must be this person's own, finished and not
+ * yet attached to anything (the database checks again when the work is sent).
+ */
+async function readSubmissionVideo(
+  userId: string,
+  form: FormData,
+): Promise<{ ok: true; id: string | null } | { ok: false; message: string }> {
+  const id = text(form, "videoFileId");
+  if (id === "") return { ok: true, id: null };
+  if (!UUID.test(id)) return { ok: false, message: VIDEO_UNAVAILABLE };
+  const video = await findOwnProofVideo(id, userId);
+  if (!video || video.state !== "ready") {
+    return { ok: false, message: VIDEO_UNAVAILABLE };
+  }
+  return { ok: true, id };
+}
 
 /**
  * Before final work goes in on a campaign that asks for drafts: a draft the
@@ -202,12 +232,15 @@ export async function submitWorkAction(
   if (agreement.kind === "malformed") {
     return { status: "error", message: AGREEMENT_UNREADABLE };
   }
+  const video = await readSubmissionVideo(user.id, form);
+  if (!video.ok) return { status: "error", message: video.message };
   if (agreement.kind === "ok") {
     return submitUgcWork(
       user.id,
       engagementId,
       form,
       agreement.agreement.terms,
+      video.id,
     );
   }
 
@@ -215,6 +248,18 @@ export async function submitWorkAction(
   if (files.length > MAX_PROOF_FILES) {
     return { status: "error", errors: { screenshots: TOO_MANY_SCREENSHOTS } };
   }
+  // The database counts a video as a file, so a campaign that asks for a
+  // screenshot or analytics must get a real screenshot with it.
+  if (video.id !== null && files.length === 0) {
+    const hire = await getEngagementDetails(engagementId);
+    if (hire && finalNeedsScreenshot(hire.campaign.finalRequirements)) {
+      return {
+        status: "error",
+        errors: { screenshots: VIDEO_NEEDS_SCREENSHOT },
+      };
+    }
+  }
+  const proofCount = files.length + (video.id === null ? 0 : 1);
   // A campaign's final requirements can ask for a report and analytics. They
   // are only sent when typed, so a campaign without any is submitted exactly
   // as before.
@@ -227,8 +272,8 @@ export async function submitWorkAction(
     (capturedOn.ok && capturedOn.day !== null);
   // Without the extra fields this is the plain rule: a link or a screenshot.
   const links = hasFinalFields
-    ? parseOptionalFinalLinks(text(form, "links"), files.length)
-    : parseProofLinks(text(form, "links"), files.length);
+    ? parseOptionalFinalLinks(text(form, "links"), proofCount)
+    : parseProofLinks(text(form, "links"), proofCount);
   const note = parseProofNote(text(form, "note"));
   if (!links.ok || !note.ok || !metrics.ok || !capturedOn.ok) {
     return {
@@ -265,7 +310,7 @@ export async function submitWorkAction(
     engagementId,
     note.note,
     links.links,
-    fileIds,
+    video.id === null ? fileIds : [...fileIds, video.id],
     hasFinalFields
       ? {
           metrics: metrics.metrics,
@@ -301,6 +346,7 @@ async function submitUgcWork(
   engagementId: string,
   form: FormData,
   terms: Pick<UgcTerms, "deliverables_per_creator" | "post_on">,
+  videoId: string | null,
 ): Promise<SubmitState> {
   const values = typedValues(form);
   const typedList = (name: string) =>
@@ -324,12 +370,22 @@ async function submitUgcWork(
     approvedCount = approvedDraftLinkCount(read.drafts);
   }
   const plan = ugcSubmissionPlan(terms, draftsRequired, approvedCount);
+  // An approved draft that stands is the whole delivery, so a video can't go
+  // with it: the creator form hides the upload for this plan too.
+  if (plan.fileLinks === "from_draft" && videoId !== null) {
+    return { status: "error", message: VIDEO_WITH_DRAFT, values };
+  }
+  // A video uploaded here counts as one of the pieces, so one link fewer.
+  const pieceLinks =
+    videoId === null
+      ? terms.deliverables_per_creator
+      : Math.max(terms.deliverables_per_creator - 1, 0);
 
   const links = checkUgcFinalLinks({
     plan,
     fileRaw: typedList("deliverableLink"),
     liveRaw: typedList("liveLink"),
-    deliverables: terms.deliverables_per_creator,
+    deliverables: pieceLinks,
     postOn: terms.post_on,
   });
   const note = parseProofNote(text(form, "note"));
@@ -374,7 +430,12 @@ async function submitUgcWork(
     };
   }
 
-  const result = await submitWork(engagementId, note.note, all, []);
+  const result = await submitWork(
+    engagementId,
+    note.note,
+    all,
+    videoId === null ? [] : [videoId],
+  );
   // Refresh on a refusal too: the job may have changed under the creator.
   refresh();
   if (!result.ok) {

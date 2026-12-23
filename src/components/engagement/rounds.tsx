@@ -4,6 +4,12 @@ import { formatDateTime } from "@/lib/creator-profile";
 import type { LinkScanState } from "@/lib/db/link-scans";
 import type { SubmissionStatus, SubmissionView } from "@/lib/db/submissions";
 
+import {
+  RemoveAttachmentForm,
+  type RemoveAttachment,
+} from "@/components/campaigns/remove-attachment-form";
+import { RemovedNote } from "@/components/media/removed-note";
+import { VideoPlayer } from "@/components/media/video-player";
 import { DeliverableLinks } from "@/components/ugc/deliverable-links";
 
 import { ProofLinks, ProofShots } from "./proof-list";
@@ -17,16 +23,19 @@ const STATUS_WORDS: Record<SubmissionStatus, string> = {
 
 /**
  * The rounds of proof sent in for one job, in the order given: each round's
- * number and date, its links, screenshots, note, and the figures and report
+ * number and date, its links, screenshots, video, note, and the figures and report
  * the campaign asked for, and for a round that was sent back, the reasons. Rows only (no frame): put it in a `SectionCard`.
  */
 export function Rounds({
   rounds,
   linkNotes,
   ugcScans,
+  removeVideo,
   pieceCount,
 }: {
   rounds: SubmissionView[];
+  /** Admins only: takes a creator's video off with a reason both people read. */
+  removeVideo?: RemoveAttachment;
   /** Creator's page only: a line under a link, by the link. */
   linkNotes?: Record<string, string>;
   /**
@@ -81,6 +90,27 @@ export function Rounds({
             <ProofLinks links={round.links} notes={linkNotes} />
           )}
           <ProofShots files={round.files} label={`round ${round.round}`} />
+          {round.video &&
+            ("removed" in round.video ? (
+              <RemovedNote />
+            ) : (
+              <div>
+                <VideoPlayer
+                  view={round.video.view}
+                  download={round.video.download}
+                  name={`round ${round.round} video`}
+                />
+                {removeVideo && (
+                  <RemoveAttachmentForm
+                    action={removeVideo}
+                    what="file"
+                    id={round.video.id}
+                    name={`round ${round.round} video`}
+                    reasonLabel="Reason both people see"
+                  />
+                )}
+              </div>
+            ))}
 
           {round.note && (
             <p className="whitespace-pre-line text-body">{round.note}</p>

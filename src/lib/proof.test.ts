@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  finalNeedsScreenshot,
   parseDenialReasons,
   parseDisputeReason,
   parseOptionalProofLinks,
@@ -173,4 +174,11 @@ test("a statement is 1 to 2,000 characters after trimming", () => {
   assert.equal(parseStatementBody("s".repeat(2000)).ok, true);
   assert.equal(parseStatementBody("s".repeat(2001)).ok, false);
   assert.equal(parseStatementBody("😀".repeat(2000)).ok, true);
+});
+
+test("a video never stands in for a screenshot a campaign asks for", () => {
+  assert.equal(finalNeedsScreenshot(["publication_screenshots"]), true);
+  assert.equal(finalNeedsScreenshot(["content_links", "analytics"]), true);
+  assert.equal(finalNeedsScreenshot(["content_links", "final_report"]), false);
+  assert.equal(finalNeedsScreenshot([]), false);
 });

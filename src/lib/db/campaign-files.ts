@@ -22,7 +22,7 @@ import { isObject, list, num, str } from "./json";
 export async function registerCampaignFile(input: {
   fileId: string;
   ownerId: string;
-  kind: "pdf" | "image";
+  kind: "pdf" | "image" | "banner" | "video";
   state: "uploading" | "ready";
   path: string;
   bytes: number | null;
@@ -104,6 +104,52 @@ export async function findOwnCampaignPdf(
   };
 }
 
+/** Marks a checked video ready under its final path. False when no upload of
+ *  that person's was in progress. */
+export async function finishCampaignVideo(
+  fileId: string,
+  ownerId: string,
+  path: string,
+  bytes: number,
+): Promise<boolean> {
+  const { error } = await createAdminClient().rpc("finish_campaign_video", {
+    file_id: fileId,
+    owner: ownerId,
+    path,
+    bytes,
+  });
+  if (error?.code === "P0002") return false;
+  if (error) throw new Error(`campaign video finish failed (${error.code})`);
+  return true;
+}
+
+/** A person's own video upload: waiting for its checks (with the size they
+ *  declared when it began), or finished. */
+export type OwnCampaignVideo = {
+  state: "uploading" | "ready";
+  bytes: number | null;
+};
+
+/** The video with this id if it is the person's own, else null. */
+export async function findOwnCampaignVideo(
+  fileId: string,
+  ownerId: string,
+): Promise<OwnCampaignVideo | null> {
+  const { data, error } = await createAdminClient()
+    .from("campaign_files")
+    .select("state, bytes")
+    .eq("id", fileId)
+    .eq("owner_id", ownerId)
+    .eq("kind", "video")
+    .maybeSingle();
+  if (error) throw new Error(`campaign video lookup failed (${error.code})`);
+  if (!data) return null;
+  return {
+    state: data.state === "ready" ? "ready" : "uploading",
+    bytes: data.bytes,
+  };
+}
+
 /** Removes an upload in progress (a row still 'uploading'); returns its path so
  *  the caller can delete the object, or null when there was nothing to remove. */
 export async function discardCampaignUpload(
@@ -135,19 +181,31 @@ const SET_REFUSALS: readonly SetAttachmentsResult[] = [
 ];
 
 /** Replaces everything attached to a draft: the links, and the files to keep
- *  (images are numbered by their place in the list). */
+ *  (images are numbered by their place in the list). A file left out is
+ *  deleted: its row by the database, then its stored object here. If the
+ *  object delete fails the row is already gone, so the leftover is logged (a
+ *  count only) and found later by scripts/find-orphan-media.mjs. */
 export async function setCampaignAttachments(
   campaignId: string,
   links: AttachmentLink[],
   fileIds: string[],
 ): Promise<SetAttachmentsResult> {
   const supabase = await createSessionClient();
-  const { error } = await supabase.rpc("set_campaign_attachments", {
+  const { data, error } = await supabase.rpc("set_campaign_attachments", {
     campaign: campaignId,
     links,
     files: fileIds,
   });
-  if (!error) return "ok";
+  if (!error) {
+    if (data.length > 0) {
+      try {
+        await deleteCampaignObjects(data);
+      } catch {
+        console.error("campaign file delete failed for", data.length);
+      }
+    }
+    return "ok";
+  }
   const refusal = SET_REFUSALS.find((r) => r === error.message);
   if (error.code === "P0001" && refusal) return refusal;
   throw new Error(`campaign attachments save failed (${error.code})`);
@@ -166,6 +224,12 @@ export type CampaignAttachments = {
     download: string;
   } | null;
   images: { id: string; position: number; view: string; download: string }[];
+  banner: { id: string; view: string } | null;
+  /** A brief video: playable links, or `removed` once the 90 days have passed. */
+  video:
+    | { id: string; bytes: number; view: string; download: string }
+    | { id: string; removed: true }
+    | null;
 };
 
 /** A link's site for display, without "www.". */
@@ -223,12 +287,18 @@ export async function getCampaignAttachments(
     pages: number | null;
     position: number | null;
   };
+  // A video whose stored copy was deleted has no path: listed as removed.
+  let removedVideoId: string | null = null;
   const files = list(data.files).flatMap((entry): FileRow[] => {
     if (!isObject(entry)) return [];
     const id = str(entry.id);
     const kind = str(entry.kind);
     const path = str(entry.path);
     const bytes = num(entry.bytes);
+    if (id && kind === "video" && !path && str(entry.removed_at)) {
+      removedVideoId = id;
+      return [];
+    }
     if (!id || !kind || !path || bytes === null) return [];
     return [
       {
@@ -250,10 +320,18 @@ export async function getCampaignAttachments(
       downloadName:
         f.kind === "pdf"
           ? (f.name ?? "brief.pdf")
-          : `${titleSlug}-${f.position ?? 1}.jpg`,
+          : f.kind === "video"
+            ? `${titleSlug}-brief.mp4`
+            : f.kind === "banner"
+              ? `${titleSlug}-banner.jpg`
+              : `${titleSlug}-${f.position ?? 1}.jpg`,
     })),
   );
 
+  const bannerRow = files.find((f) => f.kind === "banner");
+  const bannerUrls = bannerRow ? urls.get(bannerRow.path) : undefined;
+  const videoRow = files.find((f) => f.kind === "video");
+  const videoUrlsFor = videoRow ? urls.get(videoRow.path) : undefined;
   const pdfRow = files.find((f) => f.kind === "pdf");
   const pdfUrls = pdfRow ? urls.get(pdfRow.path) : undefined;
   return {
@@ -273,10 +351,24 @@ export async function getCampaignAttachments(
       if (f.kind !== "image" || !imageUrls) return [];
       return [{ id: f.id, position: f.position ?? 1, ...imageUrls }];
     }),
+    banner:
+      bannerRow && bannerUrls ? { id: bannerRow.id, view: bannerUrls.view } : null,
+    video:
+      videoRow && videoUrlsFor
+        ? { id: videoRow.id, bytes: videoRow.bytes, ...videoUrlsFor }
+        : removedVideoId
+          ? { id: removedVideoId, removed: true }
+          : null,
   };
 }
 
-export type AttachmentCounts = { pdf: number; images: number; links: number };
+export type AttachmentCounts = {
+  pdf: number;
+  images: number;
+  links: number;
+  banners: number;
+  videos: number;
+};
 
 /**
  * How much is attached to each of these campaigns, without signing any URLs:
@@ -309,13 +401,15 @@ export async function countCampaignAttachments(
   const countFor = (id: string) => {
     const existing = counts.get(id);
     if (existing) return existing;
-    const fresh = { pdf: 0, images: 0, links: 0 };
+    const fresh = { pdf: 0, images: 0, links: 0, banners: 0, videos: 0 };
     counts.set(id, fresh);
     return fresh;
   };
   for (const f of files.data) {
     if (!f.campaign_id) continue;
     if (f.kind === "pdf") countFor(f.campaign_id).pdf += 1;
+    else if (f.kind === "banner") countFor(f.campaign_id).banners += 1;
+    else if (f.kind === "video") countFor(f.campaign_id).videos += 1;
     else countFor(f.campaign_id).images += 1;
   }
   for (const l of links.data) countFor(l.campaign_id).links += 1;

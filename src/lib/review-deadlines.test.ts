@@ -21,6 +21,8 @@ afterEach(() => {
   console.error = realConsoleError;
 });
 
+const NO_MEDIA = { warned: 0, removed: 0, failed: 0 };
+
 const NO_NOTICES = {
   reminded: 0,
   overdue: 0,
@@ -41,6 +43,7 @@ type Script = {
   reveals?: number | Error;
   completed?: number | Error;
   pruned?: number | Error;
+  media?: typeof NO_MEDIA | Error;
   orphans?: string[] | Error;
   deleted?: Error;
   campaignOrphans?: string[] | Error;
@@ -70,6 +73,7 @@ function fakes(script: Script = {}) {
     runRatingReveals: step("reveals", script.reveals ?? 0),
     completeFinishedCampaigns: step("campaigns", script.completed ?? 0),
     pruneNotifications: step("prune", script.pruned ?? 0),
+    runMediaRetention: step("media", script.media ?? NO_MEDIA),
     deleteOrphanProofFiles: step("orphans", script.orphans ?? []),
     deleteProofObjects: async (paths) => {
       calls.push("delete:" + paths.join(","));
@@ -106,6 +110,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "delete:u1/a.webp,u2/b.webp",
     "campaign-orphans",
@@ -121,6 +126,7 @@ test("runs release, then reminders, then orphans, and reports each count", async
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 2,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -144,6 +150,7 @@ test("nothing due is a 200 with zeros", async () => {
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -169,6 +176,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "delete:u1/a.webp",
     "campaign-orphans",
@@ -184,6 +192,7 @@ test("a failing release still sends reminders and clears orphans, and answers 50
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 1,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -210,6 +219,7 @@ test("a failing reminder step does not stop the orphan step", async () => {
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "campaign-orphans",
   ]);
@@ -224,6 +234,7 @@ test("a failing reminder step does not stop the orphan step", async () => {
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -250,6 +261,7 @@ test("a failing orphan step answers 500 after the money steps ran", async () => 
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: null,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -275,6 +287,7 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "campaign-orphans",
   ]);
@@ -289,6 +302,7 @@ test("hires that couldn't be released answer 500 with one log line of the count,
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -310,6 +324,7 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 0,
     proofObjectsFailed: 0,
     campaignOrphans: 0,
@@ -343,6 +358,15 @@ test("cronStatus is 200 only when every step worked and no hire failed", () => {
   assert.equal(cronStatus({ ...ok, campaignsCompleted: 4 }), 200);
   assert.equal(cronStatus({ ...ok, notificationsPruned: null }), 500);
   assert.equal(cronStatus({ ...ok, notificationsPruned: 12 }), 200);
+  assert.equal(cronStatus({ ...ok, mediaRetention: null }), 500);
+  assert.equal(
+    cronStatus({ ...ok, mediaRetention: { warned: 3, removed: 2, failed: 0 } }),
+    200,
+  );
+  assert.equal(
+    cronStatus({ ...ok, mediaRetention: { warned: 0, removed: 0, failed: 1 } }),
+    500,
+  );
   assert.equal(cronStatus({ ...ok, ratingReveals: 5 }), 200);
   assert.equal(
     cronStatus({ ...ok, checkpointNotices: { ...NO_NOTICES, failed: 1 } }),
@@ -386,6 +410,7 @@ test("files are deleted from storage only after their rows were removed, and onl
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "campaign-orphans",
   ]);
@@ -409,6 +434,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "delete:u1/secret-name.webp,u2/other.webp",
     "campaign-orphans",
@@ -424,6 +450,7 @@ test("a storage delete failure answers 500 with the count only, and the other st
     ratingReveals: 0,
     campaignsCompleted: 0,
     notificationsPruned: 0,
+    mediaRetention: NO_MEDIA,
     orphans: 2,
     proofObjectsFailed: 2,
     campaignOrphans: 0,
@@ -447,6 +474,7 @@ test("the checkpoint step runs after the reminders, and its counts are reported"
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "campaign-orphans",
   ]);
@@ -470,6 +498,7 @@ test("a failing checkpoint step does not stop the others, and answers 500", asyn
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "delete:u1/a.webp",
     "campaign-orphans",
@@ -499,6 +528,7 @@ test("the rating reveal step runs after the checkpoints, and its count is report
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "campaign-orphans",
   ]);
@@ -523,6 +553,7 @@ test("a failing rating reveal step does not stop the others, and answers 500", a
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "delete:u1/a.webp",
     "campaign-orphans",
@@ -601,6 +632,7 @@ test("the rate request step runs after the checkpoints, and its count is reporte
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "campaign-orphans",
   ]);
@@ -624,6 +656,7 @@ test("a failing rate request step does not stop the others, and answers 500", as
     "reveals",
     "campaigns",
     "prune",
+    "media",
     "orphans",
     "delete:u1/a.webp",
     "campaign-orphans",
@@ -730,4 +763,13 @@ test("drafts that failed in the database answer 500 and are logged, and the othe
   assert.ok(calls.includes("campaigns"));
   assert.equal(cronStatus(result), 500);
   assert.deepEqual(logged, ["draft deadlines failed for drafts 2"]);
+});
+
+test("a failing media step answers 500 and the orphan steps still run", async () => {
+  const { deps, calls } = fakes({ media: new Error("media (XX000)") });
+  const result = await runReviewDeadlines(deps);
+  assert.equal(result.mediaRetention, null);
+  assert.equal(cronStatus(result), 500);
+  assert.ok(calls.includes("orphans") && calls.includes("campaign-orphans"));
+  assert.deepEqual(logged, ["media retention failed Error"]);
 });

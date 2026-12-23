@@ -454,13 +454,17 @@ export function parseAttachmentLinks(
   return { ok: true, links };
 }
 
-/** "1 PDF, 2 images, 2 links", or "" when nothing is attached. */
+/** "1 banner, 1 video, 1 PDF, 2 images, 2 links", or "" when nothing is attached. */
 export function attachmentSummary(counts: {
   pdf: number;
   images: number;
   links: number;
+  banners?: number;
+  videos?: number;
 }): string {
   const parts = [
+    (counts.banners ?? 0) > 0 ? "1 banner" : null,
+    (counts.videos ?? 0) > 0 ? "1 video" : null,
     counts.pdf > 0 ? "1 PDF" : null,
     counts.images > 0
       ? `${counts.images} ${counts.images === 1 ? "image" : "images"}`

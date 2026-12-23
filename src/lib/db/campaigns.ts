@@ -36,6 +36,7 @@ import {
 } from "@/lib/creator-profile";
 import { isNigerianState, type NigerianState } from "@/lib/profile";
 import { parseRatingSummary, type RatingSummary } from "@/lib/ratings";
+import { deleteCampaignObjects } from "@/lib/storage";
 import type { UgcTerms } from "@/lib/ugc";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -280,16 +281,28 @@ export async function updateLiveCampaign(
   return "saved";
 }
 
-/** Deletes a draft that never went live. False if it wasn't one. */
+/**
+ * Deletes a draft that never went live, and its stored files. False if it
+ * wasn't one of the caller's drafts. The database deletes the rows and hands
+ * back the file paths; if deleting the objects then fails the draft is
+ * already gone, so the leftover is logged (a count only) and found later by
+ * scripts/find-orphan-media.mjs.
+ */
 export async function deleteDraft(campaignId: string): Promise<boolean> {
   const supabase = await createSessionClient();
-  const { data, error } = await supabase
-    .from("campaigns")
-    .delete()
-    .eq("id", campaignId)
-    .select("id");
+  const { data, error } = await supabase.rpc("delete_draft_campaign", {
+    campaign: campaignId,
+  });
   if (error) throw new Error(`campaign delete failed (${error.code})`);
-  return data.length > 0;
+  if (data === null) return false;
+  if (data.length > 0) {
+    try {
+      await deleteCampaignObjects(data);
+    } catch {
+      console.error("campaign file delete failed for", data.length);
+    }
+  }
+  return true;
 }
 
 export type TransitionResult =

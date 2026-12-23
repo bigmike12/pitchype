@@ -208,9 +208,8 @@ reset role;
 select is((select array_agg(id::text || ':' || coalesce(campaign_id::text, '-') || ':' || coalesce(position::text, '-') order by id)
              from public.campaign_files where id in ('f1000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000002',
                                                       'f1000000-0000-0000-0000-000000000003')),
-  array['f1000000-0000-0000-0000-000000000001:-:-', 'f1000000-0000-0000-0000-000000000002:ca000000-0000-0000-0000-000000000001:1',
-        'f1000000-0000-0000-0000-000000000003:-:-'],
-  'the PDF and the second image are detached and the image keeps position 1');
+  array['f1000000-0000-0000-0000-000000000002:ca000000-0000-0000-0000-000000000001:1'],
+  'the PDF and the second image are deleted (media migration 20261222100600) and the image keeps position 1');
 
 -- Who can see them (campaign_attachments) --------------------------------------------------------------
 set local role authenticated;
@@ -265,15 +264,18 @@ select throws_ok($$ delete from public.campaign_files $$, '42501', null, 'no dir
 reset role;
 
 -- The orphan sweep ---------------------------------------------------------------------------------------
--- The detached PDF is two days old; every other loose file is fresh.
-update public.campaign_files set created_at = now() - interval '2 days' where id = 'f1000000-0000-0000-0000-000000000001';
+-- A loose upload that was never attached, two days old; every other loose file is fresh.
+insert into public.campaign_files (id, owner_id, kind, state, path, bytes)
+  values ('f1000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000ca001', 'image', 'ready',
+          'f1000000-0000-0000-0000-00000000000a.jpg', 1000);
+update public.campaign_files set created_at = now() - interval '2 days' where id = 'f1000000-0000-0000-0000-00000000000a';
 set local role service_role;
-select is(array(select public.delete_orphan_campaign_files()), array['f1000000-0000-0000-0000-000000000001.pdf'],
+select is(array(select public.delete_orphan_campaign_files()), array['f1000000-0000-0000-0000-00000000000a.jpg'],
   'the sweep returns only the old loose file''s path');
 reset role;
-select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000001'), 0,
+select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-00000000000a'), 0,
   'and deletes its row');
-select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000003'), 1,
+select is((select count(*)::integer from public.campaign_files where id = 'f1000000-0000-0000-0000-000000000006'), 1,
   'a fresh loose file stays');
 
 -- Review for campaigns with attachments --------------------------------------------------------------
@@ -303,7 +305,7 @@ select isnt(pg_temp.draft('Ada with image'), null, 'Ada saves a third draft');
 select lives_ok($$ select public.set_campaign_attachments((select id from public.campaigns where title = 'Ada with link'),
     '[{"url": "https://drive.google.com/brief"}]', '{}') $$, 'Ada attaches a link to the second draft');
 select lives_ok($$ select public.set_campaign_attachments((select id from public.campaigns where title = 'Ada with image'),
-    '[]', array['f1000000-0000-0000-0000-000000000003']::uuid[]) $$, 'and a file to the third');
+    '[]', array['f1000000-0000-0000-0000-000000000006']::uuid[]) $$, 'and a file to the third');
 update public.campaigns set content_style = 'storytelling' where status = 'draft' and content_style is null;
 select is(public.transition_campaign((select id from public.campaigns where title = 'Ada plain'), 'submit'),
   'open'::public.campaign_status, 'a trusted business''s plain campaign goes straight to open');

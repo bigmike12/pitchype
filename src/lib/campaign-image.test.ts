@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import sharp from "sharp";
 
-import { processCampaignImage } from "./campaign-image.ts";
+import { processBanner, processCampaignImage } from "./campaign-image.ts";
 
 const asFile = (data: Uint8Array | string, name = "pic.png") =>
   new File([data as BlobPart], name);
@@ -86,4 +86,40 @@ test("a transparent PNG gets a white background, not black", async () => {
   for (const channel of [data[0], data[1], data[2]]) {
     assert.ok(channel >= 250, `channel was ${channel}`);
   }
+});
+
+test("a banner is cropped to 16:9, shrunk to 2,000 px wide and stripped", async () => {
+  const png = await solid(4000, 3000)
+    .withExif({ IFD0: { Make: "PhoneCo" } })
+    .png()
+    .toBuffer();
+  const result = await processBanner(asFile(png));
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const meta = await sharp(result.jpeg).metadata();
+  assert.equal(meta.format, "jpeg");
+  assert.equal(meta.width, 2000);
+  assert.equal(meta.height, 1125);
+  assert.equal(meta.exif, undefined);
+});
+
+test("a small banner is cropped but not enlarged", async () => {
+  const webp = await solid(300, 300).webp().toBuffer();
+  const result = await processBanner(asFile(webp, "b.webp"));
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const meta = await sharp(result.jpeg).metadata();
+  assert.equal(meta.width, 300);
+  assert.equal(meta.height, 168);
+});
+
+test("a banner that is not a picture is refused", async () => {
+  const result = await processBanner(asFile("not a picture", "b.png"));
+  assert.equal(result.ok, false);
+});
+
+test("a banner over 5 MB is refused", async () => {
+  const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "b.png");
+  const result = await processBanner(big);
+  assert.equal(result.ok, false);
 });

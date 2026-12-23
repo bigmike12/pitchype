@@ -1317,7 +1317,7 @@ Built on branch `ugc-campaigns` (migrations `20261220100050`–`20261220100700`)
 ### Later projects (design §12)
 - [ ] **Phase 2 of UGC:** a UGC section in the Hub's Work section and a UGC filter in Find creators; invitations; structured rate counter-offers; priced add-ons (ads usage, raw footage, rush, extra revisions) and licence extensions; per-deliverable approval; recurring monthly work; rate-card UGC lines; a UGC-only creator path with no platform; direct upload (see above); a CSV of UGC results.
 - [ ] **Project 2, pay per 1,000 views** (see §22): a third `payment_model` modelled on per-click. Prerequisite: connected-account views proven against the real TikTok service (§18).
-- [x] **Project 3a, work with them again:** built as direct offers to one creator (§26). Still open: invited creators on a draft copied from the old campaign, and optional invite-only visibility (touches listing and access checks, so security tests).
+- [x] **Project 3a, work with them again:** built as direct offers to one creator (§27). Still open: invited creators on a draft copied from the old campaign, and optional invite-only visibility (touches listing and access checks, so security tests).
 - [ ] **Project 3b, amplify:** several creators post an existing winning piece, allowed only when the source hire's frozen agreement has `rights_repost_by_others`, an unexpired licence and the right territory. Needs the legal review above and a test of platform duplicate-content behaviour with a few creators first.
 - [ ] Revisit with real data: the "No end date" rights option (do creators avoid those jobs?), "no licence on a split by default", and whether the 12-month default is right.
 
@@ -1337,7 +1337,22 @@ From the application security audit. Click fraud and framing are fixed on branch
 - [ ] Drop the unused `waitlist` INSERT policy (`with check (true)`).
 - [ ] Run `npm audit` (sends package names to the registry; get the owner's OK).
 
-## 26. Rehire offers (2026-12-20)
+## 26. Media uploads and Cloudflare R2 (2026-12-22)
+
+Built on branch `media-uploads` (design `docs/superpowers/specs/2026-12-22-media-uploads-design.md`, plan `docs/superpowers/plans/2026-12-22-media-uploads.md`, infrastructure plan `docs/cloudflare-migration.md`). Not committed or merged. **Nothing has run against R2, and the new screens have not been seen in a browser**: the local database has other branches' migrations, so the new ones were tested only on a throwaway copy.
+
+- [ ] Run the new migrations in order on a database that matches `main`: `20261222100000`, `…100100`, `…100200`, `…100300`, `…100400`. Regenerate `src/types/database.ts` afterwards; it was edited by hand for these.
+- [ ] Create the R2 buckets, the API token, the custom domain `media.pitchype.com` and the browser upload rules (CORS: `PUT` from the site's origins, header `content-type`) by hand (`docs/cloudflare-migration.md` §5), set the `R2_*` variables, then look at one upload and one download with `STORAGE_PROVIDER=r2` on a preview deploy before production.
+- [ ] Run `scripts/find-orphan-media.mjs` now and then (read only; 2026-12-23: 0 orphans of 21 objects). It only reports; deleting what it finds needs its own go-ahead. A failed object delete after a removal is logged as a count and not retried.
+- [ ] Copy the existing Supabase objects to R2 and check every one: `scripts/copy-storage-to-r2.mjs` is written (dry run by default, `--apply`, `--verify`; never overwrites or deletes) but **has not been run against real Supabase or R2**. Deleting anything from Supabase Storage needs its own written approval.
+- [ ] Remove the Supabase driver and `STORAGE_PROVIDER` once everything is on R2 (`src/lib/object-store-supabase.ts`, the switch in `object-store-select.ts`), and update `docs/PROVIDERS.md`.
+- [ ] Browser walk-through at 390 px and desktop: banner and video on the campaign form, a 5 MB, an 18 MB and a 21 MB video, a renamed text file; the submit form on both kinds of hire; the business, creator and admin views; the logo on the account page; an iPhone `.mov` in desktop Chrome (the download fallback).
+- [ ] Retention words check with the owner: the notices say videos are removed 90 days after the work ends, with a warning 14 days before; the creator and the business both get it.
+- [ ] Per-deliverable approval, hosted video above 20 MB, transcoding and thumbnails are not built. A paid tier that keeps media longer changes `MEDIA_RETENTION_DAYS` (`src/lib/media.ts`) and the retention functions' `retention_days` argument.
+- [ ] The creator-facing campaign list cards do not show the business logo or banner (the card files have unreviewed changes of the owner's on this branch's base).
+- [ ] DNS to Cloudflare, and the proxy decisions in `docs/cloudflare-migration.md` §3 and §6, need the owner's explicit approval. Do not change nameservers before the email records are copied across.
+
+## 27. Rehire offers (2026-12-20)
 
 Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`); nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-rehire-offers-design.md`.
 
@@ -1359,12 +1374,12 @@ Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`)
 - [ ] **Test gaps:** no positive `auto_released` source-hire case, no paused-business case and no identity-gate-on case.
 - [ ] Not seen in a browser: the business's offer form at 390px with a long content brief, the creator's accept with identity checks switched on, the skeleton fallbacks, and card payment of a rehire hire through Paystack (the hire was funded through the real money functions only).
 
-## 27. Approval before posting (2026-12-21)
+## 28. Approval before posting (2026-12-21)
 
 Built on branch `post-approval` (migrations `20261223100000`–`20261223100800`), cut from `rehire-offers`; nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
 
 ### Before it ships to the live project (owner)
-- [ ] Merge `rehire-offers` first. Then push **in this order, before the code deploys**: `20261221100000`–`20261221100300` (rehire offers), then `20261223100000`–`20261223100800` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
+- [ ] Push **in this order, before the code deploys** (rehire offers, §27, are on this branch too): `20261221100000`–`20261221100300`, then `20261223100000`–`20261223100800` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
 - [ ] Owner question: the switch is offered on **any** UGC campaign (builder and rehire offers), but the spec (§2) says "UGC campaigns that require posting". Keep it on every UGC campaign, or show it only when "creators also post it" is ticked?
 - [ ] Not seen in a browser by the reviewers: only the implementers' own checks at 1280px and 390px for the draft screens (creator form, business review, admin list, "Needs you" row), the switch on the campaign, UGC, request and rehire forms, and the four UGC submit combinations.
 

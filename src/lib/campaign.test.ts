@@ -855,3 +855,14 @@ test("file size: KB under a megabyte, one decimal MB above", () => {
   assert.equal(formatFileSize(1_887_437), "1.8 MB");
   assert.equal(formatFileSize(5_242_880), "5.0 MB");
 });
+
+test("attachment summary names a banner and a video, and stays the same without them", () => {
+  assert.equal(
+    attachmentSummary({ pdf: 1, images: 2, links: 1, banners: 1, videos: 1 }),
+    "1 banner, 1 video, 1 PDF, 2 images, 1 link",
+  );
+  assert.equal(
+    attachmentSummary({ pdf: 0, images: 0, links: 0, banners: 0, videos: 1 }),
+    "1 video",
+  );
+});

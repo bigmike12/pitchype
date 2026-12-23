@@ -1327,3 +1327,13 @@ test("deliverables: 10 pieces is still accepted when creators do not post", () =
   );
   assert.equal(read.ok && read.value.terms.deliverables_per_creator, 10);
 });
+
+test("checkDeliverableLinks: a video that covers every piece leaves no link to add", () => {
+  assert.deepEqual(checkDeliverableLinks([], 0), { ok: true, links: [] });
+  const extra = checkDeliverableLinks(["https://youtu.be/dQw4w9WgXcQ"], 0);
+  assert.equal(extra.ok, false);
+  assert.match(
+    extra.ok ? "" : extra.message,
+    /video.*(covers|counts).*remove/i,
+  );
+});

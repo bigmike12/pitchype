@@ -472,9 +472,11 @@ select ok(has_function_privilege('service_role', 'public.register_proof_file(uui
           and not has_function_privilege('authenticated', 'public.register_proof_file(uuid, text, text, integer)', 'execute')
           and not has_function_privilege('anon', 'public.register_proof_file(uuid, text, text, integer)', 'execute'),
   'only the server registers files');
-select ok((select not public and file_size_limit = 5242880 and allowed_mime_types = array['image/webp']
+-- 20 MB and MP4 since the media migration 20261222100500: the bucket takes a
+-- creator's video as well; the app still holds screenshots to 5 MB.
+select ok((select not public and file_size_limit = 20971520 and allowed_mime_types = array['image/webp', 'video/mp4']
              from storage.buckets where id = 'work-proof'),
-  'the work-proof bucket is private, 5 MB, WebP only');
+  'the work-proof bucket is private, 20 MB, WebP and MP4 only');
 
 -- Totals ---------------------------------------------------------------------------------------------------------
 select is((select count(*)::integer from (

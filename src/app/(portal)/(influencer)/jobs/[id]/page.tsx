@@ -27,6 +27,7 @@ import { Rounds } from "@/components/engagement/rounds";
 import { RateHirePanel } from "@/components/ratings/rate-hire-form";
 import { AgreementCard } from "@/components/ugc/agreement-card";
 import { buttonVariants } from "@/components/ui/button";
+import { BusinessLogo } from "@/components/ui/business-logo";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -37,6 +38,7 @@ import {
   PanelSkeleton,
 } from "@/components/ui/skeleton";
 import { requireRole } from "@/lib/auth";
+import { businessLogoUrl } from "@/lib/business-logos";
 import { lagosToday } from "@/lib/campaign";
 import { dueDay, numberRows, outstandingRows } from "@/lib/checkpoint-words";
 import { lagosDate } from "@/lib/checkpoints";
@@ -224,6 +226,7 @@ async function Job({ params }: { params: Params }) {
     new Date(clicks.clicksEndAt) <= new Date();
 
   const business = engagement.business.name;
+  const logoUrl = await businessLogoUrl(engagement.business.id);
   const clickTiming =
     clicks && clicks.clicksEndAt && clicks.settlesAt
       ? {
@@ -294,7 +297,12 @@ async function Job({ params }: { params: Params }) {
       <PageHeader
         title={engagement.campaign.title}
         crumbs={[{ href: "/applications", label: "Your work" }]}
-        lead={`A job for ${business}.`}
+        lead={
+          <span className="flex items-center gap-2">
+            <BusinessLogo name={business} url={logoUrl} />
+            {`A job for ${business}.`}
+          </span>
+        }
       />
 
       <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">

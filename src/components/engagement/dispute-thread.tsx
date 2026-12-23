@@ -1,6 +1,7 @@
 import { CircleCheck, CircleSlash, Scale } from "lucide-react";
 
 import { ProofLinks, ProofShots } from "@/components/engagement/proof-list";
+import type { RemoveAttachment } from "@/components/campaigns/remove-attachment-form";
 import { Rounds } from "@/components/engagement/rounds";
 import { StatementForm } from "@/components/engagement/statement-form";
 import { WithdrawDisputeForm } from "@/components/engagement/withdraw-dispute-form";
@@ -39,6 +40,7 @@ export function DisputeThread({
   viewer,
   statementAction,
   withdrawAction,
+  removeVideoAction,
 }: {
   dispute: DisputeView;
   hire: EngagementDetails;
@@ -53,6 +55,8 @@ export function DisputeThread({
     previous: WithdrawDisputeState,
     form: FormData,
   ) => Promise<WithdrawDisputeState>;
+  /** Admins only: remove a creator's submission video, with a reason. */
+  removeVideoAction?: RemoveAttachment;
 }) {
   const open = dispute.status === "open";
   const openerIsCreator = dispute.openedBy === hire.creator.id;
@@ -139,7 +143,7 @@ export function DisputeThread({
 
       {rounds.length > 0 && (
         <SectionCard id="rounds-title" title="The work sent in">
-          <Rounds rounds={rounds} />
+          <Rounds rounds={rounds} removeVideo={removeVideoAction} />
         </SectionCard>
       )}
 

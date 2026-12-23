@@ -27,8 +27,10 @@ import {
 } from "@/components/campaigns/campaign-facts";
 import { Callout } from "@/components/ui/callout";
 import { PageHeader } from "@/components/ui/page-header";
+import { BusinessLogo } from "@/components/ui/business-logo";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireUser } from "@/lib/auth";
+import { campaignBusinessLogoUrl } from "@/lib/business-logos";
 import { isIdentityVerified } from "@/lib/db/identity";
 import {
   creatorReceivesKobo,
@@ -121,16 +123,17 @@ async function Campaign({
   // Creators and admins (the only viewers here) may read the business's
   // ratings; there are none to list under 3 raters.
   const businessRating = campaign.businessRating;
-  const [niches, myApplications, verified, businessRatings] = await Promise.all(
-    [
+  const [niches, myApplications, verified, businessRatings, logoUrl] =
+    await Promise.all([
       listNiches(),
       isCreator ? listMyApplications() : Promise.resolve([]),
       isCreator ? isIdentityVerified(user.id) : Promise.resolve(true),
       businessRating?.average != null
         ? listCampaignBusinessRatings(campaign.id)
         : Promise.resolve([]),
-    ],
-  );
+      // The page is authorised (getCampaign above), so the logo may be read.
+      campaignBusinessLogoUrl(campaign.id),
+    ]);
   // An admin reviewing a UGC campaign reads its terms and rights in place of
   // the platform, timeline and follower sections, which don't apply to it.
   // A creator reads the same terms from the campaign card (campaign.ugc).
@@ -202,7 +205,8 @@ async function Campaign({
           )
         }
         lead={
-          <span className="flex items-center gap-1.5 text-base text-muted">
+          <span className="flex items-center gap-2 text-base text-muted">
+            <BusinessLogo name={campaign.businessName} url={logoUrl} />
             <MapPin className="size-4 shrink-0" aria-hidden="true" />
             {campaign.businessName}, {campaign.businessCity},{" "}
             {stateLabel(campaign.businessState)}

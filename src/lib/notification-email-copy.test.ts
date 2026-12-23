@@ -659,3 +659,62 @@ test("an automatic approval names who may post, differently for each side", () =
   assert.match(creator, /didn’t answer/);
   assert.notEqual(business, creator);
 });
+
+test("the warning email says what is removed, when, and that the agreement is unchanged", () => {
+  const creator = describeEmail(
+    row("media_expiring", {
+      audience: "creator",
+      count: 1,
+      date: "2027-03-20",
+      engagement_id: "e1",
+      campaign_title: "Zobo week",
+    }),
+    "influencer",
+  )!;
+  assert.equal(creator.button, "Download your video");
+  assert.match(all(creator), /20 Mar 2027/);
+  assert.match(all(creator), /Zobo week/);
+  assert.match(all(creator), /payment/i);
+  const business = describeEmail(
+    row("media_expiring", {
+      audience: "business",
+      count: 2,
+      date: "2027-03-20",
+      engagement_id: "e1",
+      campaign_title: "Zobo week",
+    }),
+    "business",
+  )!;
+  assert.equal(business.button, "Download the videos");
+  assert.match(all(business), /2 videos/);
+  assert.match(all(business), /agreement.*(unchanged|doesn.t change)/i);
+});
+
+test("the removal email quotes an admin's reason and says nothing of one otherwise", () => {
+  const admin = describeEmail(
+    row("media_removed", {
+      audience: "creator",
+      count: 1,
+      engagement_id: "e1",
+      campaign_title: "Zobo week",
+      note: "Shows a phone number",
+    }),
+    "influencer",
+  )!;
+  const quote = admin.blocks.find((b) => b.type === "quote");
+  assert.equal(
+    quote?.type === "quote" ? quote.text : null,
+    "Shows a phone number",
+  );
+  const aged = describeEmail(
+    row("media_removed", {
+      audience: "creator",
+      count: 1,
+      engagement_id: "e1",
+      campaign_title: "Zobo week",
+    }),
+    "influencer",
+  )!;
+  assert.ok(!aged.blocks.some((b) => b.type === "quote"));
+  assert.match(all(aged), /90 days/);
+});

@@ -398,6 +398,7 @@ export type Database = {
           city: string
           contact_name: string
           created_at: string
+          logo_path: string | null
           state: string
           updated_at: string
           user_id: string
@@ -407,6 +408,7 @@ export type Database = {
           city: string
           contact_name: string
           created_at?: string
+          logo_path?: string | null
           state: string
           updated_at?: string
           user_id: string
@@ -416,6 +418,7 @@ export type Database = {
           city?: string
           contact_name?: string
           created_at?: string
+          logo_path?: string | null
           state?: string
           updated_at?: string
           user_id?: string
@@ -496,6 +499,7 @@ export type Database = {
           bytes: number | null
           campaign_id: string | null
           created_at: string
+          expiry_notified_at: string | null
           id: string
           kind: string
           name: string | null
@@ -503,12 +507,14 @@ export type Database = {
           pages: number | null
           path: string
           position: number | null
+          removed_at: string | null
           state: string
         }
         Insert: {
           bytes?: number | null
           campaign_id?: string | null
           created_at?: string
+          expiry_notified_at?: string | null
           id?: string
           kind: string
           name?: string | null
@@ -516,12 +522,14 @@ export type Database = {
           pages?: number | null
           path: string
           position?: number | null
+          removed_at?: string | null
           state: string
         }
         Update: {
           bytes?: number | null
           campaign_id?: string | null
           created_at?: string
+          expiry_notified_at?: string | null
           id?: string
           kind?: string
           name?: string | null
@@ -529,6 +537,7 @@ export type Database = {
           pages?: number | null
           path?: string
           position?: number | null
+          removed_at?: string | null
           state?: string
         }
         Relationships: [
@@ -3201,9 +3210,12 @@ export type Database = {
           content_type: string
           created_at: string
           dispute_statement_id: string | null
+          expiry_notified_at: string | null
           id: string
           owner_id: string
           path: string
+          removed_at: string | null
+          state: string
           submission_id: string | null
         }
         Insert: {
@@ -3213,9 +3225,12 @@ export type Database = {
           content_type: string
           created_at?: string
           dispute_statement_id?: string | null
+          expiry_notified_at?: string | null
           id?: string
           owner_id: string
           path: string
+          removed_at?: string | null
+          state?: string
           submission_id?: string | null
         }
         Update: {
@@ -3225,9 +3240,12 @@ export type Database = {
           content_type?: string
           created_at?: string
           dispute_statement_id?: string | null
+          expiry_notified_at?: string | null
           id?: string
           owner_id?: string
           path?: string
+          removed_at?: string | null
+          state?: string
           submission_id?: string | null
         }
         Relationships: [
@@ -4763,6 +4781,7 @@ export type Database = {
         Returns: undefined
       }
       delete_hire_rating: { Args: { engagement: string }; Returns: undefined }
+      delete_draft_campaign: { Args: { campaign: string }; Returns: string[] }
       delete_orphan_campaign_files: { Args: never; Returns: string[] }
       delete_orphan_proof_files: { Args: never; Returns: string[] }
       delete_social_connection: {
@@ -4826,6 +4845,78 @@ export type Database = {
       fee_kobo: {
         Args: { amount: number; bps: number; min_fee: number }
         Returns: number
+      }
+      campaign_business_logo_path: {
+        Args: { campaign: string }
+        Returns: string
+      }
+      business_logo_paths: {
+        Args: { owners: string[] }
+        Returns: { owner_id: string; path: string }[]
+      }
+      set_business_logo: {
+        Args: { owner: string; path: string }
+        Returns: string
+      }
+      media_due_for_deletion: {
+        Args: { retention_days: number }
+        Returns: {
+          area: string
+          campaign_id: string
+          due_on: string
+          file_id: string
+          hire_id: string
+          other_party_id: string
+          owner_id: string
+          path: string
+        }[]
+      }
+      media_due_for_warning: {
+        Args: { retention_days: number; warning_days: number }
+        Returns: {
+          area: string
+          campaign_id: string
+          due_on: string
+          file_id: string
+          hire_id: string
+          other_party_id: string
+          owner_id: string
+          path: string
+        }[]
+      }
+      mark_media_removed: {
+        Args: { file_ids: string[]; retention_days: number }
+        Returns: number
+      }
+      mark_media_warned: {
+        Args: { file_ids: string[]; retention_days: number; warning_days: number }
+        Returns: number
+      }
+      register_proof_video: {
+        Args: { bytes: number; owner: string; path: string }
+        Returns: string
+      }
+      finish_proof_video: {
+        Args: {
+          bytes: number
+          content_type: string
+          file_id: string
+          owner: string
+          path: string
+        }
+        Returns: undefined
+      }
+      discard_proof_upload: {
+        Args: { file_id: string; owner: string }
+        Returns: string
+      }
+      remove_proof_video_as_admin: {
+        Args: { file: string; reason: string }
+        Returns: string
+      }
+      finish_campaign_video: {
+        Args: { bytes: number; file_id: string; owner: string; path: string }
+        Returns: undefined
       }
       finish_campaign_pdf: {
         Args: {
@@ -5860,7 +5951,7 @@ export type Database = {
       }
       set_campaign_attachments: {
         Args: { campaign: string; files: string[]; links: Json }
-        Returns: undefined
+        Returns: string[]
       }
       set_campaign_drafts_required: {
         Args: { campaign: string; required: boolean }
@@ -6190,6 +6281,7 @@ export type Database = {
         | "rating_unhidden"
         | "campaign_attachment_removed"
         | "hub_background_removed"
+        | "proof_video_removed"
       notification_kind:
         | "application_received"
         | "application_updated"
@@ -6245,6 +6337,8 @@ export type Database = {
         | "rating_revealed"
         | "rating_reply"
         | "rating_hidden"
+        | "media_expiring"
+        | "media_removed"
         | "campaign_attachment_removed"
         | "hype_received"
         | "hype_reversed"
@@ -6493,6 +6587,7 @@ export const Constants = {
         "rating_unhidden",
         "campaign_attachment_removed",
         "hub_background_removed",
+        "proof_video_removed",
       ],
       notification_kind: [
         "application_received",
@@ -6549,6 +6644,8 @@ export const Constants = {
         "rating_revealed",
         "rating_reply",
         "rating_hidden",
+        "media_expiring",
+        "media_removed",
         "campaign_attachment_removed",
         "hype_received",
         "hype_reversed",

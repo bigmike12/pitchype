@@ -18,6 +18,7 @@ import { listSubmissions } from "@/lib/db/submissions";
 import { getUsageAgreement } from "@/lib/db/ugc";
 
 import { addAdminStatementAction } from "../actions";
+import { removeSubmissionVideoAction } from "../video-actions";
 import { DecideForm } from "../decide-form";
 
 export const metadata: Metadata = { title: "Dispute" };
@@ -66,6 +67,7 @@ export default async function AdminDisputePage({
         rounds={rounds}
         viewer={{ id: user.id, role: "admin" }}
         statementAction={addAdminStatementAction}
+        removeVideoAction={removeSubmissionVideoAction}
       />
       {agreement && (
         <div className="mt-4">

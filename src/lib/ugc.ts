@@ -638,6 +638,8 @@ export function checkLink(
 /**
  * The links a creator delivers: one per piece of content, https, on a file or
  * video host (or a subdomain of one), each different. Blank entries are ignored.
+ * `expected` is the number of pieces still to link: one fewer when the creator
+ * uploads a video of their own, which then counts as a piece.
  */
 export function checkDeliverableLinks(
   raw: string[],
@@ -645,6 +647,14 @@ export function checkDeliverableLinks(
 ): { ok: true; links: string[] } | { ok: false; message: string } {
   const entries = raw.map((entry) => entry.trim()).filter((e) => e !== "");
   if (entries.length !== expected) {
+    if (expected === 0) {
+      // The creator's own video counts as the last piece.
+      return {
+        ok: false,
+        message:
+          "Your video covers every piece of content, so remove the link.",
+      };
+    }
     return {
       ok: false,
       message: `Add ${expected === 1 ? "1 link" : `${expected} links`}, one for each piece of content. You added ${entries.length}.`,

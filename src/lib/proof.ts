@@ -158,3 +158,15 @@ export function parseStatementBody(raw: string): ParseResult<"body", string> {
   }
   return { ok: true, body };
 }
+
+/**
+ * Whether a campaign's final requirements need a real screenshot. The
+ * database counts any attached file toward them, a video included, so the
+ * submit action must ask for the screenshot itself.
+ */
+export function finalNeedsScreenshot(requirements: readonly string[]): boolean {
+  return (
+    requirements.includes("publication_screenshots") ||
+    requirements.includes("analytics")
+  );
+}
