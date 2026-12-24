@@ -353,9 +353,9 @@ Design: `docs/superpowers/specs/2026-11-10-stage-5-applications-chat-design.md`.
       pruned). **Owner:** the privacy notice should say how long notifications
       are kept (not edited here: legal wording). Rows of a kind the app no
       longer words are skipped on the page, so a page can show fewer than 25.
-- [ ] Admin notifications: admins have no bell and get no email; they check
-      `/admin`. Notify them of new verification requests, reports and first
-      campaigns.
+- [x] Admin notifications: new verification requests, reports and campaigns
+      waiting are in the admins' morning email (2026-12-24, CLAUDE.md §6.6).
+      Admins still have no bell, and nothing is sent the moment they arrive.
 
 ## 12. From building Stage 6 (money)
 
@@ -469,10 +469,11 @@ live key is set.
       to every admin, with alerts for failed daily job steps (CLAUDE.md §6.6).
 - [ ] Admin alerts: check the alerts page at 390px and as a signed-in admin in
       a browser (not seen in one).
-- [ ] **You:** before the morning-summary code deploys, push migration
-      `20261224100000` to the live database (the alerts and the counts need
-      it). Then confirm the first real summary arrives: sending has never run
-      against Resend.
+- [x] **You:** push migration `20261224100000` to the live database. Done
+      2026-12-24, just after PR #74 merged (188 applied).
+- [ ] **You:** confirm the first real morning summary arrives. A sample sent
+      from a local run was accepted by Resend (2026-12-24), but the live job
+      has not sent one yet; it sends nothing while nothing is waiting.
 - [ ] Admin alerts: a daily job that never starts, or that the host stops at its
       time limit, raises nothing. That needs an outside uptime monitor on the
       cron routes.
@@ -512,8 +513,8 @@ Product and code follow-ups:
 - [ ] Business wallet withdrawal to a bank (CLAUDE.md §12, open item 9).
       Today an admin refunds by hand on request.
 - [x] A "reversal after paid" correction: built 2026-12-15 (see "Build: a
-      correction/adjustment tool" above). The durable admin alerts stay open
-      under "Before real money".
+      correction/adjustment tool" above). The durable admin alerts were
+      built 2026-12-18.
 - [x] The `paid_out` engagement status is unused (payouts come from the
       wallet). Decided in Stage 7: it stays in the enum, unused (dropping an
       enum value means rebuilding the type).
