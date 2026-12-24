@@ -1,4 +1,4 @@
-# TODO triage (2026-12-15, status updated 2026-12-16)
+# TODO triage (2026-12-15, status updated 2026-12-16; admin alerts and live migrations 2026-12-24)
 
 A reading of `docs/TODO.md` (about 290 open items) sorted by when each has to happen. It adds no new work and changes no item; `TODO.md` stays the list. Items are named by section number and a few words, because line numbers drift. Section numbering in `TODO.md` has duplicates (two "14", two "19", no "21"); fixing that is itself a small cleanup.
 
@@ -20,13 +20,13 @@ Done: Vercel project and production env vars, `pitchype.com` and `pitchype.me` l
 
 Still open:
 
-- Hosted migrations: as of 2026-12-23 every migration on main is on the live project (187 applied). The dry run found 13 pending (rehire offers and approval before posting, PR #72); they were pushed that day after a full schema and data dump, and the social-connect migrations were already there. Nothing is pending now.
+- Hosted migrations: as of 2026-12-24 every migration on main is on the live project (188 applied). On 2026-12-23 the dry run found 13 pending (rehire offers and approval before posting, PR #72); they were pushed that day after a full schema and data dump, and the social-connect migrations were already there. The admin morning summary's one migration (PR #74) was pushed on 2026-12-24. Nothing is pending now.
 - Confirm on the live site what the old list assumed: a real sign-up end to end, a real test email, the `pg_cron` email job exists, the Paystack webhook URL and transfer settings are live. The owner said Vercel and env vars are set; these four were not mentioned, so they are unconfirmed rather than known-open.
 - Roll the Paystack test key that was shared in chat (§12).
 
 ### 1b. Money safety (Sev-1 class, code)
 
-- §12: ~~a correction/reversal tool with a required reason (including "reversal after paid")~~ **done 2026-12-15** (`money-corrections` branch, pushed; follow-ups: a transfer-fee-difference correction, a mismatched-payment correction, a second approver once there is a second admin); durable admin alerts for `needs_review` and currency-mismatch payments (today only a `console.error`); a real webhook run on a deployed preview with test keys; ~~confirm what Paystack's `fees` field contains~~ **confirmed 2026-12-16 for live bank-transfer payments** (1.5%, plus ₦100 from ₦2,500, no VAT on top; reconciliation agrees), still open for a card payment and a real transfer's cost.
+- §12: ~~a correction/reversal tool with a required reason (including "reversal after paid")~~ **done 2026-12-15** (`money-corrections` branch, pushed; follow-ups: a transfer-fee-difference correction, a mismatched-payment correction, a second approver once there is a second admin); ~~durable admin alerts for `needs_review` and currency-mismatch payments~~ **done 2026-12-18**; a real webhook run on a deployed preview with test keys; ~~confirm what Paystack's `fees` field contains~~ **confirmed 2026-12-16 for live bank-transfer payments** (1.5%, plus ₦100 from ₦2,500, no VAT on top; reconciliation agrees), still open for a card payment and a real transfer's cost.
 - §12: ~~Paystack's settlement mode must keep money in the balance~~ **confirmed by the daily reconciliation** (no difference on every run 6 to 15 Dec). "Pass fees to customers" is **off** and has to stay off (§20).
 - §12: money-checks job runs only daily, so a failed payout poll can sit for a day. Consider more often.
 - §12: `settle_money` counts a missing funding payment as no Paystack charge; `reject_payout` does not record who rejected; the stranded-payment edge at the instant of `pay_by`. Read each once and decide; these are small but they are money.
@@ -60,8 +60,8 @@ Still open:
 
 ### 2b. Risks that grow with use
 
-- §12 and §15: money-checks and review-deadline jobs have no durable alert when a hire keeps failing (auto-release failures are visible only in the database).
-- §7: admins are not alerted to campaigns waiting for review or new reports; they have to look. This becomes a real delay once there is traffic.
+- §12 and §15: ~~money-checks and review-deadline jobs have no durable alert when a hire keeps failing~~ **done 2026-12-24** (PR #74: a failed job step raises an admin alert).
+- §7: ~~admins are not alerted to campaigns waiting for review or new reports~~ **done 2026-12-24** (PR #74: a morning email of what is waiting).
 - §10: business home does not show applications waiting for a decision.
 - §18: the `social-reads` job has no time budget; with many hires it can overrun.
 - §19 (ratings): `report_rating` has no limit after a dismissal; `countAdminAttention` reads whole lists to count them. Also §12 admin overview and money pages count by reading whole queues.
@@ -97,9 +97,9 @@ Still open:
 ## 4. Suggested order
 
 1. ~~Fix the two stale safety nets and put the race script in CI.~~ Done 2026-12-15: scenario 11 rewritten, `clicks.test.sql` dates pinned, `money-race` CI job added (unseen on GitHub; keep it non-required until it has passed on a few PRs).
-2. ~~The money-correction tool~~ done 2026-12-15 (branch `money-corrections`, pushed; hosted migrations pending). Next: durable admin alerts and the real webhook run on a preview. These are the largest launch blockers that are code.
-3. Owner track in parallel: legal and Paystack questions, hosted migration dry run (now two branches' worth, see 1a), app reviews, Vercel and Resend setup.
-4. Admin alerts for campaigns and reports waiting.
+2. ~~The money-correction tool~~ done 2026-12-15 (branch `money-corrections`; its migrations are on the live project). Durable admin alerts done 2026-12-18. Next: the real webhook run on a preview.
+3. Owner track in parallel: legal and Paystack questions, app reviews, Vercel and Resend setup.
+4. ~~Admin alerts for campaigns and reports waiting.~~ Done 2026-12-24 (PR #74): a morning email to admins of what is waiting, and alerts for failed daily job steps.
 5. Ownership decision, then the catalog/affiliate design doc.
 
 Not verified: I read every open item's first lines and the full text of §18–§22 and the platform compliance section, but sections 1–17 only by their opening lines. A few items I placed by title may belong one bucket over once their full text is read.
