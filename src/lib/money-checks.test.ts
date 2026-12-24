@@ -3,6 +3,7 @@ import { afterEach, beforeEach, test } from "node:test";
 
 import {
   cronStatus,
+  moneyChecksFailedSteps,
   runMoneyChecks,
   type MoneyChecksResult,
   type MoneyCheckDeps,
@@ -322,4 +323,37 @@ test("logs carry references and error classes, never messages that may hold secr
   assert.equal(text.includes("sk_test"), false);
   assert.equal(text.includes("SECRETVALUE"), false);
   assert.equal(text.includes("Bearer"), false);
+});
+
+const HEALTHY: MoneyChecksResult = {
+  payoutsChecked: 0,
+  payoutsSettled: 0,
+  payoutsStillPending: 0,
+  payoutsErrored: 0,
+  payoutsLookupError: false,
+  hypesCleared: 0,
+  hypesAbandoned: 0,
+  hypesError: false,
+  reconciliation: RECON,
+  reconciliationError: false,
+  reconciliationAlerted: true,
+};
+
+test("each failed part of the money checks is named", () => {
+  assert.deepEqual(moneyChecksFailedSteps(HEALTHY), []);
+  assert.deepEqual(
+    moneyChecksFailedSteps({ ...HEALTHY, payoutsLookupError: true }),
+    ["payouts"],
+  );
+  assert.deepEqual(moneyChecksFailedSteps({ ...HEALTHY, payoutsErrored: 1 }), [
+    "payouts",
+  ]);
+  assert.deepEqual(
+    moneyChecksFailedSteps({
+      ...HEALTHY,
+      hypesError: true,
+      reconciliationError: true,
+    }),
+    ["hypes", "reconciliation"],
+  );
 });

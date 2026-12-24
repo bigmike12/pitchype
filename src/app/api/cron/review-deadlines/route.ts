@@ -1,4 +1,9 @@
-import { cronStatus, runReviewDeadlines } from "@/lib/review-deadlines";
+import { alertingOnThrow, raiseJobAlerts } from "@/lib/job-alerts";
+import {
+  cronStatus,
+  reviewDeadlinesFailedSteps,
+  runReviewDeadlines,
+} from "@/lib/review-deadlines";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
 
 import { authorised } from "../authorised";
@@ -16,7 +21,10 @@ export async function GET(request: Request) {
   if (!authorised(request)) {
     return Response.json({ error: "unauthorised" }, { status: 401 });
   }
-  const result = await runReviewDeadlines();
+  const result = await alertingOnThrow("review-deadlines", () =>
+    runReviewDeadlines(),
+  );
+  await raiseJobAlerts("review-deadlines", reviewDeadlinesFailedSteps(result));
   await sendDueEmailsSafely();
   return Response.json(result, { status: cronStatus(result) });
 }

@@ -89,14 +89,19 @@ function describeError(error: unknown): string {
   return typeof status === "number" ? `${name} ${status}` : name;
 }
 
+/** The parts that failed: a payout check, clearing Hypes, the reconciliation. */
+export function moneyChecksFailedSteps(result: MoneyChecksResult): string[] {
+  const steps: [string, boolean][] = [
+    ["payouts", result.payoutsLookupError || result.payoutsErrored > 0],
+    ["hypes", result.hypesError],
+    ["reconciliation", result.reconciliationError],
+  ];
+  return steps.filter(([, failed]) => failed).map(([name]) => name);
+}
+
 /** HTTP status for the cron response: 500 when any step failed, so the scheduler's log shows it. */
 export function cronStatus(result: MoneyChecksResult): 200 | 500 {
-  const failed =
-    result.payoutsLookupError ||
-    result.reconciliationError ||
-    result.hypesError ||
-    result.payoutsErrored > 0;
-  return failed ? 500 : 200;
+  return moneyChecksFailedSteps(result).length > 0 ? 500 : 200;
 }
 
 export async function runMoneyChecks(

@@ -165,29 +165,47 @@ async function attempt<T>(
   }
 }
 
+/** The steps that failed or couldn't finish everything, in the order they run. */
+export function reviewDeadlinesFailedSteps(
+  result: ReviewDeadlinesResult,
+): string[] {
+  const steps: [string, boolean][] = [
+    [
+      "releases",
+      result.released === null ||
+        result.releaseFailed === null ||
+        result.releaseFailed > 0,
+    ],
+    ["reminders", result.reminded === null],
+    [
+      "checkpoint-notices",
+      result.checkpointNotices === null || result.checkpointNotices.failed > 0,
+    ],
+    ["rate-requests", result.rateRequestsLapsed === null],
+    ["rehire-offers", result.rehireOffersLapsed === null],
+    [
+      "drafts",
+      result.draftDeadlines === null || result.draftDeadlines.failed > 0,
+    ],
+    ["rating-reveals", result.ratingReveals === null],
+    ["campaign-completion", result.campaignsCompleted === null],
+    ["notification-pruning", result.notificationsPruned === null],
+    [
+      "media-retention",
+      result.mediaRetention === null || result.mediaRetention.failed > 0,
+    ],
+    ["proof-cleanup", result.orphans === null || result.proofObjectsFailed > 0],
+    [
+      "campaign-cleanup",
+      result.campaignOrphans === null || result.campaignObjectsFailed > 0,
+    ],
+  ];
+  return steps.filter(([, failed]) => failed).map(([name]) => name);
+}
+
 /** HTTP status for the cron response: 500 when any step failed. */
 export function cronStatus(result: ReviewDeadlinesResult): 200 | 500 {
-  const failed =
-    result.released === null ||
-    result.releaseFailed === null ||
-    result.releaseFailed > 0 ||
-    result.reminded === null ||
-    result.checkpointNotices === null ||
-    result.checkpointNotices.failed > 0 ||
-    result.rateRequestsLapsed === null ||
-    result.rehireOffersLapsed === null ||
-    result.draftDeadlines === null ||
-    result.draftDeadlines.failed > 0 ||
-    result.ratingReveals === null ||
-    result.campaignsCompleted === null ||
-    result.notificationsPruned === null ||
-    result.mediaRetention === null ||
-    result.mediaRetention.failed > 0 ||
-    result.orphans === null ||
-    result.proofObjectsFailed > 0 ||
-    result.campaignOrphans === null ||
-    result.campaignObjectsFailed > 0;
-  return failed ? 500 : 200;
+  return reviewDeadlinesFailedSteps(result).length > 0 ? 500 : 200;
 }
 
 export async function runReviewDeadlines(

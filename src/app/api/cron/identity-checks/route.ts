@@ -1,4 +1,5 @@
 import { identityCronStatus, runIdentityChecks } from "@/lib/identity";
+import { alertingOnThrow, raiseJobAlerts } from "@/lib/job-alerts";
 import { reportServerError } from "@/lib/observability";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
 
@@ -15,9 +16,12 @@ export async function GET(request: Request) {
   if (!authorised(request)) {
     return Response.json({ error: "unauthorised" }, { status: 401 });
   }
-  const result = await runIdentityChecks();
+  const result = await alertingOnThrow("identity-checks", () =>
+    runIdentityChecks(),
+  );
   await sendDueEmailsSafely();
   const status = identityCronStatus(result);
+  await raiseJobAlerts("identity-checks", status === 500 ? [null] : []);
   if (status === 500) {
     await reportServerError(
       new Error("identity-checks finished with a failed step"),

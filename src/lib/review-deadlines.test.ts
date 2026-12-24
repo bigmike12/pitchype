@@ -3,8 +3,10 @@ import { afterEach, beforeEach, test } from "node:test";
 
 import {
   cronStatus,
+  reviewDeadlinesFailedSteps,
   runReviewDeadlines,
   type ReviewDeadlineDeps,
+  type ReviewDeadlinesResult,
 } from "./review-deadlines.ts";
 
 const realConsoleError = console.error;
@@ -772,4 +774,73 @@ test("a failing media step answers 500 and the orphan steps still run", async ()
   assert.equal(cronStatus(result), 500);
   assert.ok(calls.includes("orphans") && calls.includes("campaign-orphans"));
   assert.deepEqual(logged, ["media retention failed Error"]);
+});
+
+const HEALTHY: ReviewDeadlinesResult = {
+  released: 0,
+  releaseFailed: 0,
+  reminded: 0,
+  checkpointNotices: NO_NOTICES,
+  rateRequestsLapsed: 0,
+  rehireOffersLapsed: 0,
+  draftDeadlines: NO_DRAFTS,
+  ratingReveals: 0,
+  campaignsCompleted: 0,
+  notificationsPruned: 0,
+  mediaRetention: NO_MEDIA,
+  orphans: 0,
+  proofObjectsFailed: 0,
+  campaignOrphans: 0,
+  campaignObjectsFailed: 0,
+};
+
+test("a healthy run names no failed step", () => {
+  assert.deepEqual(reviewDeadlinesFailedSteps(HEALTHY), []);
+});
+
+test("every failed step is named once, in the order they run", () => {
+  assert.deepEqual(
+    reviewDeadlinesFailedSteps({
+      ...HEALTHY,
+      released: null,
+      releaseFailed: null,
+      reminded: null,
+      checkpointNotices: null,
+      rateRequestsLapsed: null,
+      rehireOffersLapsed: null,
+      draftDeadlines: null,
+      ratingReveals: null,
+      campaignsCompleted: null,
+      notificationsPruned: null,
+      mediaRetention: null,
+      orphans: null,
+      campaignOrphans: null,
+    }),
+    [
+      "releases",
+      "reminders",
+      "checkpoint-notices",
+      "rate-requests",
+      "rehire-offers",
+      "drafts",
+      "rating-reveals",
+      "campaign-completion",
+      "notification-pruning",
+      "media-retention",
+      "proof-cleanup",
+      "campaign-cleanup",
+    ],
+  );
+});
+
+test("a step that ran but couldn't finish everything is failed too", () => {
+  assert.deepEqual(
+    reviewDeadlinesFailedSteps({
+      ...HEALTHY,
+      releaseFailed: 2,
+      proofObjectsFailed: 1,
+      campaignObjectsFailed: 1,
+    }),
+    ["releases", "proof-cleanup", "campaign-cleanup"],
+  );
 });

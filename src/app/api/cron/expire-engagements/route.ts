@@ -1,4 +1,5 @@
 import { expireUnpaidEngagements } from "@/lib/db/applications";
+import { alertingOnThrow } from "@/lib/job-alerts";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
 
 import { authorised } from "../authorised";
@@ -12,7 +13,9 @@ export async function GET(request: Request) {
   if (!authorised(request)) {
     return Response.json({ error: "unauthorised" }, { status: 401 });
   }
-  const expired = await expireUnpaidEngagements();
+  const expired = await alertingOnThrow("expire-engagements", () =>
+    expireUnpaidEngagements(),
+  );
   await sendDueEmailsSafely();
   return Response.json({ expired });
 }
