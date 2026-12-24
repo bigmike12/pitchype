@@ -50,7 +50,7 @@ test("a whole job that failed is named by itself", async () => {
     [
       "job_failed",
       "social-reads",
-      "The social-reads job stopped before it finished.",
+      "The social-reads job couldn’t finish its work.",
     ],
   ]);
 });

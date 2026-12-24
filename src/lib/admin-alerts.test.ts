@@ -78,6 +78,6 @@ test("a failed job's detail names the job and step, and nothing else", () => {
   );
   assert.equal(
     jobFailedDetail("social-reads", null),
-    "The social-reads job stopped before it finished.",
+    "The social-reads job couldn’t finish its work.",
   );
 });

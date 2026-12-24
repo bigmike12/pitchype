@@ -121,6 +121,6 @@ export function reconciliationDetail(input: {
 /** A scheduled job that failed. Both names are our own code's, never an error's words. */
 export function jobFailedDetail(job: string, step: string | null): string {
   return step === null
-    ? `The ${job} job stopped before it finished.`
+    ? `The ${job} job couldn’t finish its work.`
     : `The ${job} job couldn’t finish this step: ${step}.`;
 }
