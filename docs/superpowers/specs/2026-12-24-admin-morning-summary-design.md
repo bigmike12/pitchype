@@ -1,6 +1,6 @@
 # Admin morning summary
 
-2026-12-24. Status: waiting for the owner's approval.
+2026-12-24. Status: approved by the owner on 2026-12-24, with account appeals added to the summary.
 
 ## Why
 
@@ -19,7 +19,7 @@ Admins learn about waiting work only by opening the admin pages (the sidebar bad
 - An instant email when something happens.
 - Noticing a job that never starts. That needs an outside uptime monitor.
 - The notification email job (`send-emails`): it retries by itself, and when email is down the summary can't arrive either.
-- Account appeals, identity reviews and new feedback in the summary.
+- Identity reviews and new feedback in the summary.
 - Any change to money, statuses or what the jobs do.
 
 ## Approaches
@@ -52,6 +52,7 @@ Admins learn about waiting work only by opening the admin pages (the sidebar bad
 | Verification requests | waiting more than 24 hours |
 | Profile, campaign and rating reports | open |
 | Disputes | open |
+| Account appeals | waiting for a decision |
 | Payouts to approve | requested |
 | Alerts | unresolved |
 
