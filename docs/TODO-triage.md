@@ -20,7 +20,7 @@ Done: Vercel project and production env vars, `pitchype.com` and `pitchype.me` l
 
 Still open:
 
-- Hosted migrations: applied 2026-12-16 through `20261215100200` (the six on main, `20261211100000` to `20261211100500`, and the three from `money-corrections`, PR #58). Still unpushed: only the social-connect ones from PR #57 (`20261212…` to `20261214200000`). Live overview's revenue card shows ₦0 until PR #58 deploys (the migration renamed its key). Dry run, then push **before** the matching code deploys. Ask first.
+- Hosted migrations: as of 2026-12-23 every migration on main is on the live project (187 applied). The dry run found 13 pending (rehire offers and approval before posting, PR #72); they were pushed that day after a full schema and data dump, and the social-connect migrations were already there. Nothing is pending now.
 - Confirm on the live site what the old list assumed: a real sign-up end to end, a real test email, the `pg_cron` email job exists, the Paystack webhook URL and transfer settings are live. The owner said Vercel and env vars are set; these four were not mentioned, so they are unconfirmed rather than known-open.
 - Roll the Paystack test key that was shared in chat (§12).
 

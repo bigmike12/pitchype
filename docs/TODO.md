@@ -1251,7 +1251,7 @@ works in CLAUDE.md §5 "Ratings".
 - [x] Read views from connected accounts into the results table: built for
       TikTok (2026-12-11); YouTube and Instagram follow with piece 3 (§18).
 - [x] UGC creator campaigns, fixed price (built on branch `ugc-campaigns`,
-      2026-12-19/20, **not merged, not on the live project**; design
+      2026-12-19/20, merged to main in PR #68 (2026-12-20) and on the live project from the same day; design
       `docs/superpowers/specs/2026-12-19-ugc-campaigns-design.md`; how it works in
       CLAUDE.md §5; open items in §24 below). Checked on 2026-12-19: `npm run typecheck` and
       `npm run lint` clean, `npm test` 1388/1388, pgTAP full suite 91 files / 3803 tests pass,
@@ -1280,13 +1280,13 @@ works in CLAUDE.md §5 "Ratings".
 
 ## 24. UGC campaigns (2026-12-19)
 
-Built on branch `ugc-campaigns` (migrations `20261220100050`–`20261220100700`); nothing here has shipped.
+Merged to main in PR #68 (2026-12-20). Migrations `20261220100050`–`20261220100800` are on the live project. What is still open is below.
 
 ### Before it ships to the live project (owner)
-- [ ] Push the nine migrations `20261220100050`–`20261220100800` to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups** (no Pro plan), so take the dry run's output and the migration list as the record. The only existing function signature replaced is `list_open_campaigns()` (drop and recreate in `20261220100200`); `transition_campaign()`, `open_campaign_count()` and `campaign_card()` are re-created with every influencer branch unchanged. Check after the push that an influencer campaign still lists, applies and submits.
+- [x] Pushed 2026-12-20: the nine migrations `20261220100050`–`20261220100800` are on the hosted project, after a dry run and owner approval.
 - [ ] Legal review of the licence wording and the items in the design's §11 (nothing in code decides these): copyright formalities for a licence versus an assignment and whether an in-app tick is a sufficient written record; personality, voice and image use in ads (and by other creators, for amplify) and Nigeria Data Protection Act implications for likeness and people shown in the content; advertising disclosure for sponsored content; whether paid-ad use (whitelisting, partnership ads) needs terms beyond the tick; licence start for splits and refunds (today: none unless an admin's written reason says use may continue); minors. Until then the copy says what was ticked and when each side accepted, and nothing about legal effect. Add a link to the lawyer-reviewed text on the agreement card when one exists.
 - [ ] Owner: set `WEB_RISK_API_KEY` and `ABUSECH_AUTH_KEY` (§23). Without them every delivered UGC link shows "Not scanned" to the business, and sample links are never scanned either.
-- [ ] Once UGC ships to production: mention it on the audience pages and the home page (deliberately not done on the branch).
+- [ ] Mention UGC on the audience pages and the home page (deliberately left off the branch; UGC is live).
 - [ ] If a Content-Security-Policy is ever added, its `frame-src` must list `https://www.youtube.com https://player.vimeo.com https://drive.google.com` (the delivery previews; `docs/PROVIDERS.md`). There is none today.
 
 ### Not seen or not run
@@ -1339,9 +1339,10 @@ From the application security audit. Click fraud and framing are fixed on branch
 
 ## 26. Media uploads and Cloudflare R2 (2026-12-22)
 
-Built on branch `media-uploads` (design `docs/superpowers/specs/2026-12-22-media-uploads-design.md`, plan `docs/superpowers/plans/2026-12-22-media-uploads.md`, infrastructure plan `docs/cloudflare-migration.md`). Not committed or merged. **Nothing has run against R2, and the new screens have not been seen in a browser**: the local database has other branches' migrations, so the new ones were tested only on a throwaway copy.
+Built on branch `media-uploads`, merged to main in PR #70 and #71 (2026-12-22/23) (design `docs/superpowers/specs/2026-12-22-media-uploads-design.md`, plan `docs/superpowers/plans/2026-12-22-media-uploads.md`, infrastructure plan `docs/cloudflare-migration.md`). **Nothing has run against R2, and the new screens have not been seen in a browser**: the migrations are on the live project (checked 2026-12-23 in the migration table).
 
-- [ ] Run the new migrations in order on a database that matches `main`: `20261222100000`, `…100100`, `…100200`, `…100300`, `…100400`. Regenerate `src/types/database.ts` afterwards; it was edited by hand for these.
+- [x] Migrations `20261222100000`–`20261222100600` are on the live project (checked 2026-12-23).
+- [ ] Regenerate `src/types/database.ts`; it was edited by hand for these migrations.
 - [ ] Create the R2 buckets, the API token, the custom domain `media.pitchype.com` and the browser upload rules (CORS: `PUT` from the site's origins, header `content-type`) by hand (`docs/cloudflare-migration.md` §5), set the `R2_*` variables, then look at one upload and one download with `STORAGE_PROVIDER=r2` on a preview deploy before production.
 - [ ] Run `scripts/find-orphan-media.mjs` now and then (read only; 2026-12-23: 0 orphans of 21 objects). It only reports; deleting what it finds needs its own go-ahead. A failed object delete after a removal is logged as a count and not retried.
 - [ ] Copy the existing Supabase objects to R2 and check every one: `scripts/copy-storage-to-r2.mjs` is written (dry run by default, `--apply`, `--verify`; never overwrites or deletes) but **has not been run against real Supabase or R2**. Deleting anything from Supabase Storage needs its own written approval.
@@ -1354,11 +1355,11 @@ Built on branch `media-uploads` (design `docs/superpowers/specs/2026-12-22-media
 
 ## 27. Rehire offers (2026-12-20)
 
-Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`); nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-rehire-offers-design.md`.
+Merged to main in PR #72 (2026-12-23). Migrations `20261221100000`–`20261221100300` are on the live project since 2026-12-23. Design `docs/superpowers/specs/2026-12-20-rehire-offers-design.md`.
 
 ### Before it ships to the live project (owner)
-- [ ] Push the four migrations to the hosted project: `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes; `campaigns.source` is widened to allow `rehire`.
-- [ ] **Check the TEMP privilege on the hosted database before the first content (UGC) offer.** `send_rehire_offer()` validates a content offer's terms by inserting them into a temporary table (`rehire_terms_trial`), which needs the `postgres` role to have TEMP on the database. A local dry run can't show it. Run `select has_database_privilege('postgres', current_database(), 'TEMP')` on the hosted database, or send one content offer there and watch for `offer_terms_invalid`. Influencer offers don't use the table.
+- [x] Pushed 2026-12-23, after a dry run, a full schema and data dump, and owner approval. No existing money function changes; `campaigns.source` is widened to allow `rehire`.
+- [x] **Checked the TEMP privilege on the hosted database (2026-12-23: `postgres`, `authenticated` and `anon` all have it).** Before the first content (UGC) offer: `send_rehire_offer()` validates a content offer's terms by inserting them into a temporary table (`rehire_terms_trial`), which needs the `postgres` role to have TEMP on the database. A local dry run can't show it. Run `select has_database_privilege('postgres', current_database(), 'TEMP')` on the hosted database, or send one content offer there and watch for `offer_terms_invalid`. Influencer offers don't use the table.
 
 ### Not covered
 - [ ] **Business standing is not checked when the creator accepts** beyond suspension (a business under a strike pause can still be accepted into a hire). This matches the rate card and `start_payment()`, which don't check it either; the business has 48 hours to pay and can't send new offers while paused.
@@ -1376,10 +1377,10 @@ Built on branch `rehire-offers` (migrations `20261221100000`–`20261221100300`)
 
 ## 28. Approval before posting (2026-12-21)
 
-Built on branch `post-approval` (migrations `20261223100000`–`20261223100800`), cut from `rehire-offers`; nothing here has shipped. Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
+Merged to main in PR #72 (2026-12-23), after `rehire-offers`. Migrations `20261223100000`–`20261223100800` are on the live project since 2026-12-23 (renumbered from `20261222100000`–`100700` in `496fb1e`). Design `docs/superpowers/specs/2026-12-20-post-approval-design.md`; plan `docs/superpowers/plans/2026-12-20-post-approval.md`.
 
 ### Before it ships to the live project (owner)
-- [ ] Push **in this order, before the code deploys** (rehire offers, §27, are on this branch too): `20261221100000`–`20261221100300`, then `20261223100000`–`20261223100800` (these nine). `supabase db push --dry-run` first, then the owner approves; Claude never pushes. **The live project has no backups.** No existing money function changes (CLAUDE.md §5, "Approval before posting").
+- [x] Pushed 2026-12-23 in this order (rehire first, then these nine), after a dry run, a full dump and owner approval. No existing money function changes (CLAUDE.md §5, "Approval before posting").
 - [ ] Owner question: the switch is offered on **any** UGC campaign (builder and rehire offers), but the spec (§2) says "UGC campaigns that require posting". Keep it on every UGC campaign, or show it only when "creators also post it" is ticked?
 - [ ] Not seen in a browser by the reviewers: only the implementers' own checks at 1280px and 390px for the draft screens (creator form, business review, admin list, "Needs you" row), the switch on the campaign, UGC, request and rehire forms, and the four UGC submit combinations.
 
