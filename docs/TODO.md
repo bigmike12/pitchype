@@ -465,9 +465,16 @@ live key is set.
       difference: built 2026-12-18 (`/admin/alerts`, CLAUDE.md §6.6). Payouts
       waiting for approval already have a sidebar badge and an overview count,
       so they raise no alert.
-- [ ] Admin alerts: no email to admins yet. Add one (queued like other
-      notices, to every admin) if in-app alerts get missed; check the alerts
-      page at 390px and as a signed-in admin in a browser (not seen in one).
+- [x] Admin alerts: email to admins. Built 2026-12-24 as one morning summary
+      to every admin, with alerts for failed daily job steps (CLAUDE.md §6.6).
+- [ ] Admin alerts: check the alerts page at 390px and as a signed-in admin in
+      a browser (not seen in one).
+- [ ] **You:** before the morning-summary code deploys, push migration
+      `20261224100000` to the live database (the alerts and the counts need
+      it). Then confirm the first real summary arrives: sending has never run
+      against Resend.
+- [ ] Admin alerts: a daily job that never starts is not noticed. That needs an
+      outside uptime monitor on the cron routes.
 - [ ] Admin alerts: a reconciliation alert stays open until an admin resolves
       it, even if a later run agrees; its details name the day it was found.
       Auto-close on a clean run if that proves noisy.
