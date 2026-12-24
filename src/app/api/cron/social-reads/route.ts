@@ -1,4 +1,8 @@
-import { alertingOnThrow, raiseJobAlerts } from "@/lib/job-alerts";
+import {
+  alertingOnThrow,
+  raiseJobAlerts,
+  wholeJobFailures,
+} from "@/lib/job-alerts";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
 import { runSocialReads } from "@/lib/social-posts";
 
@@ -19,7 +23,7 @@ export async function GET(request: Request) {
   const result = await alertingOnThrow("social-reads", () =>
     runSocialReads(new Date()),
   );
-  await raiseJobAlerts("social-reads", result.failed > 0 ? [null] : []);
+  await raiseJobAlerts("social-reads", wholeJobFailures.socialReads(result));
   await sendDueEmailsSafely();
   return Response.json(result, { status: result.failed > 0 ? 500 : 200 });
 }

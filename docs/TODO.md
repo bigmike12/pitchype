@@ -473,8 +473,9 @@ live key is set.
       `20261224100000` to the live database (the alerts and the counts need
       it). Then confirm the first real summary arrives: sending has never run
       against Resend.
-- [ ] Admin alerts: a daily job that never starts is not noticed. That needs an
-      outside uptime monitor on the cron routes.
+- [ ] Admin alerts: a daily job that never starts, or that the host stops at its
+      time limit, raises nothing. That needs an outside uptime monitor on the
+      cron routes.
 - [ ] Admin alerts: a reconciliation alert stays open until an admin resolves
       it, even if a later run agrees; its details name the day it was found.
       Auto-close on a clean run if that proves noisy.

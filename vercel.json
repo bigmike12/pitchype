@@ -8,6 +8,6 @@
     { "path": "/api/cron/send-emails", "schedule": "45 3 * * *" },
     { "path": "/api/cron/identity-checks", "schedule": "50 3 * * *" },
     { "path": "/api/cron/social-reads", "schedule": "0 4 * * *" },
-    { "path": "/api/cron/admin-summary", "schedule": "30 4 * * *" }
+    { "path": "/api/cron/admin-summary", "schedule": "0 5 * * *" }
   ]
 }

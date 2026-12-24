@@ -22,6 +22,17 @@ const raiseInDatabase: RaiseAlert = async (kind, reference, detail) => {
   await alerts.raiseAdminAlert(kind, reference, detail);
 };
 
+/** For a job with one result: the job as a whole when something failed, else nothing. */
+export const wholeJobFailures = {
+  settleClicks: (result: { ok: boolean }) => (result.ok ? [] : [null]),
+  identityChecks: (result: { errored: number }) =>
+    result.errored > 0 ? [null] : [],
+  socialReads: (result: { failed: number }) =>
+    result.failed > 0 ? [null] : [],
+  adminSummary: (result: { failed: number }) =>
+    result.failed > 0 ? [null] : [],
+};
+
 /** One alert for each failed step; a null step is the job as a whole. Never throws. */
 export async function raiseJobAlerts(
   job: CronJob,

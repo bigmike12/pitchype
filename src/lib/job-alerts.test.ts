@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { alertingOnThrow, raiseJobAlerts } from "./job-alerts.ts";
+import {
+  alertingOnThrow,
+  raiseJobAlerts,
+  wholeJobFailures,
+} from "./job-alerts.ts";
 import type { RaiseAlert } from "./payments.ts";
 
 const realConsoleError = console.error;
@@ -115,4 +119,17 @@ test("a job that succeeds passes its answer through", async () => {
     7,
   );
   assert.deepEqual(calls, []);
+});
+
+test("a job with one result raises an alert only when something failed", () => {
+  const { settleClicks, identityChecks, socialReads, adminSummary } =
+    wholeJobFailures;
+  assert.deepEqual(settleClicks({ ok: true }), []);
+  assert.deepEqual(settleClicks({ ok: false }), [null]);
+  assert.deepEqual(identityChecks({ errored: 0 }), []);
+  assert.deepEqual(identityChecks({ errored: 1 }), [null]);
+  assert.deepEqual(socialReads({ failed: 0 }), []);
+  assert.deepEqual(socialReads({ failed: 2 }), [null]);
+  assert.deepEqual(adminSummary({ failed: 0 }), []);
+  assert.deepEqual(adminSummary({ failed: 1 }), [null]);
 });

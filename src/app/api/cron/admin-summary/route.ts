@@ -1,5 +1,9 @@
 import { runAdminSummary } from "@/lib/admin-summary";
-import { alertingOnThrow, raiseJobAlerts } from "@/lib/job-alerts";
+import {
+  alertingOnThrow,
+  raiseJobAlerts,
+  wholeJobFailures,
+} from "@/lib/job-alerts";
 
 import { authorised } from "../authorised";
 
@@ -15,6 +19,6 @@ export async function GET(request: Request) {
   const result = await alertingOnThrow("admin-summary", () =>
     runAdminSummary(new Date()),
   );
-  await raiseJobAlerts("admin-summary", result.failed > 0 ? [null] : []);
+  await raiseJobAlerts("admin-summary", wholeJobFailures.adminSummary(result));
   return Response.json(result, { status: result.failed > 0 ? 500 : 200 });
 }

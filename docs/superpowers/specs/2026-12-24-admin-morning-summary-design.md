@@ -42,7 +42,7 @@ Admins learn about waiting work only by opening the admin pages (the sidebar bad
 
 ### The morning email
 
-- New route `/api/cron/admin-summary`, scheduled at 04:30 UTC (05:30 Lagos), after the last daily job.
+- New route `/api/cron/admin-summary`, scheduled at 05:00 UTC (06:00 Lagos), an hour after the last daily job. Changed from 04:30 while building: Vercel's Hobby plan fires a cron anywhere within its hour, so 04:30 could run before the 04:00 job.
 - Recipients: every account with the `admin` role.
 - Contents, counts and the age of the oldest, each with a link to its page:
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 
 import {
@@ -183,4 +184,18 @@ test("counts that can't be read fail the run", async () => {
   const { deps, sent } = fakes({ rows: boom });
   await assert.rejects(runAdminSummary(NOW, deps), boom);
   assert.equal(sent.length, 0);
+});
+
+// Vercel's Hobby plan fires a cron at any time within its scheduled hour, so
+// only a later hour puts the summary after the jobs whose failures it reports.
+test("the summary is scheduled in a later hour than every other daily job", () => {
+  const { crons } = JSON.parse(
+    readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"),
+  ) as { crons: { path: string; schedule: string }[] };
+  const hour = (cron: { schedule: string }) =>
+    Number(cron.schedule.split(" ")[1]);
+  const summary = crons.find((c) => c.path === "/api/cron/admin-summary")!;
+  for (const other of crons.filter((c) => c !== summary)) {
+    assert.ok(hour(summary) > hour(other), other.path);
+  }
 });
