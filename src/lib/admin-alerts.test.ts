@@ -6,6 +6,7 @@ import {
   alertWords,
   currencyMismatchDetail,
   isAlertKind,
+  jobFailedDetail,
   paymentReviewDetail,
   reconciliationDetail,
 } from "./admin-alerts.ts";
@@ -15,7 +16,10 @@ test("every kind has words an admin can act on", () => {
     const words = alertWords(kind);
     assert.ok(words.title.length > 0, kind);
     assert.ok(words.help.length > 0, kind);
-    assert.ok(words.href.startsWith("/admin/"), kind);
+    assert.ok(
+      words.href === "/admin" || words.href.startsWith("/admin/"),
+      kind,
+    );
     assert.ok(words.linkLabel.length > 0, kind);
   }
 });
@@ -63,5 +67,17 @@ test("a reconciliation detail names the day and what differed", () => {
       ledgerBalanced: false,
     }),
     "Checked 2026-12-18. Paystack and the ledger differed by ₦10,000. The ledger’s accounts don’t sum to zero.",
+  );
+});
+
+test("a failed job's detail names the job and step, and nothing else", () => {
+  assert.equal(isAlertKind("job_failed"), true);
+  assert.equal(
+    jobFailedDetail("money-checks", "hypes"),
+    "The money-checks job couldn’t finish this step: hypes.",
+  );
+  assert.equal(
+    jobFailedDetail("social-reads", null),
+    "The social-reads job couldn’t finish its work.",
   );
 });

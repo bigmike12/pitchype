@@ -1,3 +1,8 @@
+import {
+  alertingOnThrow,
+  raiseJobAlerts,
+  wholeJobFailures,
+} from "@/lib/job-alerts";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
 import { runSettleClicks } from "@/lib/settle-clicks";
 
@@ -13,7 +18,10 @@ export async function GET(request: Request) {
   if (!authorised(request)) {
     return Response.json({ error: "unauthorised" }, { status: 401 });
   }
-  const result = await runSettleClicks();
+  const result = await alertingOnThrow("settle-clicks", () =>
+    runSettleClicks(),
+  );
+  await raiseJobAlerts("settle-clicks", wholeJobFailures.settleClicks(result));
   await sendDueEmailsSafely();
   return Response.json(result, { status: result.ok ? 200 : 500 });
 }

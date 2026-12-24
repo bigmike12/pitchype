@@ -1,4 +1,9 @@
-import { cronStatus, runMoneyChecks } from "@/lib/money-checks";
+import { alertingOnThrow, raiseJobAlerts } from "@/lib/job-alerts";
+import {
+  cronStatus,
+  moneyChecksFailedSteps,
+  runMoneyChecks,
+} from "@/lib/money-checks";
 import { reportServerError } from "@/lib/observability";
 import { sendDueEmailsSafely } from "@/lib/send-emails";
 
@@ -15,7 +20,8 @@ export async function GET(request: Request) {
   if (!authorised(request)) {
     return Response.json({ error: "unauthorised" }, { status: 401 });
   }
-  const result = await runMoneyChecks();
+  const result = await alertingOnThrow("money-checks", () => runMoneyChecks());
+  await raiseJobAlerts("money-checks", moneyChecksFailedSteps(result));
   await sendDueEmailsSafely();
   const status = cronStatus(result);
   if (status === 500) {

@@ -4521,6 +4521,14 @@ export type Database = {
         Returns: Json
       }
       admin_platform_overview: { Args: never; Returns: Json }
+      admin_waiting_summary: {
+        Args: never
+        Returns: {
+          oldest: string
+          queue: string
+          waiting: number
+        }[]
+      }
       admin_set_early_release_block: {
         Args: { blocked: boolean; creator: string; reason: string }
         Returns: undefined

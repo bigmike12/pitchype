@@ -13,6 +13,7 @@ export const ALERT_KINDS = [
   "payment_currency_mismatch",
   "hype_needs_review",
   "reconciliation_difference",
+  "job_failed",
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];
@@ -57,6 +58,12 @@ const WORDS: Record<AlertKind, AlertWords> = {
     help: "The daily check found a difference between what the ledger expects and what Paystack holds, or a ledger that doesn’t balance. Open the checks to see the figures and the note, find the cause, and correct it with a reversing entry if the ledger is wrong.",
     href: "/admin/money/reconciliation",
     linkLabel: "Reconciliation",
+  },
+  job_failed: {
+    title: "A daily job step failed",
+    help: "A scheduled job couldn’t finish a step. It runs again tomorrow. Check the server logs for the job named here, and mark this dealt with once it’s fixed: a later failure raises a new alert.",
+    href: "/admin",
+    linkLabel: "Overview",
   },
 };
 
@@ -109,4 +116,11 @@ export function reconciliationDetail(input: {
   if (!input.ledgerBalanced)
     parts.push("The ledger’s accounts don’t sum to zero.");
   return `Checked ${input.day}. ${parts.join(" ")}`.trim();
+}
+
+/** A scheduled job that failed. Both names are our own code's, never an error's words. */
+export function jobFailedDetail(job: string, step: string | null): string {
+  return step === null
+    ? `The ${job} job couldn’t finish its work.`
+    : `The ${job} job couldn’t finish this step: ${step}.`;
 }
