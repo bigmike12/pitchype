@@ -134,7 +134,10 @@ async function Pay({ params }: { params: Params }) {
           <div className="mt-4 space-y-3">
             <Callout tone="attention" icon={Clock} title="Pay within 48 hours">
               Pay by {formatDateTime(engagement.payBy)} (Lagos time), or the
-              hire lapses and the place goes back on offer.
+              hire lapses
+              {fromCard
+                ? " and you’d need to send a new request or offer."
+                : " and the place goes back on offer."}
             </Callout>
             {clicks ? (
               <Callout tone="info" icon={Lock} title="You pay only for clicks">
@@ -157,7 +160,7 @@ async function Pay({ params }: { params: Params }) {
             perClick={clicks !== null}
           />
 
-          <CancelHireForm engagementId={engagement.id} />
+          <CancelHireForm engagementId={engagement.id} direct={fromCard} />
         </>
       ) : (
         <Callout
