@@ -70,7 +70,7 @@ async function UgcJobs({ searchParams }: { searchParams: SearchParams }) {
   const niche = niches.some((n) => n.slug === first(params.niche))
     ? first(params.niche)
     : undefined;
-  const styleParam = first(params.style);
+  const styleParam = first(params.content);
   const contentStyle =
     styleParam !== undefined && isContentStyle(styleParam)
       ? styleParam
@@ -93,7 +93,7 @@ async function UgcJobs({ searchParams }: { searchParams: SearchParams }) {
   const current = {
     q: search,
     niche,
-    style: contentStyle,
+    content: contentStyle,
     qualified: qualifiedOnly ? "1" : undefined,
   };
   const without = (key: keyof typeof current) =>
@@ -117,7 +117,7 @@ async function UgcJobs({ searchParams }: { searchParams: SearchParams }) {
     active.push({
       label: "Content",
       value: contentStyleLabel(contentStyle),
-      href: without("style"),
+      href: without("content"),
     });
   }
   if (qualifiedOnly) {
@@ -177,7 +177,7 @@ async function UgcJobs({ searchParams }: { searchParams: SearchParams }) {
         <SelectField
           compact
           label="Content"
-          name="style"
+          name="content"
           placeholder="Any content"
           options={CONTENT_STYLES.map((style) => ({
             value: style.value,
