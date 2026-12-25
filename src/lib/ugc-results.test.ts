@@ -85,7 +85,7 @@ test("revision rate, delivery time and delivered words", () => {
   assert.equal(deliveryDaysWords(1.5), "1.5 days");
   assert.equal(deliveryDaysWords(0), "0 days");
   assert.equal(deliveredWords(0, 2), "None yet");
-  assert.equal(deliveredWords(2, 2), "2 of 2");
+  assert.equal(deliveredWords(1, 2), "2 of 2");
 });
 
 test("hireStatusWords names each status a UGC hire can show", () => {

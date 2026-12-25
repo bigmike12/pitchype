@@ -92,7 +92,7 @@ export function Rounds({
           <ProofShots files={round.files} label={`round ${round.round}`} />
           {round.video &&
             ("removed" in round.video ? (
-              <RemovedNote />
+              <RemovedNote words="Video removed" />
             ) : (
               <div>
                 <VideoPlayer

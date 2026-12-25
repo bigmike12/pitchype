@@ -101,6 +101,7 @@ const MAX_LINKS_TEXT_LENGTH = MAX_PROOF_LINKS * (MAX_PROOF_LINK_LENGTH + 2);
 export function ProofFields({
   idPrefix,
   linksOptional = false,
+  screenshotsRequired = false,
   showLinks = true,
   maxScreenshots = MAX_PROOF_FILES,
   errors,
@@ -114,6 +115,8 @@ export function ProofFields({
   maxScreenshots?: number;
   /** Links aren't needed when there is a screenshot (or nothing is required). */
   linksOptional?: boolean;
+  /** The campaign asks for one, so the field isn't marked optional. */
+  screenshotsRequired?: boolean;
   errors?: { links?: string; screenshots?: string };
   /** Lets the form drop a "too big together" message once the choice changes. */
   onScreenshotsChange?: () => void;
@@ -137,7 +140,10 @@ export function ProofFields({
       )}
       <div>
         <FieldLabel htmlFor={shotsId}>
-          Screenshots <span className="font-normal text-muted">(optional)</span>
+          Screenshots{" "}
+          {!screenshotsRequired && (
+            <span className="font-normal text-muted">(optional)</span>
+          )}
         </FieldLabel>
         <input
           id={shotsId}

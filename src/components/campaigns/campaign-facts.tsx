@@ -212,7 +212,7 @@ export function RequirementList({
       const label = PLATFORM_RULES[p.platform].label;
       const followers = p.minFollowers
         ? `${MIN_FOLLOWER_LABELS[p.minFollowers]} ${label} followers`
-        : `A ${label} account`;
+        : `${/^(Instagram|X)\b/.test(label) ? "An" : "A"} ${label} account`;
       return {
         key: p.platform,
         text: [

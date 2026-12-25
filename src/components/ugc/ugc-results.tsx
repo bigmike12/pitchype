@@ -123,10 +123,7 @@ export function UgcResults({
                   <div className="flex justify-between gap-2">
                     <dt className="text-muted">Delivered</dt>
                     <dd className="text-ink tabular-nums">
-                      {deliveredWords(
-                        row.linksInLatest,
-                        deliverablesPerCreator,
-                      )}
+                      {deliveredWords(row.rounds, deliverablesPerCreator)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
@@ -172,10 +169,7 @@ export function UgcResults({
                       <Creator row={row} />
                     </td>
                     <td className={`${TABLE.td} tabular-nums`}>
-                      {deliveredWords(
-                        row.linksInLatest,
-                        deliverablesPerCreator,
-                      )}
+                      {deliveredWords(row.rounds, deliverablesPerCreator)}
                     </td>
                     <td className={`${TABLE.td} text-right tabular-nums`}>
                       {row.rounds}

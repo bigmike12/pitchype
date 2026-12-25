@@ -201,8 +201,6 @@ export type UgcHireRow = {
   status: string;
   /** Submissions made, denied ones included. */
   rounds: number;
-  /** Links in the latest submission, one per deliverable. */
-  linksInLatest: number;
   /** Null under 3 raters: the database says so, nothing is computed here. */
   rating: RatingSummary | null;
 };
@@ -231,7 +229,7 @@ export async function listUgcHireRows(
   const supabase = await createSessionClient();
   const { data, error } = await supabase
     .from("engagements")
-    .select("id, submissions (round, links)")
+    .select("id, submissions (round)")
     .in(
       "id",
       hires.map((h) => h.engagement.id),
@@ -246,17 +244,11 @@ export async function listUgcHireRows(
 
   return hires.map(({ engagement, creator }) => {
     const rounds = submissions.get(engagement.id) ?? [];
-    const latest = rounds.reduce<(typeof rounds)[number] | null>(
-      (best, round) =>
-        best === null || round.round > best.round ? round : best,
-      null,
-    );
     return {
       engagementId: engagement.id,
       creatorName: creator.displayName,
       status: engagement.status,
       rounds: rounds.length,
-      linksInLatest: latest?.links.length ?? 0,
       rating: ratings.get(creator.id) ?? null,
     };
   });

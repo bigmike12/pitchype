@@ -1,10 +1,10 @@
 import { removedAfterWords } from "@/lib/media";
 
-/** Stands where a video was once it has been removed to free up space. */
-export function RemovedNote() {
+/** Stands where a video was once it has been removed. */
+export function RemovedNote({ words = removedAfterWords() }) {
   return (
     <p className="rounded-card bg-surface-soft p-3 text-sm text-muted">
-      {removedAfterWords()}
+      {words}
     </p>
   );
 }
