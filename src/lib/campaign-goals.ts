@@ -65,7 +65,12 @@ export const CAMPAIGN_GOALS: readonly Goal[] = [
     type: "ugc",
     preset: {
       // Only the right the goal needs: creators agree to these before applying.
-      values: { content_format: "video", rights_paid_ads: "on" },
+      values: {
+        content_format: "video",
+        // Publishing needs a style; this one leaves it to the creator.
+        content_style: "creator_decides",
+        rights_paid_ads: "on",
+      },
       objective: {
         hint: "What the ad should make someone do or understand.",
         example: "Show how easy it is to open and drink.",

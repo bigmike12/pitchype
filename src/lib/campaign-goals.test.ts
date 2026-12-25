@@ -27,12 +27,13 @@ test("an influencer goal only fills in choices the form offers", () => {
   }
 });
 
-test("the ads goal asks for video and paid ads, and nothing else", () => {
+test("the ads goal asks for video and paid ads, and picks no style for the creator", () => {
   const ads = campaignGoal("ads");
   assert.ok(ads?.type === "ugc");
   // Never money, dates or typed text: those are the business's to decide.
   assert.deepEqual(ads.preset.values, {
     content_format: "video",
+    content_style: "creator_decides",
     rights_paid_ads: "on",
   });
   assert.ok(
@@ -48,4 +49,15 @@ test("the visits goal is paid per click, the launch goal a fixed price", () => {
   assert.ok(visits?.type === "influencer" && launch?.type === "influencer");
   assert.equal(visits.preset.paymentModel, "per_click");
   assert.equal(launch.preset.paymentModel, "fixed");
+});
+
+test("every goal chooses a content style, so its draft can be published", () => {
+  // Publishing refuses a campaign without one, at the very end.
+  for (const goal of CAMPAIGN_GOALS) {
+    const style =
+      goal.type === "ugc"
+        ? goal.preset.values.content_style
+        : goal.preset.contentStyle;
+    assert.ok(isContentStyle(style), goal.goal);
+  }
 });

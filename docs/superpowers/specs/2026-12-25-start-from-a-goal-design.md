@@ -60,7 +60,7 @@ Anything not listed starts as it does today.
 | How you pay | Fixed price | Fixed price (UGC only has this) | Per click |
 | Posts per creator | 1 Instagram reel, 1 Instagram story | n/a (1 piece) | 1 Instagram story |
 | What is made | n/a | Video | n/a |
-| Content style | Product demo | not chosen | Creator decides |
+| Content style | Product demo | Creator decides | Creator decides |
 | Usage rights | n/a | Paid ads | n/a |
 
 **Never filled in:** price, cost per click, number of creators, dates, the link,
@@ -72,6 +72,9 @@ Reasons for the narrow choices:
   adding TikTok would shut out creators who only have Instagram.
 - **Paid ads only.** Creators agree to the rights before applying. We shouldn't
   ask for more use than the goal needs.
+- **A style on every goal.** Publishing refuses a campaign without one. The
+  design first left it unchosen for ads, and testing showed the draft couldn't
+  be published.
 - **A story for visits.** A story can carry a tappable link; a reel caption
   can't.
 
