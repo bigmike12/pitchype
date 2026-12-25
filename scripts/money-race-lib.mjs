@@ -341,7 +341,7 @@ export async function startedClickHire(billable = 0) {
   // The terms are locked once a campaign is live, so set them as a draft.
   await run(`
 update public.campaigns set status = 'draft' where id = ${lit(hire.campaign)};
-update public.campaigns set payment_model = 'per_click', cpc_kobo = 5000,
+update public.campaigns set payment_model = 'per_click', cpc_kobo = 5000, niches = '{fashion}',
        destination_url = 'https://shop.example.com/race'
  where id = ${lit(hire.campaign)};
 update public.campaigns set status = 'open', content_style = 'storytelling' where id = ${lit(hire.campaign)};
