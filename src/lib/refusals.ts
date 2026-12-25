@@ -19,8 +19,14 @@ const REFUSAL_TEXT = {
   price_fixed_per_click:
     "The budget per creator is fixed on this campaign. You can propose a different price per click instead.",
   rate_invalid:
-    "Enter a price per click of ₦50 or more that fits the budget in whole clicks.",
+    "Enter a price per click that isn’t under the campaign’s lowest and fits the budget in whole clicks.",
+  rate_below_minimum:
+    "That is under this campaign’s lowest price per click. Propose a higher one.",
   rate_per_click_only: "Only pay-per-click campaigns have a price per click.",
+  click_price_invalid:
+    "Enter whole naira: a minimum of ₦50 or more, and a suggested price of at least the minimum.",
+  general_price_required:
+    "The general price can’t be removed. Change it instead.",
   rate_changed:
     "The creator changed their price per click since you opened this page. Check the new rate and approve again.",
   note_too_long: "Keep your note to 500 characters or fewer.",

@@ -329,9 +329,9 @@ select is(
 -- Pay per click: always reviewed, terms locked once submitted (more in per_click_campaigns.test.sql)
 reset role;
 insert into public.campaigns (business_id, title, brief, payment_model, cpc_kobo, price_kobo, destination_url,
-                              places, applications_close_on, deliver_by)
+                              niches, places, applications_close_on, deliver_by)
 values ('00000000-0000-0000-0000-0000000ca001', 'Click campaign', 'Send people to our new online shop.',
-        'per_click', 5000, 500000, 'https://shop.example.com/new', 5,
+        'per_click', 5000, 500000, 'https://shop.example.com/new', '{fashion}', 5,
         public.lagos_today() + 5, public.lagos_today() + 9);
 insert into public.campaign_platforms (campaign_id, platform)
 select id, 'x' from public.campaigns where title = 'Click campaign';

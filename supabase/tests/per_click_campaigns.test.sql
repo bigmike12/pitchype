@@ -91,7 +91,7 @@ set local request.jwt.claims = '{"sub": "dcdcdcdc-0000-0000-0000-0000000dc001"}'
 select lives_ok($$
   select public.save_campaign_draft(
     campaign_id => null, title => 'Konga Xmas clicks', brief => 'Share our Christmas sale page with your followers.',
-    guidelines => null, niches => '{}', states => '{}', verified_only => false,
+    guidelines => null, niches => '{fashion}', states => '{}', verified_only => false,
     price_kobo => 2500000, places => 3,
     applications_close_on => public.lagos_today() + 10, post_from => null,
     deliver_by => public.lagos_today() + 20,

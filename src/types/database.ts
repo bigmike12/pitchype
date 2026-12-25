@@ -731,6 +731,7 @@ export type Database = {
           final_requirements: string[]
           guidelines: string | null
           id: string
+          min_cpc_kobo: number | null
           niches: string[]
           payment_model: Database["public"]["Enums"]["payment_model"]
           places: number
@@ -771,6 +772,7 @@ export type Database = {
           final_requirements?: string[]
           guidelines?: string | null
           id?: string
+          min_cpc_kobo?: number | null
           niches?: string[]
           payment_model?: Database["public"]["Enums"]["payment_model"]
           places: number
@@ -811,6 +813,7 @@ export type Database = {
           final_requirements?: string[]
           guidelines?: string | null
           id?: string
+          min_cpc_kobo?: number | null
           niches?: string[]
           payment_model?: Database["public"]["Enums"]["payment_model"]
           places?: number
@@ -967,6 +970,45 @@ export type Database = {
             columns: ["hire_checkpoint_id"]
             isOneToOne: false
             referencedRelation: "hire_checkpoints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      click_prices: {
+        Row: {
+          min_kobo: number
+          niche_slug: string | null
+          suggested_kobo: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          min_kobo: number
+          niche_slug?: string | null
+          suggested_kobo: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          min_kobo?: number
+          niche_slug?: string | null
+          suggested_kobo?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "click_prices_niche_slug_fkey"
+            columns: ["niche_slug"]
+            isOneToOne: false
+            referencedRelation: "niches"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "click_prices_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -4862,6 +4904,7 @@ export type Database = {
         Args: { owners: string[] }
         Returns: { owner_id: string; path: string }[]
       }
+      remove_click_price: { Args: { niche: string }; Returns: undefined }
       set_business_logo: {
         Args: { owner: string; path: string }
         Returns: string
@@ -5963,6 +6006,14 @@ export type Database = {
       }
       set_campaign_drafts_required: {
         Args: { campaign: string; required: boolean }
+        Returns: undefined
+      }
+      set_click_price: {
+        Args: {
+          new_min_kobo: number
+          new_suggested_kobo: number
+          niche: string
+        }
         Returns: undefined
       }
       set_creator_hidden: {

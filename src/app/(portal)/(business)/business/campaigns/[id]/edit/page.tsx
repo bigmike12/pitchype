@@ -10,6 +10,7 @@ import { lagosToday } from "@/lib/campaign";
 import { clickWindowEnded } from "@/lib/campaign";
 import { getCampaignAttachments } from "@/lib/db/campaign-files";
 import { getOwnCampaign, isTrustedBusiness } from "@/lib/db/campaigns";
+import { listClickPrices } from "@/lib/db/click-prices";
 import { listNiches } from "@/lib/db/creators";
 import { getOwnUgcCampaign } from "@/lib/db/ugc";
 import { isRefusal, refusalText } from "@/lib/refusals";
@@ -145,6 +146,7 @@ async function EditCampaign({
           <CampaignForm
             key={formKey}
             niches={await listNiches()}
+            clickPrices={await listClickPrices()}
             today={lagosToday()}
             campaign={campaign}
             draftsError={draftsError}

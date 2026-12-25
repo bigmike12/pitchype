@@ -20,7 +20,7 @@ import { ClayTile, type Tone } from "@/components/brand/stickers";
 import { FeeReceipt, BUSINESS_RECEIPT } from "@/components/landing/pricing";
 import type { FaqItem } from "@/components/landing/faq";
 import type { ComparisonRow } from "@/components/landing/comparison-table";
-import { MIN_CPC_NAIRA, MIN_PRICE_NAIRA } from "@/lib/campaign";
+import { MIN_PRICE_NAIRA } from "@/lib/campaign";
 import {
   BUSINESS_FEE_BPS,
   EXAMPLE_PRICE_KOBO,
@@ -409,7 +409,7 @@ const CAMPAIGN_TYPES: CampaignType[] = [
       </ProductFragment>
     ),
     steps: [
-      `Set a price per click (from ₦${MIN_CPC_NAIRA}), a budget for each creator (from ${minBudget}) and a secure link for visitors to land on. Our team reviews the campaign before it goes live.`,
+      `Set a price per click, a budget for each creator (from ${minBudget}) and a secure link for visitors to land on. Our team reviews the campaign before it goes live.`,
       "Creators apply at your price per click or suggest their own. Compare the rates, approve the creators you want and fund each budget. Each gets one short tracked link to share.",
       "Clicks count until the deliver-by date. You see them per creator and per day.",
       "72 hours later each creator is paid for their billable clicks, and unspent budget returns to your wallet.",
@@ -658,6 +658,6 @@ export const BUSINESS_FAQ: FaqItem[] = [
   {
     question: "How does pay per click work?",
     answer:
-      "You set a price per click (from ₦50) and a budget for each creator (from ₦5,000). Each approved creator gets a tracked link. Clicks count until the deliver-by date, and 72 hours later each creator is paid for their billable clicks. Unspent budget returns to your wallet.",
+      "You set a price per click, never under the minimum for your niche, and a budget for each creator (from ₦5,000). Each approved creator gets a tracked link. Clicks count until the deliver-by date, and 72 hours later each creator is paid for their billable clicks. Unspent budget returns to your wallet.",
   },
 ];

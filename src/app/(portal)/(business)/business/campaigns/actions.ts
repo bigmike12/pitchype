@@ -21,6 +21,7 @@ import {
   transitionCampaign,
   updateLiveCampaign,
 } from "@/lib/db/campaigns";
+import { listClickPrices } from "@/lib/db/click-prices";
 import { listNiches } from "@/lib/db/creators";
 import { setDraftsRequired } from "@/lib/db/drafts";
 import { recheckDomainForLink } from "@/lib/db/domains";
@@ -58,11 +59,15 @@ export async function saveCampaignAction(
       };
     }
   }
-  const niches = await listNiches();
+  const [niches, clickPrices] = await Promise.all([
+    listNiches(),
+    listClickPrices(),
+  ]);
   const parsed = parseCampaignForm(
     form,
     niches.map((n) => n.slug),
     lagosToday(),
+    clickPrices,
   );
   if (!parsed.ok) {
     return {

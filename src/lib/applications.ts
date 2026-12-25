@@ -52,22 +52,22 @@ export type ApplicationInput = {
 export function parseProposedRate(
   raw: string,
   budgetKobo: number,
+  minKobo = MIN_CPC_NAIRA * KOBO_PER_NAIRA,
 ): { kobo: number } | { error: string } {
   const cleaned = raw.replace(/[₦,\s]/g, "");
   if (!/^\d+$/.test(cleaned)) {
     return { error: "Enter a whole number of naira, like 100." };
   }
   const naira = Number(cleaned);
-  if (naira < MIN_CPC_NAIRA) {
-    return {
-      error: `The lowest price per click is ${formatNaira(MIN_CPC_NAIRA * KOBO_PER_NAIRA)}.`,
-    };
-  }
   const kobo = naira * KOBO_PER_NAIRA;
+  if (kobo < minKobo) {
+    return { error: `The lowest price per click is ${formatNaira(minKobo)}.` };
+  }
   if (!Number.isSafeInteger(kobo) || budgetKobo % kobo !== 0) {
     const near = fittingRatesNear(
       budgetKobo,
       Number.isSafeInteger(kobo) ? kobo : budgetKobo,
+      minKobo,
     );
     const tries = [near.below, near.above]
       .filter((rate): rate is number => rate !== null && rate !== kobo)
@@ -84,6 +84,7 @@ export function parseApplicationForm(
   campaignPriceKobo: number,
   paymentModel: PaymentModel = "fixed",
   campaignCpcKobo: number | null = null,
+  campaignMinCpcKobo: number | null = null,
 ): Parsed<ApplicationInput, ApplicationField> {
   const errors: FieldErrors<ApplicationField> = {};
   // A per-click campaign's budget is fixed; the creator proposes a price per
@@ -102,7 +103,11 @@ export function parseApplicationForm(
 
   let proposedCpcKobo: number | null = null;
   if (rawRate !== "") {
-    const rate = parseProposedRate(rawRate, campaignPriceKobo);
+    const rate = parseProposedRate(
+      rawRate,
+      campaignPriceKobo,
+      campaignMinCpcKobo ?? undefined,
+    );
     if ("error" in rate) errors.rate = rate.error;
     else if (rate.kobo !== campaignCpcKobo) proposedCpcKobo = rate.kobo;
   }

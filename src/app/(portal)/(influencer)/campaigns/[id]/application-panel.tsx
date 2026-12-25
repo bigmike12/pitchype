@@ -167,6 +167,7 @@ export function ApplicationPanel({
               campaignId={campaign.id}
               campaignPriceKobo={campaign.priceKobo}
               campaignCpcKobo={campaign.cpcKobo}
+              campaignMinCpcKobo={campaign.minCpcKobo}
               paymentModel={paymentModel}
               identityRequired={identityRequired}
             />
@@ -185,6 +186,7 @@ export function ApplicationPanel({
                 campaignId={campaign.id}
                 campaignPriceKobo={campaign.priceKobo}
                 campaignCpcKobo={campaign.cpcKobo}
+                campaignMinCpcKobo={campaign.minCpcKobo}
                 paymentModel={paymentModel}
                 application={application}
               />

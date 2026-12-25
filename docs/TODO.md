@@ -1415,6 +1415,12 @@ Merged to main in PR #72 (2026-12-23), after `rehire-offers`. Migrations `202612
 - [x] (Task 11) `post_drafts_requests_offers.test.sql` didn't assert that a UGC rehire offer's hidden campaign has `drafts_required = true` or that its hire is gated (done in the final-review fixes).
 - [ ] (Task 12) `scripts/money-race.mjs` scenario 53 reaches both orders only by held-back calls of a few milliseconds, so on a very slow machine one order can go unseen (it prints a warning, not a failure). Scenarios 53–56 run on any local database; `RACE_DB_CONTAINER` points the script at a throwaway stack.
 
+## 29. Click prices by niche (2026-12-25)
+
+- [ ] Apply migration `20261225100000_click_prices.sql` to the live project **before** this code deploys (the campaign form reads `click_prices`).
+- [ ] After deploying, check the starting values on `/admin/campaigns/click-prices` (general ₦50/₦100; finance, tech ₦100/₦200). They are a judgement, not data.
+- [ ] Revisit the values once there are enough per-click hires to read real rates from.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project
