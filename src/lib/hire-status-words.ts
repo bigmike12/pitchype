@@ -27,6 +27,8 @@ export type HireFacts = {
   openDisputeId: string | null;
   /** When the business may dispute missing work; null unless in progress. */
   disputeAllowedFrom: string | null;
+  /** A rate-card or rehire hire: there's no campaign place to give back. */
+  direct?: boolean;
 };
 
 export type HireStatusWords = {
@@ -175,8 +177,8 @@ export function describeHireStatus(
         return ended(
           "Cancelled",
           e.cancelReason === "payment_expired"
-            ? "It wasn’t paid within 48 hours, so the place went back on offer. Nothing was charged."
-            : "Nothing was charged, and the place went back on offer.",
+            ? `It wasn’t paid within 48 hours, so ${e.direct ? "it lapsed" : "the place went back on offer"}. Nothing was charged.`
+            : `Nothing was charged${e.direct ? "." : ", and the place went back on offer."}`,
         );
       }
       return ended(

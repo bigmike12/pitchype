@@ -11,7 +11,14 @@ import { cancelHireAction, type CancelHireState } from "./actions";
  * Cancel a hire before paying. The server may refuse (a payment still going
  * through holds the hire for 30 minutes); the reason shows next to the button.
  */
-export function CancelHireForm({ engagementId }: { engagementId: string }) {
+export function CancelHireForm({
+  engagementId,
+  direct,
+}: {
+  engagementId: string;
+  /** A rate-card or rehire hire: there's no campaign place to give back. */
+  direct: boolean;
+}) {
   const [state, formAction, pending] = useActionState<
     CancelHireState,
     FormData
@@ -23,8 +30,8 @@ export function CancelHireForm({ engagementId }: { engagementId: string }) {
         Cancel this hire
       </summary>
       <p className="mt-3">
-        Nothing has been paid, so nothing is charged. The creator is told, and
-        the place goes back on offer.
+        Nothing has been paid, so nothing is charged. The creator is told
+        {direct ? "." : ", and the place goes back on offer."}
       </p>
       <form action={formAction} className="mt-4 space-y-3">
         <input type="hidden" name="engagementId" value={engagementId} />

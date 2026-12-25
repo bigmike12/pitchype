@@ -249,3 +249,13 @@ test("per click: a refund says most of the fee came back too", () => {
     "No clicks were counted. ₦25,719.22 is back in your wallet, including our fee less the ₦530.78 we keep.",
   );
 });
+
+test("an unpaid rate-card or rehire hire never mentions a place going back", () => {
+  for (const cancelReason of ["payment_expired", "cancelled_by_business"]) {
+    const unpaid = { status: "cancelled", fundedAt: null, cancelReason };
+    assert.match(words(unpaid).body, /place went back on offer/);
+    const direct = words({ ...unpaid, direct: true });
+    assert.doesNotMatch(direct.body, /place/);
+    assert.match(direct.body, /Nothing was charged/);
+  }
+});

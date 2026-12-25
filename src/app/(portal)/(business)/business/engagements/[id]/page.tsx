@@ -224,8 +224,9 @@ async function Engagement({ params }: { params: Params }) {
           stoppedAt: clicks.clicksStoppedAt,
         }
       : null;
+  const fromCard = await isRateCardOrder(engagement.campaign.id);
   const status = describeHireStatus(
-    { ...engagement, creatorName: engagement.creator.name },
+    { ...engagement, creatorName: engagement.creator.name, direct: fromCard },
     new Date(),
     clickTiming,
   );
@@ -236,10 +237,7 @@ async function Engagement({ params }: { params: Params }) {
     ugcScans && showReview
       ? rounds.filter((round) => round.id !== toReview?.id)
       : rounds;
-  const links = businessHireLinks(
-    engagement.campaign,
-    await isRateCardOrder(engagement.campaign.id),
-  );
+  const links = businessHireLinks(engagement.campaign, fromCard);
   // Ratings: nothing for a hire that never started or settled before
   // ratings launched (the database says it isn't rateable and has none).
   const ratingState = await hireRatingState(engagement.id);
