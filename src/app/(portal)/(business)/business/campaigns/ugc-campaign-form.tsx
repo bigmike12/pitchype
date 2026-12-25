@@ -422,6 +422,7 @@ export function UgcCampaignForm({
                 variant="pills"
                 defaultValue={value("content_style")}
                 options={CONTENT_STYLES}
+                required
                 error={errors.content_style}
               />
               <PillChecks

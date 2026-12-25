@@ -320,7 +320,6 @@ test("lists are optional and default to empty", () => {
         "equipment_note",
         "max_video_seconds",
         "niches",
-        "content_style",
       ),
     ),
     TODAY,
@@ -332,8 +331,15 @@ test("lists are optional and default to empty", () => {
   assert.deepEqual(parsed.value.terms.usage_platforms, []);
   assert.equal(parsed.value.terms.equipment_note, null);
   assert.equal(parsed.value.terms.max_video_seconds, null);
-  assert.equal(parsed.value.shared.content_style, null);
   assert.deepEqual(parsed.value.shared.niches, []);
+});
+
+// Publishing refuses a campaign without one, so saving does too.
+test("a kind of content has to be chosen", () => {
+  assert.equal(
+    errorsOf(without("content_style")).content_style,
+    "Choose the kind of content you want.",
+  );
 });
 
 test("script modes", () => {

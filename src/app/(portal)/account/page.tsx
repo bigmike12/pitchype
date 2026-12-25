@@ -27,6 +27,7 @@ import { EmailPreferencesForm } from "./email-preferences-form";
 import { DomainsPanel } from "./domains-panel";
 import { LogoForm } from "./logo-form";
 import { ProfileForm } from "./profile-form";
+import { ScrollToHash } from "./scroll-to-hash";
 import {
   FormSkeleton,
   HeaderSkeleton,
@@ -238,6 +239,7 @@ async function Account() {
           </form>
         </Section>
       </div>
+      <ScrollToHash />
     </>
   );
 }
