@@ -66,6 +66,7 @@ import {
   type CampaignInput,
   type PaymentModel,
 } from "@/lib/campaign";
+import type { InfluencerPreset } from "@/lib/campaign-goals";
 import {
   EVIDENCE_LABELS,
   FINAL_REQUIREMENT_LABELS,
@@ -171,6 +172,7 @@ export function CampaignForm({
   attachments = null,
   trusted = false,
   draftsError,
+  preset,
 }: {
   niches: Niche[];
   today: string;
@@ -180,6 +182,8 @@ export function CampaignForm({
   campaign?: CampaignInput & { id: string; draftsRequired?: boolean };
   /** Why the approval-before-posting switch wasn't saved, after the rest of the draft was. */
   draftsError?: string;
+  /** A goal's starting choices; only for a new campaign. */
+  preset?: InfluencerPreset;
   /** What the draft already has attached; null for a new campaign. */
   attachments?: CampaignAttachments | null;
 }) {
@@ -190,16 +194,17 @@ export function CampaignForm({
   const values = state.values ?? {};
   const errors = state.errors ?? {};
 
-  const [rows, setRows] = useState<Row[]>(() =>
-    campaign
-      ? campaign.deliverables.map((d, i) => ({
+  const [rows, setRows] = useState<Row[]>(() => {
+    const lines = campaign?.deliverables ?? preset?.deliverables;
+    return lines
+      ? lines.map((d, i) => ({
           key: i,
           platform: d.platform,
           kind: d.kind,
           quantity: String(d.quantity),
         }))
-      : [{ key: 0, platform: "instagram", kind: "reel", quantity: "1" }],
-  );
+      : [{ key: 0, platform: "instagram", kind: "reel", quantity: "1" }];
+  });
   const [nextKey, setNextKey] = useState(rows.length);
   const [chosenNiches, setChosenNiches] = useState<string[]>(
     campaign?.niches ?? [],
@@ -217,10 +222,10 @@ export function CampaignForm({
     campaign ? String(campaign.places) : "1",
   );
   const [paymentModel, setPaymentModel] = useState<PaymentModel>(
-    campaign?.paymentModel ?? "fixed",
+    campaign?.paymentModel ?? preset?.paymentModel ?? "fixed",
   );
   const [contentStyle, setContentStyle] = useState<string>(
-    campaign?.contentStyle ?? values.contentStyle ?? "",
+    campaign?.contentStyle ?? values.contentStyle ?? preset?.contentStyle ?? "",
   );
   const [cpc, setCpc] = useState(
     campaign?.cpcKobo ? String(campaign.cpcKobo / KOBO_PER_NAIRA) : "",
@@ -394,7 +399,11 @@ export function CampaignForm({
                   minLength={20}
                   rows={6}
                   maxLength={BRIEF_MAX}
-                  hint="What you’re promoting, who it’s for, and what a great post looks like. If you attach a PDF brief, a short summary here is enough."
+                  hint={
+                    preset?.brief.hint ??
+                    "What you’re promoting, who it’s for, and what a great post looks like. If you attach a PDF brief, a short summary here is enough."
+                  }
+                  placeholder={preset?.brief.example}
                   defaultValue={values.brief ?? campaign?.brief}
                   error={errors.brief}
                 />
