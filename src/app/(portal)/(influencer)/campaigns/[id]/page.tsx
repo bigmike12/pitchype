@@ -341,6 +341,7 @@ async function Campaign({
                   campaignId={campaign.id}
                   campaignPriceKobo={campaign.priceKobo}
                   campaignCpcKobo={campaign.cpcKobo}
+                  campaignMinCpcKobo={campaign.minCpcKobo}
                   paymentModel={campaign.paymentModel}
                   identityRequired={!verified}
                 />

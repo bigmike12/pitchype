@@ -162,6 +162,7 @@ export async function applyAction(
     campaign.priceKobo,
     campaign.paymentModel,
     campaign.cpcKobo,
+    campaign.minCpcKobo,
   );
   if (!parsed.ok) {
     return { status: "error", errors: parsed.errors, values: parsed.values };

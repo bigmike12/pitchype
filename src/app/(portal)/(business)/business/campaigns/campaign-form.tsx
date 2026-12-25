@@ -54,8 +54,8 @@ import {
   MAX_DELIVERABLE_LINES,
   MAX_PLACES,
   MAX_QUANTITY,
-  MIN_CPC_NAIRA,
   MIN_PRICE_NAIRA,
+  clickPriceFor,
   deliverableText,
   formatDay,
   isDeliverableKind,
@@ -64,6 +64,7 @@ import {
   perClickGuidance,
   CONTENT_STYLES,
   type CampaignInput,
+  type ClickPrice,
   type PaymentModel,
 } from "@/lib/campaign";
 import type { InfluencerPreset } from "@/lib/campaign-goals";
@@ -167,6 +168,7 @@ function DomainHint() {
 
 export function CampaignForm({
   niches,
+  clickPrices,
   today,
   campaign,
   attachments = null,
@@ -175,6 +177,8 @@ export function CampaignForm({
   preset,
 }: {
   niches: Niche[];
+  /** The admin's price per click, per niche. */
+  clickPrices: ClickPrice[];
   today: string;
   /** An admin approved one of this business's campaigns, so fixed-price ones skip review. */
   trusted?: boolean;
@@ -227,8 +231,10 @@ export function CampaignForm({
   const [contentStyle, setContentStyle] = useState<string>(
     campaign?.contentStyle ?? values.contentStyle ?? preset?.contentStyle ?? "",
   );
-  const [cpc, setCpc] = useState(
-    campaign?.cpcKobo ? String(campaign.cpcKobo / KOBO_PER_NAIRA) : "",
+  // Null until the business types a price: until then the field shows the
+  // price suggested for the niches chosen, and changes with them.
+  const [typedCpc, setTypedCpc] = useState<string | null>(
+    campaign?.cpcKobo ? String(campaign.cpcKobo / KOBO_PER_NAIRA) : null,
   );
   const [blocked, setBlocked] = useState<string[]>(
     campaign?.blockedChannels ?? [],
@@ -237,6 +243,13 @@ export function CampaignForm({
   const [uploading, setUploading] = useState(false);
   const [attached, setAttached] = useState("");
   const perClick = paymentModel === "per_click";
+  const click = clickPriceFor(clickPrices, chosenNiches);
+  const cpc =
+    typedCpc ??
+    (chosenNiches.length > 0
+      ? String(click.suggestedKobo / KOBO_PER_NAIRA)
+      : "");
+  const minNicheName = niches.find((n) => n.slug === click.minNiche)?.name;
   const reviewed = perClick || !trusted || attached !== "";
 
   // Steps: the current one shows; the others stay in the form (so a save sends
@@ -619,11 +632,16 @@ export function CampaignForm({
               >
                 <legend className="font-semibold text-ink">
                   Niches{" "}
-                  <span className="font-normal text-muted">(optional)</span>
+                  <span className="font-normal text-muted">
+                    {perClick ? "(at least one)" : "(optional)"}
+                  </span>
                 </legend>
                 <p id="niches-hint" className="mt-1 text-sm text-muted">
                   Up to {MAX_CAMPAIGN_NICHES}. Creators in any of them can
-                  apply. Choose none for any niche.
+                  apply.{" "}
+                  {perClick
+                    ? "They also set your price per click."
+                    : "Choose none for any niche."}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {niches.map((niche) => {
@@ -806,10 +824,31 @@ export function CampaignForm({
                       name="cpc"
                       required
                       inputMode="numeric"
-                      placeholder="50"
-                      hint={`At least ₦${MIN_CPC_NAIRA}. Creators can suggest their own rate when they apply; you choose who to hire, at the rate you see. Only real, unique visits count: link previews, bots and repeat visits within 24 hours don’t. Locked once the campaign is live.`}
+                      hint={
+                        <>
+                          {minNicheName ? (
+                            `At least ${formatNaira(click.minKobo)} for ${minNicheName}. We suggest ${formatNaira(click.suggestedKobo)}.`
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => goTo(1)}
+                                className="cursor-pointer font-medium text-ink underline underline-offset-4"
+                              >
+                                Choose a niche
+                              </button>{" "}
+                              first: it sets your price per click.
+                            </>
+                          )}{" "}
+                          Creators can suggest their own rate when they apply;
+                          you choose who to hire, at the rate you see. Only
+                          real, unique visits count: link previews, bots and
+                          repeat visits within 24 hours don’t. Locked once the
+                          campaign is live.
+                        </>
+                      }
                       value={cpc}
-                      onChange={(e) => setCpc(e.target.value)}
+                      onChange={(e) => setTypedCpc(e.target.value)}
                       error={errors.cpc}
                     />
                     <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-ink">
@@ -906,6 +945,7 @@ export function CampaignForm({
                   price={price}
                   places={places}
                   cpc={perClick ? cpc : null}
+                  minCpcKobo={click.minKobo}
                 />
               </div>
             </div>
@@ -1053,11 +1093,14 @@ export function SpendSummary({
   price,
   places,
   cpc,
+  minCpcKobo,
 }: {
   price: string;
   places: string;
   /** The price per click as typed, for a per-click campaign. */
   cpc: string | null;
+  /** The lowest price per click for the chosen niches. */
+  minCpcKobo?: number;
 }) {
   const naira = Number(price.replace(/[₦,\s]/g, ""));
   const count = Number(places);
@@ -1072,7 +1115,8 @@ export function SpendSummary({
   const cpcNaira = cpc === null ? null : Number(cpc.replace(/[₦,\s]/g, ""));
   if (
     cpcNaira !== null &&
-    (!Number.isInteger(cpcNaira) || cpcNaira < MIN_CPC_NAIRA)
+    (!Number.isInteger(cpcNaira) ||
+      cpcNaira * KOBO_PER_NAIRA < (minCpcKobo ?? 1))
   ) {
     return null;
   }
@@ -1080,7 +1124,11 @@ export function SpendSummary({
   const guidance =
     cpcNaira === null
       ? null
-      : perClickGuidance(naira * KOBO_PER_NAIRA, cpcNaira * KOBO_PER_NAIRA);
+      : perClickGuidance(
+          naira * KOBO_PER_NAIRA,
+          cpcNaira * KOBO_PER_NAIRA,
+          minCpcKobo,
+        );
   return (
     <>
       <div role="status" className="rounded-card bg-surface-card p-5 text-ink">
@@ -1117,7 +1165,7 @@ export function SpendSummary({
         <Callout
           tone="attention"
           icon={TriangleAlert}
-          title="This is the lowest rate we allow"
+          title="This is the lowest price for your niche"
         >
           Creators see your rate before they apply, so a campaign at the minimum
           may get fewer applications. Creators can also suggest their own rate,
@@ -1125,12 +1173,6 @@ export function SpendSummary({
           most you can spend, which stays at the budget; it only pays more for
           each click.
         </Callout>
-      )}
-      {guidance && (
-        <p className="text-sm text-muted">
-          We don’t show a typical rate for your niche yet. We’ll add one here
-          once enough Pitchype campaigns have run to back it up.
-        </p>
       )}
     </>
   );
@@ -1471,16 +1513,14 @@ function CampaignSoFar({
             {perClick ? "Per click" : "Fixed price"}
           </dd>
         </div>
-        {perClick &&
-          Number.isInteger(cpcNaira) &&
-          cpcNaira >= MIN_CPC_NAIRA && (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Per click</dt>
-              <dd className="text-ink tabular-nums">
-                {formatNaira(cpcNaira * KOBO_PER_NAIRA)}
-              </dd>
-            </div>
-          )}
+        {perClick && Number.isInteger(cpcNaira) && cpcNaira > 0 && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Per click</dt>
+            <dd className="text-ink tabular-nums">
+              {formatNaira(cpcNaira * KOBO_PER_NAIRA)}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted">
             {perClick ? "Budget per creator" : "Per creator"}

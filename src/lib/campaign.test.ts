@@ -6,6 +6,8 @@ import {
   formatFileSize,
   addDays,
   checkDestinationUrl,
+  clickPriceFor,
+  type ClickPrice,
   clickWindowEnded,
   deliverableText,
   fittingRatesNear,
@@ -161,6 +163,46 @@ test("per click: at least ₦50 a click, whole naira", () => {
   }
 });
 
+const CLICK_PRICES = [
+  { niche: null, minKobo: 5_000, suggestedKobo: 10_000 },
+  { niche: "lifestyle", minKobo: 10_000, suggestedKobo: 20_000 },
+];
+
+test("per click: at least the highest minimum of the chosen niches", () => {
+  const low = parseCampaignForm(
+    form(perClickWith("cpc", "99")),
+    NICHES,
+    TODAY,
+    CLICK_PRICES,
+  );
+  assert.ok(!low.ok);
+  assert.equal(
+    !low.ok && low.errors.cpc,
+    "The lowest price per click for your niche is ₦100.",
+  );
+
+  const enough = parseCampaignForm(
+    form(perClickWith("cpc", "100")),
+    NICHES,
+    TODAY,
+    CLICK_PRICES,
+  );
+  assert.equal(enough.ok, true);
+});
+
+test("per click: needs a niche, which sets the price", () => {
+  const parsed = parseCampaignForm(
+    form(perClickWith("niches", null)),
+    NICHES,
+    TODAY,
+    CLICK_PRICES,
+  );
+  assert.equal(
+    !parsed.ok && parsed.errors.niches,
+    "Choose at least one niche. It sets your price per click.",
+  );
+});
+
 test("per click: the budget per creator is a whole number of clicks", () => {
   const parsed = parseCampaignForm(
     form(perClickWith("price", "25,020")),
@@ -200,7 +242,10 @@ test("content style: optional in the form, but only from the list", () => {
   if (withoutStyle.ok) assert.equal(withoutStyle.value.contentStyle, null);
 
   const invented = parseCampaignForm(
-    form([...COMPLETE.filter(([name]) => name !== "content_style"), ["content_style", "vlogs"]]),
+    form([
+      ...COMPLETE.filter(([name]) => name !== "content_style"),
+      ["content_style", "vlogs"],
+    ]),
     NICHES,
     TODAY,
   );
@@ -865,4 +910,60 @@ test("attachment summary names a banner and a video, and stays the same without 
     attachmentSummary({ pdf: 0, images: 0, links: 0, banners: 0, videos: 1 }),
     "1 video",
   );
+});
+
+// Click prices by niche ----------------------------------------------------------------
+
+const NICHE_PRICES: ClickPrice[] = [
+  { niche: null, minKobo: 5_000, suggestedKobo: 10_000 },
+  { niche: "finance-and-business", minKobo: 10_000, suggestedKobo: 20_000 },
+  { niche: "tech-and-gadgets", minKobo: 8_000, suggestedKobo: 25_000 },
+];
+
+test("no niche, or a niche without its own price, uses the general one", () => {
+  assert.deepEqual(clickPriceFor(NICHE_PRICES, []), {
+    minKobo: 5_000,
+    suggestedKobo: 10_000,
+    minNiche: null,
+  });
+  assert.deepEqual(clickPriceFor(NICHE_PRICES, ["fashion"]), {
+    minKobo: 5_000,
+    suggestedKobo: 10_000,
+    minNiche: "fashion",
+  });
+});
+
+test("several niches: the highest minimum and the highest suggestion", () => {
+  assert.deepEqual(
+    clickPriceFor(NICHE_PRICES, [
+      "fashion",
+      "tech-and-gadgets",
+      "finance-and-business",
+    ]),
+    {
+      minKobo: 10_000,
+      suggestedKobo: 25_000,
+      minNiche: "finance-and-business",
+    },
+  );
+});
+
+test("a niche's own price replaces the general one, even when lower", () => {
+  const cheap: ClickPrice[] = [
+    { niche: null, minKobo: 20_000, suggestedKobo: 30_000 },
+    { niche: "fashion", minKobo: 5_000, suggestedKobo: 6_000 },
+  ];
+  assert.deepEqual(clickPriceFor(cheap, ["fashion"]), {
+    minKobo: 5_000,
+    suggestedKobo: 6_000,
+    minNiche: "fashion",
+  });
+});
+
+test("with no prices at all, the floor of ₦50", () => {
+  assert.deepEqual(clickPriceFor([], ["fashion"]), {
+    minKobo: 5_000,
+    suggestedKobo: 5_000,
+    minNiche: "fashion",
+  });
 });

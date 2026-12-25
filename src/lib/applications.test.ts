@@ -85,6 +85,28 @@ test("a per-click rate below the minimum, or not whole naira, is refused", () =>
   });
 });
 
+test("a rate under the campaign's own minimum is refused, and not suggested", () => {
+  assert.deepEqual(parseProposedRate("80", BUDGET, 10_000), {
+    error: "The lowest price per click is ₦100.",
+  });
+  // ₦110 doesn't divide ₦10,000: only fitting rates from ₦100 up are offered.
+  const refused = parseProposedRate("110", BUDGET, 10_000);
+  assert.ok("error" in refused);
+  assert.match(refused.error, /Try ₦100 or ₦125\./);
+
+  const parsed = parseApplicationForm(
+    form({ rate: "80", note: "" }),
+    BUDGET,
+    "per_click",
+    20_000,
+    10_000,
+  );
+  assert.equal(
+    !parsed.ok && parsed.errors.rate,
+    "The lowest price per click is ₦100.",
+  );
+});
+
 test("a per-click rate that does not fit the budget says what to try", () => {
   // ₦70 does not divide ₦10,000; ₦50 and ₦80 (125 clicks) do.
   const refused = parseProposedRate("70", BUDGET);

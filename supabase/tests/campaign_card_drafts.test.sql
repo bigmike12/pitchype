@@ -49,7 +49,7 @@ select is(
      -- every key of the previous definition (20261220100200_ugc_browse)
      'id', 'title', 'status', 'content_style', 'campaign_type', 'ugc', 'business_name', 'business_city',
      'business_state', 'business_rating', 'niches', 'states', 'verified_only', 'views_fit_only',
-     'payment_model', 'price_kobo', 'cpc_kobo', 'destination_host', 'utm_tags', 'blocked_channels',
+     'payment_model', 'price_kobo', 'cpc_kobo', 'min_cpc_kobo', 'destination_host', 'utm_tags', 'blocked_channels',
      'places', 'places_taken', 'applications_close_on', 'post_from', 'deliver_by', 'ends_on',
      'checkpoints_enabled', 'checkpoint_interval_days', 'checkpoint_evidence', 'checkpoint_dates',
      'final_requirements', 'published_at', 'platforms', 'deliverables', 'problems',

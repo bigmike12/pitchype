@@ -27,6 +27,7 @@ export function ApplyForm({
   campaignId,
   campaignPriceKobo,
   campaignCpcKobo = null,
+  campaignMinCpcKobo = null,
   paymentModel = "fixed",
   application,
   identityRequired = false,
@@ -35,6 +36,8 @@ export function ApplyForm({
   campaignPriceKobo: number;
   /** The campaign's price per click (per-click campaigns). */
   campaignCpcKobo?: number | null;
+  /** The lowest price a creator may propose; null for older campaigns. */
+  campaignMinCpcKobo?: number | null;
   paymentModel?: PaymentModel;
   application?: {
     id: string;
@@ -71,7 +74,12 @@ export function ApplyForm({
           inputMode="numeric"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
-          hint={rateHint(rate, campaignPriceKobo, campaignCpcKobo)}
+          hint={rateHint(
+            rate,
+            campaignPriceKobo,
+            campaignCpcKobo,
+            campaignMinCpcKobo ?? MIN_CPC_NAIRA * KOBO_PER_NAIRA,
+          )}
           error={errors.rate}
           className="max-w-xs"
         />
@@ -123,6 +131,7 @@ function rateHint(
   typed: string,
   budgetKobo: number,
   campaignCpcKobo: number | null,
+  minKobo: number,
 ): string {
   const base =
     campaignCpcKobo === null
@@ -132,11 +141,11 @@ function rateHint(
   const kobo = naira * KOBO_PER_NAIRA;
   const valid =
     Number.isInteger(naira) &&
-    naira >= MIN_CPC_NAIRA &&
+    kobo >= minKobo &&
     Number.isSafeInteger(kobo) &&
     budgetKobo % kobo === 0;
   if (!valid) {
-    return `${base}Change it to propose your own price; the business decides. It has to be at least ${formatNaira(MIN_CPC_NAIRA * KOBO_PER_NAIRA)} and fit the budget in whole clicks.`;
+    return `${base}Change it to propose your own price; the business decides. It has to be at least ${formatNaira(minKobo)} and fit the budget in whole clicks.`;
   }
   return `${base}At ${formatNaira(kobo)} a click, ${maxClicks(budgetKobo, kobo).toLocaleString("en-NG")} clicks earn the full ${formatNaira(budgetKobo)}, and you’d keep ${formatNaira(creatorReceivesKobo(budgetKobo))} after our 5% fee. The business decides whether to hire you at it.`;
 }

@@ -372,6 +372,8 @@ export type MyApplication = {
     paymentModel: PaymentModel;
     /** The campaign's price per click (per-click campaigns only). */
     cpcKobo: number | null;
+    /** The lowest price a creator may propose; null for older campaigns. */
+    minCpcKobo: number | null;
     applicationsCloseOn: string;
     businessId: string;
     businessName: string;
@@ -405,6 +407,7 @@ export async function listMyApplications(): Promise<MyApplication[]> {
           priceKobo: num(k.price_kobo) ?? 0,
           paymentModel: k.payment_model === "per_click" ? "per_click" : "fixed",
           cpcKobo: num(k.cpc_kobo),
+          minCpcKobo: num(k.min_cpc_kobo),
           applicationsCloseOn: str(k.applications_close_on) ?? "",
           businessId: str(k.business_id) ?? "",
           businessName: str(k.business_name) ?? "",

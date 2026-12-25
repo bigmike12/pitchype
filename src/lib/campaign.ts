@@ -237,7 +237,9 @@ export function isContentStyle(value: string): value is ContentStyle {
 }
 
 export function contentStyleLabel(style: ContentStyle): string {
-  return CONTENT_STYLES.find((option) => option.value === style)?.label ?? style;
+  return (
+    CONTENT_STYLES.find((option) => option.value === style)?.label ?? style
+  );
 }
 
 /** Where a creator may be told not to share a tracked link. */
@@ -277,6 +279,7 @@ export function isChannel(value: string): value is Channel {
   return (CHANNELS as readonly string[]).includes(value);
 }
 
+/** No click price an admin sets can go under this. */
 export const MIN_CPC_NAIRA = 50;
 const MAX_DESTINATION_LENGTH = 2_000;
 
@@ -488,12 +491,57 @@ export function maxClicks(budgetKobo: number, cpcKobo: number): number {
   return Math.floor(budgetKobo / cpcKobo);
 }
 
+/** An admin's price per click; `niche` is null for the general one. */
+export type ClickPrice = {
+  niche: string | null;
+  minKobo: number;
+  suggestedKobo: number;
+};
+
+/**
+ * The lowest and suggested price per click for a campaign's niches: the
+ * highest of each, with the general price for a niche that has none of its
+ * own. `minNiche` is the niche that set the minimum.
+ */
+export function clickPriceFor(
+  prices: readonly ClickPrice[],
+  niches: readonly string[],
+): { minKobo: number; suggestedKobo: number; minNiche: string | null } {
+  const floor = MIN_CPC_NAIRA * KOBO_PER_NAIRA;
+  const general = prices.find((p) => p.niche === null) ?? {
+    minKobo: floor,
+    suggestedKobo: floor,
+  };
+  let minNiche: string | null = null;
+  let minKobo = 0;
+  let suggestedKobo = 0;
+  for (const slug of niches) {
+    const price = prices.find((p) => p.niche === slug) ?? general;
+    if (price.minKobo > minKobo) {
+      minKobo = price.minKobo;
+      minNiche = slug;
+    }
+    suggestedKobo = Math.max(suggestedKobo, price.suggestedKobo);
+  }
+  return minNiche === null
+    ? {
+        minKobo: general.minKobo,
+        suggestedKobo: general.suggestedKobo,
+        minNiche,
+      }
+    : { minKobo, suggestedKobo, minNiche };
+}
+
 /**
  * What a per-click rate means for a creator, from the numbers the business
  * typed. Exact arithmetic only: there is no market rate here until Pitchype
  * has enough campaign history of its own to state one honestly (CLAUDE.md §3).
  */
-export function perClickGuidance(budgetKobo: number, cpcKobo: number) {
+export function perClickGuidance(
+  budgetKobo: number,
+  cpcKobo: number,
+  minKobo = MIN_CPC_NAIRA * KOBO_PER_NAIRA,
+) {
   const takeHomeKobo = creatorReceivesKobo(budgetKobo);
   return {
     /** Clicks a creator must send to earn the whole budget. */
@@ -502,18 +550,19 @@ export function perClickGuidance(budgetKobo: number, cpcKobo: number) {
     takeHomeKobo,
     creatorFeeKobo: budgetKobo - takeHomeKobo,
     /** The lowest rate we allow. */
-    atMinimum: cpcKobo <= MIN_CPC_NAIRA * KOBO_PER_NAIRA,
+    atMinimum: cpcKobo <= minKobo,
   };
 }
 
 /**
- * The whole-naira rates (₦50 and up) that fit a budget in whole clicks,
+ * The whole-naira rates (the minimum and up) that fit a budget in whole clicks,
  * nearest below and above a rate that doesn't, so a creator can be told what
  * to try. Null when there is none on that side.
  */
 export function fittingRatesNear(
   budgetKobo: number,
   rateKobo: number,
+  minKobo = MIN_CPC_NAIRA * KOBO_PER_NAIRA,
 ): { below: number | null; above: number | null } {
   const budgetNaira = budgetKobo / KOBO_PER_NAIRA;
   const target = rateKobo / KOBO_PER_NAIRA;
@@ -522,7 +571,7 @@ export function fittingRatesNear(
   for (let d = 1; d * d <= budgetNaira; d++) {
     if (budgetNaira % d !== 0) continue;
     for (const rate of [d, budgetNaira / d]) {
-      if (rate < MIN_CPC_NAIRA) continue;
+      if (rate * KOBO_PER_NAIRA < minKobo) continue;
       if (rate <= target && (below === null || rate > below)) below = rate;
       if (rate >= target && (above === null || rate < above)) above = rate;
     }
@@ -561,6 +610,8 @@ type PerClickTerms = {
 
 function perClickTerms(
   form: FormData,
+  niches: readonly string[],
+  clickPrices: readonly ClickPrice[],
   priceKobo: number | null,
   errors: FieldErrors<CampaignField>,
 ): PerClickTerms {
@@ -575,15 +626,26 @@ function perClickTerms(
     return {
       paymentModel: "fixed",
       cpcKobo: null,
-      destinationUrl: destination && "url" in destination ? destination.url : null,
+      destinationUrl:
+        destination && "url" in destination ? destination.url : null,
       utmTags: true,
       blockedChannels: [],
     };
   }
 
+  if (niches.length === 0) {
+    errors.niches = "Choose at least one niche. It sets your price per click.";
+  }
+  const { minKobo } = clickPriceFor(clickPrices, niches);
   const cpc = parseCpc(text(form, "cpc"));
   if ("error" in cpc) errors.cpc = cpc.error;
-  else if (priceKobo !== null && !errors.price && priceKobo % cpc.kobo !== 0) {
+  else if (cpc.kobo < minKobo) {
+    errors.cpc = `The lowest price per click for your niche is ${formatNaira(minKobo)}.`;
+  } else if (
+    priceKobo !== null &&
+    !errors.price &&
+    priceKobo % cpc.kobo !== 0
+  ) {
     errors.price = `Make the budget a whole number of clicks: a multiple of ${formatNaira(cpc.kobo)}.`;
   }
 
@@ -842,6 +904,7 @@ export function parseCampaignForm(
   form: FormData,
   nicheSlugs: readonly string[],
   today: string,
+  clickPrices: readonly ClickPrice[] = [],
 ): Parsed<CampaignInput, CampaignField> {
   const errors: FieldErrors<CampaignField> = {};
   const { title, brief, guidelines } = wording(form, errors);
@@ -916,6 +979,8 @@ export function parseCampaignForm(
   const placeCount = places(form, errors);
   const terms = perClickTerms(
     form,
+    niches,
+    clickPrices,
     "kobo" in price ? price.kobo : null,
     errors,
   );

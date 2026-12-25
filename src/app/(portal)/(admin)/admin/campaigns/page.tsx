@@ -117,9 +117,12 @@ async function CampaignReview({
         title="Campaigns to review"
         lead="A business’s first campaign waits here, every pay-per-click campaign, every campaign with attachments and every campaign whose link is on another platform (Instagram, Spotify, a Shopify store) rather than a verified website. Later fixed-price campaigns from an approved business go live without review when nothing is attached."
       />
-      <p className="mb-4 text-sm">
+      <p className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <Link href="/admin/campaigns/platforms" className="link">
           Platform links that wait for review
+        </Link>
+        <Link href="/admin/campaigns/click-prices" className="link">
+          Click prices by niche
         </Link>
       </p>
       <QueueCard

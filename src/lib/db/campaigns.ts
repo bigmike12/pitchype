@@ -313,6 +313,10 @@ export type TransitionResult =
 
 /** What the database's timeline refusals mean, in words for the business. */
 const TIMELINE_REFUSALS: Record<string, string> = {
+  niche_required:
+    "Choose at least one niche before you send it for listing. It sets your price per click.",
+  cpc_below_minimum:
+    "Your price per click is under the lowest for your niche. Raise it, then send the campaign again.",
   content_style_required:
     "Choose the kind of content you want before you send it for listing.",
   timeline_required:
@@ -413,6 +417,8 @@ export type CampaignListing = {
   priceKobo: number | null;
   paymentModel: PaymentModel;
   cpcKobo: number | null;
+  /** The lowest price a creator may propose; null for older campaigns. */
+  minCpcKobo: number | null;
   /** Only the host is shown to creators. */
   destinationHost: string | null;
   utmTags: boolean;
@@ -686,6 +692,7 @@ function toListing(value: Json): CampaignListing | null {
     priceKobo: num(value.price_kobo),
     paymentModel: value.payment_model === "per_click" ? "per_click" : "fixed",
     cpcKobo: num(value.cpc_kobo),
+    minCpcKobo: num(value.min_cpc_kobo),
     destinationHost: str(value.destination_host),
     utmTags: value.utm_tags !== false,
     blockedChannels: list(value.blocked_channels).filter(

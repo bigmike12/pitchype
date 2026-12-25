@@ -11,6 +11,7 @@ import { requireRole } from "@/lib/auth";
 import { lagosToday } from "@/lib/campaign";
 import { campaignGoal, CAMPAIGN_GOALS } from "@/lib/campaign-goals";
 import { isTrustedBusiness } from "@/lib/db/campaigns";
+import { listClickPrices } from "@/lib/db/click-prices";
 import { listNiches } from "@/lib/db/creators";
 
 import { CampaignForm } from "../campaign-form";
@@ -101,9 +102,10 @@ async function NewCampaign({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [niches, trusted] = await Promise.all([
+  const [niches, trusted, clickPrices] = await Promise.all([
     listNiches(),
     isTrustedBusiness(user.id),
+    listClickPrices(),
   ]);
   return (
     <>
@@ -157,6 +159,7 @@ async function NewCampaign({ searchParams }: { searchParams: SearchParams }) {
         <CampaignForm
           key={goal?.goal ?? "blank"}
           niches={niches}
+          clickPrices={clickPrices}
           today={lagosToday()}
           trusted={trusted}
           preset={goal?.type === "influencer" ? goal.preset : undefined}
