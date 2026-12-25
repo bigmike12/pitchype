@@ -76,11 +76,12 @@ export function VideoUpload({
     setError(null);
     const size = checkVideoUpload({ bytes: file.size });
     if (!size.ok) {
-      setError(
+      const message =
         file.size > 0
           ? "Over 20 MB? Share it as a link instead."
-          : size.message,
-      );
+          : size.message;
+      setError(message);
+      setAnnouncement(message);
       return;
     }
     const mine = ++upload.current;

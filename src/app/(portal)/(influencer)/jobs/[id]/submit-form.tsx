@@ -21,7 +21,7 @@ import {
   type FinalRequirement,
 } from "@/lib/checkpoints";
 import type { Platform } from "@/lib/creator-profile";
-import { MAX_PROOF_NOTE_LENGTH } from "@/lib/proof";
+import { MAX_PROOF_NOTE_LENGTH, finalNeedsScreenshot } from "@/lib/proof";
 import {
   platformWords,
   ugcContentLine,
@@ -143,6 +143,7 @@ export function SubmitForm({
           finalRequirements.length > 0 &&
           !finalRequirements.includes("content_links")
         }
+        screenshotsRequired={finalNeedsScreenshot(finalRequirements)}
         onScreenshotsChange={() => setPictureError(undefined)}
         errors={{
           ...state.errors,

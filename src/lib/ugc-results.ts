@@ -106,9 +106,14 @@ export function deliveryDaysWords(days: number | null): string {
   return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
-/** "2 of 3", the links in a hire's latest submission against what's expected. */
-export function deliveredWords(links: number, expected: number): string {
-  return links === 0 ? "None yet" : `${links} of ${expected}`;
+/**
+ * A hire's delivery. Every submission holds all the pieces (the submit action
+ * takes them as links, an uploaded video or the approved draft, and refuses a
+ * short one), so the links in it can't be counted: with live posting they hold
+ * the post links too, or only those.
+ */
+export function deliveredWords(rounds: number, expected: number): string {
+  return rounds === 0 ? "None yet" : `${expected} of ${expected}`;
 }
 
 const HIRE_STATUS_WORDS: Record<string, string> = {
