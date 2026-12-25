@@ -91,7 +91,8 @@ const refuse = (field: string, message: string): Refused => ({
  * The UGC campaign form reads FormData, so an offer's frozen terms are laid out
  * the way that form sends them and handed to its parser: one set of UGC rules,
  * the same words. The shared fields are filled with what an offer implies (one
- * place, open to anyone in Nigeria, applications closing today).
+ * place, open to anyone in Nigeria, applications closing today, any kind of
+ * content, since an offer doesn't ask).
  */
 function ugcFormFor(
   terms: Record<string, unknown>,
@@ -108,6 +109,7 @@ function ugcFormFor(
   form.set("brief", shared.brief);
   form.set("price", shared.priceNaira);
   form.set("places", "1");
+  form.set("content_style", "creator_decides");
   form.set("where", "anywhere");
   form.set("applicationsCloseOn", today);
   form.set("deliverBy", shared.deliverBy);

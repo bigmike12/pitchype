@@ -317,7 +317,9 @@ export function parseUgcForm(
   }
 
   const styleRaw = text(form, "content_style");
-  if (styleRaw !== "" && !isContentStyle(styleRaw)) {
+  if (styleRaw === "") {
+    errors.content_style = "Choose the kind of content you want.";
+  } else if (!isContentStyle(styleRaw)) {
     errors.content_style = "Choose a kind of content from the list.";
   }
 
