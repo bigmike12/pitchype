@@ -40,6 +40,7 @@ import {
   MIN_PRICE_NAIRA,
   maxSpend,
 } from "@/lib/campaign";
+import type { UgcPreset } from "@/lib/campaign-goals";
 import type { Niche } from "@/lib/db/creators";
 import { splitRepeated } from "@/lib/form-data";
 import { formatNaira, KOBO_PER_NAIRA } from "@/lib/money";
@@ -126,8 +127,11 @@ const NEW_CAMPAIGN: Record<string, string> = {
  * lookup serves a new form, a saved draft and a form shown again after an
  * error. A list is its items joined by new lines; a tick is "on".
  */
-function initialValues(initial?: UgcCampaignInput): Record<string, string> {
-  if (!initial) return NEW_CAMPAIGN;
+function initialValues(
+  initial?: UgcCampaignInput,
+  preset?: UgcPreset,
+): Record<string, string> {
+  if (!initial) return { ...NEW_CAMPAIGN, ...preset?.values };
   const { shared, terms } = initial;
   const values: Record<string, string> = {
     title: shared.title,
@@ -175,6 +179,7 @@ export function UgcCampaignForm({
   initial,
   draftsRequired = false,
   draftsError,
+  preset,
 }: {
   niches: Niche[];
   today: string;
@@ -186,6 +191,8 @@ export function UgcCampaignForm({
   draftsError?: string;
   /** The draft being edited, with its id; omitted for a new campaign. */
   initial?: UgcCampaignInput & { id: string };
+  /** A goal's starting choices; only for a new campaign. */
+  preset?: UgcPreset;
 }) {
   const [state, formAction, pending] = useActionState<UgcFormState, FormData>(
     saveUgcCampaignAction,
@@ -194,7 +201,7 @@ export function UgcCampaignForm({
   const errors = state.errors ?? {};
   // After a refused save: what was typed. Otherwise: the saved draft, or a
   // new campaign's starting values.
-  const [saved] = useState(() => initialValues(initial));
+  const [saved] = useState(() => initialValues(initial, preset));
   const values = state.values ?? saved;
   const value = (name: string) => values[name] ?? "";
 
@@ -362,7 +369,11 @@ export function UgcCampaignForm({
                 required
                 rows={3}
                 maxLength={UGC_OBJECTIVE_MAX}
-                hint="e.g. “Show how easy it is to open and drink, for our Instagram ads”."
+                hint={
+                  preset?.objective.hint ??
+                  "e.g. “Show how easy it is to open and drink, for our Instagram ads”."
+                }
+                placeholder={preset?.objective.example}
                 defaultValue={value("objective")}
                 error={errors.objective}
               />
@@ -373,7 +384,11 @@ export function UgcCampaignForm({
                 minLength={20}
                 rows={6}
                 maxLength={BRIEF_MAX}
-                hint="What you’re promoting, who it’s for, and what great content looks like."
+                hint={
+                  preset?.brief.hint ??
+                  "What you’re promoting, who it’s for, and what great content looks like."
+                }
+                placeholder={preset?.brief.example}
                 defaultValue={value("brief")}
                 error={errors.brief}
               />
