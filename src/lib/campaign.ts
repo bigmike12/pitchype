@@ -685,6 +685,22 @@ export function lagosToday(now = new Date()): string {
   return isoDate.format(now);
 }
 
+/** Open, and not past its closing day: the rule for who can still apply. */
+export function takingApplications(
+  status: string,
+  applicationsCloseOn: string,
+  today = lagosToday(),
+): boolean {
+  return status === "open" && applicationsCloseOn >= today;
+}
+
+/** Why a campaign isn't taking applications, for a creator who has a stake in it. */
+export function closedCampaignText(status: string): string {
+  if (status === "paused") return "The business has paused it for now.";
+  if (status === "completed") return "This campaign has finished.";
+  return "Applications have closed.";
+}
+
 /**
  * Whether a per-click campaign's clicks have stopped: they count until the
  * end of the deliver-by day, Lagos time (click_window_end() in the database).

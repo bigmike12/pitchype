@@ -4663,6 +4663,7 @@ export type Database = {
         Returns: string
       }
       campaign_is_finished: { Args: { campaign: string }; Returns: boolean }
+      campaign_no_longer_open: { Args: { campaign: string }; Returns: boolean }
       campaign_problems: {
         Args: { campaign: string; creator: string }
         Returns: Json

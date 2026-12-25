@@ -1421,6 +1421,12 @@ Merged to main in PR #72 (2026-12-23), after `rehire-offers`. Migrations `202612
 - [ ] After deploying, check the starting values on `/admin/campaigns/click-prices` (general ₦50/₦100; finance, tech ₦100/₦200). They are a judgement, not data.
 - [ ] Revisit the values once there are enough per-click hires to read real rates from.
 
+## 30. The page of a closed campaign (2026-12-26)
+
+- [ ] Apply migration `20261226100000_closed_campaign_page.sql` to the live project before this code deploys (after `20261225100000`).
+- [ ] An applicant who was never hired sees no attachments on a closed campaign (`campaign_attachments()` needs a hire once it stops being open).
+- [ ] "Your work" still links only open campaigns (`viewable` in the applications page), though applicants can now read closed ones.
+
 ## Done
 
 - [x] Database migrations for Stages 1–3 pushed to the live project

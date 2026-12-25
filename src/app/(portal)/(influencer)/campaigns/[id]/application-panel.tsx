@@ -29,12 +29,15 @@ export function ApplicationPanel({
   application,
   paymentModel,
   identityRequired = false,
+  closed = false,
   ugc = null,
   sampleLinks = [],
 }: {
   application: MyApplication;
   paymentModel: PaymentModel;
   identityRequired?: boolean;
+  /** The campaign has stopped taking applications: nothing to send or change. */
+  closed?: boolean;
   /** The campaign's terms when it is a UGC job: applying again then carries the agreement. */
   ugc?: UgcTerms | null;
   /** The sample links this creator applied with (UGC jobs). */
@@ -147,7 +150,7 @@ export function ApplicationPanel({
         </Callout>
       )}
 
-      {applyAgain && (
+      {applyAgain && !closed && (
         <div className="rounded-card panel p-5 sm:p-6">
           <h2 className="text-display-md">Apply again</h2>
           <p className="mt-2 mb-5">
@@ -177,22 +180,26 @@ export function ApplicationPanel({
 
       {open && (
         <div className="rounded-card panel p-5 sm:p-6">
-          <details>
-            <summary className="cursor-pointer font-semibold text-ink">
-              Change your {perClick ? "rate" : "price"} or note
-            </summary>
-            <div className="mt-5">
-              <ApplyForm
-                campaignId={campaign.id}
-                campaignPriceKobo={campaign.priceKobo}
-                campaignCpcKobo={campaign.cpcKobo}
-                campaignMinCpcKobo={campaign.minCpcKobo}
-                paymentModel={paymentModel}
-                application={application}
-              />
-            </div>
-          </details>
-          <details className="mt-5 border-t border-hairline pt-5">
+          {!closed && (
+            <details>
+              <summary className="cursor-pointer font-semibold text-ink">
+                Change your {perClick ? "rate" : "price"} or note
+              </summary>
+              <div className="mt-5">
+                <ApplyForm
+                  campaignId={campaign.id}
+                  campaignPriceKobo={campaign.priceKobo}
+                  campaignCpcKobo={campaign.cpcKobo}
+                  campaignMinCpcKobo={campaign.minCpcKobo}
+                  paymentModel={paymentModel}
+                  application={application}
+                />
+              </div>
+            </details>
+          )}
+          <details
+            className={closed ? "" : "mt-5 border-t border-hairline pt-5"}
+          >
             <summary className="cursor-pointer font-semibold text-ink">
               Withdraw your application
             </summary>
