@@ -510,6 +510,22 @@ export async function getCampaign(
   };
 }
 
+/**
+ * For a creator whose getCampaign() came back empty: was this a listed campaign
+ * that has stopped taking applications? Says nothing else about it.
+ */
+export async function isCampaignNoLongerOpen(
+  campaignId: string,
+): Promise<boolean> {
+  if (!isUuid(campaignId)) return false;
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.rpc("campaign_no_longer_open", {
+    campaign: campaignId,
+  });
+  if (error) throw new Error(`campaign state failed (${error.code})`);
+  return data === true;
+}
+
 /** For the landing page. Cached for an hour; 0 if the database can't be reached. */
 export async function openCampaignCount(): Promise<number> {
   "use cache";

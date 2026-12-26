@@ -8,6 +8,8 @@ import {
   checkDestinationUrl,
   clickPriceFor,
   type ClickPrice,
+  takingApplications,
+  closedCampaignText,
   clickWindowEnded,
   deliverableText,
   fittingRatesNear,
@@ -966,4 +968,34 @@ test("with no prices at all, the floor of ₦50", () => {
     suggestedKobo: 5_000,
     minNiche: "fashion",
   });
+});
+
+// Closed to applications ---------------------------------------------------------------
+
+test("a campaign takes applications only while open, up to its closing day", () => {
+  assert.equal(takingApplications("open", "2026-12-26", "2026-12-26"), true);
+  assert.equal(takingApplications("open", "2026-12-25", "2026-12-26"), false);
+  for (const status of ["paused", "closed", "completed", "cancelled"]) {
+    assert.equal(
+      takingApplications(status, "2027-01-30", "2026-12-26"),
+      false,
+      status,
+    );
+  }
+});
+
+test("why it isn't taking applications, in words", () => {
+  assert.equal(
+    closedCampaignText("paused"),
+    "The business has paused it for now.",
+  );
+  assert.equal(closedCampaignText("completed"), "This campaign has finished.");
+  // Closed by the business, or past its closing day while still "open".
+  for (const status of ["closed", "open"]) {
+    assert.equal(
+      closedCampaignText(status),
+      "Applications have closed.",
+      status,
+    );
+  }
 });

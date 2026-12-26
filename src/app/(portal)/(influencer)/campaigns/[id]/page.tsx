@@ -33,12 +33,14 @@ import { requireUser } from "@/lib/auth";
 import { campaignBusinessLogoUrl } from "@/lib/business-logos";
 import { isIdentityVerified } from "@/lib/db/identity";
 import {
+  closedCampaignText,
   creatorReceivesKobo,
   contentStyleLabel,
   formatDay,
   lagosToday,
   placesStatus,
   problemText,
+  takingApplications,
 } from "@/lib/campaign";
 import { formatDate } from "@/lib/creator-profile";
 import {
@@ -49,7 +51,7 @@ import {
   listApplicationSampleLinks,
   listMyApplications,
 } from "@/lib/db/applications";
-import { getCampaign } from "@/lib/db/campaigns";
+import { getCampaign, isCampaignNoLongerOpen } from "@/lib/db/campaigns";
 import { campaignDestinationState } from "@/lib/db/domains";
 import { listNiches } from "@/lib/db/creators";
 import { getOwnUgcCampaign } from "@/lib/db/ugc";
@@ -115,11 +117,18 @@ async function Campaign({
   const user = await requireUser();
   if (user.role === "business") redirect("/business/campaigns");
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  // Creators get it only while open; admins always (for review).
+  // Creators get it while open, or afterwards if they applied; admins always.
   const campaign = await getCampaign(id);
-  if (!campaign) notFound();
-
   const isCreator = user.role === "influencer";
+  if (!campaign) {
+    if (isCreator && (await isCampaignNoLongerOpen(id))) {
+      return <ClosedCampaign />;
+    }
+    notFound();
+  }
+  const closed =
+    isCreator &&
+    !takingApplications(campaign.status, campaign.applicationsCloseOn);
   // Creators and admins (the only viewers here) may read the business's
   // ratings; there are none to list under 3 raters.
   const businessRating = campaign.businessRating;
@@ -214,6 +223,18 @@ async function Campaign({
         }
       />
 
+      {closed && (
+        <Callout
+          tone="info"
+          icon={CircleAlert}
+          title="No longer taking applications"
+          className="mt-6"
+        >
+          {closedCampaignText(campaign.status)} You can still read it because
+          you applied; your application and any hire aren’t affected.
+        </Callout>
+      )}
+
       <div className="mt-6 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-3 xl:order-2 xl:sticky xl:top-0">
           <dl className="grid gap-4 rounded-card p-4 panel sm:grid-cols-3 sm:p-5 xl:grid-cols-1">
@@ -280,10 +301,11 @@ async function Campaign({
                 application={application}
                 paymentModel={campaign.paymentModel}
                 identityRequired={!verified}
+                closed={closed}
                 ugc={creatorUgc ? campaign.ugc : null}
                 sampleLinks={sampleLinks}
               />
-            ) : places?.left === 0 ? (
+            ) : closed ? null : places?.left === 0 ? (
               <Callout
                 tone="info"
                 icon={CircleAlert}
@@ -395,10 +417,11 @@ async function Campaign({
                   linkState={linkState}
                 />
                 <p className="mt-3 text-sm text-muted">
-                  You can suggest a different price per click when you apply;
-                  the business decides. You get your own short link when you
-                  start. Only real, unique visits count; link previews, bots and
-                  repeat visits within 24 hours don’t.
+                  {!closed &&
+                    "You can suggest a different price per click when you apply; the business decides. "}
+                  You get your own short link when you start. Only real, unique
+                  visits count; link previews, bots and repeat visits within 24
+                  hours don’t.
                 </p>
               </SectionCard>
             )}
@@ -549,6 +572,31 @@ async function Campaign({
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+/** A listed campaign that has closed, for a creator who never applied. */
+function ClosedCampaign() {
+  return (
+    <>
+      <PageHeader
+        title="Campaign"
+        crumbs={[{ href: "/campaigns", label: "Campaigns" }]}
+      />
+      <Callout
+        tone="info"
+        icon={CircleAlert}
+        title="This campaign isn’t taking applications any more"
+        className="mt-6"
+        action={
+          <Link href="/campaigns" className="link">
+            Browse open campaigns
+          </Link>
+        }
+      >
+        The business has closed or paused it, or the date to apply has passed.
+      </Callout>
     </>
   );
 }

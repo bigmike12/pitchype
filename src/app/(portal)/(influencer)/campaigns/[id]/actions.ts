@@ -7,6 +7,7 @@ import {
   type ApplicationField,
 } from "@/lib/applications";
 import { requireRole, requireUser } from "@/lib/auth";
+import { takingApplications } from "@/lib/campaign";
 import {
   applyToCampaign,
   applyToUgcCampaign,
@@ -143,7 +144,13 @@ export async function applyAction(
     };
   }
   const campaign = await getCampaign(campaignId);
-  if (!campaign || campaign.priceKobo === null) {
+  // Someone who applied can still read a closed campaign, so reading it is no
+  // longer proof that it takes applications or changes to them.
+  if (
+    !campaign ||
+    campaign.priceKobo === null ||
+    !takingApplications(campaign.status, campaign.applicationsCloseOn)
+  ) {
     return { status: "error", message: refusalText("campaign_closed"), values };
   }
   // A new application to a UGC job carries samples and the usage agreement, so
@@ -234,7 +241,11 @@ export async function applyUgcAction(
     };
   }
   const campaign = await getCampaign(campaignId);
-  if (!campaign || campaign.priceKobo === null) {
+  if (
+    !campaign ||
+    campaign.priceKobo === null ||
+    !takingApplications(campaign.status, campaign.applicationsCloseOn)
+  ) {
     return { status: "error", message: refusalText("campaign_closed"), values };
   }
   if (campaign.campaignType !== "ugc" || !campaign.ugc) {
