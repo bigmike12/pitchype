@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 
 import { listIndexableCreators } from "@/lib/db/creators";
+import { hideFromSearch } from "@/lib/search-visibility";
 import { SITE_URL } from "@/lib/site";
 import { BUSINESS_PAGE, CREATOR_PAGE } from "@/lib/signup-link";
 
@@ -10,6 +11,7 @@ import { BUSINESS_PAGE, CREATOR_PAGE } from "@/lib/signup-link";
 // Built per request so a newly published profile shows up straight away.
 // The privacy notice and terms are listed too.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (hideFromSearch()) return [];
   await connection();
   const home = {
     url: `${SITE_URL}/`,

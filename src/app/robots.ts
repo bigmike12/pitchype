@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { SITE_URL } from "@/lib/site";
+import { hideFromSearch } from "@/lib/search-visibility";
 
 // Signed-in areas and the API stay out of search. They're also marked noindex
 // in the page metadata, but a crawler can only see that if it's allowed in.
@@ -22,8 +23,10 @@ const PRIVATE_PATHS = [
 ];
 
 export default function robots(): MetadataRoute.Robots {
+  // Hidden copies (HIDE_FROM_SEARCH) keep the rules open so crawlers can read
+  // the noindex header, and list no sitemap.
   return {
     rules: { userAgent: "*", allow: "/", disallow: PRIVATE_PATHS },
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    ...(hideFromSearch() ? {} : { sitemap: `${SITE_URL}/sitemap.xml` }),
   };
 }
